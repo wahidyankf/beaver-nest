@@ -632,7 +632,7 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   end
 
   defp answer_current_prompt(context) do
-    {prompt, session, context} = unanswered_prompt!(context)
+    {prompt, session, _images, context} = unanswered_prompt!(context)
 
     {events, threads} =
       CodexFixtureConversation.answer(Map.get(context, :codex_threads, %{}), session, prompt)
@@ -3214,7 +3214,7 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   end
 
   def perform_behaviour(context, :complete_image_reply, _args) do
-    {prompt, session, context} = unanswered_prompt!(context)
+    {prompt, session, _images, context} = unanswered_prompt!(context)
 
     {events, threads} =
       CodexFixtureConversation.answer(Map.get(context, :codex_threads, %{}), session, prompt)

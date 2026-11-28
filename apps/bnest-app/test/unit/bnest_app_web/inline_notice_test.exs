@@ -1,6 +1,8 @@
 defmodule BnestAppWeb.InlineNoticeTest do
   use ExUnit.Case, async: true
 
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A file that is not a photo is refused with a message
+
   import Phoenix.Component
 
   alias BnestAppWeb.ChatComponents

@@ -1,15 +1,25 @@
 import { expect, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
-import {
-  requestedImageResponse,
-  setRequestedImageResponse,
-} from "../support/codex-image-response";
+import { setRequestedImageResponse } from "../support/codex-image-response";
 import { COMPOSER_FORM, USER_MESSAGE } from "../support/chat-ui-steps";
 import { PNG_SIGNATURE, photoBytes } from "../support/codex-photo-bytes";
 
 const { Then, When } = createBdd();
 
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor attaches a photo from the library and sees its preview
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor removes an attached photo before sending
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The camera option takes its photo through the camera input
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Each attached photo's remove button names its place in the composer
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor sends a photo with a message and Codex receives it
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor sends a photo without a message
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A file that is not a photo is refused with a message
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A photo over 5 MiB is refused with a message
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A fifth photo is refused and the first four stay attached
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Identical refusals show once
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Deleting a conversation removes its photos
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Clearing the chat removes its photos
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A photo stays in the conversation after an automatic reconnect
 // --- Codex image attachments (chat.feature, Rule "Codex image attachments") -------------------
 
 const PHOTO_INPUT = "input[type=file][data-role=attach-input]";
@@ -197,11 +207,6 @@ When("the visitor requests the remembered photo", async ({ page }) => {
   setRequestedImageResponse(
     await page.request.get(rememberedPath(), { maxRedirects: 0 }),
   );
-});
-
-Then("the image response is an empty not found response", () => {
-  const response = requestedImageResponse();
-  expect(response.status()).toBe(404);
 });
 
 Then(

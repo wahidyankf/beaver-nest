@@ -140,6 +140,9 @@ defmodule BnestAppWeb.ChatComponents do
     """
   end
 
+  @doc "The accessible name of a pending photo's remove button: its place among the photos and their count."
+  def attachment_remove_label(position, total), do: "Remove photo #{position} of #{total}"
+
   @doc """
   Renders `markdown_body/1` with `content` to a binary, with the same bytes the component writes.
 

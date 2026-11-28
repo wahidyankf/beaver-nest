@@ -1,5 +1,6 @@
 defmodule BnestAppWeb.AttachmentRefusalsTest do
   use ExUnit.Case, async: true
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Identical refusals show once
 
   alias BnestAppWeb.AttachmentRefusals
 
