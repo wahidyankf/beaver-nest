@@ -1,3 +1,14 @@
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The attach row fits inside the composer on a phone
+// # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Four photos and a refusal leave the conversation room on a landscape window
+// # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Four photos and two refusals leave the conversation at least 120 pixels on a compact window
+// # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Four photos and two refusals leave the conversation room on a landscape window
+// # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Every control in the message composer is a full-size touch target
+// # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The page and the message composer never scroll sideways with photos and a refusal
 import { expect, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { photoBytes } from "../support/codex-photo-bytes";

@@ -41,6 +41,14 @@ const APP_CSS = readFileSync(
   "utf8",
 );
 
+// The layout scenarios of the Codex image attachments Rule that these CSS rule checks prove:
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The attach row fits inside the composer on a phone
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Four photos and a refusal leave the conversation room on a landscape window
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Four photos and two refusals leave the conversation at least 120 pixels on a compact window
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Four photos and two refusals leave the conversation room on a landscape window
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Every control in the message composer is a full-size touch target
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The page and the message composer never scroll sideways with photos and a refusal
+
 describe("the pending photo thumbnails", () => {
   const preview = '[data-role="attachment-preview"]';
 

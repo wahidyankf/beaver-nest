@@ -817,7 +817,9 @@ defmodule BnestAppWeb.ChatLive do
                   data-role="attachment-remove"
                   phx-click="remove_attachment"
                   phx-value-id={photo.id}
-                  aria-label={"Remove photo #{position} of #{length(@pending_attachments)}"}
+                  aria-label={
+                    ChatComponents.attachment_remove_label(position, length(@pending_attachments))
+                  }
                 >
                   <span aria-hidden="true">×</span>
                 </button>

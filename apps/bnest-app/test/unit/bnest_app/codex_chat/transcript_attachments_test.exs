@@ -1,5 +1,11 @@
 defmodule BnestApp.CodexChat.TranscriptAttachmentsTest do
   use ExUnit.Case, async: true
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor sends a photo with a message and Codex receives it
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor sends a photo without a message
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A fifth photo is refused and the first four stay attached
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A photo stays in the conversation after an automatic reconnect
 
   alias BnestApp.CodexChat.Domain.Transcript
 

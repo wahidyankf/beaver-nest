@@ -6,6 +6,11 @@ defmodule BnestAppWeb.ChatAttachmentRefusalsLiveTest do
   """
   use BnestAppWeb.ConnCase, async: false
 
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A file that is not a photo is refused with a message
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A file that is not a photo is never kept
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A fifth photo is refused and the first four stay attached
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Identical refusals show once
+
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 

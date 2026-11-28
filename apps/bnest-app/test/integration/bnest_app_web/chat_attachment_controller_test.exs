@@ -2,6 +2,7 @@ defmodule BnestAppWeb.ChatAttachmentControllerTest do
   # The photo route through the endpoint and the file adapter. The owner is the signed-in visitor;
   # a photo of another visitor, or a malformed id, is the same empty 404.
   use BnestAppWeb.ConnCase, async: false
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Another visitor cannot open a photo
 
   alias BnestApp.CodexChat
   alias BnestApp.CodexChat.Adapters.AttachmentFiles

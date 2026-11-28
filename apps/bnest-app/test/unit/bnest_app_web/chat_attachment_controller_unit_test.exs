@@ -2,6 +2,7 @@ defmodule BnestAppWeb.ChatAttachmentControllerUnitTest do
   # The photo route's controller over the in-memory store, with the connection built directly.
   # The endpoint and the file adapter are covered by the integration test of the same route.
   use ExUnit.Case, async: false
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Another visitor cannot open a photo
 
   import Plug.Conn
   import Plug.Test

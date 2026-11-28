@@ -2,6 +2,12 @@ defmodule BnestApp.CodexChat.AttachmentFacadeTest do
   # The photo facade over the in-memory store. The store is a named Agent for this test alone.
   use ExUnit.Case, async: false
 
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor removes an attached photo before sending
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A file that is not a photo is never kept
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A photo over 5 MiB is refused with a message
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Deleting a conversation removes its photos
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Clearing the chat removes its photos
+
   alias BnestApp.CodexChat
   alias BnestApp.CodexChat.Domain.{Attachment, Conversations, Transcript}
   alias BnestApp.Test.InMemory.AgentSession, as: InMemoryAgentSession

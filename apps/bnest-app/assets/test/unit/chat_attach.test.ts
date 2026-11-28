@@ -58,6 +58,12 @@ beforeEach(() => {
   document.body.innerHTML = COMPOSER;
 });
 
+// The Codex image attachments Rule scenarios that the attach menu checks prove:
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor attaches a photo from the library and sees its preview
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The camera option takes its photo through the camera input
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The attach menu moves between its choices from the keyboard
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A chosen source returns focus to the Attach button
+
 describe("the Attach button", () => {
   it("opens the menu and reports it, and a second press closes it", () => {
     toggle().click();

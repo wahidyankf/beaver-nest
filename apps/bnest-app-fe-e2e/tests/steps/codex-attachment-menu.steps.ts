@@ -3,6 +3,9 @@ import { createBdd } from "playwright-bdd";
 
 const { Then, When } = createBdd();
 
+// # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The attach menu moves between its choices from the keyboard
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A chosen source returns focus to the Attach button
 // --- Keyboard use of the Codex attach menu (chat.feature, Rule "Codex image attachments") -------------
 
 const ATTACH_MENU = "[data-role=attach-menu]";
