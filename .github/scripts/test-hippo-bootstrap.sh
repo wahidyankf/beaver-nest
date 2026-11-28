@@ -31,7 +31,7 @@ grep -Fq 'read the Hippo repository at the commit' "$resource_rule"
 grep -Fq '`hippo.lock`, then align' "$resource_rule"
 remote_dispatch_rule="$repository_root/repo-governance/development/resource-aware-development/003-remote-dispatch.md"
 grep -Fq '003-remote-dispatch' "$resource_rule"
-grep -Fq '429a891' "$remote_dispatch_rule"
+grep -Fq '48f2085' "$remote_dispatch_rule"
 # Lint of the workflow and of the governance text, not behaviour. v1 owns queueing
 # inside one invocation, so the shared-root proof must not retry a reserved exit
 # code (a client-side loop can duplicate a child or misclassify a child-owned code),
