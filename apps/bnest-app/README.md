@@ -587,32 +587,34 @@ belong in representative evals with outcome-based graders.
 - `lib/bnest_app/sifat_allah.ex` and `lib/bnest_app/sifat_allah/` own the Sifat Allah learning activity: the curriculum
   and quiz rules (`Domain.Quiz`, which the LiveView renders with), the unchanged `sifat-allah-progress` record, its
   store over Storage's records, and the record kind that registers it with Storage.
-- - `lib/bnest_app/codex_chat.ex` and `lib/bnest_app/codex_chat/` own the Codex chat: opening, resuming and replacing a
-    conversation, applying its events to the transcript (`Domain.Transcript`, which the LiveView renders with), the role
-    model-access and repository-access rules, the supervised model catalog, the unchanged `chat` record and its store over
-    Storage's records, the record kind that registers it with Storage, and the adapters for the SDK subprocess protocol
-    and model discovery. The repository image rules for chat replies are the pure `Domain.RepositoryImage` (path syntax,
-    content signature and size limit); `Ports.RepositoryImages` reads the files, and `Adapters.RepositoryImageFiles`
-    serves them from the configured working directory after refusing symbolic links below it. The facade is
-    `BnestApp.CodexChat.repository_image/1`. The photos a visitor attaches to a message follow the same split: the pure
-    `Domain.Attachment` holds the limits, the byte checks, the photo ids and the refusal wording; `Ports.AttachmentStore`
-    writes, reads, deletes and prunes the files; and `Adapters.AttachmentFiles` keeps them under the `codex-attachments`
-    folder beside the database, in one directory per owner (named by the SHA-256 of the owner's id), with `lstat` checks
-    and mode 0600 files. The facade functions are `BnestApp.CodexChat.store_attachments/3`, `attachment/3`,
-    `attachment_path/3`, `delete_attachments/3` and `prune_attachments/3`; `config :bnest_app, BnestApp.CodexChat` selects the store with
-    `attachment_store:`, and the unit layer selects the in-memory double. The transcript snapshot is version 4 for a chat
-    with no photo, the same bytes the previous revision writes, and version 5 for a chat with a photo: messages and the
-    pending turn keep their photo entries. Versions 1 to 5 load, and versions 1 to 4 load with none.
-- - `lib/bnest_app_web/controllers/chat_attachment_controller.ex` serves `GET /chat/attachments/:id`, one photo of the
-    signed-in owner. `lib/bnest_app_web/live/chat_live.ex` declares the photo upload (`allow_upload(:images, ...)`),
-    stores each finished upload, deletes a removed conversation's photos by id after a delete or Clear chat, and sweeps orphan photos at least `orphan_grace_seconds` old (one hour by default). `assets/js/chat_attach.js` owns the Attach menu
-    and its camera or library choice; `assets/js/app.js` installs it and keeps an open menu across LiveView patches.
-- - Test support for photos: `test/support/chat_photos.ex` (synthetic photo bytes and readers of the photo markup,
-    shared by the behaviour drivers), `test/support/contracts/attachment_store_contract.ex` (the contract every store
-    runs, used by `test/integration/bnest_app/codex_chat/attachment_files_test.exs` and by the in-memory double in
-    `test/unit/support/in_memory/attachment_store.ex`), and the Vitest bindings
-    `assets/test/behaviour/codex_attachments.steps.ts` and `assets/test/unit/chat_attach.test.ts`, plus the plain CSS
-    checks of the photo rules in `assets/test/unit/chat_attachment_css.test.ts`.
+- `lib/bnest_app/codex_chat.ex` and `lib/bnest_app/codex_chat/` own the Codex chat: opening, resuming and replacing a
+  conversation, applying its events to the transcript (`Domain.Transcript`, which the LiveView renders with), the role
+  model-access and repository-access rules, the supervised model catalog, the unchanged `chat` record and its store over
+  Storage's records, the record kind that registers it with Storage, and the adapters for the SDK subprocess protocol
+  and model discovery. The repository image rules for chat replies are the pure `Domain.RepositoryImage` (path syntax,
+  content signature and size limit); `Ports.RepositoryImages` reads the files, and `Adapters.RepositoryImageFiles`
+  serves them from the configured working directory after refusing symbolic links below it. The facade is
+  `BnestApp.CodexChat.repository_image/1`. The photos a visitor attaches to a message follow the same split: the pure
+  `Domain.Attachment` holds the limits, the byte checks, the photo ids and the refusal wording; `Ports.AttachmentStore`
+  writes, reads, deletes and prunes the files; and `Adapters.AttachmentFiles` keeps them under the `codex-attachments`
+  folder beside the database, in one directory per owner (named by the SHA-256 of the owner's id), with `lstat` checks
+  and mode 0600 files. The facade functions are `BnestApp.CodexChat.store_attachments/3`, `attachment/3`,
+  `attachment_path/3`, `delete_attachments/3` and `prune_attachments/3`; `config :bnest_app, BnestApp.CodexChat` selects
+  the store with `attachment_store:`, and the unit layer selects the in-memory double. The transcript snapshot is
+  version 4 for a chat with no photo, the same bytes the previous revision writes, and version 5 for a chat with a
+  photo: messages and the pending turn keep their photo entries. Versions 1 to 5 load, and versions 1 to 4 load with
+  none.
+- `lib/bnest_app_web/controllers/chat_attachment_controller.ex` serves `GET /chat/attachments/:id`, one photo of the
+  signed-in owner. `lib/bnest_app_web/live/chat_live.ex` declares the photo upload (`allow_upload(:images, ...)`),
+  stores each finished upload, deletes a removed conversation's photos by id after a delete or Clear chat, and sweeps
+  orphan photos at least `orphan_grace_seconds` old (one hour by default). `assets/js/chat_attach.js` owns the Attach
+  menu and its camera or library choice; `assets/js/app.js` installs it and keeps an open menu across LiveView patches.
+- Test support for photos: `test/support/chat_photos.ex` (synthetic photo bytes and readers of the photo markup, shared
+  by the behaviour drivers), `test/support/contracts/attachment_store_contract.ex` (the contract every store runs, used
+  by `test/integration/bnest_app/codex_chat/attachment_files_test.exs` and by the in-memory double in
+  `test/unit/support/in_memory/attachment_store.ex`), and the Vitest bindings
+  `assets/test/behaviour/codex_attachments.steps.ts` and `assets/test/unit/chat_attach.test.ts`, plus the plain CSS
+  checks of the photo rules in `assets/test/unit/chat_attachment_css.test.ts`.
 - `lib/bnest_app/storage.ex` and `lib/bnest_app/storage/` own the typed record store, record schemas, SQLite location
   validation, the storage pointer, the flat-file migration service and its adapters, and the phase-aware storage
   coordinator.

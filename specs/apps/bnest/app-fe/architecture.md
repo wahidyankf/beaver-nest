@@ -316,13 +316,13 @@ task, so the page formats no word or date of its own.
   without raw HTML; for images as repository-relative paths to raster files or `https` addresses (an SVG at an `https`
   address is allowed but discouraged, and `data:` SVG, `http` addresses and absolute paths are not allowed); and for
   `mermaid` fences within the diagram limits. A contract test proves the installed CLI delivers it verbatim.
-- - Photos a visitor attaches reach Codex only as absolute local-image paths. The runner refuses a relative path and
-    runs no turn.
-- - Codex photos: a message carries at most 4 photos of at most 5 MiB each. A photo is accepted only when its bytes are
-    PNG, JPEG, GIF or WebP; the client's file name and type are ignored. The photo route serves only the signed-in owner's
-    photos, with a sniffed content type, `private` caching, a `sandbox` content security policy and one identical empty
-    `404` for every refusal. Photo files are never part of the SQLite backup ([ADR
-    009](../../../../docs/explanation/decisions/009-codex-image-attachments.md)).
+- Photos a visitor attaches reach Codex only as absolute local-image paths. The runner refuses a relative path and
+  runs no turn.
+- Codex photos: a message carries at most 4 photos of at most 5 MiB each. A photo is accepted only when its bytes are
+  PNG, JPEG, GIF or WebP; the client's file name and type are ignored. The photo route serves only the signed-in owner's
+  photos, with a sniffed content type, `private` caching, a `sandbox` content security policy and one identical empty
+  `404` for every refusal. Photo files are never part of the SQLite backup ([ADR
+  009](../../../../docs/explanation/decisions/009-codex-image-attachments.md)).
 - Assistant replies and Family Chat messages render as sanitized GitHub-flavored Markdown on the server through
   `BnestAppWeb.ChatMarkdown` (MDEx), called by `BnestAppWeb.ChatComponents`. Raw HTML is escaped and shown as text. Link
   and image destinations pass a scheme gate and a sanitizer allowlist, links use only the `http`, `https` and `mailto`

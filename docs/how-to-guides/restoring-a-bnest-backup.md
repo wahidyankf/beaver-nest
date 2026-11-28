@@ -64,7 +64,10 @@ message count should be close to what the household expects for that date, and `
 nothing was left behind. The output never contains a path, a message body or a push credential, so it is safe to paste
 into a report.
 
-Chat photos are not in the backup. The backup and this drill cover only the SQLite database, and each photo a visitor attached in `/chat` is a file kept beside that database. A restored chat keeps its text. Each of its photos whose file is missing shows a placeholder labelled "Photo no longer available". This is expected and does not make the drill fail, so the counts above do not change.
+Chat photos are not in the backup. The backup and this drill cover only the SQLite database, and each photo a visitor
+attached in `/chat` is a file kept beside that database. A restored chat keeps its text. Each of its photos whose file
+is missing shows a placeholder labelled "Photo no longer available". This is expected and does not make the drill fail,
+so the counts above do not change.
 
 ## 4. What a failure means
 
