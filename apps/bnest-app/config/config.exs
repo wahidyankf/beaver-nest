@@ -158,13 +158,16 @@ config :bnest_app, BnestApp.SifatAllah,
   progress_store: BnestApp.SifatAllah.Adapters.RecordProgressStore
 
 # One adapter per Codex chat port.
+# A sweep of orphan photos removes only photos at least this many seconds old, so a photo another tab has
+# uploaded but not sent survives until its grace period ends.
 config :bnest_app, BnestApp.CodexChat,
   agent_session: BnestApp.CodexChat.Adapters.CodexPortSession,
   model_discovery: BnestApp.CodexChat.Adapters.CodexCliModelDiscovery,
   transcript_store: BnestApp.CodexChat.Adapters.RecordTranscriptStore,
   repository_images: BnestApp.CodexChat.Adapters.RepositoryImageFiles,
   generated_images: BnestApp.CodexChat.Adapters.GeneratedImageFiles,
-  attachment_store: BnestApp.CodexChat.Adapters.AttachmentFiles
+  attachment_store: BnestApp.CodexChat.Adapters.AttachmentFiles,
+  orphan_grace_seconds: 3_600
 
 # One adapter per Family Chat port.
 config :bnest_app, BnestApp.FamilyChat,

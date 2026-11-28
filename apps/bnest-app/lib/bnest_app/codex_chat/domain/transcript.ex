@@ -564,6 +564,7 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
          messages
        )
        when is_binary(prompt) and byte_size(prompt) <= @max_content_bytes and
+              (prompt != "" or attachments != []) and
               is_integer(assistant_message_id) and is_boolean(continuation_attempted) do
     with {:ok, restored_attachments} <- restore_attachments(attachments, "visitor"),
          %{id: ^assistant_message_id, role: :assistant} <- List.last(messages) do

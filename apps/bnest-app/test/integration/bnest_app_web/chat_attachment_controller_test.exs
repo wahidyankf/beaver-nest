@@ -10,7 +10,7 @@ defmodule BnestAppWeb.ChatAttachmentControllerTest do
 
   @png <<0x89, "PNG\r\n", 0x1A, "\n">> <> "synthetic"
   @jpeg <<0xFF, 0xD8, 0xFF, 0xE0>> <> "synthetic"
-  @cache_control "private, max-age=60"
+  @cache_control "private, no-store"
   @content_security_policy "default-src 'none'; sandbox"
 
   defp signed_in_owner(conn) do
@@ -21,7 +21,7 @@ defmodule BnestAppWeb.ChatAttachmentControllerTest do
   test "a signed-in visitor gets a photo they attached, with its sniffed type and the route's headers",
        %{conn: conn} do
     {owner, conn} = signed_in_owner(conn)
-    on_exit(fn -> AttachmentFiles.prune(owner, []) end)
+    on_exit(fn -> AttachmentFiles.prune(owner, [], 0) end)
     {:ok, [photo]} = CodexChat.store_attachments(owner, [@jpeg])
 
     conn = conn |> recycle() |> get("/chat/attachments/#{photo.id}")
@@ -31,13 +31,14 @@ defmodule BnestAppWeb.ChatAttachmentControllerTest do
     assert conn.resp_body == @jpeg
     assert get_resp_header(conn, "cache-control") == [@cache_control]
     assert get_resp_header(conn, "content-security-policy") == [@content_security_policy]
+    assert get_resp_header(conn, "x-content-type-options") == ["nosniff"]
   end
 
   test "another visitor's photo, a missing photo and a malformed id are the same empty 404", %{
     conn: conn
   } do
     {owner, conn} = signed_in_owner(conn)
-    on_exit(fn -> AttachmentFiles.prune(owner, []) end)
+    on_exit(fn -> AttachmentFiles.prune(owner, [], 0) end)
     {:ok, [photo]} = CodexChat.store_attachments(owner, [@png])
 
     {other_conn, _identity} =
@@ -54,6 +55,7 @@ defmodule BnestAppWeb.ChatAttachmentControllerTest do
       assert refused.resp_body == ""
       assert get_resp_header(refused, "cache-control") == [@cache_control]
       assert get_resp_header(refused, "content-security-policy") == [@content_security_policy]
+      assert get_resp_header(refused, "x-content-type-options") == ["nosniff"]
     end
   end
 

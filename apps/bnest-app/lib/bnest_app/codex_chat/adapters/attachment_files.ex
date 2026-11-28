@@ -9,7 +9,8 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
 
   Every lookup checks each component with `File.lstat/1`, which does not follow links: the owner's
   directory must be a real directory and the photo a regular file. Every refusal of `read/3` and
-  `path/2` is `{:error, :not_found}`.
+  `path/2` is `{:error, :not_found}`. A prune keeps a photo whose file is younger than the minimum age,
+  judged by its modification time.
   """
 
   @behaviour BnestApp.CodexChat.Ports.AttachmentStore
@@ -23,8 +24,9 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
   @impl true
   def read_upload(path), do: File.read(path)
 
+  # Only an extension the domain allows names a stored file; any other is a caller's error, not a photo.
   @impl true
-  def put(owner_id, extension, bytes) do
+  def put(owner_id, extension, bytes) when extension in @extensions do
     dir = owner_directory(owner_id)
     id = Attachment.new_id()
     final = Path.join(dir, id <> "." <> extension)
@@ -65,16 +67,26 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
   def delete(owner_id, id) do
     if Attachment.valid_id?(id) do
       dir = owner_directory(owner_id)
-      Enum.each(@extensions, &File.rm(Path.join(dir, id <> "." <> &1)))
+      remove_files(Enum.map(@extensions, &Path.join(dir, id <> "." <> &1)))
+    else
+      :ok
     end
-
-    :ok
   end
 
+  # A prune works only inside the owner's real directory. A link there could name files elsewhere, so it is refused
+  # and its files are left alone.
   @impl true
-  def prune(owner_id, keep_ids) do
+  def prune(owner_id, keep_ids, min_age_seconds) do
     dir = owner_directory(owner_id)
 
+    case File.lstat(dir) do
+      {:ok, %File.Stat{type: :directory}} -> prune_directory(dir, keep_ids, min_age_seconds)
+      {:error, :enoent} -> {:ok, 0}
+      _linked_or_unreadable -> {:error, :write_failed}
+    end
+  end
+
+  defp prune_directory(dir, keep_ids, min_age_seconds) do
     case File.ls(dir) do
       {:ok, names} ->
         removed =
@@ -83,10 +95,13 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
               extension in @extensions,
               id not in keep_ids,
               Attachment.valid_id?(id),
+              old_enough?(Path.join(dir, name), min_age_seconds),
               do: Path.join(dir, name)
 
-        Enum.each(removed, &File.rm/1)
-        {:ok, length(removed)}
+        case remove_files(removed) do
+          :ok -> {:ok, length(removed)}
+          {:error, _reason} = error -> error
+        end
 
       {:error, :enoent} ->
         {:ok, 0}
@@ -94,6 +109,27 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
       {:error, _reason} ->
         {:error, :write_failed}
     end
+  end
+
+  # A photo younger than the minimum age may be another tab's unsent photo, so it is kept. The age is the
+  # modification time, which a renamed-in-place file keeps from its write.
+  defp old_enough?(file, min_age_seconds) do
+    case File.lstat(file, time: :posix) do
+      {:ok, %File.Stat{mtime: mtime}} -> System.os_time(:second) - mtime >= min_age_seconds
+      {:error, _reason} -> false
+    end
+  end
+
+  # A file that is already gone is removed. Any other failure stops the removal and is reported, so the caller can
+  # log it.
+  defp remove_files(files) do
+    Enum.reduce_while(files, :ok, fn file, :ok ->
+      case File.rm(file) do
+        :ok -> {:cont, :ok}
+        {:error, :enoent} -> {:cont, :ok}
+        {:error, _reason} -> {:halt, {:error, :write_failed}}
+      end
+    end)
   end
 
   @doc "The ids of the photos kept for `owner_id`, for tests that inspect the store."

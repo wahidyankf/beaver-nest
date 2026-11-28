@@ -599,13 +599,13 @@ belong in representative evals with outcome-based graders.
     writes, reads, deletes and prunes the files; and `Adapters.AttachmentFiles` keeps them under the `codex-attachments`
     folder beside the database, in one directory per owner (named by the SHA-256 of the owner's id), with `lstat` checks
     and mode 0600 files. The facade functions are `BnestApp.CodexChat.store_attachments/3`, `attachment/3`,
-    `attachment_path/3` and `prune_attachments/3`; `config :bnest_app, BnestApp.CodexChat` selects the store with
+    `attachment_path/3`, `delete_attachments/3` and `prune_attachments/3`; `config :bnest_app, BnestApp.CodexChat` selects the store with
     `attachment_store:`, and the unit layer selects the in-memory double. The transcript snapshot is version 4 for a chat
     with no photo, the same bytes the previous revision writes, and version 5 for a chat with a photo: messages and the
     pending turn keep their photo entries. Versions 1 to 5 load, and versions 1 to 4 load with none.
 - - `lib/bnest_app_web/controllers/chat_attachment_controller.ex` serves `GET /chat/attachments/:id`, one photo of the
     signed-in owner. `lib/bnest_app_web/live/chat_live.ex` declares the photo upload (`allow_upload(:images, ...)`),
-    stores each finished upload, and prunes after a delete or Clear chat. `assets/js/chat_attach.js` owns the Attach menu
+    stores each finished upload, deletes a removed conversation's photos by id after a delete or Clear chat, and sweeps orphan photos at least `orphan_grace_seconds` old (one hour by default). `assets/js/chat_attach.js` owns the Attach menu
     and its camera or library choice; `assets/js/app.js` installs it and keeps an open menu across LiveView patches.
 - - Test support for photos: `test/support/chat_photos.ex` (synthetic photo bytes and readers of the photo markup,
     shared by the behaviour drivers), `test/support/contracts/attachment_store_contract.ex` (the contract every store

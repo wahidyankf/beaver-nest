@@ -1,6 +1,8 @@
 defmodule BnestAppWeb.ChatLive do
   use BnestAppWeb, :live_view
 
+  require Logger
+
   alias BnestApp.CodexChat
 
   alias BnestApp.CodexChat.Domain.{
@@ -53,6 +55,8 @@ defmodule BnestAppWeb.ChatLive do
         progress: &handle_progress/3,
         auto_upload: true
       )
+
+    socket = assign_photo_availability(socket)
 
     if connected?(socket) and model_access.available?,
       do: connect_codex(socket, chat),
@@ -158,6 +162,7 @@ defmodule BnestAppWeb.ChatLive do
           |> assign(:attachment_refusals, [])
           |> maybe_name_conversation(prompt, length(attachments))
           |> persist_chat()
+          |> assign_photo_availability()
 
         images = image_paths(socket.assigns.current_user["userId"], attachments)
 
@@ -238,7 +243,11 @@ defmodule BnestAppWeb.ChatLive do
   # Removes one photo from the composer and deletes its file: the draft is the only thing that referenced it.
   def handle_event("remove_attachment", %{"id" => id}, socket) do
     {removed, kept} = Enum.split_with(socket.assigns.pending_attachments, &(&1.id == id))
-    CodexChat.discard_attachments(socket.assigns.current_user["userId"], removed)
+
+    socket.assigns.current_user["userId"]
+    |> CodexChat.discard_attachments(removed)
+    |> log_photo_cleanup("removing a photo")
+
     {:noreply, assign(socket, :pending_attachments, kept)}
   end
 
@@ -248,6 +257,7 @@ defmodule BnestAppWeb.ChatLive do
   defp drop_conversation(socket, id) do
     selected_before = socket.assigns.conversations.selected_id
     previous_record = socket.assigns.central_record
+    previous_ids = Conversations.attachment_ids(socket.assigns.conversations)
 
     socket =
       case CodexChat.delete_conversation(socket.assigns.conversations, id) do
@@ -261,12 +271,14 @@ defmodule BnestAppWeb.ChatLive do
           socket
       end
 
-    prune_after_save(socket, previous_record)
+    socket = clean_up_after_save(socket, previous_record, previous_ids)
+    assign_photo_availability(socket)
   end
 
   defp clear_available_chat(socket) do
     close_codex(socket.assigns.codex_session)
     previous_record = socket.assigns.central_record
+    previous_ids = Conversations.attachment_ids(socket.assigns.conversations)
 
     {:ok, %{id: id}} = CodexChat.selected_conversation(socket.assigns.conversations)
     fresh = Transcript.new(socket.assigns.chat.model, socket.assigns.chat.reasoning_effort)
@@ -291,24 +303,44 @@ defmodule BnestAppWeb.ChatLive do
       |> clear_chat_persistence()
 
     {:ok, socket} = connect_codex(socket, socket.assigns.chat)
-    {:noreply, prune_after_save(socket, previous_record)}
+    socket = clean_up_after_save(socket, previous_record, previous_ids)
+    {:noreply, assign_photo_availability(socket)}
   end
 
-  # The photos a deleted or cleared conversation held are removed only once its change is saved: the
-  # saved record is what proves a photo is no longer referenced. A save that did not happen keeps
-  # them. The record changes exactly when a save happens. Photos still in the composer are kept.
-  defp prune_after_save(socket, previous_record) do
+  # The photos a deleted or cleared conversation held are deleted by id once its change is saved: the saved
+  # record is what proves no conversation references them. A save that did not happen keeps them. The record
+  # changes exactly when a save happens. Photos still in the composer are kept. Then the sweep removes the
+  # owner's orphan photos older than the grace period, so a photo another tab has uploaded but not sent survives.
+  defp clean_up_after_save(socket, previous_record, previous_ids) do
     if socket.assigns.central_record != previous_record do
+      owner_id = socket.assigns.current_user["userId"]
       pending = Enum.map(Map.get(socket.assigns, :pending_attachments, []), & &1.id)
+      remaining = Conversations.attachment_ids(socket.assigns.conversations)
 
-      CodexChat.prune_attachments(
-        socket.assigns.current_user["userId"],
-        socket.assigns.conversations,
-        keep: pending
-      )
+      removed =
+        previous_ids
+        |> Enum.uniq()
+        |> Enum.reject(&(&1 in remaining or &1 in pending))
+
+      owner_id
+      |> CodexChat.delete_attachments(removed)
+      |> log_photo_cleanup("deleting a conversation's photos")
+
+      owner_id
+      |> CodexChat.prune_attachments(socket.assigns.conversations, keep: pending)
+      |> log_photo_cleanup("sweeping orphan photos")
     end
 
     socket
+  end
+
+  # A failed cleanup leaves files behind. They are not shown anywhere, and a later cleanup removes them, so the
+  # failure is logged and the visitor's change still stands.
+  defp log_photo_cleanup(:ok, _operation), do: :ok
+  defp log_photo_cleanup({:ok, _removed}, _operation), do: :ok
+
+  defp log_photo_cleanup({:error, reason}, operation) do
+    Logger.warning("Codex photo cleanup failed while #{operation}: #{reason}")
   end
 
   # A photo is checked and kept as soon as its upload finishes, so the composer can show it. A refused photo is
@@ -720,7 +752,7 @@ defmodule BnestAppWeb.ChatLive do
               :if={message.role == :visitor}
               id={message.id}
               content={message.content}
-              attachments={visitor_photos(message, @current_user["userId"])}
+              attachments={visitor_photos(message, @photo_available)}
             />
             <details
               :if={message.role == :assistant and message.progress != []}
@@ -921,6 +953,7 @@ defmodule BnestAppWeb.ChatLive do
 
     socket
     |> persist_chat()
+    |> assign_photo_availability()
     |> push_patch(to: "/chat?conversation=#{id}")
   end
 
@@ -1189,10 +1222,26 @@ defmodule BnestAppWeb.ChatLive do
       not (assigns.current_user["migrationMode"] == true and is_nil(assigns.central_record))
   end
 
-  defp visitor_photos(message, owner_id) do
+  # The message's photos, each with whether its file is kept. Rendering reads the map that
+  # assign_photo_availability/1 sets, so it touches no photo file.
+  defp visitor_photos(message, photo_available) do
     Enum.map(message.attachments, fn attachment ->
-      %{id: attachment.id, available?: CodexChat.attachment_available?(owner_id, attachment.id)}
+      %{id: attachment.id, available?: Map.get(photo_available, attachment.id, false)}
     end)
+  end
+
+  # Checks the photo file of every photo the conversations name. It runs when the page loads and when a change
+  # adds or removes a photo, never while a streamed reply renders.
+  defp assign_photo_availability(socket) do
+    owner_id = socket.assigns.current_user["userId"]
+
+    available =
+      socket.assigns.conversations
+      |> Conversations.attachment_ids()
+      |> Enum.uniq()
+      |> Map.new(&{&1, CodexChat.attachment_available?(owner_id, &1)})
+
+    assign(socket, :photo_available, available)
   end
 
   defp store_uploaded_photo(socket, entry) do
@@ -1219,10 +1268,9 @@ defmodule BnestAppWeb.ChatLive do
   defp upload_bytes({:error, _reason}), do: <<>>
 
   defp discard_pending_attachments(socket) do
-    CodexChat.discard_attachments(
-      socket.assigns.current_user["userId"],
-      socket.assigns.pending_attachments
-    )
+    socket.assigns.current_user["userId"]
+    |> CodexChat.discard_attachments(socket.assigns.pending_attachments)
+    |> log_photo_cleanup("discarding the composer's photos")
 
     assign(socket, pending_attachments: [], attachment_refusals: [])
   end

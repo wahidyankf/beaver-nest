@@ -46,7 +46,33 @@ defmodule BnestApp.CodexChat.AttachmentFacadeTest do
     defdelegate delete(owner, id), to: Store
 
     @impl true
-    defdelegate prune(owner, keep_ids), to: Store
+    defdelegate prune(owner, keep_ids, min_age_seconds), to: Store
+  end
+
+  # Refuses every delete and every prune, so a test can see the error reach the caller.
+  defmodule FailingRemoval do
+    @moduledoc false
+    @behaviour BnestApp.CodexChat.Ports.AttachmentStore
+
+    alias BnestApp.Test.InMemory.AttachmentStore, as: Store
+
+    @impl true
+    defdelegate read_upload(path), to: Store
+
+    @impl true
+    defdelegate put(owner, extension, bytes), to: Store
+
+    @impl true
+    defdelegate read(owner, id, max_bytes), to: Store
+
+    @impl true
+    defdelegate path(owner, id), to: Store
+
+    @impl true
+    def delete(_owner, _id), do: {:error, :write_failed}
+
+    @impl true
+    def prune(_owner, _keep_ids, _min_age_seconds), do: {:error, :write_failed}
   end
 
   setup do
@@ -123,12 +149,43 @@ defmodule BnestApp.CodexChat.AttachmentFacadeTest do
     assert InMemoryAttachmentStore.files(@owner) == [second.id]
   end
 
+  test "deleting named ids removes those photos at once, whatever their age" do
+    {:ok, [first, second]} = CodexChat.store_attachments(@owner, [@png, @jpeg])
+
+    assert CodexChat.delete_attachments(@owner, [first.id]) == :ok
+    assert InMemoryAttachmentStore.files(@owner) == [second.id]
+  end
+
+  test "a failed delete or prune is reported to the caller" do
+    {:ok, [photo]} = CodexChat.store_attachments(@owner, [@png])
+    conversations = Conversations.new(now: ~U[2026-09-01 00:00:00Z])
+
+    assert CodexChat.delete_attachments(@owner, [photo.id], attachment_store: FailingRemoval) ==
+             {:error, :write_failed}
+
+    assert CodexChat.prune_attachments(@owner, conversations, attachment_store: FailingRemoval) ==
+             {:error, :write_failed}
+  end
+
+  test "a sweep keeps an orphan photo younger than the grace period" do
+    {:ok, [photo]} = CodexChat.store_attachments(@owner, [@png])
+    conversations = Conversations.new(now: ~U[2026-09-01 00:00:00Z])
+
+    assert CodexChat.prune_attachments(@owner, conversations) == {:ok, 0}
+    assert InMemoryAttachmentStore.files(@owner) == [photo.id]
+  end
+
   test "pruning keeps the photos a conversation references and the ids it is given" do
     {:ok, [kept, pending, orphan]} = CodexChat.store_attachments(@owner, [@png, @jpeg, @png])
     {:ok, chat} = Transcript.submit(Transcript.new(), "Describe", [kept])
     conversations = Conversations.new(transcript: chat, now: ~U[2026-09-01 00:00:00Z])
 
-    assert CodexChat.prune_attachments(@owner, conversations, keep: [pending.id]) == {:ok, 1}
+    assert CodexChat.prune_attachments(@owner, conversations,
+             keep: [pending.id],
+             min_age_seconds: 0
+           ) ==
+             {:ok, 1}
+
     assert Enum.sort(InMemoryAttachmentStore.files(@owner)) == Enum.sort([kept.id, pending.id])
     refute orphan.id in InMemoryAttachmentStore.files(@owner)
   end
@@ -137,8 +194,20 @@ defmodule BnestApp.CodexChat.AttachmentFacadeTest do
     {:ok, [photo]} = CodexChat.store_attachments(@owner, [@png])
     conversations = Conversations.new(now: ~U[2026-09-01 00:00:00Z])
 
-    assert CodexChat.prune_attachments(@owner, conversations) == {:ok, 1}
+    assert CodexChat.prune_attachments(@owner, conversations, min_age_seconds: 0) == {:ok, 1}
     refute photo.id in InMemoryAttachmentStore.files(@owner)
+  end
+
+  # The page checks each photo once, when it loads or a change adds a photo, and renders from that result. The
+  # stream itself is proven by the unit behaviour driver.
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A streamed reply does not read the photo files
+  test "an availability check reads its photo once, so a page renders from one check per photo" do
+    {:ok, [first, second]} = CodexChat.store_attachments(@owner, [@png, @jpeg])
+    InMemoryAttachmentStore.reset_reads()
+
+    assert CodexChat.attachment_available?(@owner, first.id)
+    assert CodexChat.attachment_available?(@owner, second.id)
+    assert InMemoryAttachmentStore.reads() == 2
   end
 
   test "the prompt goes to the agent with the photo paths, and only when there are photos" do

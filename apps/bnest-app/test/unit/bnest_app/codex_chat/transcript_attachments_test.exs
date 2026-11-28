@@ -83,6 +83,14 @@ defmodule BnestApp.CodexChat.TranscriptAttachmentsTest do
     assert hd(restored.messages).attachments == [@photo]
   end
 
+  test "a snapshot whose pending turn has neither text nor photos is refused" do
+    {:ok, chat} = Transcript.submit(Transcript.new(), "Hello")
+    {:ok, snapshot} = Transcript.snapshot(chat)
+    empty_turn = put_in(snapshot, ["pending_turn", "prompt"], "")
+
+    assert Transcript.restore(empty_turn) == :error
+  end
+
   test "a snapshot whose photos are invalid, or that gives an assistant photos, is refused" do
     {:ok, chat} = Transcript.submit(Transcript.new(), "Describe", [@photo])
     {:ok, snapshot} = Transcript.snapshot(chat)

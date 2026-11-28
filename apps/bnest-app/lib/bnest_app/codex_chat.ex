@@ -49,6 +49,7 @@ defmodule BnestApp.CodexChat do
           | {:images, [Path.t()]}
           | {:existing, non_neg_integer()}
           | {:keep, [String.t()]}
+          | {:min_age_seconds, non_neg_integer()}
   @type session :: term()
 
   @doc """
@@ -174,24 +175,41 @@ defmodule BnestApp.CodexChat do
     do: match?({:ok, _path}, attachment_path(owner_id, id, options))
 
   @doc "Removes the photos `attachments` name, when the visitor discards them."
-  @spec discard_attachments(String.t(), [Attachment.attachment()], [option()]) :: :ok
-  def discard_attachments(owner_id, attachments, options \\ []) do
+  @spec discard_attachments(String.t(), [Attachment.attachment()], [option()]) ::
+          :ok | {:error, :write_failed}
+  def discard_attachments(owner_id, attachments, options \\ []),
+    do: delete_attachments(owner_id, Enum.map(attachments, & &1.id), options)
+
+  @doc """
+  Removes the photos `ids` name at once, whatever their age. Each photo of a deleted conversation is
+  removed this way, once the change is saved.
+  """
+  @spec delete_attachments(String.t(), [String.t()], [option()]) :: :ok | {:error, :write_failed}
+  def delete_attachments(owner_id, ids, options \\ []) do
     store = attachment_store(options)
-    Enum.each(attachments, &store.delete(owner_id, &1.id))
-    :ok
+
+    if Enum.all?(ids, &(store.delete(owner_id, &1) == :ok)),
+      do: :ok,
+      else: {:error, :write_failed}
   end
 
   @doc """
-  Removes every photo of `owner_id` that no conversation in `conversations` references and that
-  is not in the `keep:` option (the photos still in the composer). Call it after a conversation is
-  deleted or the chat is cleared, once the change is saved.
+  Removes every photo of `owner_id` that no conversation in `conversations` references, that is not in
+  the `keep:` option (the photos still in the composer), and that is at least the grace period old. The
+  grace period is the `orphan_grace_seconds` of `config :bnest_app, BnestApp.CodexChat`, or the
+  `min_age_seconds:` option. Call it after a conversation is deleted or the chat is cleared, once the
+  change is saved.
   """
   @spec prune_attachments(String.t(), Conversations.t(), [option()]) ::
           {:ok, non_neg_integer()} | {:error, :write_failed}
   def prune_attachments(owner_id, conversations, options \\ []) do
     kept = Conversations.attachment_ids(conversations) ++ Keyword.get(options, :keep, [])
-    attachment_store(options).prune(owner_id, kept)
+    min_age = Keyword.get_lazy(options, :min_age_seconds, &orphan_grace_seconds/0)
+    attachment_store(options).prune(owner_id, kept, min_age)
   end
+
+  defp orphan_grace_seconds,
+    do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(:orphan_grace_seconds)
 
   defp attachment_store(options),
     do: Keyword.get_lazy(options, :attachment_store, fn -> adapter(:attachment_store) end)

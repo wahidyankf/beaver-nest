@@ -56,10 +56,10 @@ Until now the Codex chat (`/chat`) sent only text. Visitors want to send a photo
 
 ## Decision 6. Removing photos on delete and Clear chat
 
-- Deleting a conversation or clicking **Clear chat** saves first. Only after the save succeeds does the server remove the owner's photo files that no remaining conversation uses. Photos still in the composer are kept. A failed save keeps every file.
-- The same cleanup removes files left behind by a failed save or a crash. The next delete or Clear chat heals them.
+- Deleting a conversation or clicking **Clear chat** saves first. Only after the save succeeds does the server delete, by id, the photo files the removed conversation held and no remaining conversation uses. Photos still in the composer are kept. A failed save keeps every file.
+- The same save also sweeps the owner's orphan photo files: those no remaining conversation uses, that the composer does not hold, and that are at least the grace period old (`orphan_grace_seconds`, one hour by default). A younger file may be another tab's unsent photo, so it stays. A failed delete or sweep is logged, and a later sweep removes the files it left.
 - The Remove button deletes one composer photo at once. Deleting the selected conversation and Clear chat discard the composer's photos.
-- **Known gap:** a photo that is attached but never sent stays on disk when the visitor closes the page. It is removed by the next delete or Clear chat for that owner. No time-based cleanup exists.
+- **Known gap:** a photo that is attached but never sent stays on disk when the visitor closes the page. The next delete or Clear chat removes it once it is older than the grace period, so it can still be sent from another tab until then.
 
 ## Decision 7. Photos are not in backups
 
@@ -96,7 +96,7 @@ Until now the Codex chat (`/chat`) sent only text. Visitors want to send a photo
 ### Negative
 
 - Photos are not backed up. If the disk is lost, the photos are lost and their chats keep only text.
-- An unsent photo can stay on disk after the page closes, until the next delete or Clear chat (Decision 6).
+- An unsent photo can stay on disk after the page closes, until the next delete or Clear chat after the grace period has passed (Decision 6).
 - Camera photos keep any location metadata they carry (Decision 8).
 - Each photo is read fully into memory for each request, up to the 5 MiB cap.
 - **Rollback:** a chat without photos stays readable by the previous revision, because it is written as version 4. A chat that contains a photo is version 5, which the previous revision cannot read: it shows a fresh chat for that chat. Whether a later save by the previous revision overwrites the stored record was not checked. Plan a rollback with this in mind.
@@ -108,7 +108,7 @@ A normal release. It has no migration and no new configuration. Photo files are 
 ## Open points for the owner
 
 1. Remove location metadata (EXIF, GPS) on the server before a photo is stored.
-2. Remove unsent composer photos when the page closes, or after a time limit.
+2. Remove unsent composer photos when the page closes. The time limit is in place: an orphan older than the grace period goes at the next delete or Clear chat.
 3. Back up photo files, or accept that backups never hold them.
 4. Confirm real model support. The automated gates use fixture runners, so they do not prove that the chosen Codex model reads a `local_image` input under the read-only sandbox.
 5. Decide whether chats that contain a photo need an older-version reader before release. The state today: a chat without photos stays readable by the previous revision (version 4, the same bytes). A chat with a photo is version 5, which the previous revision cannot read and shows as a fresh chat. Whether a save by the previous revision overwrites that record was not checked.

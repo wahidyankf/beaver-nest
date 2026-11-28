@@ -31,8 +31,9 @@ defmodule BnestAppWeb.ChatAttachmentControllerUnitTest do
     assert conn.status == 200
     assert get_resp_header(conn, "content-type") == ["image/png"]
     assert conn.resp_body == @png
-    assert get_resp_header(conn, "cache-control") == ["private, max-age=60"]
+    assert get_resp_header(conn, "cache-control") == ["private, no-store"]
     assert get_resp_header(conn, "content-security-policy") == ["default-src 'none'; sandbox"]
+    assert get_resp_header(conn, "x-content-type-options") == ["nosniff"]
   end
 
   test "another visitor's photo, a missing photo and a request without an id are the same empty 404" do
@@ -47,7 +48,8 @@ defmodule BnestAppWeb.ChatAttachmentControllerUnitTest do
 
       assert conn.status == 404
       assert conn.resp_body == ""
-      assert get_resp_header(conn, "cache-control") == ["private, max-age=60"]
+      assert get_resp_header(conn, "cache-control") == ["private, no-store"]
+      assert get_resp_header(conn, "x-content-type-options") == ["nosniff"]
     end
   end
 end
