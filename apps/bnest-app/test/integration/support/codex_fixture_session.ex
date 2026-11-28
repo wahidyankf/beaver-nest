@@ -28,7 +28,8 @@ defmodule BnestApp.Test.CodexFixtureSession do
   end
 
   @impl true
-  def send_prompt(owner, prompt) do
+  def send_prompt(owner, prompt, images \\ []) do
+    if images != [], do: report({:images, owner, images})
     report({:prompt, owner, prompt})
 
     if prompt == "Are you there?", do: {:error, :closed}, else: :ok

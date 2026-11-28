@@ -22,6 +22,7 @@ defmodule BnestApp.CodexChat do
     exports: [{Domain, []}, {Ports, []}]
 
   alias BnestApp.CodexChat.Domain.{
+    Attachment,
     Conversations,
     GeneratedImage,
     ModelAccess,
@@ -41,7 +42,13 @@ defmodule BnestApp.CodexChat do
   @unsaved "Chat could not be saved. Your previous saved chat is unchanged."
 
   @type option ::
-          {:store, TranscriptStore.handle()} | {:agent_session, module()} | {:now, DateTime.t()}
+          {:store, TranscriptStore.handle()}
+          | {:agent_session, module()}
+          | {:now, DateTime.t()}
+          | {:attachment_store, module()}
+          | {:images, [Path.t()]}
+          | {:existing, non_neg_integer()}
+          | {:keep, [String.t()]}
   @type session :: term()
 
   @doc """
@@ -100,6 +107,94 @@ defmodule BnestApp.CodexChat do
       _refused -> :error
     end
   end
+
+  @doc """
+  Stores the photos a visitor attached to one message, as `{:ok, attachments}` in upload order.
+  Each attachment is `%{id, content_type, bytes}`. `existing:` counts the photos the message
+  already carries. Nothing is kept unless every upload is accepted: photos already written are
+  removed when a later write fails.
+  """
+  @spec store_attachments(String.t(), [binary()], [option()]) ::
+          {:ok, [Attachment.attachment()]} | {:error, Attachment.refusal()}
+  def store_attachments(owner_id, uploads, options \\ []) do
+    store = attachment_store(options)
+
+    with {:ok, photos} <- Attachment.validate(uploads, Keyword.get(options, :existing, 0)) do
+      put_photos(store, owner_id, photos, [])
+    end
+  end
+
+  @doc "The bytes of a staged upload file at `path`, or the read error."
+  @spec read_upload(Path.t()) :: {:ok, binary()} | {:error, atom()}
+  def read_upload(path), do: adapter(:attachment_store).read_upload(path)
+
+  defp put_photos(_store, _owner_id, [], stored), do: {:ok, Enum.reverse(stored)}
+
+  defp put_photos(store, owner_id, [photo | rest], stored) do
+    case store.put(owner_id, photo.extension, photo.bytes) do
+      {:ok, id} ->
+        attachment = %{id: id, content_type: photo.content_type, bytes: byte_size(photo.bytes)}
+        put_photos(store, owner_id, rest, [attachment | stored])
+
+      {:error, reason} ->
+        Enum.each(stored, &store.delete(owner_id, &1.id))
+        {:error, reason}
+    end
+  end
+
+  @doc """
+  The photo `id` of `owner_id` as `{:ok, content_type, bytes}`, or `:error` for every refusal.
+  The bytes are sniffed again before they are returned.
+  """
+  @spec attachment(String.t(), String.t(), [option()]) :: {:ok, String.t(), binary()} | :error
+  def attachment(owner_id, id, options \\ []) do
+    with true <- Attachment.valid_id?(id),
+         {:ok, bytes} <- attachment_store(options).read(owner_id, id, Attachment.max_bytes()),
+         {:ok, content_type} <- RepositoryImage.signature(bytes) do
+      {:ok, content_type, bytes}
+    else
+      _refused -> :error
+    end
+  end
+
+  @doc "The absolute path of photo `id` of `owner_id`, for the Codex agent to read, or `:error`."
+  @spec attachment_path(String.t(), String.t(), [option()]) :: {:ok, Path.t()} | :error
+  def attachment_path(owner_id, id, options \\ []) do
+    with true <- Attachment.valid_id?(id),
+         {:ok, path} <- attachment_store(options).path(owner_id, id) do
+      {:ok, path}
+    else
+      _refused -> :error
+    end
+  end
+
+  @doc "Whether photo `id` of `owner_id` is still kept."
+  @spec attachment_available?(String.t(), String.t(), [option()]) :: boolean()
+  def attachment_available?(owner_id, id, options \\ []),
+    do: match?({:ok, _path}, attachment_path(owner_id, id, options))
+
+  @doc "Removes the photos `attachments` name, when the visitor discards them."
+  @spec discard_attachments(String.t(), [Attachment.attachment()], [option()]) :: :ok
+  def discard_attachments(owner_id, attachments, options \\ []) do
+    store = attachment_store(options)
+    Enum.each(attachments, &store.delete(owner_id, &1.id))
+    :ok
+  end
+
+  @doc """
+  Removes every photo of `owner_id` that no conversation in `conversations` references and that
+  is not in the `keep:` option (the photos still in the composer). Call it after a conversation is
+  deleted or the chat is cleared, once the change is saved.
+  """
+  @spec prune_attachments(String.t(), Conversations.t(), [option()]) ::
+          {:ok, non_neg_integer()} | {:error, :write_failed}
+  def prune_attachments(owner_id, conversations, options \\ []) do
+    kept = Conversations.attachment_ids(conversations) ++ Keyword.get(options, :keep, [])
+    attachment_store(options).prune(owner_id, kept)
+  end
+
+  defp attachment_store(options),
+    do: Keyword.get_lazy(options, :attachment_store, fn -> adapter(:attachment_store) end)
 
   @doc "The context's processes, for the application supervisor to start."
   @spec child_specs() :: [Supervisor.child_spec() | module()]
@@ -247,9 +342,10 @@ defmodule BnestApp.CodexChat do
   def put_conversation_transcript(conversations, id, transcript, options \\ []),
     do: Conversations.put_transcript(conversations, id, transcript, with_now(options))
 
-  @doc "The title a conversation takes from its first visitor message."
-  @spec default_conversation_title(String.t()) :: String.t()
-  def default_conversation_title(prompt), do: Conversations.title_for(prompt)
+  @doc "The title a conversation takes from its first visitor message and the photos it carries."
+  @spec default_conversation_title(String.t() | nil, non_neg_integer()) :: String.t()
+  def default_conversation_title(prompt, photo_count \\ 0),
+    do: Conversations.title_for(prompt, photo_count)
 
   @doc """
   Opens a Codex conversation for the calling process with the transcript's model and
@@ -315,13 +411,15 @@ defmodule BnestApp.CodexChat do
   end
 
   @doc """
-  Sends `prompt` to the conversation. Returns `transcript` unchanged when Codex took it, or
-  failed when Codex is unavailable.
+  Sends `prompt` and the absolute paths of its `images:` option to the conversation. Returns
+  `transcript` unchanged when Codex took it, or failed when Codex is unavailable.
   """
   @spec send_prompt(session(), Transcript.t(), String.t(), [option()]) ::
           {:ok, Transcript.t()} | {:error, Transcript.t()}
   def send_prompt(session, transcript, prompt, options \\ []) do
-    case agent_session(options).send_prompt(session, prompt) do
+    images = Keyword.get(options, :images, [])
+
+    case agent_session(options).send_prompt(session, prompt, images) do
       :ok -> {:ok, transcript}
       {:error, _reason} -> {:error, Transcript.fail(transcript, @unavailable)}
     end

@@ -93,7 +93,7 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
             now = Keyword.fetch!(options, :now)
 
             put_entry(
-              %{state | selected_id: fresh_id},
+              %{state | conversations: remaining, selected_id: fresh_id},
               fresh_id,
               Transcript.new(),
               @placeholder_title,
@@ -162,24 +162,36 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
 
   @doc """
   The title a conversation takes from its first visitor message: trimmed to its
-  first line and capped at eighty scalars, or the placeholder when blank.
+  first line and capped at eighty scalars. A message with no text takes "Photo", or
+  "Photos" for more than one photo, and a blank message with no photo takes the
+  placeholder.
   """
-  @spec title_for(String.t()) :: String.t()
-  def title_for(prompt) when is_binary(prompt) do
+  @spec title_for(String.t() | nil, non_neg_integer()) :: String.t()
+  def title_for(prompt, photo_count \\ 0)
+
+  def title_for(prompt, photo_count) when is_binary(prompt) do
     prompt
     |> String.trim()
     |> String.split("\n", parts: 2)
     |> hd()
     |> String.trim()
     |> cap_title()
-    |> or_placeholder()
+    |> or_photo_title(photo_count)
   end
 
-  def title_for(_prompt), do: @placeholder_title
+  def title_for(_prompt, photo_count), do: or_photo_title("", photo_count)
 
   @doc "The placeholder title of a conversation with no user message yet."
   @spec placeholder_title() :: String.t()
   def placeholder_title, do: @placeholder_title
+
+  @doc "Every photo id that any conversation's transcript references."
+  @spec attachment_ids(t()) :: [String.t()]
+  def attachment_ids(%{conversations: conversations}) do
+    Enum.flat_map(conversations, fn {_id, entry} ->
+      Transcript.attachment_ids(entry.transcript)
+    end)
+  end
 
   @doc "Serializes the set for the `:chat` record's state."
   @spec snapshot(t()) :: {:ok, map()} | :error
@@ -294,8 +306,10 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
     title |> String.codepoints() |> Enum.take(@max_title_scalars) |> Enum.join()
   end
 
-  defp or_placeholder(""), do: @placeholder_title
-  defp or_placeholder(title), do: title
+  defp or_photo_title("", 1), do: "Photo"
+  defp or_photo_title("", photo_count) when photo_count > 1, do: "Photos"
+  defp or_photo_title("", _photo_count), do: @placeholder_title
+  defp or_photo_title(title, _photo_count), do: title
 
   defp legacy_title(%{messages: [%{role: :visitor, content: content} | _]}),
     do: title_for(content)
