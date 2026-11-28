@@ -148,6 +148,9 @@ defmodule BnestApp.Behaviour.Driver do
   @callback request_remembered_photo(map(), :visitor | :other_visitor) :: map()
   @callback remove_photo_from_server(map(), String.t()) :: map()
   @callback missing_photo_placeholder?(map(), String.t()) :: boolean()
+
+  # The photo file reads the page made while the rest of a reply streamed.
+  @callback photo_reads_while_streaming(map()) :: non_neg_integer()
   @callback attach_row_in_composer?(map()) :: boolean()
   @callback repository_holds_symbolic_link(map(), String.t(), String.t()) :: map()
   @callback repository_holds_sized_file(map(), String.t(), non_neg_integer()) :: map()

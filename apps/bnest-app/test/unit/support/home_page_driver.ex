@@ -933,11 +933,17 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   @impl true
   def stream_rest_of_codex_reply(context) do
     rest = Map.fetch!(context, :pending_codex_events)
+    InMemoryAttachmentStore.reset_reads()
 
     context
     |> Map.delete(:pending_codex_events)
     |> deliver_codex_events(rest)
+    |> Map.put(:photo_reads_while_streaming, InMemoryAttachmentStore.reads())
   end
+
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A streamed reply does not read the photo files
+  @impl true
+  def photo_reads_while_streaming(context), do: Map.fetch!(context, :photo_reads_while_streaming)
 
   @impl true
   def latest_codex_reply_streaming?(context), do: CodexReplyPage.streaming?(latest_reply(context))
@@ -5994,6 +6000,9 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   def open_chat_at(context, viewport),
     do: context |> open("/chat") |> Map.put(:viewport, viewport)
 
+  # Limit: the unit layer has no LiveView upload entries and no file chooser (the integration layer drives both). The
+  # photo is therefore stored through the facade and kept as the composer's pending
+  # attachments, and a refusal is the facade's message, as the composer would show it.
   @impl true
   def attach_photo(context, _name, kind) do
     socket = context.chat_socket
@@ -6036,25 +6045,25 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   def attachment_refused_with?(context, message),
     do: message in ChatPhotos.error_texts(context.page)
 
-  # The in-memory layer has no LiveView upload entries, so it feeds the refusals the composer would hold to the
-  # module that decides what shows: identical messages once, and at most two.
+  # Two identical refusals are assigned to the production LiveView as the composer would hold them, and the page the
+  # production template renders is read. ChatLive decides what shows (identical messages once, at most two), so the
+  # assertions hold only while that render path does.
   @impl true
   def attach_refused_together(context) do
-    refusals =
-      Enum.map(
-        [:unsupported, :unsupported],
-        &%{message: Attachment.refusal_message(&1), dismiss: nil}
-      )
+    refusals = List.duplicate(Attachment.refusal_message(:unsupported), 2)
 
-    shown = Enum.map(BnestAppWeb.AttachmentRefusals.visible(refusals), & &1.message)
-    Map.put(context, :refusals, shown)
+    render_chat(
+      context,
+      Phoenix.Component.assign(context.chat_socket, attachment_refusals: refusals)
+    )
   end
 
   @impl true
-  def refusal_count?(context, count), do: length(context.refusals) == count
+  def refusal_count?(context, count),
+    do: length(ChatPhotos.error_texts(context.page)) == count
 
   @impl true
-  def refusal_texts(context), do: context.refusals
+  def refusal_texts(context), do: ChatPhotos.error_texts(context.page)
 
   @impl true
   def send_photo_without_message(context), do: submit_composer(context, "")

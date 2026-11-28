@@ -964,6 +964,13 @@ defmodule BnestApp.Behaviour.ChatSteps do
     context.behaviour_driver.request_remembered_photo(context, :other_visitor)
   end
 
+  # Photos are checked through the store, which the unit and integration layers reach. The browser layer checks the
+  # earlier link, which is the only part of the store a page can see.
+  step "the earlier photo link answers not found", context do
+    assert context.behaviour_driver.photo_store_empty?(context)
+    context
+  end
+
   step "the photo of the visitor message {string} is removed from the server",
        %{args: [message]} = context do
     context.behaviour_driver.remove_photo_from_server(context, message)
@@ -972,6 +979,11 @@ defmodule BnestApp.Behaviour.ChatSteps do
   step "the visitor message {string} shows the missing photo placeholder",
        %{args: [message]} = context do
     assert context.behaviour_driver.missing_photo_placeholder?(context, message)
+    context
+  end
+
+  step "the photo files were not read while the reply streamed", context do
+    assert context.behaviour_driver.photo_reads_while_streaming(context) == 0
     context
   end
 
@@ -991,7 +1003,7 @@ defmodule BnestApp.Behaviour.ChatSteps do
     context
   end
 
-  step "the attach row sits inside the message composer without overflow", context do
+  step "the attach row sits inside the message composer", context do
     assert context.behaviour_driver.attach_row_in_composer?(context)
     context
   end

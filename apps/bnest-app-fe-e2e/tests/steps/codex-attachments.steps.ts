@@ -1,11 +1,17 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
 import { setRequestedImageResponse } from "../support/codex-image-response";
-import { COMPOSER_FORM, USER_MESSAGE } from "../support/chat-ui-steps";
+import { USER_MESSAGE } from "../support/chat-ui-steps";
 import { PNG_SIGNATURE, photoBytes } from "../support/codex-photo-bytes";
+import { instanceIdentities } from "../support/instance-identities";
+import { login } from "../support/authentication";
 
-const { Then, When } = createBdd();
+const { After, Before, Then, When } = createBdd();
+
+let otherVisitorContext: BrowserContext | undefined;
+
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Another visitor cannot open a photo
 
 // # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor attaches a photo from the library and sees its preview
 // # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor removes an attached photo before sending
@@ -31,8 +37,6 @@ const REFUSAL = "[data-role=attachment-error]";
 const MESSAGE_PHOTO = "[data-role=message-attachment]";
 const OWN_MESSAGE = "[data-role=own-message]";
 const RAW_TOGGLE = "[data-role=raw-toggle]";
-const PREVIEWS = "[data-role=attachment-previews]";
-const PHONE_THUMBNAIL_PX = 64;
 
 const FIVE_MIB = 5 * 1024 * 1024;
 
@@ -47,8 +51,13 @@ function notAPhotoBytes(): Buffer {
   return Buffer.from("<html><script>alert(1)</script></html>");
 }
 
-// The photo the scenario remembered, as the message showed its source. A scenario runs one step after another.
+// The photo the scenario remembered, as the message showed its source. A scenario runs one step after another, and
+// every scenario starts with no remembered photo, so a later scenario never requests an earlier one's link.
 let rememberedPhotoPath: string | undefined;
+
+Before(() => {
+  rememberedPhotoPath = undefined;
+});
 
 function rememberedPath(): string {
   if (rememberedPhotoPath === undefined) {
@@ -179,8 +188,8 @@ Then("the latest visitor message shows an attached photo", async ({ page }) => {
   ).toHaveCount(1);
 });
 
-// The photo store is checked through the route it serves: once a photo is gone, its address answers not found.
-Then("the photo store holds no photos for the visitor", async ({ page }) => {
+// Only the earlier link is checked: the browser cannot read the server's store (the integration layer checks it).
+Then("the earlier photo link answers not found", async ({ page }) => {
   const response = await page.request.get(rememberedPath(), {
     maxRedirects: 0,
   });
@@ -209,48 +218,26 @@ When("the visitor requests the remembered photo", async ({ page }) => {
   );
 });
 
-Then(
-  "the attach row sits inside the message composer without overflow",
-  async ({ page }) => {
-    const toggle = await page.locator(ATTACH_TOGGLE).boundingBox();
-    const composer = await page.locator(COMPOSER_FORM).boundingBox();
-
-    if (toggle === null || composer === null) {
-      throw new Error(
-        "The attach control or the message composer is not on screen.",
-      );
-    }
-
-    expect(toggle.x).toBeGreaterThanOrEqual(composer.x);
-    expect(toggle.x + toggle.width).toBeLessThanOrEqual(
-      composer.x + composer.width,
+// Another approved visitor signs in on its own browser context, so the request carries only that visitor's session.
+When(
+  "another visitor requests the remembered photo",
+  async ({ browser, page }) => {
+    const context = await browser.newContext({
+      baseURL: new URL(page.url()).origin,
+    });
+    otherVisitorContext = context;
+    await login(await context.newPage(), instanceIdentities().child);
+    setRequestedImageResponse(
+      await context.request.get(rememberedPath(), { maxRedirects: 0 }),
     );
-
-    const overflow = await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
-
-    // The previews row wraps rather than scrolling, its remove badge stays inside the composer, and a phone
-    // thumbnail is 64 CSS pixels.
-    const sideways = await page
-      .locator(PREVIEWS)
-      .evaluate((row) => row.scrollWidth > row.clientWidth);
-    expect(sideways).toBe(false);
-
-    const remove = await page.locator(REMOVE).first().boundingBox();
-    const thumbnail = await page.locator(PREVIEW).first().boundingBox();
-    if (remove === null || thumbnail === null) {
-      throw new Error("The photo preview is not on screen.");
-    }
-    expect(remove.x + remove.width).toBeLessThanOrEqual(
-      composer.x + composer.width,
-    );
-    expect(thumbnail.width).toBeCloseTo(PHONE_THUMBNAIL_PX, 0);
   },
 );
+
+// The second visitor's context outlives its request: a later Then reads the response, which the context disposes.
+After(async () => {
+  await otherVisitorContext?.close();
+  otherVisitorContext = undefined;
+});
 
 When("the visitor opens the attach menu", async ({ page }) => {
   await waitForLiveView(page);

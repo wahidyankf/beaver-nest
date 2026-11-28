@@ -5530,6 +5530,11 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   end
 
   @impl true
+  def photo_reads_while_streaming(_context) do
+    raise "the photo read count belongs to the in-memory store double; the unit layer proves A streamed reply does not read the photo files"
+  end
+
+  @impl true
   def remove_photo_from_server(context, message) do
     [id | _] =
       context

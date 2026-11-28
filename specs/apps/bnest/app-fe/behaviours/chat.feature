@@ -1642,7 +1642,7 @@ Feature: Beaver Nest chat
     When the visitor deletes the conversation "Describe this photo"
     And the visitor requests the remembered photo
     Then the image response is an empty not found response
-    And the photo store holds no photos for the visitor
+    And the earlier photo link answers not found
 
   Scenario: Clearing the chat removes its photos
     Given an approved admin is logged in
@@ -1656,10 +1656,8 @@ Feature: Beaver Nest chat
     When the visitor clears the chat
     And the visitor requests the remembered photo
     Then the image response is an empty not found response
-    And the photo store holds no photos for the visitor
+    And the earlier photo link answers not found
 
-  # Exemption(e2e): the owner check is decided on the server before any page renders, and a second signed-in visitor is outside the one-visitor page model of this suite; alternative-proof: bnest-app:test:integration / Another visitor cannot open a photo
-  @e2e-exempt
   Scenario: Another visitor cannot open a photo
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1682,6 +1680,19 @@ Feature: Beaver Nest chat
     And the visitor reloads the page
     Then the visitor message "Describe this photo" shows the missing photo placeholder
 
+  # Exemption(integration): the photo file reads are counted by the in-memory store double, which the file store does not have; alternative-proof: bnest-app:test:unit / A streamed reply does not read the photo files
+  @integration-exempt
+  # Exemption(e2e): the photo file reads are counted by the in-memory store double, which only the unit layer uses; alternative-proof: bnest-app:test:unit / A streamed reply does not read the photo files
+  @e2e-exempt
+  Scenario: A streamed reply does not read the photo files
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    And the visitor attaches the photo "library-photo.png" from the photo library
+    And the visitor sends "Describe this photo"
+    And Codex streams the first part of the reply
+    When Codex streams the rest of the reply
+    Then the photo files were not read while the reply streamed
+
   # Exemption(integration): automatic socket recovery crosses the browser and routed server boundary; alternative-proof: bnest-app-fe-e2e:test:e2e / A photo stays in the conversation after an automatic reconnect
   @integration-exempt
   Scenario: A photo stays in the conversation after an automatic reconnect
@@ -1699,7 +1710,7 @@ Feature: Beaver Nest chat
   Scenario: The attach row fits inside the composer on a phone
     Given the Codex chat page is open at "mobile 390x844"
     When the visitor attaches the photo "library-photo.png" from the photo library
-    Then the attach row sits inside the message composer without overflow
+    Then the attach row sits inside the message composer
 
   @fe-vitest-unit
   # Exemption(integration): the heights of the photo row, the refusal and the conversation are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Four photos and a refusal leave the conversation room on a landscape window

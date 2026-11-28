@@ -770,29 +770,45 @@ function headerKeepsControlsOnRows(env: Environment): void {
   expect(header["height"], "the header has a fixed height").toBe("auto");
 }
 
-// The {int} percentages in the two steps below are not read at this layer: it proves the row order and the flex rules.
-// The measured share at each viewport is checked in Chromium (bnest-app-fe-e2e, Codex layout steps).
+// The {int} values below are read here, from the shipped CSS and the window: the conversation's room is the panel less
+// the header and the composer, and the header and the composer take the pixels their declared rules give. Chromium
+// measures the rendered boxes in codex-phone-layout.steps.ts, which holds the same floors.
+function shareOfWindow(pixels: number, env: Environment): number {
+  return (pixels / env.height) * 100;
+}
+
 step(
   "the conversation takes at least {int} percent of the screen with an empty draft",
-  () => {
+  (text: string) => {
+    const percent = Number(text);
     const env = laidOut();
     conversationTakesTheRoomLeft(env);
     headerConversationComposerInOrder();
+    expect(
+      shareOfWindow(conversationParts(env, 0).room, env),
+      `the conversation is less than ${percent} percent of the window`,
+    ).toBeGreaterThanOrEqual(percent);
   },
 );
 
 step(
   "the conversation takes at least {int} percent of the screen on a small phone",
-  () => {
+  (text: string) => {
+    const percent = Number(text);
     const env = laidOut();
     conversationTakesTheRoomLeft(env);
     headerConversationComposerInOrder();
+    expect(
+      shareOfWindow(conversationParts(env, 0).room, env),
+      `the conversation is less than ${percent} percent of the window`,
+    ).toBeGreaterThanOrEqual(percent);
   },
 );
 
 step(
   "the header and the composer take at most {int} pixels outside the conversation",
-  () => {
+  (text: string) => {
+    const limit = Number(text);
     const env = laidOut();
     headerConversationComposerInOrder();
     for (const selector of [".chat-header", ".composer"]) {
@@ -801,6 +817,11 @@ step(
         `${selector} takes space the conversation needs`,
       ).toBe(false);
     }
+    const parts = conversationParts(env, 0);
+    expect(
+      parts.header + parts.composer,
+      "the header and the composer take more pixels than allowed",
+    ).toBeLessThanOrEqual(limit);
   },
 );
 
@@ -1011,112 +1032,403 @@ step("the Codex Send button text meets the contrast target", () => {
   expect(ratio).toBeGreaterThanOrEqual(4.5);
 });
 
-// --- Pending photos and a refusal on a short window (chat.feature, Rule "Codex image attachments"). The Thens prove the
-// declared rules the photo row, the refusal row and the composer's short-window spacing take. The pixel measures (the
-// thumbnail width, the single row and the conversation's share of the window) are Chromium's, in
-// bnest-app-fe-e2e codex-attachment-layout.steps.ts; a share is not recomputed from declarations here.
+// --- Attachments on a short window (chat.feature, Rule "Codex image attachments") ---------------------------------
+//
+// Each threshold is worked out from the step's own number and from the sizes the shipped rules declare for the window.
+// The scenario's photos and refusals are modelled from its steps, and the limits they must respect are read from the
+// production modules that decide them (AttachmentRefusals and Attachment). The model counts each stacked line of the
+// composer once, takes the larger of two declarations that both apply, and bounds the header by its declared height,
+// so it is a conservative estimate. A claim that depends on a wrapped line is measured in Chromium
+// (bnest-app-fe-e2e). A declaration a claim needs that the stylesheet does not give fails; it is never read as zero.
 
+const ATTACH_ROW = '[data-role="attach-row"]';
+const ATTACH_TOGGLE = '[data-role="attach-toggle"]';
+const ATTACH_MENU = '[data-role="attach-menu"]';
+const ATTACH_MENU_ITEM = '[data-role="attach-menu"] [role="menuitem"]';
 const PREVIEW_SELECTOR = '[data-role="attachment-preview"]';
 const PREVIEWS_SELECTOR = '[data-role="attachment-previews"]';
-const ATTACH_ROW_SELECTOR = '[data-role="attach-row"]';
+const REMOVE_SELECTOR = '[data-role="attachment-remove"]';
 const DISMISS_SELECTOR = '[data-role="attachment-dismiss"]';
+const ERRORS_SELECTOR = '[data-role="attachment-errors"]';
 const IN_ROW_DISMISS_SELECTOR = ".inline-notice-dismiss";
+const COMPOSER_TEXTAREA = ".composer textarea";
+const SEND_BUTTON = ".send-button";
+const COMPOSER_CONTROLS = [
+  ATTACH_TOGGLE,
+  ATTACH_MENU_ITEM,
+  REMOVE_SELECTOR,
+  DISMISS_SELECTOR,
+];
 
-/** The photo and refusal state a scenario recorded before the layout step. */
-function recordedCount(key: string): number {
-  try {
-    return recall<number | undefined>(key) ?? 0;
-  } catch {
-    return 0;
+const LIB_DIR = path.resolve(here, "../../../lib");
+const REFUSALS_SOURCE = path.join(
+  LIB_DIR,
+  "bnest_app_web/components/attachment_refusals.ex",
+);
+const DOMAIN_SOURCE = path.join(
+  LIB_DIR,
+  "bnest_app/codex_chat/domain/attachment.ex",
+);
+const UNSUPPORTED_REFUSAL =
+  "Only PNG, JPEG, GIF or WebP photos can be attached.";
+
+function productionNumber(
+  file: string,
+  pattern: RegExp,
+  label: string,
+): number {
+  const match = pattern.exec(readFileSync(file, "utf8"));
+  if (!match) throw new Error(`production code declares no ${label}`);
+  return Number(match[1]);
+}
+
+/** The most refusals the composer shows at once, as AttachmentRefusals declares it. */
+function visibleRefusalLimit(): number {
+  return productionNumber(REFUSALS_SOURCE, /@limit (\d+)/u, "refusal limit");
+}
+
+/** The most photos one message takes, as the domain declares it. */
+function photoLimit(): number {
+  return productionNumber(DOMAIN_SOURCE, /@max_count (\d+)/u, "photo limit");
+}
+
+function unsupportedRefusal(): string {
+  expect(
+    readFileSync(DOMAIN_SOURCE, "utf8").includes(UNSUPPORTED_REFUSAL),
+    "the domain module words this refusal differently",
+  ).toBe(true);
+  return UNSUPPORTED_REFUSAL;
+}
+
+function tooManyRefusal(): string {
+  expect(
+    readFileSync(DOMAIN_SOURCE, "utf8").includes(
+      "You can attach up to #{@max_count} photos.",
+    ),
+    "the domain module words the photo limit refusal differently",
+  ).toBe(true);
+  return `You can attach up to ${photoLimit()} photos.`;
+}
+
+/** The photos and the refusal messages the scenario's attach steps produced, in order. */
+interface ComposerModel {
+  readonly photos: number;
+  readonly refusals: readonly string[];
+}
+const COMPOSER_MODEL = "codexComposerModel";
+
+function composerModel(): ComposerModel {
+  return recallOr<ComposerModel>(COMPOSER_MODEL, { photos: 0, refusals: [] });
+}
+
+function refuse(...messages: string[]): void {
+  const model = composerModel();
+  remember(COMPOSER_MODEL, {
+    photos: model.photos,
+    refusals: [...model.refusals, ...messages],
+  });
+}
+
+/** A photo joins the composer, or is refused once the message already holds the photo limit. */
+function attachPhoto(): void {
+  const model = composerModel();
+  if (model.photos >= photoLimit()) {
+    refuse(tooManyRefusal());
+    return;
   }
+  remember(COMPOSER_MODEL, {
+    photos: model.photos + 1,
+    refusals: model.refusals,
+  });
 }
 
-function photosAttached(): boolean {
-  return recordedCount("codexPendingPhotos") > 0;
+/** The refusals the composer shows: identical messages once, the first occurrence kept, at most the production limit. */
+function shownRefusals(model: ComposerModel): number {
+  return Math.min(new Set(model.refusals).size, visibleRefusalLimit());
 }
 
-function refusalShown(): boolean {
-  return recordedCount("codexRefusalShown") > 0;
+/** A declared length in CSS pixels, or undefined when the rule gives none (or gives `auto`). */
+function declaredLength(
+  selector: string,
+  property: string,
+  env: Environment,
+): number | undefined {
+  const value = declarationsFor(selector, env)[property];
+  if (value === undefined) return undefined;
+  const px = lengthPx(resolveVars(value), env);
+  return Number.isNaN(px) ? undefined : px;
+}
+
+/** The largest declared length of the listed properties; a size no rule declares is an error, never zero. */
+function largestDeclared(
+  selector: string,
+  properties: readonly string[],
+  env: Environment,
+): number {
+  const found = properties
+    .map((property) => declaredLength(selector, property, env))
+    .filter((px): px is number => px !== undefined);
+  if (found.length === 0)
+    throw new Error(
+      `${selector} declares no ${properties.join(" or ")} in this window`,
+    );
+  return Math.max(...found);
+}
+
+/** A gap: its longhand when the rules declare one, else the shorthand (the same convention as the padding below). */
+function gapPx(selector: string, env: Environment): number {
+  const longhand = declaredLength(selector, "row-gap", env);
+  if (longhand !== undefined) return longhand;
+  return largestDeclared(selector, ["gap"], env);
+}
+
+/** The padding on one side: the longhands when declared (their larger value), else the block or box shorthand. */
+function paddingPx(
+  selector: string,
+  side: "start" | "end",
+  env: Environment,
+): number {
+  const longhands =
+    side === "start"
+      ? ["padding-block-start", "padding-top"]
+      : ["padding-block-end", "padding-bottom"];
+  const found = longhands
+    .map((property) => declaredLength(selector, property, env))
+    .filter((px): px is number => px !== undefined);
+  if (found.length > 0) return Math.max(...found);
+
+  const declared = declarationsFor(selector, env);
+  const block = declared["padding-block"];
+  if (block !== undefined) {
+    const tokens = block.split(/\s+/u);
+    return pixels(
+      side === "start" ? (tokens[0] ?? "") : (tokens[1] ?? tokens[0] ?? ""),
+      `${selector} block padding`,
+      env,
+    );
+  }
+  const box = declared["padding"];
+  if (box === undefined)
+    throw new Error(`${selector} declares no ${side} padding`);
+  // top, right, bottom, left: a three-value box gives its bottom as the third value.
+  const tokens = box.split(/\s+/u);
+  const token =
+    side === "start" ? tokens[0] : tokens.length >= 3 ? tokens[2] : tokens[0];
+  return pixels(token ?? "", `${selector} box padding`, env);
+}
+
+/** The border width on one side, from the side's own border, the border width, or the border shorthand. */
+function borderPx(
+  selector: string,
+  side: "top" | "bottom",
+  env: Environment,
+): number {
+  const declared = declarationsFor(selector, env);
+  const value =
+    declared[`border-${side}`] ??
+    declared[`border-${side}-width`] ??
+    declared["border-width"] ??
+    declared["border"];
+  if (value === undefined)
+    throw new Error(`${selector} declares no ${side} border`);
+  const width = (value.split(/\s+/u)[0] ?? "").trim();
+  if (width === "none") return 0;
+  return pixels(width, `${selector} ${side} border`, env);
+}
+
+/**
+ * A control's size: its larger declared width (min-width or width) and height (min-height or height). A menu item
+ * declares no width: its grid stretches it to the menu's declared minimum width, less the menu's padding and border.
+ */
+function sizedAtLeast(
+  selector: string,
+  minimum: number,
+  env: Environment,
+): void {
+  const width =
+    selector === ATTACH_MENU_ITEM
+      ? menuItemWidth(env)
+      : largestDeclared(selector, ["width", "min-width"], env);
+  const height = largestDeclared(selector, ["height", "min-height"], env);
+  expect(width, `${selector} is ${width} px wide`).toBeGreaterThanOrEqual(
+    minimum,
+  );
+  expect(height, `${selector} is ${height} px tall`).toBeGreaterThanOrEqual(
+    minimum,
+  );
+}
+
+function menuItemWidth(env: Environment): number {
+  const menu = ATTACH_MENU;
+  const padding = declarationsFor(menu, env)["padding"];
+  if (padding === undefined) throw new Error(`${menu} declares no padding`);
+  // top, right, bottom, left: the horizontal padding is the second and the fourth value, each defaulting to its pair.
+  const parts = padding.split(/\s+/u);
+  const right = parts[1] ?? parts[0] ?? "";
+  const left = parts[3] ?? parts[1] ?? parts[0] ?? "";
+  return (
+    largestDeclared(menu, ["min-width"], env) -
+    pixels(left, `${menu} left padding`, env) -
+    pixels(right, `${menu} right padding`, env) -
+    2 * borderPx(menu, "top", env)
+  );
+}
+
+/** The composer's height in this window: the attach row (controls, photo row, refusal rows), then the message row. */
+function composerPixels(env: Environment, refusals: number): number {
+  const model = composerModel();
+  const toggle = largestDeclared(ATTACH_TOGGLE, ["height", "min-height"], env);
+  const thumbnail = largestDeclared(PREVIEW_SELECTOR, ["height"], env);
+  const photoLine =
+    (model.photos > 0 ? thumbnail : 0) +
+    paddingPx(PREVIEWS_SELECTOR, "start", env) +
+    paddingPx(PREVIEWS_SELECTOR, "end", env);
+  const attachLine = Math.max(toggle, photoLine);
+
+  const refusalRow =
+    largestDeclared(DISMISS_SELECTOR, ["height"], env) +
+    largestDeclared(IN_ROW_DISMISS_SELECTOR, ["margin-block-start"], env) +
+    largestDeclared(IN_ROW_DISMISS_SELECTOR, ["margin-block-end"], env);
+  const errorsGap = gapPx(ERRORS_SELECTOR, env);
+  const errors = refusals * refusalRow + Math.max(0, refusals - 1) * errorsGap;
+  const attachRow =
+    refusals > 0 ? attachLine + gapPx(ATTACH_ROW, env) + errors : attachLine;
+
+  const messageRow = Math.max(
+    largestDeclared(COMPOSER_TEXTAREA, ["min-height"], env),
+    largestDeclared(SEND_BUTTON, ["min-height", "height"], env),
+  );
+  return (
+    paddingPx(".composer", "start", env) +
+    paddingPx(".composer", "end", env) +
+    borderPx(".composer", "top", env) +
+    attachRow +
+    gapPx(".composer", env) +
+    messageRow
+  );
+}
+
+/** The parts of the conversation's box: the panel less its border, the header (with its padding and border), and the composer. */
+function conversationParts(
+  env: Environment,
+  refusals: number,
+): {
+  panel: number;
+  header: number;
+  composer: number;
+  room: number;
+} {
+  const panel =
+    largestDeclared(".chat-panel", ["height"], env) -
+    borderPx(".chat-panel", "top", env) -
+    borderPx(".chat-panel", "bottom", env);
+  const header =
+    largestDeclared(".chat-header", ["height", "min-height"], env) +
+    paddingPx(".chat-header", "start", env) +
+    paddingPx(".chat-header", "end", env) +
+    borderPx(".chat-header", "bottom", env);
+  const composer = composerPixels(env, refusals);
+  return { panel, header, composer, room: panel - header - composer };
+}
+
+/** The packing the short window declares: no gap, no top padding on the message field, and a trimmed bottom. */
+function declaredComposerPacking(env: Environment): void {
+  expect(declaredLength(".composer", "gap", env), "the composer gap").toBe(0);
+  expect(
+    declaredLength(".composer .fieldset", "padding-block-start", env),
+    "the message field top padding",
+  ).toBe(0);
+  expect(declaredLength(ATTACH_ROW, "row-gap", env), "the attach row gap").toBe(
+    0,
+  );
+  expect(
+    declaredLength(".composer", "padding-block-end", env),
+    "the composer bottom padding",
+  ).toBeLessThanOrEqual(6.4);
 }
 
 step("the visitor attaches the photo {string} from the photo library", () => {
-  // These scenarios type no draft, so the message box holds one empty line. A fifth photo is refused: one more refusal.
-  remember("codexDraftLines", 1);
-  if (recordedCount("codexPendingPhotos") >= 4) {
-    remember("codexRefusalShown", recordedCount("codexRefusalShown") + 1);
-  }
-  remember(
-    "codexPendingPhotos",
-    Math.min(4, recordedCount("codexPendingPhotos") + 1),
-  );
+  attachPhoto();
 });
 
 step("the visitor attaches two text files and a fifth photo at once", () => {
-  // The two text files are refused as one message, and the fifth photo overflows the limit: two refusals.
-  remember("codexRefusalShown", 2);
-});
-
-step("the composer shows {int} refusals", (count) => {
-  expect(recordedCount("codexRefusalShown")).toBe(Number(count));
+  // The two text files are one refusal in production (identical messages show once); the fifth photo is refused as
+  // the photo limit allows.
+  refuse(unsupportedRefusal(), unsupportedRefusal());
+  attachPhoto();
 });
 
 step("the visitor attaches the file {string} that is not a photo", () => {
-  remember("codexRefusalShown", 1);
+  refuse(unsupportedRefusal());
 });
 
+function refusalsAre(count: string): void {
+  const expected = Number(count);
+  expect(
+    expected,
+    "the production code shows at most this many refusals",
+  ).toBeLessThanOrEqual(visibleRefusalLimit());
+  expect(shownRefusals(composerModel()), "the composer's refusals").toBe(
+    expected,
+  );
+}
+
+step("the composer shows {int} refusals", refusalsAre);
+step("the composer shows {int} refusal", refusalsAre);
+
 step(
-  "every control in the message composer is at least 44 pixels square",
-  () => {
-    // Each composer control sizes itself from the shared token; the sweep in chat_attachment_css.test.ts proves every rule.
+  "every control in the message composer is at least {int} pixels square",
+  (minimum) => {
     const env = laidOut();
-    for (const selector of [
-      '[data-role="attach-toggle"]',
-      '[data-role="attachment-dismiss"]',
-    ]) {
-      const declared = declarationsFor(selector, env);
-      for (const property of ["min-height", "min-width", "height", "width"]) {
-        const size = declared[property];
-        if (size !== undefined) {
-          expect(
-            pixels(resolveVars(size), `${selector} ${property}`, env),
-            selector,
-          ).toBeGreaterThanOrEqual(44);
-        }
-      }
-    }
+    for (const selector of COMPOSER_CONTROLS)
+      sizedAtLeast(selector, Number(minimum), env);
   },
 );
 
 step("the page and the message composer do not scroll sideways", () => {
-  // The photo row wraps or scrolls inside itself, and never widens the composer.
   const env = laidOut();
-  expect(
-    declarationsFor(PREVIEWS_SELECTOR, env)["min-width"],
-    "the photo row can be wider than the composer",
-  ).toBe("0");
+  for (const selector of ["body", ".chat-shell", ".chat-panel", ".composer"]) {
+    expect(
+      scrolls(declarationsFor(selector, env), "x"),
+      `${selector} scrolls sideways`,
+    ).toBe(false);
+  }
+  const row = declarationsFor(PREVIEWS_SELECTOR, env);
+  expect(row["min-width"], "the photo row can be wider than the composer").toBe(
+    "0",
+  );
+  if (scrolls(row, "x")) {
+    // A row that scrolls inside itself is no wider than the composer.
+    expect(
+      row["max-width"],
+      "the photo row can be wider than the composer",
+    ).toBe("100%");
+  }
 });
 
 step(
   "the message composer takes at most {int} percent of the screen height",
-  () => {
-    declaredComposerRoom(laidOut());
+  (percent) => {
+    const env = laidOut();
+    declaredComposerPacking(env);
+    const height = composerPixels(env, shownRefusals(composerModel()));
+    expect(
+      height,
+      `the composer is ${height} px of a ${env.height} px window`,
+    ).toBeLessThanOrEqual((env.height * Number(percent)) / 100);
   },
 );
 
-step("the composer shows {int} refusal", (count) => {
-  // One refusal is recorded at most by these scenarios; the composer's refusal row is measured in the browser.
-  expect(recordedCount("codexRefusalShown")).toBe(Number(count));
-});
-
 step("the pending photos sit in one row of about {int} pixels", (width) => {
   const env = laidOut();
-  expect(photosAttached(), "the scenario attached no photo").toBe(true);
-  const thumbnail = pixels(
-    declarationsFor(PREVIEW_SELECTOR, env)["width"] ?? "",
+  expect(
+    composerModel().photos,
+    "the scenario attached no photo",
+  ).toBeGreaterThan(0);
+  expect(
+    largestDeclared(PREVIEW_SELECTOR, ["width"], env),
     "the photo thumbnail width",
-    env,
-  );
-  expect(thumbnail, "the photo thumbnail width").toBeCloseTo(Number(width), 3);
+  ).toBeCloseTo(Number(width), 3);
   const row = declarationsFor(PREVIEWS_SELECTOR, env);
   expect(row["flex-wrap"], "the photos wrap onto more rows").toBe("nowrap");
   expect(row["overflow-x"], "the photo row does not scroll sideways").toBe(
@@ -1124,69 +1436,36 @@ step("the pending photos sit in one row of about {int} pixels", (width) => {
   );
 });
 
-/** The declared short-window spacing the composer's room depends on, and the refusal row's declared height. */
-function declaredComposerRoom(env: Environment): void {
-  const composer = declarationsFor(".composer", env);
-  expect(
-    pixels(composer["gap"] ?? "", "the composer gap", env),
-    "the composer gap",
-  ).toBe(0);
-  expect(
-    pixels(
-      composer["padding-block-end"] ?? "",
-      "the composer bottom padding",
-      env,
-    ),
-    "the composer bottom padding",
-  ).toBeLessThanOrEqual(6.4);
-  expect(
-    pixels(
-      declarationsFor(".composer .fieldset", env)["padding-block-start"] ?? "",
-      "the message field top padding",
-      env,
-    ),
-    "the message field top padding",
-  ).toBe(0);
-  expect(
-    pixels(
-      declarationsFor(ATTACH_ROW_SELECTOR, env)["row-gap"] ?? "",
-      "the attach row gap",
-      env,
-    ),
-    "the attach row gap",
-  ).toBe(0);
-  if (refusalShown()) {
-    const hit = pixels(
-      resolveVars(declarationsFor(DISMISS_SELECTOR, env)["height"] ?? ""),
-      "the dismiss hit area",
-      env,
-    );
-    const inRow = declarationsFor(IN_ROW_DISMISS_SELECTOR, env);
-    const margins =
-      pixels(
-        inRow["margin-block-start"] ?? "0",
-        "the dismiss top margin",
-        env,
-      ) +
-      pixels(
-        inRow["margin-block-end"] ?? "0",
-        "the dismiss bottom margin",
-        env,
-      );
-    expect(hit + margins, "the refusal row's height beside its text").toBe(24);
-  }
-}
-
 step(
   "the conversation is at least {int} percent of the screen height with the pending photos",
-  () => {
-    declaredComposerRoom(laidOut());
+  (percent) => {
+    const env = laidOut();
+    expect(
+      composerModel().photos,
+      "the scenario attached no photo",
+    ).toBeGreaterThan(0);
+    declaredComposerPacking(env);
+    const parts = conversationParts(env, shownRefusals(composerModel()));
+    expect(
+      parts.room,
+      `the conversation is ${parts.room} px of a ${env.height} px window (panel ${parts.panel}, header ${parts.header}, composer ${parts.composer})`,
+    ).toBeGreaterThanOrEqual((env.height * Number(percent)) / 100);
   },
 );
 
 step(
   "the conversation is at least {int} pixels tall with the pending photos",
-  () => {
-    declaredComposerRoom(laidOut());
+  (pixels) => {
+    const env = laidOut();
+    expect(
+      composerModel().photos,
+      "the scenario attached no photo",
+    ).toBeGreaterThan(0);
+    declaredComposerPacking(env);
+    const parts = conversationParts(env, shownRefusals(composerModel()));
+    expect(
+      parts.room,
+      `the conversation is ${parts.room} px tall (panel ${parts.panel}, header ${parts.header}, composer ${parts.composer})`,
+    ).toBeGreaterThanOrEqual(Number(pixels));
   },
 );

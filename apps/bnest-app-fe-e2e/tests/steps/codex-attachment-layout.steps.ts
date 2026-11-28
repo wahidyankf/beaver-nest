@@ -11,6 +11,7 @@
 // # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The page and the message composer never scroll sideways with photos and a refusal
 import { expect, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
+import { COMPOSER_FORM } from "../support/chat-ui-steps";
 import { photoBytes } from "../support/codex-photo-bytes";
 import {
   expectComposerShare,
@@ -29,6 +30,10 @@ const PHOTO_INPUT = "input[type=file][data-role=attach-input]";
 const PREVIEW = "[data-role=attachment-preview]";
 const REFUSAL = "[data-role=attachment-error]";
 const COMPOSER = "#chat-composer-form";
+const ATTACH_TOGGLE = "[data-role=attach-toggle]";
+const PREVIEWS = "[data-role=attachment-previews]";
+const REMOVE = "[data-role=attachment-remove]";
+const PHONE_THUMBNAIL_PX = 64;
 
 // The LiveView replaces the markup it rendered before it joined, so an acting step waits for the connected state.
 async function waitForLiveView(page: Page): Promise<void> {
@@ -136,3 +141,43 @@ Then(
     await expectNoHorizontalOverflow(page, COMPOSER);
   },
 );
+
+Then("the attach row sits inside the message composer", async ({ page }) => {
+  const toggle = await page.locator(ATTACH_TOGGLE).boundingBox();
+  const composer = await page.locator(COMPOSER_FORM).boundingBox();
+
+  if (toggle === null || composer === null) {
+    throw new Error(
+      "The attach control or the message composer is not on screen.",
+    );
+  }
+
+  expect(toggle.x).toBeGreaterThanOrEqual(composer.x);
+  expect(toggle.x + toggle.width).toBeLessThanOrEqual(
+    composer.x + composer.width,
+  );
+
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+
+  // The previews row wraps rather than scrolling, its remove badge stays inside the composer, and a phone
+  // thumbnail is 64 CSS pixels.
+  const sideways = await page
+    .locator(PREVIEWS)
+    .evaluate((row) => row.scrollWidth > row.clientWidth);
+  expect(sideways).toBe(false);
+
+  const remove = await page.locator(REMOVE).first().boundingBox();
+  const thumbnail = await page.locator(PREVIEW).first().boundingBox();
+  if (remove === null || thumbnail === null) {
+    throw new Error("The photo preview is not on screen.");
+  }
+  expect(remove.x + remove.width).toBeLessThanOrEqual(
+    composer.x + composer.width,
+  );
+  expect(thumbnail.width).toBeCloseTo(PHONE_THUMBNAIL_PX, 0);
+});
