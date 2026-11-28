@@ -108,6 +108,9 @@ export async function clearCodexChat(page: Page): Promise<void> {
   await page.locator(CLEAR).click();
   await expect(page.locator(CONFIRM)).toBeVisible();
   await page.locator(YES).click();
+  // The clear is one server event: its reply removes the old messages, and the photos they held are pruned in that
+  // same event. Once no message is shown, a request for one of those photos sees the pruned state.
+  await expect(page.locator(USER_MESSAGE)).toHaveCount(0);
 }
 
 /**

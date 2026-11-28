@@ -1,0 +1,127 @@
+import { expect, type Page } from "@playwright/test";
+import { createBdd } from "playwright-bdd";
+import { photoBytes } from "../support/codex-photo-bytes";
+import {
+  expectComposerShare,
+  expectConversationBudget,
+  expectNoHorizontalOverflow,
+  expectTapTargets,
+} from "../support/layout-geometry";
+
+// Browser measures for the short-window, touch-target and refusal scenarios of chat.feature (Rule "Codex image
+// attachments"). The Vitest bindings in apps/bnest-app/assets/test/behaviour/codex_layout.steps.ts prove the declared
+// rules; these prove the rendered boxes through the shared geometry helpers.
+
+const { Then, When } = createBdd();
+
+const PHOTO_INPUT = "input[type=file][data-role=attach-input]";
+const PREVIEW = "[data-role=attachment-preview]";
+const REFUSAL = "[data-role=attachment-error]";
+const COMPOSER = "#chat-composer-form";
+
+// The LiveView replaces the markup it rendered before it joined, so an acting step waits for the connected state.
+async function waitForLiveView(page: Page): Promise<void> {
+  await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
+}
+
+When("the visitor attaches two text files at once", async ({ page }) => {
+  await waitForLiveView(page);
+  await page.locator(PHOTO_INPUT).setInputFiles([
+    {
+      name: "notes-1.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("notes"),
+    },
+    {
+      name: "notes-2.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("notes"),
+    },
+  ]);
+});
+
+When(
+  "the visitor attaches two text files and a fifth photo at once",
+  async ({ page }) => {
+    // One selection: the two text files are refused, and the fifth photo overflows the four-photo limit.
+    await waitForLiveView(page);
+    await page.locator(PHOTO_INPUT).setInputFiles([
+      {
+        name: "notes-1.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("notes"),
+      },
+      {
+        name: "notes-2.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("notes"),
+      },
+      { name: "photo-5.png", mimeType: "image/png", buffer: photoBytes() },
+    ]);
+  },
+);
+
+Then("the composer shows {int} refusal", async ({ page }, count: number) => {
+  await expect(page.locator(REFUSAL)).toHaveCount(count);
+});
+
+Then("the composer shows {int} refusals", async ({ page }, count: number) => {
+  await expect(page.locator(REFUSAL)).toHaveCount(count);
+});
+
+Then("the refusal is {string}", async ({ page }, message: string) => {
+  await expect(page.locator(REFUSAL)).toHaveText(message);
+});
+
+Then(
+  "the pending photos sit in one row of about {int} pixels",
+  async ({ page }, width: number) => {
+    // The scenarios attach four photos; their uploads finish after the step that attaches them.
+    await expect(page.locator(PREVIEW)).toHaveCount(4);
+    const thumbnails = await page.locator(PREVIEW).evaluateAll((elements) =>
+      elements.map((element) => {
+        const box = element.getBoundingClientRect();
+        return { top: Math.round(box.top), width: box.width };
+      }),
+    );
+
+    const rows = new Set(thumbnails.map((thumbnail) => thumbnail.top));
+    expect(rows.size, "the photos wrap onto more than one row").toBe(1);
+    expect(thumbnails[0]?.width ?? 0).toBeCloseTo(width, 0);
+  },
+);
+
+Then(
+  "the conversation is at least {int} percent of the screen height with the pending photos",
+  async ({ page }, percent: number) => {
+    await expectConversationBudget(page, percent / 100, 0);
+  },
+);
+
+Then(
+  "the conversation is at least {int} pixels tall with the pending photos",
+  async ({ page }, pixels: number) => {
+    await expectConversationBudget(page, 0, pixels);
+  },
+);
+
+Then(
+  "the message composer takes at most {int} percent of the screen height",
+  async ({ page }, percent: number) => {
+    await expectComposerShare(page, COMPOSER, percent / 100);
+  },
+);
+
+Then(
+  "every control in the message composer is at least 44 pixels square",
+  async ({ page }) => {
+    await expectTapTargets(page, COMPOSER);
+  },
+);
+
+Then(
+  "the page and the message composer do not scroll sideways",
+  async ({ page }) => {
+    await expectNoHorizontalOverflow(page, COMPOSER);
+  },
+);

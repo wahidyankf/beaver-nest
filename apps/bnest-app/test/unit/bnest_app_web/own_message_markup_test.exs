@@ -12,6 +12,13 @@ defmodule BnestAppWeb.OwnMessageMarkupTest do
     end
   end
 
+  test "a photo-only message has no raw text and no Show raw toggle" do
+    html = Fixture.own_message_html("")
+
+    refute html =~ ~s(data-role="raw-toggle")
+    refute html =~ ~s(data-role="user-message-raw")
+  end
+
   test "the rendered view of a hostile message holds no script element and no javascript link" do
     html = Fixture.own_message_html(Fixture.inputs()["hostile"])
     [rendered] = Regex.run(~r/data-role="user-message"[\s\S]*?<\/div>/, html)

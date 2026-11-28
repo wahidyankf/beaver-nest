@@ -26,6 +26,9 @@ defmodule BnestAppWeb.ChatComponents do
   attr :class, :any, default: nil, doc: "classes added after `message-content markdown-body`"
   attr :rest, :global, doc: "other HTML attributes for the wrapper element"
 
+  # Markup placed before the reply, inside the wrapper (a visitor's photos). With no slot the wrapper is unchanged.
+  slot :leading, doc: "markup placed before the rendered Markdown"
+
   # The HTML is computed first and placed with `{@html}`, so the template holds no whitespace text
   # around the message: the wrapper is exactly `<div ...>` + the rendered reply + `</div>`.
   def markdown_body(assigns) do
@@ -39,9 +42,18 @@ defmodule BnestAppWeb.ChatComponents do
         )
       )
 
-    ~H"""
-    <div class={["message-content markdown-body", @class]} {@rest}>{@html}</div>
-    """
+    # Without a leading slot the wrapper is exactly the one line the bytes contract compares (see markdown_body_html/2).
+    if assigns.leading == [] do
+      ~H"""
+      <div class={["message-content markdown-body", @class]} {@rest}>{@html}</div>
+      """
+    else
+      ~H"""
+      <div class={["message-content markdown-body", @class]} {@rest}>
+        {render_slot(@leading)}{@html}
+      </div>
+      """
+    end
   end
 
   @doc """
@@ -53,6 +65,10 @@ defmodule BnestAppWeb.ChatComponents do
   attr :id, :any, required: true, doc: "the message id"
   attr :content, :string, required: true, doc: "the message as the visitor typed it"
 
+  attr :attachments, :list,
+    default: [],
+    doc: "the photos the message carries, each as `%{id, available?}`"
+
   def own_message(assigns) do
     ~H"""
     <div class="own-message" data-role="own-message" data-view="rendered">
@@ -63,15 +79,24 @@ defmodule BnestAppWeb.ChatComponents do
         hard_breaks={true}
         class="own-rendered"
         data-role="user-message"
-      />
+      >
+        <:leading :if={@attachments != []}>
+          <div data-role="message-attachments">
+            <.message_photo :for={photo <- @attachments} photo={photo} />
+          </div>
+        </:leading>
+      </.markdown_body>
       <%!-- No `hidden` attribute here: Tailwind's preflight makes [hidden] display:none !important, which would keep
-           the raw text hidden in raw view. The CSS hides it until data-view is "raw". --%>
+           the raw text hidden in raw view. The CSS hides it until data-view is "raw". A photo-only message has no text,
+           so it has no raw text and no toggle (the `:if` below). --%>
       <p
+        :if={@content != ""}
         class="message-content whitespace-pre-wrap own-raw"
         data-role="user-message-raw"
         phx-no-format
       >{@content}</p>
       <button
+        :if={@content != ""}
         type="button"
         class="own-raw-toggle"
         data-role="raw-toggle"
@@ -81,6 +106,37 @@ defmodule BnestAppWeb.ChatComponents do
         <span class="own-raw-hide">Show rendered</span>
       </button>
     </div>
+    """
+  end
+
+  # A photo the server still keeps opens in a new tab. A photo it no longer keeps shows a placeholder of the same size,
+  # so the message keeps its height when the page loads.
+  attr :photo, :map, required: true, doc: "the photo's id and whether the server still keeps it"
+
+  defp message_photo(%{photo: %{available?: true}} = assigns) do
+    ~H"""
+    <a
+      href={"/chat/attachments/#{@photo.id}"}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-role="message-attachment-link"
+    >
+      <img
+        src={"/chat/attachments/#{@photo.id}"}
+        alt="Attached photo"
+        width="160"
+        height="160"
+        loading="lazy"
+        decoding="async"
+        data-role="message-attachment"
+      />
+    </a>
+    """
+  end
+
+  defp message_photo(assigns) do
+    ~H"""
+    <span role="img" aria-label="Photo no longer available" data-role="message-attachment-missing"></span>
     """
   end
 
@@ -124,5 +180,36 @@ defmodule BnestAppWeb.ChatComponents do
       )
 
     IO.iodata_to_binary(["<div", wrapper, ">", Safe.to_iodata(html), "</div>"])
+  end
+
+  @doc """
+  A message row with an optional dismiss button: the one markup for a refusal or any other inline notice. The text comes
+  first and the button after it. The button is 2.75 rem square (the shared touch target, `--touch-min`) and its face is
+  1.5 rem, so the row stays as tall as its text. `dismiss` is nil for no button, or `{event, ref}` for a `phx-click`
+  event whose `phx-value-ref` is `ref`.
+  """
+  attr :message, :string, required: true
+  attr :row_role, :string, default: nil
+  attr :text_role, :string, default: nil
+  attr :dismiss_role, :string, default: nil
+  attr :dismiss, :any, default: nil
+
+  def inline_notice(assigns) do
+    ~H"""
+    <div class="inline-notice" data-role={@row_role}>
+      <p class="inline-notice-text" data-role={@text_role} role="alert">{@message}</p>
+      <button
+        :if={@dismiss}
+        type="button"
+        class="inline-notice-dismiss"
+        data-role={@dismiss_role}
+        phx-click={elem(@dismiss, 0)}
+        phx-value-ref={elem(@dismiss, 1)}
+        aria-label="Dismiss message"
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+    </div>
+    """
   end
 end

@@ -55,6 +55,10 @@ import { codexStickySteps, familyStickySteps } from "./codex_sticky.steps";
 import { codexComposerSteps, resetCodexComposer } from "./codex_composer.steps";
 import { codexFollowSteps, resetCodexFollow } from "./codex_follow.steps";
 import {
+  codexAttachmentSteps,
+  resetCodexAttachments,
+} from "./codex_attachments.steps";
+import {
   familyChatFollowSteps,
   resetFamilyChatFollow,
 } from "./family_chat_follow.steps";
@@ -245,11 +249,13 @@ verifyCorpus({
     ...codexStickySteps(),
     ...codexFollowSteps(),
     ...codexComposerSteps(),
+    ...codexAttachmentSteps(),
   ],
   afterScenario: () => {
     resetCodexDiagram();
     resetCodexLayout();
     resetCodexFollow();
     resetCodexComposer();
+    resetCodexAttachments();
   },
 });
