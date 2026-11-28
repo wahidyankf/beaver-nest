@@ -1,7 +1,7 @@
 # End-to-End Testing
 
-Use end-to-end tests sparingly because they are slower and more expensive than narrower tests. They verify behaviour
-across real integration boundaries, not behaviour a unit or integration test can prove.
+Use end-to-end tests sparingly: they are slower and costlier than narrower tests, and verify only behaviour across real
+integration boundaries that unit or integration tests cannot prove.
 
 Authenticated journeys must follow the [test-identity standard](test-identities.md): `test-user-` usernames, isolated
 runtime roots and browser profiles, one [test instance](test-identities/001-test-instances.md) per scenario, and exact
@@ -28,8 +28,7 @@ failure fails the run. Formal plans using Playwright must include a `delivery.md
   counts or paths that another worker can change.
 - Send the [testing-control](test-identities.md#testing-control) secret only through Node `fetch`, never a Playwright
   request context, so traces never capture it.
-- Expand the selection only when shared behaviour, broad impact, or unresolved uncertainty makes additional journeys
-  relevant.
+- - Expand the selection only for shared behaviour, broad impact, or unresolved uncertainty.
 - Do not run unrelated cases merely because they are available, and never include `test:e2e` in `test:quick`,
   pre-commit, or pre-push.
 
@@ -49,8 +48,7 @@ view scrolls to its newest content with the composer visible; class-presence ass
 Attach before-and-after renders captured at the exact affected viewport to the delivery record of every UI fix; a
 record without both renders is incomplete.
 
-Do not expand this into an unrelated full-site audit. Use synthetic identities and marked cleanup; record only
-route/state and pass/fail, never private values.
+Do not expand this into a full-site audit. Record only route, state and pass/fail, never private values.
 
 For example:
 
@@ -58,9 +56,15 @@ For example:
 npm exec -- nx run -p bnest-app-fe-e2e -t test:e2e -- --project chromium --grep "A visitor opens a fresh chat"
 ```
 
-Bnest splits its browser-facing E2E boundary between [backend](../../apps/bnest-app-be-e2e/README.md) (bare server)
-and [frontend/PWA](../../apps/bnest-app-fe-e2e/README.md) (full Caddy rollout); each target owns its HIPPO boundary
-and port lease. The repository documentation gate has no end-to-end target of its own.
+Bnest splits its browser-facing E2E boundary between [backend](../../apps/bnest-app-be-e2e/README.md) (bare server) and
+[frontend/PWA](../../apps/bnest-app-fe-e2e/README.md) (full Caddy rollout); each target owns its HIPPO boundary and port
+lease. The documentation gate has no end-to-end target.
+
+## Layout Invariants
+
+Layout invariants (touch-target size, horizontal overflow, scroll-area budget on short viewports) are asserted by
+deterministic geometry tests at fixed viewports through the shared helpers; a manual inspection alone is not accepted
+for them.
 
 ## Full Suite
 
