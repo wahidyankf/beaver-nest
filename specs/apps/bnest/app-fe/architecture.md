@@ -12,22 +12,21 @@ delivered by the one running `bnest-app` process and are aggregated by [`specs/a
 flowchart TB
 accTitle: System Context
 accDescr {
-Flowchart with 7 nodes and 7 connections. Nodes: Person Family member Uses the private family application,
-Person Administrator Manages schedules and backup settings, External system Tailscale Serve Private HTTPS route
-to stable local proxy, Container Caddy Loopback reverse proxy Blue/green upstream drain, Software system Bnest
-frontend Rendered routes Installable PWA, External system Bnest backend See app-be/architecture.md, External
-system Browser-vendor Web Push service Delivers push events to service worker. Connections: Person Family
-member Uses the private family application to External system Tailscale Serve Private HTTPS route to stable
-local proxy (Remote HTTPS / WebSocket), External system Tailscale Serve Private HTTPS route to stable local
-proxy to Container Caddy Loopback reverse proxy Blue/green upstream drain (Loopback HTTP), Container Caddy
-Loopback reverse proxy Blue/green upstream drain to Software system Bnest frontend Rendered routes Installable
-PWA (Loopback HTTP WebSocket), Person Family member Uses the private family application to Software system Bnest
-frontend Rendered routes Installable PWA (Direct home-host connection), Person Administrator Manages schedules
-and backup settings to Software system Bnest frontend Rendered routes Installable PWA (Private admin UI),
-Software system Bnest frontend Rendered routes Installable PWA to External system Bnest backend See
-app-be/architecture.md (HTTP and WebSocket events, session cookie), External system Browser-vendor Web Push
-service Delivers push events to service worker to Software system Bnest frontend Rendered routes Installable
-PWA (Push event to service worker).
+Flowchart with 7 nodes and 7 connections. Nodes: Person Family member Uses the private family application, Person
+Administrator Manages schedules and backup settings, External system Tailscale Serve Private HTTPS route to stable local
+proxy, Container Caddy Loopback reverse proxy Blue/green upstream drain, Software system Bnest frontend Rendered routes
+Installable PWA, External system Bnest backend See app-be/architecture.md, External system Browser-vendor Web Push
+service Delivers push events to service worker. Connections: Person Family member Uses the private family application to
+External system Tailscale Serve Private HTTPS route to stable local proxy (Remote HTTPS / WebSocket), External system
+Tailscale Serve Private HTTPS route to stable local proxy to Container Caddy Loopback reverse proxy Blue/green upstream
+drain (Loopback HTTP), Container Caddy Loopback reverse proxy Blue/green upstream drain to Software system Bnest
+frontend Rendered routes Installable PWA (Loopback HTTP WebSocket), Person Family member Uses the private family
+application to Software system Bnest frontend Rendered routes Installable PWA (Direct home-host connection), Person
+Administrator Manages schedules and backup settings to Software system Bnest frontend Rendered routes Installable PWA
+(Private admin UI), Software system Bnest frontend Rendered routes Installable PWA to External system Bnest backend See
+app-be/architecture.md (HTTP and WebSocket events, session cookie), External system Browser-vendor Web Push service
+Delivers push events to service worker to Software system Bnest frontend Rendered routes Installable PWA (Push event to
+service worker).
 }
 visitor(["Person<br><b>Family member</b><br>Uses the private<br>family application"])
 admin(["Person<br><b>Administrator</b><br>Manages schedules<br>and backup settings"])
@@ -72,28 +71,29 @@ a feature flag.
 flowchart TB
 accTitle: Container View
 accDescr {
-Flowchart with 11 nodes and 10 connections. Nodes: Person Family member, Person Administrator, External system
-Tailscale Serve Private HTTPS route, Container Caddy Loopback blue/green reverse proxy, External container
-Phoenix backend domain See app-be/architecture.md, External system Web Push service, Container Browser /
-installed PWA HTML, CSS, JavaScript LiveView client, Container / data store Browser legacy sources Allow-listed
-values Kept until import accepted, Container / data store Room read position Last read message per member
-and room, Container Phoenix route/LiveView shell Renders rendered UI over the backend boundary, Container
-Service worker App-shell cache Push permission and events IndexedDB outbox. Connections: Container Browser /
-installed PWA HTML, CSS, JavaScript LiveView client to Container Phoenix route/LiveView shell Renders rendered
-UI over the backend boundary (HTTP and WebSocket events and renders), Container Browser / installed PWA HTML,
-CSS, JavaScript LiveView client to Container / data store Browser legacy sources Allow-listed values Retained
-until accepted import (Confirmed compatibility import), Container Browser / installed PWA HTML, CSS, JavaScript
-LiveView client to Container / data store Room read position Last read message per member and room (Remembers
-the last read message), Container Browser / installed PWA HTML, CSS, JavaScript LiveView client to Container
-Service worker App-shell cache Push permission and events IndexedDB outbox (Registers and posts messages),
-Person Family member to Container Browser / installed PWA HTML, CSS, JavaScript LiveView client (Uses), Person
-Administrator to Container Browser / installed PWA HTML, CSS, JavaScript LiveView client (Uses admin settings),
-External system Tailscale Serve Private HTTPS route to Container Caddy Loopback blue/green reverse proxy
-(Loopback HTTP WebSocket), Container Caddy Loopback blue/green reverse proxy to Container Phoenix route/LiveView
-shell Renders rendered UI over the backend boundary (Loopback HTTP WebSocket), Container Phoenix route/LiveView
-shell Renders rendered UI over the backend boundary to External container Phoenix backend domain See
-app-be/architecture.md (Domain calls), Container Service worker App-shell cache Push permission and events
-IndexedDB outbox to External system Web Push service (Push event).
+Flowchart with 12 nodes and 11 connections. Nodes: Person Family member, Person Administrator, External system Tailscale
+Serve Private HTTPS route, Container Caddy Loopback blue/green reverse proxy, External container Phoenix backend domain
+See app-be/architecture.md, External system Web Push service, Container Browser / installed PWA HTML, CSS, JavaScript
+LiveView client, Container / data store Browser legacy sources Allow-listed values Kept until import accepted, Container
+/ data store Room read position Last read message per member and room, Container Phoenix route/LiveView shell Renders
+rendered UI over the backend boundary, Container Service worker App-shell cache Push permission and events IndexedDB
+outbox, Container / data store Chat photo files Owner-scoped, beside the database. Connections: Container Browser /
+installed PWA HTML, CSS, JavaScript LiveView client to Container Phoenix route/LiveView shell Renders rendered UI over
+the backend boundary (HTTP and WebSocket events and renders), Container Browser / installed PWA HTML, CSS, JavaScript
+LiveView client to Container / data store Browser legacy sources Allow-listed values Retained until accepted import
+(Confirmed compatibility import), Container Browser / installed PWA HTML, CSS, JavaScript LiveView client to Container /
+data store Room read position Last read message per member and room (Remembers the last read message), Container Browser
+/ installed PWA HTML, CSS, JavaScript LiveView client to Container Service worker App-shell cache Push permission and
+events IndexedDB outbox (Registers and posts messages), Person Family member to Container Browser / installed PWA HTML,
+CSS, JavaScript LiveView client (Uses), Person Administrator to Container Browser / installed PWA HTML, CSS, JavaScript
+LiveView client (Uses admin settings), External system Tailscale Serve Private HTTPS route to Container Caddy Loopback
+blue/green reverse proxy (Loopback HTTP WebSocket), Container Caddy Loopback blue/green reverse proxy to Container
+Phoenix route/LiveView shell Renders rendered UI over the backend boundary (Loopback HTTP WebSocket), Container Phoenix
+route/LiveView shell Renders rendered UI over the backend boundary to External container Phoenix backend domain See
+app-be/architecture.md (Domain calls), Container Service worker App-shell cache Push permission and events IndexedDB
+outbox to External system Web Push service (Push event), Container Phoenix route/LiveView shell Renders rendered UI over
+the backend boundary to Container / data store Chat photo files Owner-scoped, beside the database (Stores, reads and
+prunes photo files).
 }
 visitor(["Person<br><b>Family member</b>"])
 admin(["Person<br><b>Administrator</b>"])
@@ -109,6 +109,7 @@ legacy[("Container / data store<br><b>Browser legacy sources</b><br>Allow-listed
 readmarker[("Container / data store<br><b>Room read position</b><br>Last read message per<br>member and room")]
 routes["Container<br><b>Phoenix route/LiveView shell</b><br>Renders rendered UI<br>over the backend boundary"]
 worker["Container<br><b>Service worker</b><br>App-shell cache<br>Push permission and events<br>IndexedDB outbox"]
+photos[("Container / data store<br><b>Chat photo files</b><br>Owner-scoped,<br>beside the database<br>Not in backups")]
 
 browser -->|HTTP and WebSocket<br>events and renders| routes
 browser -->|Confirmed<br>compatibility import| legacy
@@ -121,6 +122,7 @@ admin -->|Uses admin settings| browser
 tailscale -->|Loopback HTTP<br>WebSocket| caddy
 caddy -->|Loopback HTTP<br>WebSocket| routes
 routes -->|Domain calls| backend
+routes -->|Stores, reads and<br>prunes photo files| photos
 worker -->|Push event| webpush
 
 classDef person fill:#808080,stroke:#000000,color:#000000,stroke-width:2px
@@ -129,7 +131,7 @@ classDef data fill:#029E73,stroke:#000000,color:#000000,stroke-width:2px
 classDef external fill:#DE8F05,stroke:#000000,color:#000000,stroke-width:2px
 class visitor,admin person
 class browser,routes,worker container
-class legacy,readmarker data
+class legacy,readmarker,photos data
 class tailscale,backend,webpush external
 class caddy container
 classDef default fill:#FFFFFF,stroke:#000000,color:#000000
@@ -151,44 +153,44 @@ the room reads it when it opens to decide where to place the visitor, and no ser
 flowchart TB
 accTitle: Component View
 accDescr {
-Flowchart with 16 nodes and 25 connections. Nodes: External container Browser / installed PWA, External
-container Service worker, External data store Allow-listed browser sources, External container Phoenix backend
-domain, Component Chat LiveView BnestAppWeb.ChatLive, Component Chat Markdown renderer BnestAppWeb.ChatMarkdown,
-Component Shared message body BnestAppWeb.ChatComponents, Component Chat image route
-BnestAppWeb.ChatImageController, Component Sifat Allah LiveView BnestAppWeb.SifatAllahLive, Component Home/auth
-routes Login, setup, redirects, Component Admin settings UI Storage, schedules, Component Browser import UI
-data-migration route, Component Family chat route FamilyChatController, not a LiveView, Component Family chat
-message body message_body.js and message_content_stops.js, Component Diagram renderer assets/js/diagrams,
-Component Diagram engine lazy bundle in a hidden same-origin frame. Connections: Component Chat LiveView
-BnestAppWeb.ChatLive to External container Phoenix backend domain (Chat/learning events), Component Chat
-LiveView BnestAppWeb.ChatLive to Component Shared message body BnestAppWeb.ChatComponents (Renders replies as
-Markdown), Component Shared message body BnestAppWeb.ChatComponents to Component Chat Markdown renderer
-BnestAppWeb.ChatMarkdown (Markdown to safe HTML), External container Phoenix backend domain to Component Shared
-message body BnestAppWeb.ChatComponents (bodyHtml field), Component Chat LiveView BnestAppWeb.ChatLive to
-Component Diagram renderer assets/js/diagrams (ChatDiagrams hook), External container Browser / installed PWA to
-Component Family chat message body message_body.js and message_content_stops.js (bodyHtml over GraphQL),
-Component Family chat message body message_body.js and message_content_stops.js to Component Diagram renderer
-assets/js/diagrams (Server HTML with diagram markers), Component Diagram renderer assets/js/diagrams to
-Component Diagram engine lazy bundle in a hidden same-origin frame (Loads on first draw), Component Chat image
-route BnestAppWeb.ChatImageController to External container Phoenix backend domain (Repository image lookup),
-External container Browser / installed PWA to Component Chat image route BnestAppWeb.ChatImageController (Image
-requests GET /chat/images/*), Component Sifat Allah LiveView BnestAppWeb.SifatAllahLive to External container
-Phoenix backend domain (Chat/learning events), Component Home/auth routes Login, setup, redirects to External
-container Phoenix backend domain (Auth events), Component Admin settings UI Storage, schedules to External
-container Phoenix backend domain (Admin events), Component Browser import UI data-migration route to External
-container Phoenix backend domain (Confirmed source values), Component Family chat route FamilyChatController,
-not a LiveView to External container Phoenix backend domain (Renders shell, then browser owns it), External
-container Browser / installed PWA to Component Chat LiveView BnestAppWeb.ChatLive (Chat events and renders),
-External container Browser / installed PWA to Component Sifat Allah LiveView BnestAppWeb.SifatAllahLive
-(Learning events renders), External container Browser / installed PWA to Component Home/auth routes Login,
-setup, redirects (Protected events), External container Browser / installed PWA to Component Admin settings UI
-Storage, schedules (Admin-only events), External container Browser / installed PWA to Component Browser import
-UI data-migration route (Confirmed source values), External container Browser / installed PWA to External data
-store Allow-listed browser sources (Web Storage API until accepted import), and 4 more.
+Flowchart with 18 nodes and 28 connections. Nodes: External container Browser / installed PWA, External container
+Service worker, External data store Allow-listed browser sources, External container Phoenix backend domain, Component
+Chat LiveView BnestAppWeb.ChatLive, Component Chat Markdown renderer BnestAppWeb.ChatMarkdown, Component Shared message
+body BnestAppWeb.ChatComponents, Component Chat image route BnestAppWeb.ChatImageController, Component Chat photo route
+BnestAppWeb.ChatAttachmentController, External data store Chat photo files, Component Sifat Allah LiveView
+BnestAppWeb.SifatAllahLive, Component Home/auth routes Login, setup, redirects, Component Admin settings UI Storage,
+schedules, Component Browser import UI data-migration route, Component Family chat route FamilyChatController, not a
+LiveView, Component Family chat message body message_body.js and message_content_stops.js, Component Diagram renderer
+assets/js/diagrams, Component Diagram engine lazy bundle in a hidden same-origin frame. Connections: Component Chat
+LiveView BnestAppWeb.ChatLive to External container Phoenix backend domain (Chat/learning events), Component Chat
+LiveView BnestAppWeb.ChatLive to Component Shared message body BnestAppWeb.ChatComponents (Renders replies as Markdown),
+Component Shared message body BnestAppWeb.ChatComponents to Component Chat Markdown renderer BnestAppWeb.ChatMarkdown
+(Markdown to safe HTML), External container Phoenix backend domain to Component Shared message body
+BnestAppWeb.ChatComponents (bodyHtml field), Component Chat LiveView BnestAppWeb.ChatLive to Component Diagram renderer
+assets/js/diagrams (ChatDiagrams hook), External container Browser / installed PWA to Component Family chat message body
+message_body.js and message_content_stops.js (bodyHtml over GraphQL), Component Family chat message body message_body.js
+and message_content_stops.js to Component Diagram renderer assets/js/diagrams (Server HTML with diagram markers),
+Component Diagram renderer assets/js/diagrams to Component Diagram engine lazy bundle in a hidden same-origin frame
+(Loads on first draw), Component Chat image route BnestAppWeb.ChatImageController to External container Phoenix backend
+domain (Repository image lookup), External container Browser / installed PWA to Component Chat image route
+BnestAppWeb.ChatImageController (Image requests GET /chat/images/*), Component Sifat Allah LiveView
+BnestAppWeb.SifatAllahLive to External container Phoenix backend domain (Chat/learning events), Component Home/auth
+routes Login, setup, redirects to External container Phoenix backend domain (Auth events), Component Admin settings UI
+Storage, schedules to External container Phoenix backend domain (Admin events), Component Browser import UI
+data-migration route to External container Phoenix backend domain (Confirmed source values), Component Family chat route
+FamilyChatController, not a LiveView to External container Phoenix backend domain (Renders shell, then browser owns it),
+External container Browser / installed PWA to Component Chat LiveView BnestAppWeb.ChatLive (Chat events and renders),
+External container Browser / installed PWA to Component Sifat Allah LiveView BnestAppWeb.SifatAllahLive (Learning events
+renders), External container Browser / installed PWA to Component Home/auth routes Login, setup, redirects (Protected
+events), External container Browser / installed PWA to Component Admin settings UI Storage, schedules (Admin-only
+events), External container Browser / installed PWA to Component Browser import UI data-migration route (Confirmed
+source values), External container Browser / installed PWA to External data store Allow-listed browser sources (Web
+Storage API until accepted import), and 7 more.
 }
 browser(["External container<br><b>Browser / installed PWA</b>"])
 worker(["External container<br><b>Service worker</b>"])
 legacy[("External data store<br><b>Allow-listed browser sources</b>")]
+photos[("External data store<br><b>Chat photo files</b><br>Beside the database")]
 backend{{"External container<br><b>Phoenix backend domain</b>"}}
 
 subgraph routes["Container: Phoenix<br>route/LiveView shell"]
@@ -202,6 +204,7 @@ family_chat["Component<br><b>Family chat route</b><br>FamilyChatController,<br>n
 chat_markdown["Component<br><b>Chat Markdown renderer</b><br>BnestAppWeb.ChatMarkdown"]
 chat_components["Component<br><b>Shared message body</b><br>BnestAppWeb.ChatComponents"]
 chat_image["Component<br><b>Chat image route</b><br>BnestAppWeb.ChatImageController"]
+chat_attachment["Component<br><b>Chat photo route</b><br>BnestAppWeb.ChatAttachment<br>Controller"]
 
 chat_live -->|Chat/learning events| backend
 sifat_live -->|Chat/learning events| backend
@@ -212,6 +215,8 @@ family_chat -->|Renders shell,<br>then browser owns it| backend
 chat_live -->|Renders replies<br>as Markdown| chat_components
 chat_components -->|Markdown to<br>safe HTML| chat_markdown
 chat_image -->|Repository image lookup| backend
+chat_attachment -->|Owner-scoped photo read| photos
+chat_live -->|Photo upload,<br>delete and prune| photos
 end
 
 subgraph assets["Container: Browser assets<br>assets/js"]
@@ -236,6 +241,7 @@ browser -->|Confirmed source values| importer
 browser -->|Web Storage API<br>until accepted import| legacy
 browser -->|Initial page load| family_chat
 browser -->|Image requests<br>GET /chat/images/*| chat_image
+browser -->|Photo requests<br>GET /chat/attachments/*| chat_attachment
 browser -->|GraphQL ops<br>over UserSocket| backend
 browser <-->|Outbox, cache,<br>push permission| worker
 worker -->|Displays notification| browser
@@ -244,9 +250,10 @@ classDef external fill:#808080,stroke:#000000,color:#000000,stroke-width:2px
 classDef component fill:#0173B2,stroke:#000000,color:#FFFFFF,stroke-width:2px
 classDef data fill:#029E73,stroke:#000000,color:#000000,stroke-width:2px
 class browser,worker external
-class chat_live,sifat_live,home,admin_ui,importer,family_chat,chat_markdown,chat_components,chat_image component
+class chat_live,sifat_live,home,admin_ui,importer,family_chat,chat_markdown component
+class chat_components,chat_image,chat_attachment component
 class message_body,diagrams,engine component
-class legacy data
+class legacy,photos data
 class backend external
 classDef default fill:#FFFFFF,stroke:#000000,color:#000000
 ```
@@ -270,6 +277,11 @@ the [`app-be`](../app-be/architecture.md) GraphQL schema, so both chat rooms sha
 The renderer turns each message into sanitized HTML, and the image route serves only repository raster files to a
 signed-in visitor, answering every refusal with the same empty `404`. The rules for all of them are under
 [Architectural Constraints](#architectural-constraints).
+
+The Codex photo route (`BnestAppWeb.ChatAttachmentController`) serves a photo that the signed-in visitor attached to one
+of their own messages. The photo files sit beside the SQLite database, outside the database and outside backups. The
+LiveView stores each accepted photo as a file, and it removes a photo file when its conversation is deleted or the chat
+is cleared. Photos reach Codex only as local image inputs given by absolute path.
 
 Two browser-owned parts sit beside the server renderer. In Family Chat, `assets/js/family_chat/message_body.js` is the
 only place that inserts server HTML into the page, and `message_content_stops.js` sets which parts of a message a
@@ -304,6 +316,13 @@ task, so the page formats no word or date of its own.
   without raw HTML; for images as repository-relative paths to raster files or `https` addresses (an SVG at an `https`
   address is allowed but discouraged, and `data:` SVG, `http` addresses and absolute paths are not allowed); and for
   `mermaid` fences within the diagram limits. A contract test proves the installed CLI delivers it verbatim.
+- - Photos a visitor attaches reach Codex only as absolute local-image paths. The runner refuses a relative path and
+    runs no turn.
+- - Codex photos: a message carries at most 4 photos of at most 5 MiB each. A photo is accepted only when its bytes are
+    PNG, JPEG, GIF or WebP; the client's file name and type are ignored. The photo route serves only the signed-in owner's
+    photos, with a sniffed content type, `private` caching, a `sandbox` content security policy and one identical empty
+    `404` for every refusal. Photo files are never part of the SQLite backup ([ADR
+    009](../../../../docs/explanation/decisions/009-codex-image-attachments.md)).
 - Assistant replies and Family Chat messages render as sanitized GitHub-flavored Markdown on the server through
   `BnestAppWeb.ChatMarkdown` (MDEx), called by `BnestAppWeb.ChatComponents`. Raw HTML is escaped and shown as text. Link
   and image destinations pass a scheme gate and a sanitizer allowlist, links use only the `http`, `https` and `mailto`

@@ -46,3 +46,4 @@ accepted record changes.
   (Accepted) removes `BNEST_FAMILY_CHAT_ENABLED`, `BNEST_FAMILY_CHAT_REPLY_ENABLED`, the room gate, and the
   entire experience release stage: every release ships the room and its replies live from first promotion.
   Supersedes the release procedures of tech-docs 007/009 and the release-stage flag posture brief.
+- [009. Codex image attachments, stored as files beside the database](009-codex-image-attachments.md) (Accepted) lets a visitor attach up to four PNG, JPEG, GIF or WebP photos, from the photo library or the camera, to a Codex message. The server checks each photo's bytes and size, keeps the files beside the database with no table or migration, serves them only to their owner, removes them on delete or Clear chat, and leaves them out of backups. Extends the image route rules of 002 and 007.
