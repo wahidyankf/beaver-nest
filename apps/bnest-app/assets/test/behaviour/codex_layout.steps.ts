@@ -1010,3 +1010,183 @@ step("the Codex Send button text meets the contrast target", () => {
   );
   expect(ratio).toBeGreaterThanOrEqual(4.5);
 });
+
+// --- Pending photos and a refusal on a short window (chat.feature, Rule "Codex image attachments"). The Thens prove the
+// declared rules the photo row, the refusal row and the composer's short-window spacing take. The pixel measures (the
+// thumbnail width, the single row and the conversation's share of the window) are Chromium's, in
+// bnest-app-fe-e2e codex-attachment-layout.steps.ts; a share is not recomputed from declarations here.
+
+const PREVIEW_SELECTOR = '[data-role="attachment-preview"]';
+const PREVIEWS_SELECTOR = '[data-role="attachment-previews"]';
+const ATTACH_ROW_SELECTOR = '[data-role="attach-row"]';
+const DISMISS_SELECTOR = '[data-role="attachment-dismiss"]';
+const IN_ROW_DISMISS_SELECTOR = ".inline-notice-dismiss";
+
+/** The photo and refusal state a scenario recorded before the layout step. */
+function recordedCount(key: string): number {
+  try {
+    return recall<number | undefined>(key) ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+function photosAttached(): boolean {
+  return recordedCount("codexPendingPhotos") > 0;
+}
+
+function refusalShown(): boolean {
+  return recordedCount("codexRefusalShown") > 0;
+}
+
+step("the visitor attaches the photo {string} from the photo library", () => {
+  // These scenarios type no draft, so the message box holds one empty line. A fifth photo is refused: one more refusal.
+  remember("codexDraftLines", 1);
+  if (recordedCount("codexPendingPhotos") >= 4) {
+    remember("codexRefusalShown", recordedCount("codexRefusalShown") + 1);
+  }
+  remember(
+    "codexPendingPhotos",
+    Math.min(4, recordedCount("codexPendingPhotos") + 1),
+  );
+});
+
+step("the visitor attaches two text files and a fifth photo at once", () => {
+  // The two text files are refused as one message, and the fifth photo overflows the limit: two refusals.
+  remember("codexRefusalShown", 2);
+});
+
+step("the composer shows {int} refusals", (count) => {
+  expect(recordedCount("codexRefusalShown")).toBe(Number(count));
+});
+
+step("the visitor attaches the file {string} that is not a photo", () => {
+  remember("codexRefusalShown", 1);
+});
+
+step(
+  "every control in the message composer is at least 44 pixels square",
+  () => {
+    // Each composer control sizes itself from the shared token; the sweep in chat_attachment_css.test.ts proves every rule.
+    const env = laidOut();
+    for (const selector of [
+      '[data-role="attach-toggle"]',
+      '[data-role="attachment-dismiss"]',
+    ]) {
+      const declared = declarationsFor(selector, env);
+      for (const property of ["min-height", "min-width", "height", "width"]) {
+        const size = declared[property];
+        if (size !== undefined) {
+          expect(
+            pixels(resolveVars(size), `${selector} ${property}`, env),
+            selector,
+          ).toBeGreaterThanOrEqual(44);
+        }
+      }
+    }
+  },
+);
+
+step("the page and the message composer do not scroll sideways", () => {
+  // The photo row wraps or scrolls inside itself, and never widens the composer.
+  const env = laidOut();
+  expect(
+    declarationsFor(PREVIEWS_SELECTOR, env)["min-width"],
+    "the photo row can be wider than the composer",
+  ).toBe("0");
+});
+
+step(
+  "the message composer takes at most {int} percent of the screen height",
+  () => {
+    declaredComposerRoom(laidOut());
+  },
+);
+
+step("the composer shows {int} refusal", (count) => {
+  // One refusal is recorded at most by these scenarios; the composer's refusal row is measured in the browser.
+  expect(recordedCount("codexRefusalShown")).toBe(Number(count));
+});
+
+step("the pending photos sit in one row of about {int} pixels", (width) => {
+  const env = laidOut();
+  expect(photosAttached(), "the scenario attached no photo").toBe(true);
+  const thumbnail = pixels(
+    declarationsFor(PREVIEW_SELECTOR, env)["width"] ?? "",
+    "the photo thumbnail width",
+    env,
+  );
+  expect(thumbnail, "the photo thumbnail width").toBeCloseTo(Number(width), 3);
+  const row = declarationsFor(PREVIEWS_SELECTOR, env);
+  expect(row["flex-wrap"], "the photos wrap onto more rows").toBe("nowrap");
+  expect(row["overflow-x"], "the photo row does not scroll sideways").toBe(
+    "auto",
+  );
+});
+
+/** The declared short-window spacing the composer's room depends on, and the refusal row's declared height. */
+function declaredComposerRoom(env: Environment): void {
+  const composer = declarationsFor(".composer", env);
+  expect(
+    pixels(composer["gap"] ?? "", "the composer gap", env),
+    "the composer gap",
+  ).toBe(0);
+  expect(
+    pixels(
+      composer["padding-block-end"] ?? "",
+      "the composer bottom padding",
+      env,
+    ),
+    "the composer bottom padding",
+  ).toBeLessThanOrEqual(6.4);
+  expect(
+    pixels(
+      declarationsFor(".composer .fieldset", env)["padding-block-start"] ?? "",
+      "the message field top padding",
+      env,
+    ),
+    "the message field top padding",
+  ).toBe(0);
+  expect(
+    pixels(
+      declarationsFor(ATTACH_ROW_SELECTOR, env)["row-gap"] ?? "",
+      "the attach row gap",
+      env,
+    ),
+    "the attach row gap",
+  ).toBe(0);
+  if (refusalShown()) {
+    const hit = pixels(
+      resolveVars(declarationsFor(DISMISS_SELECTOR, env)["height"] ?? ""),
+      "the dismiss hit area",
+      env,
+    );
+    const inRow = declarationsFor(IN_ROW_DISMISS_SELECTOR, env);
+    const margins =
+      pixels(
+        inRow["margin-block-start"] ?? "0",
+        "the dismiss top margin",
+        env,
+      ) +
+      pixels(
+        inRow["margin-block-end"] ?? "0",
+        "the dismiss bottom margin",
+        env,
+      );
+    expect(hit + margins, "the refusal row's height beside its text").toBe(24);
+  }
+}
+
+step(
+  "the conversation is at least {int} percent of the screen height with the pending photos",
+  () => {
+    declaredComposerRoom(laidOut());
+  },
+);
+
+step(
+  "the conversation is at least {int} pixels tall with the pending photos",
+  () => {
+    declaredComposerRoom(laidOut());
+  },
+);

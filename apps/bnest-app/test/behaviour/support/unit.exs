@@ -4,6 +4,7 @@ defmodule BnestApp.Behaviour.UnitSupport do
   alias BnestApp.Behaviour.TestIsolation.UnitAdapter
   alias BnestApp.Behaviour.UnitHomePageDriver
   alias BnestApp.Test.InMemory.ArtifactStore
+  alias BnestApp.Test.InMemory.AttachmentStore
   alias BnestApp.Test.InMemory.BackupConfigStore
   alias BnestApp.Test.InMemory.CapacityProbe
   alias BnestApp.Test.InMemory.DatabaseSnapshot
@@ -29,6 +30,7 @@ defmodule BnestApp.Behaviour.UnitSupport do
     BackupConfigStore.install()
     ArtifactStore.install()
     DatabaseSnapshot.install()
+    AttachmentStore.install()
     CapacityProbe.install()
     IgnoreCheck.install()
     ReleaseEnvironment.install()

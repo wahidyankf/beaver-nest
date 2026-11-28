@@ -35,6 +35,7 @@ import { SifatSwipe } from "./sifat_swipe.js";
 import { installComposerKeys, keepFocusOnSendPress } from "./chat_keys.js";
 import { ChatComposer } from "./codex_composer_hook.js";
 import { installChatControls, keepOptionsState } from "./chat_controls.js";
+import { installChatAttach, keepAttachState } from "./chat_attach.js";
 import { keepConversationDrawerState } from "./conversation_drawer.js";
 import { installVisualViewportHeight } from "./viewport_height.js";
 
@@ -117,6 +118,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
   dom: {
     onBeforeElUpdated: (from, to) => {
       keepOptionsState(from, to);
+      keepAttachState(from, to);
       keepConversationDrawerState(from, to);
     },
   },
@@ -153,6 +155,7 @@ window.addEventListener("phx:sifat-celebrate", celebrateSifatAnswer);
 installComposerKeys(window, window);
 keepFocusOnSendPress(window);
 installChatControls(document);
+installChatAttach(document);
 
 if ("serviceWorker" in navigator) {
   window.addEventListener(

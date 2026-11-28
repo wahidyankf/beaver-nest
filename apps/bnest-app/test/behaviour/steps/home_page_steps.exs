@@ -876,4 +876,123 @@ defmodule BnestApp.Behaviour.ChatSteps do
     |> driver.answer_quiz("Ada")
     |> driver.return_to_mission()
   end
+
+  # Codex image attachments (chat.feature, Rule "Codex image attachments"). The unit layer attaches
+  # through the facade's store and renders the LiveView page; the integration layer uploads through
+  # the LiveView test upload and reads the real photo store.
+
+  step "the Codex chat page is open at {string}", %{args: [viewport]} = context do
+    context.behaviour_driver.open_chat_at(context, viewport)
+  end
+
+  step "the visitor attaches the photo {string} from the photo library",
+       %{args: [name]} = context do
+    context.behaviour_driver.attach_photo(context, name, :photo)
+  end
+
+  step "the visitor attaches the file {string} that is not a photo", %{args: [name]} = context do
+    context.behaviour_driver.attach_photo(context, name, :not_photo)
+  end
+
+  step "the visitor attaches the file {string} that is larger than 5 MiB",
+       %{args: [name]} = context do
+    context.behaviour_driver.attach_photo(context, name, :oversized)
+  end
+
+  step "the composer shows a photo preview", context do
+    assert context.behaviour_driver.composer_photo_previews?(context, 1)
+    context
+  end
+
+  step "the composer shows {int} photo previews", %{args: [count]} = context do
+    assert context.behaviour_driver.composer_photo_previews?(context, count)
+    context
+  end
+
+  step "the visitor removes the photo preview", context do
+    context.behaviour_driver.remove_photo_preview(context)
+  end
+
+  step "the attachment is refused with the message {string}", %{args: [message]} = context do
+    assert context.behaviour_driver.attachment_refused_with?(context, message)
+    context
+  end
+
+  step "the visitor attaches two text files at once", context do
+    context.behaviour_driver.attach_refused_together(context)
+  end
+
+  step "the composer shows {int} refusal", %{args: [count]} = context do
+    assert context.behaviour_driver.refusal_count?(context, count)
+    context
+  end
+
+  step "the refusal is {string}", %{args: [message]} = context do
+    assert context.behaviour_driver.refusal_texts(context) == [message]
+    context
+  end
+
+  step "the visitor sends the photo without a message", context do
+    context.behaviour_driver.send_photo_without_message(context)
+  end
+
+  step "the visitor message {string} shows an attached photo", %{args: [message]} = context do
+    assert context.behaviour_driver.visitor_message_photo_count?(context, message, 1)
+    context
+  end
+
+  step "the latest visitor message shows an attached photo", context do
+    assert context.behaviour_driver.latest_visitor_message_photo_count?(context, 1)
+    context
+  end
+
+  step "the photo store holds no photos for the visitor", context do
+    assert context.behaviour_driver.photo_store_empty?(context)
+    context
+  end
+
+  step "the visitor remembers the photo of the visitor message {string}",
+       %{args: [message]} = context do
+    context.behaviour_driver.remember_photo(context, message)
+  end
+
+  step "the visitor requests the remembered photo", context do
+    context.behaviour_driver.request_remembered_photo(context, :visitor)
+  end
+
+  step "another visitor requests the remembered photo", context do
+    context.behaviour_driver.request_remembered_photo(context, :other_visitor)
+  end
+
+  step "the photo of the visitor message {string} is removed from the server",
+       %{args: [message]} = context do
+    context.behaviour_driver.remove_photo_from_server(context, message)
+  end
+
+  step "the visitor message {string} shows the missing photo placeholder",
+       %{args: [message]} = context do
+    assert context.behaviour_driver.missing_photo_placeholder?(context, message)
+    context
+  end
+
+  step "the latest visitor message has no raw toggle", context do
+    refute context.behaviour_driver.latest_visitor_message_raw_toggle?(context)
+    context
+  end
+
+  step "the refusal has a {string} button", %{args: [name]} = context do
+    assert context.behaviour_driver.refusal_has_button?(context, name)
+    context
+  end
+
+  step "the photo remove buttons are named {string} and {string}",
+       %{args: [first, second]} = context do
+    assert context.behaviour_driver.remove_button_names(context) == [first, second]
+    context
+  end
+
+  step "the attach row sits inside the message composer without overflow", context do
+    assert context.behaviour_driver.attach_row_in_composer?(context)
+    context
+  end
 end

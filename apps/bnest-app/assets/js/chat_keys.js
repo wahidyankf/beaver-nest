@@ -55,8 +55,8 @@ export function sendOnKey(press, touch, send) {
 }
 
 /**
- * Sends a Codex draft through the form's own submit path, so LiveView's `phx-submit` runs. A blank draft is not sent.
- * A read-only box (Codex is replying) keeps keyboard focus but never sends, so a reply in progress cannot be sent twice.
+ * Sends a Codex draft through the form's own submit path, so LiveView's `phx-submit` runs. A blank draft is not sent
+ * unless photos are attached. A read-only box (Codex is replying) keeps keyboard focus but never sends, so a reply in progress cannot be sent twice.
  * @param {KeyboardEvent} event
  * @param {HTMLTextAreaElement} textarea
  * @param {boolean} [touch] true when the primary pointer is a touch pointer
@@ -64,7 +64,12 @@ export function sendOnKey(press, touch, send) {
 export function handleComposerKey(event, textarea, touch = false) {
   sendOnKey(event, touch, () => {
     if (textarea.disabled || textarea.readOnly) return;
-    if (textarea.value.trim() === "") return;
+    // A photo sends with an empty message: the box says so with data-has-attachments.
+    if (
+      textarea.value.trim() === "" &&
+      textarea.dataset["hasAttachments"] !== "true"
+    )
+      return;
     textarea.form?.requestSubmit();
   });
 }

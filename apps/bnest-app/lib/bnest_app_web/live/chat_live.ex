@@ -4,6 +4,7 @@ defmodule BnestAppWeb.ChatLive do
   alias BnestApp.CodexChat
 
   alias BnestApp.CodexChat.Domain.{
+    Attachment,
     Conversations,
     ModelAccess,
     RepositoryAccess,
@@ -42,6 +43,16 @@ defmodule BnestAppWeb.ChatLive do
       |> assign(:central_record, central_record)
       |> assign(:codex_session, nil)
       |> assign(:checkpoint_timer, nil)
+      |> assign(:pending_attachments, [])
+      |> assign(:attachment_refusals, [])
+      |> assign(:upload_revision, 0)
+      |> allow_upload(:images,
+        accept: ~w(.png .jpg .jpeg .gif .webp),
+        max_entries: Attachment.max_count(),
+        max_file_size: Attachment.max_bytes(),
+        progress: &handle_progress/3,
+        auto_upload: true
+      )
 
     if connected?(socket) and model_access.available?,
       do: connect_codex(socket, chat),
@@ -123,27 +134,34 @@ defmodule BnestAppWeb.ChatLive do
   def handle_event("set_repository_write", _params, socket), do: {:noreply, socket}
 
   def handle_event("recover_draft", %{"chat" => %{"prompt" => prompt}}, socket) do
-    {:noreply, assign(socket, :form, prompt_form(prompt))}
+    {:noreply, socket |> assign(:form, prompt_form(prompt)) |> refuse_unusable_entries()}
   end
 
   # On reconnect an empty composer sends no prompt, only its target. There is no draft to recover.
-  def handle_event("recover_draft", _params, socket), do: {:noreply, socket}
+  def handle_event("recover_draft", _params, socket),
+    do: {:noreply, refuse_unusable_entries(socket)}
 
   @impl Phoenix.LiveView
   def handle_event("send", _params, %{assigns: %{model_access: %{available?: false}}} = socket),
     do: {:noreply, socket}
 
   def handle_event("send", %{"chat" => %{"prompt" => prompt}}, socket) do
-    case Transcript.submit(socket.assigns.chat, prompt) do
+    attachments = socket.assigns.pending_attachments
+
+    case Transcript.submit(socket.assigns.chat, prompt, attachments) do
       {:ok, chat} ->
         socket =
           socket
           |> assign(:chat, chat)
           |> assign(:form, prompt_form())
-          |> maybe_name_conversation(prompt)
+          |> assign(:pending_attachments, [])
+          |> assign(:attachment_refusals, [])
+          |> maybe_name_conversation(prompt, length(attachments))
           |> persist_chat()
 
-        case CodexChat.send_prompt(socket.assigns.codex_session, chat, prompt) do
+        images = image_paths(socket.assigns.current_user["userId"], attachments)
+
+        case CodexChat.send_prompt(socket.assigns.codex_session, chat, prompt, images: images) do
           {:ok, _chat} -> {:noreply, socket}
           {:error, failed} -> {:noreply, socket |> assign(:chat, failed) |> persist_chat()}
         end
@@ -217,23 +235,38 @@ defmodule BnestAppWeb.ChatLive do
 
   def handle_event("toggle_rename", _params, socket), do: {:noreply, socket}
 
+  # Removes one photo from the composer and deletes its file: the draft is the only thing that referenced it.
+  def handle_event("remove_attachment", %{"id" => id}, socket) do
+    {removed, kept} = Enum.split_with(socket.assigns.pending_attachments, &(&1.id == id))
+    CodexChat.discard_attachments(socket.assigns.current_user["userId"], removed)
+    {:noreply, assign(socket, :pending_attachments, kept)}
+  end
+
+  def handle_event("dismiss_attachment_error", %{"ref" => message}, socket),
+    do: {:noreply, update(socket, :attachment_refusals, &List.delete(&1, message))}
+
   defp drop_conversation(socket, id) do
     selected_before = socket.assigns.conversations.selected_id
+    previous_record = socket.assigns.central_record
 
-    case CodexChat.delete_conversation(socket.assigns.conversations, id) do
-      {:ok, conversations} when id == selected_before ->
-        reconnect_conversation(socket, conversations)
+    socket =
+      case CodexChat.delete_conversation(socket.assigns.conversations, id) do
+        {:ok, conversations} when id == selected_before ->
+          reconnect_conversation(socket, conversations)
 
-      {:ok, conversations} ->
-        persist_chat(assign(socket, :conversations, conversations))
+        {:ok, conversations} ->
+          persist_chat(assign(socket, :conversations, conversations))
 
-      {:error, _unknown} ->
-        socket
-    end
+        {:error, _unknown} ->
+          socket
+      end
+
+    prune_after_save(socket, previous_record)
   end
 
   defp clear_available_chat(socket) do
     close_codex(socket.assigns.codex_session)
+    previous_record = socket.assigns.central_record
 
     {:ok, %{id: id}} = CodexChat.selected_conversation(socket.assigns.conversations)
     fresh = Transcript.new(socket.assigns.chat.model, socket.assigns.chat.reasoning_effort)
@@ -246,6 +279,7 @@ defmodule BnestAppWeb.ChatLive do
 
     socket =
       socket
+      |> discard_pending_attachments()
       |> assign(
         repository_write_enabled?: false,
         repository_access_mode: :read_only,
@@ -257,7 +291,39 @@ defmodule BnestAppWeb.ChatLive do
       |> clear_chat_persistence()
 
     {:ok, socket} = connect_codex(socket, socket.assigns.chat)
-    {:noreply, socket}
+    {:noreply, prune_after_save(socket, previous_record)}
+  end
+
+  # The photos a deleted or cleared conversation held are removed only once its change is saved: the
+  # saved record is what proves a photo is no longer referenced. A save that did not happen keeps
+  # them. The record changes exactly when a save happens. Photos still in the composer are kept.
+  defp prune_after_save(socket, previous_record) do
+    if socket.assigns.central_record != previous_record do
+      pending = Enum.map(Map.get(socket.assigns, :pending_attachments, []), & &1.id)
+
+      CodexChat.prune_attachments(
+        socket.assigns.current_user["userId"],
+        socket.assigns.conversations,
+        keep: pending
+      )
+    end
+
+    socket
+  end
+
+  # A photo is checked and kept as soon as its upload finishes, so the composer can show it. A refused photo is
+  # reported in the composer and kept nowhere. The entry is cancelled so it does not linger in the upload.
+  def handle_progress(:images, entry, socket) do
+    cond do
+      not entry.done? ->
+        {:noreply, socket}
+
+      not attach_offered?(socket.assigns) ->
+        {:noreply, cancel_upload(socket, :images, entry.ref)}
+
+      true ->
+        {:noreply, store_uploaded_photo(socket, entry)}
+    end
   end
 
   @impl Phoenix.LiveView
@@ -654,6 +720,7 @@ defmodule BnestAppWeb.ChatLive do
               :if={message.role == :visitor}
               id={message.id}
               content={message.content}
+              attachments={visitor_photos(message, @current_user["userId"])}
             />
             <details
               :if={message.role == :assistant and message.progress != []}
@@ -709,6 +776,64 @@ defmodule BnestAppWeb.ChatLive do
           phx-submit="send"
           class="composer"
         >
+          <div :if={attach_offered?(assigns)} data-role="attach-row">
+            <button
+              type="button"
+              data-role="attach-toggle"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="attach-menu"
+            >
+              Attach
+            </button>
+            <div id="attach-menu" data-role="attach-menu" role="menu" hidden>
+              <button type="button" role="menuitem" data-role="attach-library">
+                Photo library
+              </button>
+              <button type="button" role="menuitem" data-role="attach-camera">
+                Camera
+              </button>
+            </div>
+            <.live_file_input
+              upload={@uploads.images}
+              data-role="attach-input"
+              data-upload-revision={@upload_revision}
+              hidden
+            />
+            <ul :if={@pending_attachments != []} data-role="attachment-previews">
+              <li
+                :for={{photo, position} <- Enum.with_index(@pending_attachments, 1)}
+                data-role="attachment-preview"
+              >
+                <img
+                  src={"/chat/attachments/#{photo.id}"}
+                  alt="Photo to send"
+                  width="112"
+                  height="112"
+                  data-role="attachment-image"
+                />
+                <button
+                  type="button"
+                  data-role="attachment-remove"
+                  phx-click="remove_attachment"
+                  phx-value-id={photo.id}
+                  aria-label={"Remove photo #{position} of #{length(@pending_attachments)}"}
+                >
+                  <span aria-hidden="true">×</span>
+                </button>
+              </li>
+            </ul>
+            <div :if={@attachment_refusals != []} data-role="attachment-errors">
+              <ChatComponents.inline_notice
+                :for={refusal <- visible_refusals(assigns)}
+                message={refusal.message}
+                row_role="attachment-error-item"
+                text_role="attachment-error"
+                dismiss_role="attachment-dismiss"
+                dismiss={refusal.dismiss}
+              />
+            </div>
+          </div>
           <.input
             field={@form[:prompt]}
             type="textarea"
@@ -716,11 +841,12 @@ defmodule BnestAppWeb.ChatLive do
             placeholder="Ask Codex…"
             rows="1"
             data-role="chat-composer"
+            data-has-attachments={to_string(@pending_attachments != [])}
             phx-hook="ChatComposer"
             aria-describedby="chat-composer-hint"
             disabled={not @model_access.available?}
             readonly={@chat.busy}
-            required
+            required={@pending_attachments == []}
           />
           <button
             type="submit"
@@ -775,7 +901,9 @@ defmodule BnestAppWeb.ChatLive do
     {:ok, %{id: id, transcript: chat}} = CodexChat.selected_conversation(conversations)
 
     socket =
-      assign(socket,
+      socket
+      |> discard_pending_attachments()
+      |> assign(
         conversations: conversations,
         chat: chat,
         codex_session: nil,
@@ -797,8 +925,9 @@ defmodule BnestAppWeb.ChatLive do
   defp close_codex(nil), do: :ok
   defp close_codex(session), do: CodexChat.close(session)
 
-  # A conversation without a user-chosen title takes it from its first message.
-  defp maybe_name_conversation(socket, prompt) do
+  # A conversation without a user-chosen title takes it from its first message: its text, or "Photo" or "Photos" when
+  # the message has only photos.
+  defp maybe_name_conversation(socket, prompt, photo_count) do
     {:ok, %{id: id, title: title}} =
       CodexChat.selected_conversation(socket.assigns.conversations)
 
@@ -806,7 +935,7 @@ defmodule BnestAppWeb.ChatLive do
       case CodexChat.rename_conversation(
              socket.assigns.conversations,
              id,
-             CodexChat.default_conversation_title(prompt)
+             CodexChat.default_conversation_title(prompt, photo_count)
            ) do
         {:ok, conversations} -> assign(socket, :conversations, conversations)
         {:error, _refused} -> socket
@@ -860,8 +989,10 @@ defmodule BnestAppWeb.ChatLive do
     case CodexChat.recover_pending_turn(socket.assigns.chat) do
       {:resend, prompt, chat} ->
         socket = socket |> assign(:chat, chat) |> persist_chat()
+        attachments = Map.get(chat.pending_turn, :attachments, [])
+        images = image_paths(socket.assigns.current_user["userId"], attachments)
 
-        case CodexChat.send_prompt(socket.assigns.codex_session, chat, prompt) do
+        case CodexChat.send_prompt(socket.assigns.codex_session, chat, prompt, images: images) do
           {:ok, _chat} -> {:ok, socket}
           {:error, failed} -> {:ok, socket |> assign(:chat, failed) |> persist_chat()}
         end
@@ -1046,5 +1177,111 @@ defmodule BnestAppWeb.ChatLive do
   defp repository_mode_value(_mode), do: "read-only"
 
   defp message_class(%{role: :visitor}), do: "message message-visitor"
+
   defp message_class(%{role: :assistant}), do: "message message-assistant"
+
+  # Photos need the server's record of the chat: a legacy browser-stored chat has none, and a role without a model
+  # cannot send them.
+  defp attach_offered?(%{model_access: %{available?: available?}} = assigns) do
+    available? and
+      not (assigns.current_user["migrationMode"] == true and is_nil(assigns.central_record))
+  end
+
+  defp visitor_photos(message, owner_id) do
+    Enum.map(message.attachments, fn attachment ->
+      %{id: attachment.id, available?: CodexChat.attachment_available?(owner_id, attachment.id)}
+    end)
+  end
+
+  defp store_uploaded_photo(socket, entry) do
+    owner_id = socket.assigns.current_user["userId"]
+    existing = length(socket.assigns.pending_attachments)
+
+    bytes =
+      consume_uploaded_entry(socket, entry, fn %{path: path} ->
+        {:ok, path |> CodexChat.read_upload() |> upload_bytes()}
+      end)
+
+    case CodexChat.store_attachments(owner_id, [bytes], existing: existing) do
+      {:ok, stored} ->
+        socket
+        |> assign(:pending_attachments, socket.assigns.pending_attachments ++ stored)
+
+      {:error, reason} ->
+        refuse(socket, Attachment.refusal_message(reason))
+    end
+  end
+
+  # An unreadable staged file has no bytes, so Attachment.validate refuses it as not a photo.
+  defp upload_bytes({:ok, bytes}), do: bytes
+  defp upload_bytes({:error, _reason}), do: <<>>
+
+  defp discard_pending_attachments(socket) do
+    CodexChat.discard_attachments(
+      socket.assigns.current_user["userId"],
+      socket.assigns.pending_attachments
+    )
+
+    assign(socket, pending_attachments: [], attachment_refusals: [])
+  end
+
+  defp image_paths(owner_id, attachments) do
+    for %{id: id} <- attachments,
+        {:ok, path} <- [CodexChat.attachment_path(owner_id, id)],
+        do: path
+  end
+
+  # What the composer's refusal row shows: BnestAppWeb.AttachmentRefusals keeps identical messages once and at most two.
+  # Each refusal is dismissed by its own message.
+  defp visible_refusals(assigns) do
+    BnestAppWeb.AttachmentRefusals.visible(
+      for message <- assigns.attachment_refusals,
+          do: %{message: message, dismiss: {"dismiss_attachment_error", message}}
+    )
+  end
+
+  # A refusal is kept until the visitor dismisses it or sends the photos. Nothing else clears it: a photo that is
+  # accepted later, or a later change event, must not hide the reason another file was refused.
+  defp refuse(socket, message) do
+    update(socket, :attachment_refusals, fn refusals ->
+      if message in refusals, do: refusals, else: refusals ++ [message]
+    end)
+  end
+
+  # LiveView starts the upload of the first max_entries entries only. Any other entry waits forever without an upload,
+  # and the "too many files" error that names it lasts only while the entries wait, so the refusal would vanish and the
+  # photo would be lost without a word. A file that is not a photo has the same effect: it keeps its place in the
+  # list. Every entry the composer cannot take is therefore cancelled here, as soon as LiveView puts it in the list,
+  # and its refusal is kept in :attachment_refusals.
+  defp refuse_unusable_entries(socket) do
+    uploads = socket.assigns.uploads.images
+    {valid, invalid} = Enum.split_with(uploads.entries, & &1.valid?)
+
+    refused =
+      for entry <- invalid,
+          do: {entry, upload_refusal(uploads |> upload_errors(entry) |> List.first())}
+
+    refused =
+      refused ++
+        for entry <- Enum.drop(valid, uploads.max_entries),
+            do: {entry, Attachment.refusal_message(:too_many)}
+
+    refused
+    |> Enum.reduce(socket, fn {entry, message}, acc ->
+      acc |> cancel_upload(:images, entry.ref) |> refuse(message)
+    end)
+    |> bump_upload_revision(refused)
+  end
+
+  # An entry that is added and cancelled in one change event leaves the file input as it was, so the reply to that event
+  # carries nothing for it. When several change events are in flight, the browser then keeps the input's earlier
+  # data-phx-active-refs, finds no file to upload and starts no upload at all (seen with a slow connection: the
+  # photos chosen before the refused one were never sent). The revision changes the input's markup on every such
+  # event, so each reply carries the input's current refs.
+  defp bump_upload_revision(socket, []), do: socket
+  defp bump_upload_revision(socket, _refused), do: update(socket, :upload_revision, &(&1 + 1))
+
+  defp upload_refusal(:too_large), do: Attachment.refusal_message(:too_large)
+  defp upload_refusal(:not_accepted), do: Attachment.refusal_message(:unsupported)
+  defp upload_refusal(_other), do: Attachment.refusal_message(:write_failed)
 end

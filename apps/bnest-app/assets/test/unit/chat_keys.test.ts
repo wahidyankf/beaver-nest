@@ -72,6 +72,7 @@ function fakeBox(value: string, disabled = false, readOnly = false) {
     value,
     disabled,
     readOnly,
+    dataset: {} as Record<string, string>,
     form: { requestSubmit },
     requestSubmit,
   };
@@ -506,5 +507,33 @@ describe("the key rule and the screen width", () => {
     expect(source).not.toMatch(
       /innerWidth|outerWidth|clientWidth|max-width|min-width/u,
     );
+  });
+});
+
+describe("a photo sends with a blank message", () => {
+  it("sends a blank draft when the box says photos are attached", () => {
+    const box = { ...fakeBox("  "), dataset: { hasAttachments: "true" } };
+    const press = fakeKey({ key: "Enter" });
+
+    handleComposerKey(
+      press as unknown as KeyboardEvent,
+      box as unknown as HTMLTextAreaElement,
+      FINE,
+    );
+
+    expect(box.form.requestSubmit).toHaveBeenCalledOnce();
+  });
+
+  it("still does not send a blank draft when no photo is attached", () => {
+    const box = { ...fakeBox("  "), dataset: { hasAttachments: "false" } };
+    const press = fakeKey({ key: "Enter" });
+
+    handleComposerKey(
+      press as unknown as KeyboardEvent,
+      box as unknown as HTMLTextAreaElement,
+      FINE,
+    );
+
+    expect(box.form.requestSubmit).not.toHaveBeenCalled();
   });
 });
