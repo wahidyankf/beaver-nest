@@ -103,6 +103,7 @@ defmodule BnestAppWeb.Router do
     put "/preferences/theme", ThemeController, :update
     get "/chat/images/*path", ChatImageController, :show
     get "/chat/generated-images/*path", GeneratedImageController, :show
+    get "/chat/attachments/:id", ChatAttachmentController, :show
 
     live_session :authenticated,
       on_mount: [{BnestAppWeb.UserAuth, :require_authenticated_user}] do

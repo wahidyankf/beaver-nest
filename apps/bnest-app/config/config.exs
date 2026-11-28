@@ -163,7 +163,8 @@ config :bnest_app, BnestApp.CodexChat,
   model_discovery: BnestApp.CodexChat.Adapters.CodexCliModelDiscovery,
   transcript_store: BnestApp.CodexChat.Adapters.RecordTranscriptStore,
   repository_images: BnestApp.CodexChat.Adapters.RepositoryImageFiles,
-  generated_images: BnestApp.CodexChat.Adapters.GeneratedImageFiles
+  generated_images: BnestApp.CodexChat.Adapters.GeneratedImageFiles,
+  attachment_store: BnestApp.CodexChat.Adapters.AttachmentFiles
 
 # One adapter per Family Chat port.
 config :bnest_app, BnestApp.FamilyChat,

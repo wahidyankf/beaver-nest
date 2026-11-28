@@ -155,6 +155,8 @@ defmodule BnestApp.CodexChat.ConversationsFacadeTest do
 
     assert CodexChat.default_conversation_title("  Padded topic  ") == "Padded topic"
     assert CodexChat.default_conversation_title("   ") == "New chat"
+    assert CodexChat.default_conversation_title("", 1) == "Photo"
+    assert CodexChat.default_conversation_title("", 2) == "Photos"
   end
 
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor starts a second chat from the conversation rail

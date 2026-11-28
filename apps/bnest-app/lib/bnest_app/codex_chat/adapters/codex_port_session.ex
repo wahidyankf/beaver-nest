@@ -23,9 +23,10 @@ defmodule BnestApp.CodexChat.Adapters.CodexPortSession do
   def open(_owner, _thread_id, _model, _reasoning_effort, _repository_mode),
     do: {:error, :invalid_repository_mode}
 
+  # `images` are absolute paths to photos the Codex agent reads with the prompt.
   @impl BnestApp.CodexChat.Ports.AgentSession
-  def send_prompt(session, prompt) do
-    GenServer.call(session, {:send_prompt, prompt})
+  def send_prompt(session, prompt, images \\ []) do
+    GenServer.call(session, {:send_prompt, prompt, images})
   end
 
   @impl BnestApp.CodexChat.Ports.AgentSession
@@ -53,11 +54,11 @@ defmodule BnestApp.CodexChat.Adapters.CodexPortSession do
   end
 
   @impl GenServer
-  def handle_call({:send_prompt, _prompt}, _from, %{port: nil} = state),
+  def handle_call({:send_prompt, _prompt, _images}, _from, %{port: nil} = state),
     do: {:reply, {:error, :closed}, state}
 
-  def handle_call({:send_prompt, prompt}, _from, state) do
-    payload = Jason.encode!(%{type: "prompt", prompt: prompt}) <> "\n"
+  def handle_call({:send_prompt, prompt, images}, _from, state) do
+    payload = Jason.encode!(%{type: "prompt", prompt: prompt, images: images}) <> "\n"
     {:reply, port_command(state.port, payload), state}
   end
 

@@ -10,7 +10,7 @@ defmodule BnestApp.CodexChat.Ports.AgentSession do
   `{:activity_update, item_id, text}`, `:turn_completed`, `{:error, message}` or
   `{:resume_failed, message}`.
 
-  A session that can no longer reach the agent refuses `send_prompt/2` with
+  A session that can no longer reach the agent refuses `send_prompt/3` with
   `{:error, :closed}` until it is closed.
   """
 
@@ -18,6 +18,6 @@ defmodule BnestApp.CodexChat.Ports.AgentSession do
 
   @callback open(pid(), String.t() | nil, String.t(), String.t(), RepositoryAccess.mode()) ::
               {:ok, term()} | {:error, term()}
-  @callback send_prompt(term(), String.t()) :: :ok | {:error, term()}
+  @callback send_prompt(term(), String.t(), [Path.t()]) :: :ok | {:error, term()}
   @callback close(term()) :: :ok
 end

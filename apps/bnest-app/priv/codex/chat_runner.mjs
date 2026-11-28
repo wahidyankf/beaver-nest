@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { readdir } from "node:fs/promises";
-import { resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import readline from "node:readline";
 import { pathToFileURL } from "node:url";
 import { developerInstructions } from "./chat_instructions.mjs";
@@ -88,9 +88,24 @@ const outputPublicItem = (type, item, text) => {
   }
 };
 
-const runTurn = async (prompt) => {
+// The turn's input: the visitor's text when there is any, then each photo as a local image. A turn
+// with no photos keeps the plain prompt, as it did before photos could be attached.
+const turnInput = (prompt, images) => {
+  if (images.length === 0) return prompt;
+  return [
+    ...(prompt.length > 0 ? [{ type: "text", text: prompt }] : []),
+    ...images.map((path) => ({ type: "local_image", path })),
+  ];
+};
+
+// Photos must be absolute paths: the runner never resolves a relative one against its directory.
+const validImages = (images) =>
+  Array.isArray(images) &&
+  images.every((path) => typeof path === "string" && isAbsolute(path));
+
+const runTurn = async (prompt, images) => {
   try {
-    const { events } = await thread.runStreamed(prompt);
+    const { events } = await thread.runStreamed(turnInput(prompt, images));
 
     // The generated files the turn started with, per thread directory (ADR 007, Decision 4).
     // A resumed thread lists its directory at once; a fresh thread lists nothing until its
@@ -170,8 +185,14 @@ for await (const line of lines) {
   try {
     const message = JSON.parse(line);
 
-    if (message.type === "prompt" && typeof message.prompt === "string") {
-      await runTurn(message.prompt);
+    const images = message.images ?? [];
+
+    if (
+      message.type === "prompt" &&
+      typeof message.prompt === "string" &&
+      validImages(images)
+    ) {
+      await runTurn(message.prompt, images);
     } else {
       output({
         type: "error",

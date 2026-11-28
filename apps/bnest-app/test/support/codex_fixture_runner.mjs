@@ -223,6 +223,32 @@ for await (const line of lines) {
     }
 
     // The prefix stays on screen for `holdMs`, so a test can observe a reply that is still streaming.
+    // A turn with photos answers with how many the runner received, so a test can check the bridge.
+    if (Array.isArray(message.images) && message.images.length > 0) {
+      output({
+        type: "assistant_update",
+        item_id: "fixture-images",
+        text: "Fixture images",
+      });
+      await new Promise((resolve) =>
+        setTimeout(
+          resolve,
+          holdMsFor(
+            message.prompt,
+            { prefix: "Fixture images", text: "" },
+            process.env.BNEST_DEPLOY_SLOT,
+          ),
+        ),
+      );
+      output({
+        type: "assistant_update",
+        item_id: "fixture-images",
+        text: `Fixture images: ${message.images.length}`,
+      });
+      output({ type: "turn_completed" });
+      continue;
+    }
+
     if (Object.hasOwn(replies, message.prompt)) {
       const reply = replies[message.prompt];
       const holdMs = holdMsFor(
