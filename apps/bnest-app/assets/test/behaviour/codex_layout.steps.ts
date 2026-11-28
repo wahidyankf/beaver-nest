@@ -1274,16 +1274,20 @@ function menuItemWidth(env: Environment): number {
   );
 }
 
-/** The composer's height in this window: the attach row (controls, photo row, refusal rows), then the message row. */
+/**
+ * The composer's height in this window: the photo line and the refusal rows, each on a line of its own, then the message
+ * line. Attach sits on the message line, left of the box and Send, because the attach row has no box of its own.
+ */
 function composerPixels(env: Environment, refusals: number): number {
   const model = composerModel();
   const toggle = largestDeclared(ATTACH_TOGGLE, ["height", "min-height"], env);
   const thumbnail = largestDeclared(PREVIEW_SELECTOR, ["height"], env);
   const photoLine =
-    (model.photos > 0 ? thumbnail : 0) +
-    paddingPx(PREVIEWS_SELECTOR, "start", env) +
-    paddingPx(PREVIEWS_SELECTOR, "end", env);
-  const attachLine = Math.max(toggle, photoLine);
+    model.photos > 0
+      ? thumbnail +
+        paddingPx(PREVIEWS_SELECTOR, "start", env) +
+        paddingPx(PREVIEWS_SELECTOR, "end", env)
+      : 0;
 
   const refusalRow =
     largestDeclared(DISMISS_SELECTOR, ["height"], env) +
@@ -1291,19 +1295,24 @@ function composerPixels(env: Environment, refusals: number): number {
     largestDeclared(IN_ROW_DISMISS_SELECTOR, ["margin-block-end"], env);
   const errorsGap = gapPx(ERRORS_SELECTOR, env);
   const errors = refusals * refusalRow + Math.max(0, refusals - 1) * errorsGap;
-  const attachRow =
-    refusals > 0 ? attachLine + gapPx(ATTACH_ROW, env) + errors : attachLine;
+  // The composer's own gap follows every line above the message line.
+  const lines = [photoLine, refusals > 0 ? errors : 0].filter(
+    (line) => line > 0,
+  );
+  const attachRows =
+    lines.reduce((sum, line) => sum + line, 0) +
+    lines.length * gapPx(".composer", env);
 
   const messageRow = Math.max(
     largestDeclared(COMPOSER_TEXTAREA, ["min-height"], env),
     largestDeclared(SEND_BUTTON, ["min-height", "height"], env),
+    toggle,
   );
   return (
     paddingPx(".composer", "start", env) +
     paddingPx(".composer", "end", env) +
     borderPx(".composer", "top", env) +
-    attachRow +
-    gapPx(".composer", env) +
+    attachRows +
     messageRow
   );
 }
@@ -1338,9 +1347,10 @@ function declaredComposerPacking(env: Environment): void {
     declaredLength(".composer .fieldset", "padding-block-start", env),
     "the message field top padding",
   ).toBe(0);
-  expect(declaredLength(ATTACH_ROW, "row-gap", env), "the attach row gap").toBe(
-    0,
-  );
+  expect(
+    declarationsFor(ATTACH_ROW, env)["display"],
+    "the attach row has a box of its own",
+  ).toBe("contents");
   expect(
     declaredLength(".composer", "padding-block-end", env),
     "the composer bottom padding",

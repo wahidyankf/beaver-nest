@@ -807,31 +807,11 @@ defmodule BnestAppWeb.ChatLive do
           phx-auto-recover="recover_draft"
           phx-submit="send"
           class="composer"
+          data-attach={to_string(attach_offered?(assigns))}
         >
           <div :if={attach_offered?(assigns)} data-role="attach-row">
-            <button
-              type="button"
-              data-role="attach-toggle"
-              aria-haspopup="menu"
-              aria-expanded="false"
-              aria-controls="attach-menu"
-            >
-              Attach
-            </button>
-            <div id="attach-menu" data-role="attach-menu" role="menu" hidden>
-              <button type="button" role="menuitem" data-role="attach-library">
-                Photo library
-              </button>
-              <button type="button" role="menuitem" data-role="attach-camera">
-                Camera
-              </button>
-            </div>
-            <.live_file_input
-              upload={@uploads.images}
-              data-role="attach-input"
-              data-upload-revision={@upload_revision}
-              hidden
-            />
+            <%!-- The photos and refusals come first, as they are drawn, so Tab follows the screen. The row is `display: contents`,
+                 so Attach joins the message box and Send on one line and an empty draft costs no extra row. --%>
             <ul :if={@pending_attachments != []} data-role="attachment-previews">
               <li
                 :for={{photo, position} <- Enum.with_index(@pending_attachments, 1)}
@@ -867,6 +847,29 @@ defmodule BnestAppWeb.ChatLive do
                 dismiss={refusal.dismiss}
               />
             </div>
+            <button
+              type="button"
+              data-role="attach-toggle"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="attach-menu"
+            >
+              Attach
+            </button>
+            <div id="attach-menu" data-role="attach-menu" role="menu" hidden>
+              <button type="button" role="menuitem" data-role="attach-library">
+                Photo library
+              </button>
+              <button type="button" role="menuitem" data-role="attach-camera">
+                Camera
+              </button>
+            </div>
+            <.live_file_input
+              upload={@uploads.images}
+              data-role="attach-input"
+              data-upload-revision={@upload_revision}
+              hidden
+            />
           </div>
           <.input
             field={@form[:prompt]}

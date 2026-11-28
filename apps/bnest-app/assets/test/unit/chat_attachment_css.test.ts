@@ -176,8 +176,10 @@ describe("the composer on a short window", () => {
     expect(px(".composer .fieldset", "padding-block-start", LANDSCAPE)).toBe(0);
   });
 
-  it("stacks the attach row's wrapped lines with no gap, so the refusal row sits under the photos", () => {
-    expect(px('[data-role="attach-row"]', "row-gap", LANDSCAPE)).toBe(0);
+  it("gives the attach row no box, so its photo and refusal lines stack with the composer's zero gap", () => {
+    expect(value('[data-role="attach-row"]', "display", LANDSCAPE)).toBe(
+      "contents",
+    );
   });
 
   it("trims the page shell's vertical padding, which belongs to the Codex chat alone", () => {

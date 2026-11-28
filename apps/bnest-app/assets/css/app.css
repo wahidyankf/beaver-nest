@@ -3422,23 +3422,30 @@ body:has(.family-chat-shell) {
 /* On a phone width the controls are direct children of the header. The Options button then shares the brand's line and
  * the access state and model badge take the second line, which fits at 320 CSS pixels. A short landscape window keeps
  * the single row, because its header is wide enough. The panel hangs from the header. */
-/* Codex photos (chat.feature, Rule "Codex image attachments"). The Attach row is the composer's first row (grid-column
- * 1 / -1), so the message box and Send keep their own grid row. Every thumbnail has a fixed size, so a photo that loads
- * late does not move the conversation, and four of them wrap inside the row instead of widening the page. */
-[data-role="attach-row"] {
+/* Codex photos (chat.feature, Rule "Codex image attachments"). The attach row has no box of its own: its parts are cells of
+ * the composer's grid. The photos and the refusals take a full line each above the message line, and Attach sits on the
+ * message line, left of the box and Send, so an empty draft costs the composer no extra line (Rule "Codex chat
+ * conversation has most of a phone screen"). Every thumbnail has a fixed size, so a photo that loads late does not move
+ * the conversation, and four of them wrap inside their line instead of widening the page. The composer is the menu's
+ * anchor. */
+.composer[data-attach="true"] {
   position: relative;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+[data-role="attach-row"] {
+  display: contents;
+}
+
+.composer[data-attach="true"] .composer-hint {
   grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
 }
 
 [data-role="attach-toggle"] {
+  align-self: end;
   min-height: var(--touch-min);
   min-width: var(--touch-min);
-  padding-inline: 0.85rem;
+  padding-inline: 0.65rem;
   border: 2px solid var(--bnest-ink);
   border-radius: 0.75rem;
   background: var(--bnest-paper);
@@ -3453,12 +3460,12 @@ body:has(.family-chat-shell) {
   background: var(--bnest-sun-light);
 }
 
-/* The menu hangs above the Attach button. Its hidden state is the button's aria-expanded (chat_attach.js). */
+/* The menu hangs above the composer, at its start edge. Its hidden state is the button's aria-expanded (chat_attach.js). */
 [data-role="attach-menu"] {
   position: absolute;
   z-index: 40;
   inset-block-end: calc(100% + 0.5rem);
-  inset-inline-start: 0;
+  inset-inline-start: 0.75rem;
   display: grid;
   gap: 0.25rem;
   min-width: 12rem;
@@ -3501,6 +3508,7 @@ body:has(.family-chat-shell) {
 /* The row wraps its thumbnails. The remove badge hangs 0.9rem past each thumbnail's top and end edges, so the row
  * keeps that much padding on those sides and the page does not scroll sideways. */
 [data-role="attachment-previews"] {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -3587,8 +3595,8 @@ body:has(.family-chat-shell) {
 }
 
 [data-role="attachment-errors"] {
+  grid-column: 1 / -1;
   display: grid;
-  flex-basis: 100%;
   gap: 0.25rem;
   min-width: 0;
 }
@@ -3760,10 +3768,6 @@ body:has(.family-chat-shell) {
 
   .composer .fieldset {
     padding-block-start: 0;
-  }
-
-  [data-role="attach-row"] {
-    row-gap: 0;
   }
 
   /* The page shell belongs to the Codex chat alone (the Family Chat has its own shell), so its vertical padding can give
