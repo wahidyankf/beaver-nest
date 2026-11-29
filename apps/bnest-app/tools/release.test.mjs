@@ -4052,3 +4052,19 @@ test("integration suite: the denied runner pins its arguments and runs under bwr
     "the bwrap branch runs the suite with the network denied",
   );
 });
+
+// The unit gate writes coverage under apps/bnest-app/assets. The release
+// preflight and post-gate checks require an empty `git status --porcelain`,
+// so that generated output must stay git-ignored.
+test("release source: the unit coverage output is git-ignored", () => {
+  const result = spawnSync(
+    "git",
+    [
+      "check-ignore",
+      "-q",
+      "apps/bnest-app/assets/coverage/coverage-summary.json",
+    ],
+    { cwd: worktreeRoot, encoding: "utf8" },
+  );
+  assert.equal(result.status, 0, "vitest coverage output must be git-ignored");
+});
