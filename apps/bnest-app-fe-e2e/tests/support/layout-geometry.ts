@@ -73,6 +73,26 @@ export async function expectNoHorizontalOverflow(
   }
 }
 
+/**
+ * The box of the first `selector` once it is rendered. LiveView draws some controls after the page connects and its
+ * assigns load, so a box read earlier is a missing element, not a layout result. Web-first waiting (the expectation)
+ * retries until the element is visible, then the box is read.
+ */
+export async function renderedBox(
+  page: Page,
+  selector: string,
+): Promise<{ x: number; y: number; width: number; height: number }> {
+  const locator = page.locator(selector);
+  await expect(locator, `${selector} is not rendered once`).toHaveCount(1);
+  await expect(locator, `${selector} is not rendered`).toBeVisible();
+  // A LiveView DOM patch can land between the wait and the read and replace the node, so boundingBox() can return null.
+  // The rectangle is read in the page instead, on the node that is there when it is read.
+  return locator.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  });
+}
+
 /** The conversation scroller is at least `minRatio` of the window's height and at least `minPx` CSS pixels tall. */
 export async function expectConversationBudget(
   page: Page,
@@ -81,8 +101,7 @@ export async function expectConversationBudget(
 ): Promise<void> {
   const viewport = page.viewportSize();
   if (viewport === null) throw new Error("the viewport is not set");
-  const box = await page.locator(CONVERSATION).boundingBox();
-  if (box === null) throw new Error("the conversation is not on screen");
+  const box = await renderedBox(page, CONVERSATION);
 
   const wanted = Math.max(minRatio * viewport.height, minPx);
   expect(
@@ -99,8 +118,7 @@ export async function expectComposerShare(
 ): Promise<void> {
   const viewport = page.viewportSize();
   if (viewport === null) throw new Error("the viewport is not set");
-  const box = await page.locator(scope).boundingBox();
-  if (box === null) throw new Error(`${scope} is not on screen`);
+  const box = await renderedBox(page, scope);
 
   expect(
     box.height,
@@ -116,8 +134,7 @@ export async function expectRowEdgesAligned(
 ): Promise<void> {
   const edges = await Promise.all(
     selectors.map(async (selector) => {
-      const box = await page.locator(selector).first().boundingBox();
-      if (box === null) throw new Error(`${selector} is not on screen`);
+      const box = await renderedBox(page, selector);
       return { selector, top: box.y, bottom: box.y + box.height };
     }),
   );
@@ -143,11 +160,8 @@ export async function expectMinGap(
   second: string,
   minPx: number,
 ): Promise<void> {
-  const a = await page.locator(first).first().boundingBox();
-  const b = await page.locator(second).first().boundingBox();
-  if (a === null || b === null) {
-    throw new Error(`${first} or ${second} is not on screen`);
-  }
+  const a = await renderedBox(page, first);
+  const b = await renderedBox(page, second);
 
   const [left, right] = a.x <= b.x ? [a, b] : [b, a];
   const gap = right.x - (left.x + left.width);

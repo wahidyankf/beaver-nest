@@ -14,6 +14,7 @@ import { createBdd } from "playwright-bdd";
 import { COMPOSER_FORM, TEXTAREA } from "../support/chat-ui-steps";
 import { photoBytes } from "../support/codex-photo-bytes";
 import {
+  renderedBox,
   expectComposerShare,
   expectConversationBudget,
   expectMinGap,
@@ -147,14 +148,11 @@ Then(
 );
 
 Then("the attach row sits inside the message composer", async ({ page }) => {
-  const toggle = await page.locator(ATTACH_TOGGLE).boundingBox();
-  const composer = await page.locator(COMPOSER_FORM).boundingBox();
-
-  if (toggle === null || composer === null) {
-    throw new Error(
-      "The attach control or the message composer is not on screen.",
-    );
-  }
+  // The Attach toggle is drawn once the LiveView's model-access assign loads, which can be after the page connects.
+  // Each element is awaited before its box is read (end-to-end-testing.md, LiveView waits).
+  await waitForLiveView(page);
+  const toggle = await renderedBox(page, ATTACH_TOGGLE);
+  const composer = await renderedBox(page, COMPOSER_FORM);
 
   expect(toggle.x).toBeGreaterThanOrEqual(composer.x);
   expect(toggle.x + toggle.width).toBeLessThanOrEqual(
@@ -169,17 +167,15 @@ Then("the attach row sits inside the message composer", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 
   // The previews row wraps rather than scrolling, its remove badge stays inside the composer, and a phone
-  // thumbnail is 64 CSS pixels.
+  // thumbnail is 64 CSS pixels. The photo joins the composer when its upload finishes, so its preview and remove
+  // button are awaited too.
   const sideways = await page
     .locator(PREVIEWS)
     .evaluate((row) => row.scrollWidth > row.clientWidth);
   expect(sideways).toBe(false);
 
-  const remove = await page.locator(REMOVE).first().boundingBox();
-  const thumbnail = await page.locator(PREVIEW).first().boundingBox();
-  if (remove === null || thumbnail === null) {
-    throw new Error("The photo preview is not on screen.");
-  }
+  const remove = await renderedBox(page, REMOVE);
+  const thumbnail = await renderedBox(page, PREVIEW);
   expect(remove.x + remove.width).toBeLessThanOrEqual(
     composer.x + composer.width,
   );
@@ -225,8 +221,7 @@ Then(
       .evaluate((element) =>
         Number(getComputedStyle(element).minHeight.replace("px", "")),
       );
-    const box = await page.locator(TEXTAREA).boundingBox();
-    if (box === null) throw new Error("The message box is not on screen.");
+    const box = await renderedBox(page, TEXTAREA);
     // An empty box is exactly its resting min-height: a placeholder that wraps onto more lines makes it taller.
     expect(
       Math.abs(box.height - resting),
