@@ -49,5 +49,9 @@ accepted record changes.
 - [009. Codex image attachments, stored as files beside the database](009-codex-image-attachments.md) (Accepted) lets a
   visitor attach up to four PNG, JPEG, GIF or WebP photos, from the photo library or the camera, to a Codex message. The
   server checks each photo's bytes and size, keeps the files beside the database with no table or migration, serves them
-  only to their owner, removes them on delete or Clear chat, and leaves them out of backups. Extends the image route
-  rules of 002 and 007.
+  only to their owner, removes them on delete or Clear chat, and left them out of backups until
+  [010](010-chat-photos-in-backups.md) (Decision 7 is superseded there). Extends the image route rules of 002 and 007.
+- [010. Chat photos in backups](010-chat-photos-in-backups.md) (Accepted) writes each backup's photos into a folder
+  beside its artifact, hard-linked from the newest owned backup where the filesystem allows and copied otherwise, with
+  optional receipt keys for the counts, retention that drops a backup's folder, and a restore drill that reads the
+  folder in place and refuses a folder that is not as written. Supersedes Decision 7 of 009.

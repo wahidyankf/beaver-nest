@@ -33,8 +33,12 @@ tool, and agent that reads or writes that directory.
 - Delete only artifacts whose strict receipt and destination marker prove Bnest ownership. Keep one newest verified pair
   for each of the latest seven WIB calendar dates, preserve unknown files and previous destinations, and never back up
   credentials, retired flat files, WAL/SHM files, browser storage, or Codex state.
-- Codex chat photos are never backed up. The backup copies only the SQLite database, so a restored chat keeps its text
-  and its photos are missing. Photos are removed when their conversation is deleted or the chat is cleared.
+- Codex chat photos are backed up beside each artifact, in `<artifact>.attachments/<owner-hash>/`. A photo the newest
+  owned backup already holds is hard-linked, and any other is copied. Retention removes a dropped backup's folder. The
+  orphan sweep removes a final photo folder only when neither its sibling artifact nor its sibling receipt exists, and
+  a partial folder only when it does not belong to the in-flight run; a folder with a sibling is never swept.
+  Photos are removed when their conversation is deleted or the chat is cleared; a backup keeps its copy until retention
+  drops it.
 - Configure each process with one resolved storage profile before it starts. Production SQLite defaults to
   `~/bnest/data/prod/`; filesystem tests must resolve a unique paired run below both test parents. Each
   database-touching test then uses its own instance below that run, and removes it when the test ends.

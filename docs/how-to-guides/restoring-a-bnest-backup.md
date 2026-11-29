@@ -64,10 +64,17 @@ message count should be close to what the household expects for that date, and `
 nothing was left behind. The output never contains a path, a message body or a push credential, so it is safe to paste
 into a report.
 
-Chat photos are not in the backup. The backup and this drill cover only the SQLite database, and each photo a visitor
-attached in `/chat` is a file kept beside that database. A restored chat keeps its text. Each of its photos whose file
-is missing shows a placeholder labelled "Photo no longer available". This is expected and does not make the drill fail,
-so the counts above do not change.
+Chat photos are in the backup too. Each backup writes the photos a visitor attached in `/chat` into a folder beside the
+artifact, named `<artifact name without .sqlite3>.attachments`. The drill reads that folder in place and prints one
+photo line:
+
+- `Photos readable: N (B bytes)`: the number of photos and their total size.
+- `Photos: none in this backup`: the backup was written before photos were backed up, so it has no photos.
+- `Photos: incomplete in this backup (io_failed)` or `(timeout)`: the database is whole, but its photos were not
+  copied, so the backup has no photos. The drill still exits `0`, because the database restores. The line is the
+  warning.
+
+All three exit `0`. A photo folder that is not as written makes the drill exit `1` with a fixed line (see section 4).
 
 ## 4. What a failure means
 
@@ -88,10 +95,26 @@ Every failure exits `1` and prints one fixed line. None names a path.
 - **`Restore root: not removed`**
   - Meaning: The task could not confirm that its temporary root was removed.
   - What to do: Look for a leftover `bnest-restore-` directory in the temporary directory, remove it, and rerun.
+- **`Restore drill: the backup photos could not be read.`**
+  - Meaning: The backup's photo folder is not as written. Its causes are a symbolic link or a directory or pipe where a
+    photo should be, a file that is not a photo, a photo count or size that disagrees with the receipt, and a
+    folder that is missing while the receipt counts photos. A file's mode is not a cause. The database was not opened.
+  - What to do: Treat the photos of this backup as unusable. The text may still be intact, so run the drill on the next
+    older artifact and record both outcomes.
 
 A restore that fails on a backup that the nightly run reported as verified means every backup since is suspect. Do not
 delete anything. Record the date and the outcome, restore an older artifact to find the last good one, and raise it with
 the repository owner before the next nightly run prunes the older copies.
+
+If only the photos of a backup are damaged, the intact ones can be copied back by hand. Stop Bnest first, then run:
+
+```sh
+cp -a --no-clobber \
+  "<backup folder>/<artifact name without .sqlite3>.attachments/." \
+  "<sqlite-data-directory>/codex-attachments/"
+```
+
+`--no-clobber` keeps any photo already in place. Start Bnest again only after the copy finishes.
 
 ## 5. Afterwards
 

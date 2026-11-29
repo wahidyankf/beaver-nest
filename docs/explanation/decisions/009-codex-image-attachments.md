@@ -2,8 +2,9 @@
 
 Date: 2026-11-28
 
-Status: Accepted (2026-11-28). The owner approved the plan. The code and tests are on the feature branch and are not yet
-released.
+Status: Accepted (2026-11-28). Decision 7 and its negative consequence are superseded by
+[010](010-chat-photos-in-backups.md) (2026-11-29). The owner approved the plan. The code and tests are on the feature
+branch and are not yet released.
 
 Extends [002](002-codex-chat-markdown-and-images.md) (the image rules and the signed-in route shape) and
 [007](007-codex-generated-images-inline.md) (the same response rules: sniffed bytes, `private` caching, `sandbox`
