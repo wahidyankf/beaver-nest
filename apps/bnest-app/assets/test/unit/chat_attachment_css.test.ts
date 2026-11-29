@@ -22,6 +22,7 @@ const WIDE: Environment = { width: 1024, height: 768, coarse: false };
 // hold there. The landscape window is wider than 42 rem, where the 88 pixel thumbnail rule would otherwise apply.
 const LANDSCAPE: Environment = { width: 844, height: 390, coarse: true };
 const COMPACT: Environment = { width: 390, height: 420, coarse: true };
+const TABLET: Environment = { width: 768, height: 1024, coarse: true };
 
 function value(
   selector: string,
@@ -47,6 +48,9 @@ const APP_CSS = readFileSync(
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Four photos and two refusals leave the conversation at least 120 pixels on a compact window
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Four photos and two refusals leave the conversation room on a landscape window
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Every control in the message composer is a full-size touch target
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Attach, the message box and Send share one height at rest
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Attach and Send keep one height with photos and a refusal
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Attach button, the message box and Send keep a gap on a short window
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The page and the message composer never scroll sideways with photos and a refusal
 
 describe("the pending photo thumbnails", () => {
@@ -88,7 +92,13 @@ describe("the refusal text", () => {
     );
   });
 
-  it("sits beside its text: the dismiss button is in the flow, not pinned to the row's far edge", () => {
+  it("sits after its text: the notice is one inline flow, so the dismiss button follows the text's last word", () => {
+    expect(value(".inline-notice", "display", WIDE)).toBe("block");
+    expect(value(".inline-notice-text", "display", WIDE)).toBe("inline");
+    expect(value(".inline-notice-dismiss", "display", WIDE)).toBe(
+      "inline-grid",
+    );
+    expect(value(".inline-notice-dismiss", "vertical-align", WIDE)).toBe("top");
     expect(["static", "relative"]).toContain(
       value(".inline-notice-dismiss", "position", WIDE),
     );
@@ -164,10 +174,17 @@ describe("the refusal row on a short window", () => {
 });
 
 describe("the composer on a short window", () => {
-  it("packs the composer's parts flush, so the conversation keeps its room", () => {
-    expect(px(".composer", "gap", LANDSCAPE)).toBe(0);
-    expect(px('[data-role="attachment-errors"]', "gap", LANDSCAPE)).toBe(0);
-  });
+  it.each([
+    ["landscape", LANDSCAPE],
+    ["compact", COMPACT],
+  ])(
+    "packs the composer's rows flush on a %s window, with a 4 CSS pixel column gap so the box's focus ring clears its neighbours",
+    (_name, env) => {
+      expect(px(".composer", "row-gap", env)).toBe(0);
+      expect(px(".composer", "column-gap", env)).toBeGreaterThanOrEqual(4);
+      expect(px('[data-role="attachment-errors"]', "gap", env)).toBe(0);
+    },
+  );
 
   it("trims the composer's own padding and the message field's top padding", () => {
     expect(px(".composer", "padding-block-end", LANDSCAPE)).toBeLessThanOrEqual(
@@ -189,52 +206,113 @@ describe("the composer on a short window", () => {
   });
 });
 
+describe("the Attach button and Send share one height", () => {
+  const attach = '[data-role="attach-toggle"]';
+
+  it.each([
+    ["phone", PHONE],
+    ["tablet", TABLET],
+    ["landscape", LANDSCAPE],
+    ["compact", COMPACT],
+  ])(
+    "take one min-height on a %s window, equal to the message box's resting height",
+    (_name, env) => {
+      const send = px(".send-button", "min-height", env);
+
+      expect(px(attach, "min-height", env)).toBe(send);
+      expect(px(".composer textarea", "min-height", env)).toBe(send);
+      expect(send).toBeGreaterThanOrEqual(44);
+    },
+  );
+});
+
+// The composer's touch floor: the repo rule is a 44 CSS pixel minimum, resolved from the shipped :root token.
+const TOUCH_FLOOR_PX = lengthPx(resolveVars("var(--touch-min)"), PHONE);
+
+/**
+ * Each size declaration in the sheet that breaks the composer's touch rule. A size off the shared token is a violation;
+ * the Attach button's height is the one exception, since it shares Send's height and may be taller than the token but
+ * never shorter than the floor.
+ */
+function controlSizeViolations(sheet: string): string[] {
+  const control =
+    /attach-toggle|attach-menu.*menuitem|attachment-remove|attachment-dismiss|inline-notice-dismiss/u;
+  const violations: string[] = [];
+  for (const [, selector = "", body = ""] of sheet.matchAll(
+    /([^{}]+)\{([^{}]*)\}/gu,
+  )) {
+    const name = selector.trim();
+    if (!control.test(name) || name.includes("> span")) continue;
+    if (/2\.75rem/u.test(body)) violations.push(`${name}: literal 2.75rem`);
+    for (const [, property = "", size = ""] of body.matchAll(
+      /(min-height|min-width|width|height)\s*:\s*([^;]+);/gu,
+    )) {
+      const declared = size.trim();
+      if (property === "min-height" && name.includes("attach-toggle")) {
+        const height =
+          declared === "var(--touch-min)"
+            ? TOUCH_FLOOR_PX
+            : lengthPx(resolveVars(declared), PHONE);
+        if (!(height >= TOUCH_FLOOR_PX))
+          violations.push(`${name} ${property}: ${declared}`);
+      } else if (declared !== "var(--touch-min)") {
+        violations.push(`${name} ${property}: ${declared}`);
+      }
+    }
+  }
+  return violations;
+}
+
 describe("the shared touch target", () => {
   it("is 44 CSS pixels, declared once on the root", () => {
     expect(value(":root", "--touch-min", PHONE)).toBe("2.75rem");
   });
 
-  it("sizes the Attach button, its menu items and the photo and refusal dismiss buttons from it", () => {
+  it("sizes the Attach button's width, its menu items and the photo and refusal dismiss buttons from it", () => {
     for (const selector of [
-      '[data-role="attach-toggle"]',
       '[data-role="attach-menu"] [role="menuitem"]',
       '[data-role="attachment-dismiss"]',
     ]) {
-      const sizes = ["min-height", "min-width", "width", "height"].map(
-        (property) => value(selector, property, PHONE),
-      );
-      for (const size of sizes) {
-        if (size !== undefined) expect(size, selector).toBe("var(--touch-min)");
+      for (const property of ["min-height", "min-width", "width", "height"]) {
+        const size = value(selector, property, PHONE);
+        if (size !== undefined)
+          expect(size, `${selector} ${property}`).toBe("var(--touch-min)");
       }
     }
-    expect(value('[data-role="attach-toggle"]', "min-height", PHONE)).toBe(
+    expect(value('[data-role="attach-toggle"]', "min-width", PHONE)).toBe(
       "var(--touch-min)",
     );
   });
 
-  it("is used by every composer control rule in app.css, so none ships below 44 CSS pixels unnoticed", () => {
-    // A rule styles a composer control when its selector names an attach control, a photo remove button, or a notice
-    // dismiss button. Its size declarations must use the token; a literal length would bypass it.
-    const control =
-      /attach-toggle|attach-menu.*menuitem|attachment-remove|attachment-dismiss|inline-notice-dismiss/u;
-    const rules = [...APP_CSS.matchAll(/([^{}]+)\{([^{}]*)\}/gu)]
-      .map(([, selector = "", body = ""]) => ({
-        selector: selector.trim(),
-        body,
-      }))
-      .filter(
-        ({ selector }) =>
-          control.test(selector) && !selector.includes("> span"),
-      );
+  it("keeps the Attach button's height at or above the 44 CSS pixel floor, sharing Send's height", () => {
+    expect(
+      px('[data-role="attach-toggle"]', "min-height", PHONE),
+    ).toBeGreaterThanOrEqual(TOUCH_FLOOR_PX);
+  });
 
-    expect(rules.length).toBeGreaterThan(0);
-    for (const { selector, body } of rules) {
-      expect(body, selector).not.toMatch(/2\.75rem/u);
-      for (const [, property = "", size = ""] of body.matchAll(
-        /(min-height|min-width|width|height)\s*:\s*([^;]+);/gu,
-      )) {
-        expect(size.trim(), `${selector} ${property}`).toBe("var(--touch-min)");
-      }
-    }
+  it("holds every composer control rule in app.css to the touch token, or to the floor for Attach's height", () => {
+    expect(APP_CSS).toMatch(/attach-toggle/u);
+    expect(controlSizeViolations(APP_CSS)).toEqual([]);
+  });
+
+  it("fails a control declared below the 44 CSS pixel floor", () => {
+    expect(
+      controlSizeViolations(
+        '[data-role="attach-toggle"] {\n  min-height: 40px;\n}',
+      ),
+    ).not.toEqual([]);
+    expect(
+      controlSizeViolations(
+        '[data-role="attachment-dismiss"] {\n  min-height: 40px;\n}',
+      ),
+    ).not.toEqual([]);
+  });
+
+  it("accepts an Attach button declared taller than the floor", () => {
+    expect(
+      controlSizeViolations(
+        '[data-role="attach-toggle"] {\n  min-height: 3.25rem;\n}',
+      ),
+    ).toEqual([]);
   });
 });

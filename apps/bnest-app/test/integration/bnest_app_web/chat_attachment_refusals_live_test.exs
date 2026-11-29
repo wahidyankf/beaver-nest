@@ -10,6 +10,7 @@ defmodule BnestAppWeb.ChatAttachmentRefusalsLiveTest do
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A file that is not a photo is never kept
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A fifth photo is refused and the first four stay attached
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Identical refusals show once
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The two newest refusals show when a third one arrives
 
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
@@ -19,6 +20,7 @@ defmodule BnestAppWeb.ChatAttachmentRefusalsLiveTest do
   @form "form#chat-composer-form"
   @too_many "You can attach up to 4 photos."
   @unsupported "Only PNG, JPEG, GIF or WebP photos can be attached."
+  @too_large "Each photo must be 5 MiB or smaller."
 
   setup %{conn: conn} do
     previous = Application.fetch_env!(:bnest_app, :identity_cutover_enabled)
@@ -34,6 +36,9 @@ defmodule BnestAppWeb.ChatAttachmentRefusalsLiveTest do
 
   defp photo(name), do: %{name: name, content: ChatPhotos.bytes(:photo), type: "image/png"}
   defp text(name), do: %{name: name, content: ChatPhotos.bytes(:not_photo), type: "text/plain"}
+
+  defp oversized(name),
+    do: %{name: name, content: ChatPhotos.bytes(:oversized), type: "image/png"}
 
   # The browser's change event for a file choice: the form's values and the chosen entries.
   defp choose(view, files) do
@@ -116,6 +121,19 @@ defmodule BnestAppWeb.ChatAttachmentRefusalsLiveTest do
 
       assert previews(view) == 4
       assert refusals(view) == [@unsupported]
+    end
+  end
+
+  describe "a third refusal" do
+    test "pushes out the oldest, and the newest two show", %{view: view} do
+      choose(view, [text("notes-1.txt")])
+      choose(view, [oversized("huge-photo.png")])
+
+      assert refusals(view) == [@unsupported, @too_large]
+
+      choose(view, for(n <- 1..5, do: photo("more-#{n}.png")))
+
+      assert refusals(view) == [@too_large, @too_many]
     end
   end
 

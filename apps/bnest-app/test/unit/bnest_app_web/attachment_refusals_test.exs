@@ -1,6 +1,7 @@
 defmodule BnestAppWeb.AttachmentRefusalsTest do
   use ExUnit.Case, async: true
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Identical refusals show once
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The two newest refusals show when a third one arrives
 
   alias BnestAppWeb.AttachmentRefusals
 
@@ -16,16 +17,24 @@ defmodule BnestAppWeb.AttachmentRefusalsTest do
     assert Enum.map(AttachmentRefusals.visible(refusals), & &1.message) == ["A"]
   end
 
-  test "at most two refusals show, in the order they came" do
+  test "at most two refusals show, the newest two in the order they came" do
     refusals = [refusal("A"), refusal("B"), refusal("C")]
 
-    assert Enum.map(AttachmentRefusals.visible(refusals), & &1.message) == ["A", "B"]
+    assert Enum.map(AttachmentRefusals.visible(refusals), & &1.message) == ["B", "C"]
   end
 
-  test "a repeated message is dropped and a later distinct one takes its place" do
+  test "a repeated message is dropped and the newest two distinct messages show" do
     refusals = [refusal("A"), refusal("A"), refusal("B"), refusal("C")]
 
-    assert Enum.map(AttachmentRefusals.visible(refusals), & &1.message) == ["A", "B"]
+    assert Enum.map(AttachmentRefusals.visible(refusals), & &1.message) == ["B", "C"]
+  end
+
+  test "a third refusal pushes out the oldest and keeps the newest two with their dismiss targets" do
+    first = refusal("Only PNG", {"cancel_upload", "ref-1"})
+    second = refusal("Each photo must be 5 MiB", {"cancel_upload", "ref-2"})
+    third = refusal("You can attach up to 4 photos.", {"cancel_upload", "ref-3"})
+
+    assert AttachmentRefusals.visible([first, second, third]) == [second, third]
   end
 
   test "the first occurrence keeps its dismiss target" do

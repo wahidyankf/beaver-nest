@@ -932,6 +932,17 @@ defmodule BnestApp.Behaviour.ChatSteps do
     context
   end
 
+  step "the composer shows {int} refusals", %{args: [count]} = context do
+    assert context.behaviour_driver.refusal_count?(context, count)
+    context
+  end
+
+  step "the composer's refusals are {string} and {string}",
+       %{args: [first, second]} = context do
+    assert context.behaviour_driver.refusal_texts(context) == [first, second]
+    context
+  end
+
   step "the visitor sends the photo without a message", context do
     context.behaviour_driver.send_photo_without_message(context)
   end

@@ -23,6 +23,7 @@ let otherVisitorContext: BrowserContext | undefined;
 // # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A photo over 5 MiB is refused with a message
 // # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A fifth photo is refused and the first four stay attached
 // # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Identical refusals show once
+// # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The two newest refusals show when a third one arrives
 // # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Deleting a conversation removes its photos
 // # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Clearing the chat removes its photos
 // # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A photo stays in the conversation after an automatic reconnect
@@ -135,14 +136,40 @@ Then("the refusal has a {string} button", async ({ page }, name: string) => {
   const dismiss = page.getByRole("button", { name, exact: true });
   await expect(dismiss).toBeVisible();
 
-  // The button sits right after the refusal text, not at the far edge of the row.
-  const text = await page.locator(REFUSAL).first().boundingBox();
+  // The button sits right after the text's last line, not at the far edge of the row. The text's box can be wider
+  // than its last line, so the rendered line boxes are measured.
+  const lastLineEnd = await page
+    .locator(REFUSAL)
+    .first()
+    .evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const lines = Array.from(range.getClientRects()).filter(
+        (rect) => rect.width > 0 && rect.height > 0,
+      );
+      const lowest = Math.max(...lines.map((rect) => rect.bottom));
+      return Math.max(
+        ...lines
+          .filter((rect) => rect.bottom >= lowest - 1)
+          .map((rect) => rect.right),
+      );
+    });
   const button = await dismiss.boundingBox();
-  if (text === null || button === null) {
-    throw new Error("The refusal text or its dismiss button is not on screen.");
+  if (button === null) {
+    throw new Error("The refusal's dismiss button is not on screen.");
   }
-  expect(button.x - (text.x + text.width)).toBeLessThanOrEqual(16);
+  expect(button.x - lastLineEnd).toBeLessThanOrEqual(16);
 });
+
+// The composer's refusals, oldest first. A third refusal pushes out the oldest, so these are the two newest.
+Then(
+  "the composer's refusals are {string} and {string}",
+  async ({ page }, first: string, second: string) => {
+    await expect
+      .poll(() => page.locator(REFUSAL).allTextContents())
+      .toEqual([first, second]);
+  },
+);
 
 Then(
   "the photo remove buttons are named {string} and {string}",

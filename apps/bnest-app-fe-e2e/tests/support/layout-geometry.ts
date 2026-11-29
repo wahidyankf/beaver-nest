@@ -107,3 +107,52 @@ export async function expectComposerShare(
     `the composer is ${box.height} px of a ${viewport.height} px screen`,
   ).toBeLessThanOrEqual(maxRatio * viewport.height);
 }
+
+/** The top and bottom edges of every control in `selectors` are within `tolerancePx` of the first control's. */
+export async function expectRowEdgesAligned(
+  page: Page,
+  selectors: readonly string[],
+  tolerancePx: number,
+): Promise<void> {
+  const edges = await Promise.all(
+    selectors.map(async (selector) => {
+      const box = await page.locator(selector).first().boundingBox();
+      if (box === null) throw new Error(`${selector} is not on screen`);
+      return { selector, top: box.y, bottom: box.y + box.height };
+    }),
+  );
+
+  const [first, ...rest] = edges;
+  if (first === undefined) throw new Error("no control to align");
+  for (const edge of rest) {
+    expect(
+      Math.abs(edge.top - first.top),
+      `${edge.selector} top edge vs ${first.selector}`,
+    ).toBeLessThanOrEqual(tolerancePx);
+    expect(
+      Math.abs(edge.bottom - first.bottom),
+      `${edge.selector} bottom edge vs ${first.selector}`,
+    ).toBeLessThanOrEqual(tolerancePx);
+  }
+}
+
+/** The space between the facing sides of two side-by-side controls is at least `minPx` CSS pixels. */
+export async function expectMinGap(
+  page: Page,
+  first: string,
+  second: string,
+  minPx: number,
+): Promise<void> {
+  const a = await page.locator(first).first().boundingBox();
+  const b = await page.locator(second).first().boundingBox();
+  if (a === null || b === null) {
+    throw new Error(`${first} or ${second} is not on screen`);
+  }
+
+  const [left, right] = a.x <= b.x ? [a, b] : [b, a];
+  const gap = right.x - (left.x + left.width);
+  expect(
+    gap,
+    `${first} and ${second} are ${gap} px apart`,
+  ).toBeGreaterThanOrEqual(minPx);
+}

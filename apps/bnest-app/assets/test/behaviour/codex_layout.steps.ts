@@ -954,6 +954,66 @@ step(
   },
 );
 
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Attach, the message box and Send share one height at rest
+step("the Attach button, the message box and Send share one height", () => {
+  // Attach and Send declare one min-height at every breakpoint, equal to the message box's resting min-height, so at
+  // rest their top and bottom edges coincide. The rendered edges are measured by the Playwright adapter.
+  const env = laidOut();
+  const send = pixels(
+    declarationsFor(SEND_BUTTON, env)["min-height"],
+    "the Send button's height",
+    env,
+  );
+  expect(
+    pixels(
+      declarationsFor(ATTACH_TOGGLE, env)["min-height"],
+      "the Attach button's height",
+      env,
+    ),
+  ).toBe(send);
+  expect(
+    pixels(
+      declarationsFor(COMPOSER_TEXTAREA, env)["min-height"],
+      "the message box's resting height",
+      env,
+    ),
+  ).toBe(send);
+  expect(send).toBeGreaterThanOrEqual(TOUCH_TARGET_PX);
+});
+
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Attach and Send keep one height with photos and a refusal
+step("the Attach button and Send share their top and bottom edges", () => {
+  const env = laidOut();
+  expect(
+    pixels(
+      declarationsFor(ATTACH_TOGGLE, env)["min-height"],
+      "the Attach button's height",
+      env,
+    ),
+  ).toBe(
+    pixels(
+      declarationsFor(SEND_BUTTON, env)["min-height"],
+      "the Send button's height",
+      env,
+    ),
+  );
+});
+
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Attach button, the message box and Send keep a gap on a short window
+step(
+  "the Attach button, the message box and Send keep at least {int} pixels between them",
+  (minimum) => {
+    const env = laidOut();
+    expect(
+      pixels(
+        declarationsFor(".composer", env)["column-gap"],
+        "the composer's column gap",
+        env,
+      ),
+    ).toBeGreaterThanOrEqual(Number(minimum));
+  },
+);
+
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex message box has no resize handle
 step("the Codex message box has no resize handle", () => {
   expect(declarationsFor(".composer textarea", laidOut())["resize"]).toBe(
@@ -1342,7 +1402,12 @@ function conversationParts(
 
 /** The packing the short window declares: no gap, no top padding on the message field, and a trimmed bottom. */
 function declaredComposerPacking(env: Environment): void {
-  expect(declaredLength(".composer", "gap", env), "the composer gap").toBe(0);
+  expect(gapPx(".composer", env), "the composer row gap").toBe(0);
+  expect(
+    declaredLength(".composer", "column-gap", env) ??
+      declaredLength(".composer", "gap", env),
+    "the composer column gap",
+  ).toBeGreaterThanOrEqual(4);
   expect(
     declaredLength(".composer .fieldset", "padding-block-start", env),
     "the message field top padding",

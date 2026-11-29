@@ -1284,7 +1284,8 @@ defmodule BnestAppWeb.ChatLive do
         do: path
   end
 
-  # What the composer's refusal row shows: BnestAppWeb.AttachmentRefusals keeps identical messages once and at most two.
+  # What the composer's refusal row shows: BnestAppWeb.AttachmentRefusals keeps identical messages once and the
+  # newest two.
   # Each refusal is dismissed by its own message.
   defp visible_refusals(assigns) do
     BnestAppWeb.AttachmentRefusals.visible(

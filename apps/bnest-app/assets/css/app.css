@@ -1077,10 +1077,15 @@ body:has(.family-chat-shell) {
   box-shadow: 0 0 0 3px var(--bnest-coral);
 }
 
+/* Attach and Send share one height at every breakpoint, equal to the box's resting min-height, so at rest their top
+   and bottom edges coincide. Attach may be taller than the touch token; it is never shorter. */
+.send-button,
+[data-role="attach-toggle"] {
+  min-height: 5.25rem;
+}
+
 .send-button {
   min-width: 6.5rem;
-  /* Equal to the box's resting height (its min-height), so at rest Send's top and bottom edges match the box's. */
-  min-height: 5.25rem;
   border: 2px solid var(--bnest-ink);
   /* Four equal corners, the same radius as the Family Chat Send button. */
   border-radius: 0.75rem;
@@ -1296,9 +1301,13 @@ body:has(.family-chat-shell) {
     min-height: 3.25rem;
   }
 
+  .send-button,
+  [data-role="attach-toggle"] {
+    min-height: 3.25rem;
+  }
+
   .send-button {
     min-width: 4.5rem;
-    min-height: 3.25rem;
   }
 }
 
@@ -1359,7 +1368,8 @@ body:has(.family-chat-shell) {
     min-height: 3.25rem;
   }
 
-  .send-button {
+  .send-button,
+  [data-role="attach-toggle"] {
     min-height: 3.25rem;
   }
 }
@@ -3443,7 +3453,6 @@ body:has(.family-chat-shell) {
 
 [data-role="attach-toggle"] {
   align-self: end;
-  min-height: var(--touch-min);
   min-width: var(--touch-min);
   padding-inline: 0.65rem;
   border: 2px solid var(--bnest-ink);
@@ -3601,16 +3610,20 @@ body:has(.family-chat-shell) {
   min-width: 0;
 }
 
-/* A notice's text and dismiss button sit side by side in the flow, so the button is not pinned to the row's far edge. */
+/* A notice is one inline flow: its text and dismiss button share the text's last line, so the button follows the last
+ * word whether the text wraps or not, and it is never pinned to the row's far edge. */
+/* The line's strut takes the notice's own size and line height, not the composer's 16 pixel body, so the inline line
+ * is no taller than the 24 pixel row the dismiss button allows. */
 .inline-notice {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  display: block;
   min-width: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
 }
 
 .inline-notice-text {
+  display: inline;
   min-width: 0;
   margin: 0;
 }
@@ -3630,6 +3643,8 @@ body:has(.family-chat-shell) {
  * button's own 24 pixels through negative margins, so the row does not grow to the hit area's height. */
 .inline-notice-dismiss {
   position: static;
+  display: inline-grid;
+  vertical-align: top;
   margin-block-start: -0.625rem;
   margin-block-end: -0.625rem;
 }
@@ -3714,7 +3729,8 @@ body:has(.family-chat-shell) {
     font-size: 1rem;
   }
 
-  .send-button {
+  .send-button,
+  [data-role="attach-toggle"] {
     min-height: 3.25rem;
   }
 }
@@ -3773,19 +3789,21 @@ body:has(.family-chat-shell) {
   /* The page shell belongs to the Codex chat alone (the Family Chat has its own shell), so its vertical padding can give
    * the conversation its room on a short window. */
   .chat-shell {
-    padding-block: 0.375rem;
+    padding-block: 0.25rem;
   }
 
-  /* The panel fills the shell less 6 pixels top and bottom, not 16: the conversation keeps its room. */
+  /* The panel fills the shell less 4 pixels top and bottom, not 16: the conversation keeps its room. */
   .chat-panel {
-    height: calc(100dvh - 0.75rem);
-    height: calc(var(--vvh, 100dvh) - 0.75rem);
+    height: calc(100dvh - 0.5rem);
+    height: calc(var(--vvh, 100dvh) - 0.5rem);
   }
 
-  /* The photo row, the refusal rows and the message box sit flush, so the composer's gap and top padding give back
-   * their room to the conversation (the touch targets keep their own size). */
+  /* The photo row, the refusal rows and the message box sit flush vertically, so the composer's rows give back their room
+   * to the conversation (the touch targets keep their own size). The columns keep 4 CSS pixels, so the box's focus ring
+   * clears Attach and Send. */
   .composer {
-    gap: 0;
+    row-gap: 0;
+    column-gap: 0.25rem;
     padding-block-start: 0;
     padding-block-end: 0;
   }

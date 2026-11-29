@@ -1630,6 +1630,19 @@ Feature: Beaver Nest chat
     Then the composer shows 1 refusal
     And the refusal is "Only PNG, JPEG, GIF or WebP photos can be attached."
 
+  Scenario: The two newest refusals show when a third one arrives
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    When the visitor attaches the file "fake-photo.png" that is not a photo
+    And the visitor attaches the file "huge-photo.png" that is larger than 5 MiB
+    And the visitor attaches the photo "photo-1.png" from the photo library
+    And the visitor attaches the photo "photo-2.png" from the photo library
+    And the visitor attaches the photo "photo-3.png" from the photo library
+    And the visitor attaches the photo "photo-4.png" from the photo library
+    And the visitor attaches the photo "photo-5.png" from the photo library
+    Then the composer shows 2 refusals
+    And the composer's refusals are "Each photo must be 5 MiB or smaller." and "You can attach up to 4 photos."
+
   Scenario: Deleting a conversation removes its photos
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1711,6 +1724,57 @@ Feature: Beaver Nest chat
     Given the Codex chat page is open at "mobile 390x844"
     When the visitor attaches the photo "library-photo.png" from the photo library
     Then the attach row sits inside the message composer
+
+  @fe-vitest-unit
+  # Exemption(integration): the rendered tops and bottoms of the Attach button, the message box and Send are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Attach, the message box and Send share one height at rest
+  @integration-exempt
+  Scenario Outline: Attach, the message box and Send share one height at rest
+    Given the Codex chat page is open at "<viewport>"
+    When the page is laid out
+    Then the Attach button, the message box and Send share one height
+
+    Examples:
+      | viewport          |
+      | narrow 320x568    |
+      | phone 390x844     |
+      | tablet 768x1024   |
+      | landscape 844x390 |
+      | compact 390x420   |
+
+  @fe-vitest-unit
+  # Exemption(integration): the rendered tops and bottoms of the Attach button and Send are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Attach and Send keep one height with photos and a refusal
+  @integration-exempt
+  Scenario Outline: Attach and Send keep one height with photos and a refusal
+    Given the Codex chat page is open at "<viewport>"
+    And the visitor attaches the photo "photo-1.png" from the photo library
+    And the visitor attaches the photo "photo-2.png" from the photo library
+    And the visitor attaches the photo "photo-3.png" from the photo library
+    And the visitor attaches the photo "photo-4.png" from the photo library
+    And the visitor attaches the file "fake-photo.png" that is not a photo
+    And the composer shows 1 refusal
+    When the page is laid out
+    Then the Attach button and Send share their top and bottom edges
+
+    Examples:
+      | viewport          |
+      | narrow 320x568    |
+      | phone 390x844     |
+      | tablet 768x1024   |
+      | landscape 844x390 |
+      | compact 390x420   |
+
+  @fe-vitest-unit
+  # Exemption(integration): the rendered gaps between the Attach button, the message box and Send are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / The Attach button, the message box and Send keep a gap on a short window
+  @integration-exempt
+  Scenario Outline: The Attach button, the message box and Send keep a gap on a short window
+    Given the Codex chat page is open at "<viewport>"
+    When the page is laid out
+    Then the Attach button, the message box and Send keep at least 4 pixels between them
+
+    Examples:
+      | viewport          |
+      | landscape 844x390 |
+      | compact 390x420   |
 
   @fe-vitest-unit
   # Exemption(integration): the heights of the photo row, the refusal and the conversation are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Four photos and a refusal leave the conversation room on a landscape window
@@ -1795,6 +1859,7 @@ Feature: Beaver Nest chat
 
     Examples:
       | viewport          |
+      | narrow 320x568    |
       | phone 390x844     |
       | tablet 768x1024   |
       | landscape 844x390 |

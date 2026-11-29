@@ -11,12 +11,14 @@
 // # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The page and the message composer never scroll sideways with photos and a refusal
 import { expect, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
-import { COMPOSER_FORM } from "../support/chat-ui-steps";
+import { COMPOSER_FORM, TEXTAREA } from "../support/chat-ui-steps";
 import { photoBytes } from "../support/codex-photo-bytes";
 import {
   expectComposerShare,
   expectConversationBudget,
+  expectMinGap,
   expectNoHorizontalOverflow,
+  expectRowEdgesAligned,
   expectTapTargets,
 } from "../support/layout-geometry";
 
@@ -34,6 +36,7 @@ const ATTACH_TOGGLE = "[data-role=attach-toggle]";
 const PREVIEWS = "[data-role=attachment-previews]";
 const REMOVE = "[data-role=attachment-remove]";
 const PHONE_THUMBNAIL_PX = 64;
+const SEND_BUTTON = "#chat-composer-form .send-button";
 
 // The LiveView replaces the markup it rendered before it joined, so an acting step waits for the connected state.
 async function waitForLiveView(page: Page): Promise<void> {
@@ -181,3 +184,32 @@ Then("the attach row sits inside the message composer", async ({ page }) => {
   );
   expect(thumbnail.width).toBeCloseTo(PHONE_THUMBNAIL_PX, 0);
 });
+
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Attach button, the message box and Send keep a gap on a short window
+Then(
+  "the Attach button, the message box and Send keep at least {int} pixels between them",
+  async ({ page }, minimum: number) => {
+    await expectMinGap(page, ATTACH_TOGGLE, TEXTAREA, minimum);
+    await expectMinGap(page, TEXTAREA, SEND_BUTTON, minimum);
+  },
+);
+
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Attach, the message box and Send share one height at rest
+Then(
+  "the Attach button, the message box and Send share one height",
+  async ({ page }) => {
+    await expectRowEdgesAligned(
+      page,
+      [ATTACH_TOGGLE, TEXTAREA, SEND_BUTTON],
+      1,
+    );
+  },
+);
+
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Attach and Send keep one height with photos and a refusal
+Then(
+  "the Attach button and Send share their top and bottom edges",
+  async ({ page }) => {
+    await expectRowEdgesAligned(page, [ATTACH_TOGGLE, SEND_BUTTON], 1);
+  },
+);

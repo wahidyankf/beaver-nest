@@ -2703,6 +2703,7 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A photo over 5 MiB is refused with a message
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A fifth photo is refused and the first four stay attached
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Identical refusals show once
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The two newest refusals show when a third one arrives
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Deleting a conversation removes its photos
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Clearing the chat removes its photos
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Another visitor cannot open a photo
