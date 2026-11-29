@@ -48,15 +48,8 @@ case BnestApp.RuntimeSettings.boolean_setting!(env, "BNEST_COOKIE_SECURE", :unse
   false -> config :bnest_app, :session_cookie, secure: false
 end
 
-case System.get_env("BNEST_BACKUP_TIMEOUT_MS") do
-  nil ->
-    :ok
-
-  raw ->
-    case Integer.parse(raw) do
-      {ms, ""} when ms in 60_000..7_200_000 -> config :bnest_app, :backup_timeout_ms, ms
-      _invalid -> raise "BNEST_BACKUP_TIMEOUT_MS must be an integer between 60000 and 7200000"
-    end
+if backup_timeout_ms = BnestApp.RuntimeSettings.backup_timeout_ms!(env) do
+  config :bnest_app, :backup_timeout_ms, backup_timeout_ms
 end
 
 # Deployment always passes VAPID values to both slots, so this is

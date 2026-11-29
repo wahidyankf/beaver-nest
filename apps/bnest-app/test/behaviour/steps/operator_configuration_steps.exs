@@ -8,6 +8,8 @@ defmodule BnestApp.Behaviour.OperatorConfigurationSteps do
 
   use ExBdd.StepDefinition
 
+  import ExUnit.Assertions
+
   alias BnestApp.Behaviour.IntegrationHomePageDriver
   alias BnestApp.Behaviour.OperatorConfiguration.IntegrationAdapter, as: Integration
   alias BnestApp.Behaviour.OperatorConfiguration.UnitAdapter, as: Unit
@@ -124,5 +126,75 @@ defmodule BnestApp.Behaviour.OperatorConfigurationSteps do
   step("it binds {string} and answers {string}", %{args: [bind, answer]} = context) do
     context = operator(context)
     adapter(context).assert_transport(context, bind, answer)
+  end
+
+  step("the build's dev routes setting is not enabled", context,
+    do: Map.put(context, :dev_routes_setting, nil)
+  )
+
+  step("the compiled router's routes are listed", context,
+    do: Map.put(context, :router_paths, Enum.map(BnestAppWeb.Router.__routes__(), & &1.path))
+  )
+
+  step("no route names the LiveDashboard, the mailbox preview, or GraphiQL", context,
+    do: assert_no_dev_route(context)
+  )
+
+  defp assert_no_dev_route(context) do
+    refute BnestAppWeb.DevRoutes.mounted?(context.dev_routes_setting)
+
+    refute Enum.any?(
+             context.router_paths,
+             &String.contains?(&1, ["dashboard", "mailbox", "graphiql"])
+           )
+
+    context
+  end
+
+  step(
+    "BNEST_STORAGE_CONFIG is {string} and the storage pointer setting is {string}",
+    %{args: [variable, setting]} = context
+  ) do
+    context = operator(context)
+    adapter(context).storage_pointer_env(context, variable, setting)
+  end
+
+  step("the storage pointer file is resolved", context) do
+    context = operator(context)
+    adapter(context).resolve_storage_pointer(context)
+  end
+
+  step("the storage pointer file is {string}", %{args: [pointer]} = context) do
+    context = operator(context)
+    adapter(context).assert_storage_pointer(context, pointer)
+  end
+
+  step(
+    "BNEST_BACKUP_CONFIG is {string} and the backup config setting is {string}",
+    %{args: [variable, setting]} = context
+  ) do
+    context = operator(context)
+    adapter(context).backup_config_env(context, variable, setting)
+  end
+
+  step(
+    "BNEST_REPOSITORY_ROOT is {string} and the repository root setting is {string}",
+    %{args: [variable, setting]} = context
+  ) do
+    context = operator(context)
+    adapter(context).backup_root_env(context, variable, setting)
+  end
+
+  step("the backup configuration and repository root are resolved", context) do
+    context = operator(context)
+    adapter(context).resolve_backup(context)
+  end
+
+  step(
+    "the backup configuration is {string} and the repository root is {string}",
+    %{args: [config, root]} = context
+  ) do
+    context = operator(context)
+    adapter(context).assert_backup(context, config, root)
   end
 end

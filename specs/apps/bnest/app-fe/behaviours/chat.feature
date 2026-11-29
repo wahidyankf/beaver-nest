@@ -2,16 +2,19 @@ Feature: Beaver Nest chat
 
   Rule: Public application installation
 
+  # Behaviour: BN-PWA-01
   Scenario: A visitor can install Beaver Nest as an app
     When a visitor opens "/"
     Then the page displays the Beaver Nest logo
     And Beaver Nest is ready to install as an app
 
+  # Behaviour: BN-PWA-02
   Scenario: The web manifest names Beaver Nest as a standalone app with two icons
     When a visitor opens "/"
     Then the web manifest names Beaver Nest as a standalone app
     And each manifest icon loads
 
+  # Behaviour: BN-PWA-03
   # Exemption(integration): Cache Storage and service-worker events exist only in a browser and Phoenix.ConnTest runs neither; alternative-proof: bnest-app:test:unit / the vitest scenario and bnest-app-fe-e2e:test:e2e / The service worker precaches the shell and drops the old cache
   @integration-exempt
   Scenario: The service worker precaches the shell and drops the old cache
@@ -25,6 +28,8 @@ Feature: Beaver Nest chat
     Background:
       Given an approved admin is logged in
 
+  # Behaviour: BN-HTTP-22
+  # Behaviour: BN-HOME-01
   Scenario: The home page offers a Start chatting link
     When a visitor opens "/"
     Then the page displays the heading "Beaver Nest"
@@ -34,16 +39,19 @@ Feature: Beaver Nest chat
     When a visitor opens "/"
     Then the home header and hero do not overlap
 
+  # Behaviour: BN-HOME-05
   Scenario: A visitor returns home through the Beaver Nest brand
     Given a visitor opens "/chat"
     When the visitor follows the Beaver Nest home link
     Then the page displays the heading "Beaver Nest"
     And the page offers the "Start chatting" link to "/chat"
 
+  # Behaviour: BN-HOME-06
   Scenario: Completed browser migration is not offered from the home page
     When a visitor opens "/"
     Then the page does not offer browser-data migration
 
+  # Behaviour: BN-CHAT-01
   Scenario: A visitor opens a fresh chat
     When a visitor opens "/chat"
     Then the page displays the heading "Beaver Nest"
@@ -60,12 +68,15 @@ Feature: Beaver Nest chat
     And the reasoning effort selector is available
     And the clear chat control is available
 
+  # Behaviour: BN-CHAT-03
   Scenario: A visitor cannot send an empty message
     Given a visitor opens "/chat"
     When the visitor attempts to send an empty message
     Then the conversation is empty
     And the message composer is available
 
+  # Behaviour: BN-CHAT-02
+  # Behaviour: BN-CHAT-04
   Scenario: A visitor cannot overlap Codex turns
     Given a visitor opens "/chat"
     When the visitor sends "First message"
@@ -89,6 +100,7 @@ Feature: Beaver Nest chat
     And a Codex response appears incrementally
     And the message composer is available
 
+  # Behaviour: BN-CHAT-08
   Scenario: A visitor retains public Codex progress beside the final answer
     Given a visitor opens "/chat"
     When the visitor sends "Show progress"
@@ -97,6 +109,8 @@ Feature: Beaver Nest chat
     And the conversation preserves the Codex progress beside the final answer
     And the message composer is available
 
+  # Behaviour: BN-CHAT-02
+  # Behaviour: BN-CHAT-09
   Scenario: A visitor continues one page-scoped conversation
     Given a visitor opens "/chat"
     When the visitor sends "Hello, Beaver Nest"
@@ -106,6 +120,7 @@ Feature: Beaver Nest chat
     And a Codex response appears incrementally
     And the conversation displays a second Codex response
 
+  # Behaviour: BN-CHAT-10
   Scenario Outline: A visitor changes the model or the reasoning effort within one Codex conversation
     Given a visitor opens "/chat"
     When the visitor sends "Before <setting> switch"
@@ -126,6 +141,7 @@ Feature: Beaver Nest chat
       | model   | GPT-6-Luna    |
       | effort  | GPT-6.1 Terra |
 
+  # Behaviour: BN-CHAT-10
   Scenario: A model change falls back to Max from an unsupported reasoning effort
     Given a visitor opens "/chat"
     When the visitor selects the reasoning effort "Ultra"
@@ -134,6 +150,8 @@ Feature: Beaver Nest chat
     And the reasoning effort selector lists every effort supported by the selected model
     And the selected reasoning effort is "Max"
 
+  # Behaviour: BN-CHAT-17
+  # Behaviour: BN-CHAT-18
   Scenario Outline: A visitor sees an alert when Codex cannot take or finish a message
     Given a visitor opens "/chat"
     When <cause>
@@ -145,6 +163,7 @@ Feature: Beaver Nest chat
       | Codex rejects the visitor message "Are you there?"                                   | Codex is not available. |
       | Codex fails the visitor message "Please fail this turn" with the error "Turn failed." | Turn failed.            |
 
+  # Behaviour: BN-CHAT-21
   # Exemption(integration): automatic socket recovery crosses the browser and routed server boundary; alternative-proof: bnest-app-fe-e2e:test:e2e / An automatic LiveView reconnect preserves a completed user-owned conversation and Codex session
   @integration-exempt
   Scenario: An automatic LiveView reconnect preserves a completed user-owned conversation and Codex session
@@ -166,6 +185,7 @@ Feature: Beaver Nest chat
     And a Codex response appears incrementally
     And the conversation displays a second Codex response
 
+  # Behaviour: BN-CHAT-22
   # Exemption(integration): automatic socket recovery crosses the browser and routed server boundary; alternative-proof: bnest-app-fe-e2e:test:e2e / An automatic LiveView reconnect safely restores a persisted in-progress user-owned turn
   @integration-exempt
   Scenario: An automatic LiveView reconnect safely restores a persisted in-progress user-owned turn
@@ -177,6 +197,8 @@ Feature: Beaver Nest chat
     And the in-progress turn resumes once or fails safely without duplication
     Then the message composer is available
 
+  # Behaviour: BN-HTTP-20
+  # Behaviour: BN-CHAT-22
   @live-socket-drop
   Scenario Outline: After a dropped connection, a resumed reply shows its later text and diagram without a reload
     Given a visitor opens "/chat"
@@ -202,6 +224,7 @@ Feature: Beaver Nest chat
     When every recovery-group visitor reconnects after a deployment
     Then every recovery-group visitor keeps its route and draft
 
+  # Behaviour: BN-CHAT-25
   Scenario: A visitor clears the chat and starts a new conversation
     Given a visitor opens "/chat"
     When the visitor selects the model "GPT-6-Luna"
@@ -218,6 +241,7 @@ Feature: Beaver Nest chat
     And a Codex response appears incrementally
     And the conversation does not display the visitor message "Old session marker"
 
+  # Behaviour: BN-DOC-01
   Scenario: A conversation continues in another tab or browser of the same user
     Given a visitor opens "/chat"
     When the visitor sends "Remember the river"
@@ -226,16 +250,19 @@ Feature: Beaver Nest chat
     Then the other tab shows the visitor message "Remember the river"
     And the other tab shows a completed Codex response
 
+  # Behaviour: BN-HOME-02
   Scenario: Home hides the Sifat Allah mission entry and keeps the chat entry
     When a visitor opens "/"
     Then the page displays the heading "Beaver Nest"
     And the page offers the "Start chatting" link to "/chat"
     And the page does not offer the "Misi hafal 40 sifat Allah" link to "/apps/sifat-allah"
 
+  # Behaviour: BN-HOME-03
   Scenario: Home offers the Family chat link
     When a visitor opens the home page
     Then the page offers the "Family chat" link to "/family-chat"
 
+  # Behaviour: BN-CHAT-19
   Scenario Outline: A runner exit or invalid runner output shows one fixed line
     Given a visitor opens "/chat"
     When the runner "<event>"
@@ -247,6 +274,7 @@ Feature: Beaver Nest chat
       | exits with status 3         | Codex runner exited with status 3.  |
       | returns invalid runner data | Codex runner returned invalid data. |
 
+  # Behaviour: BN-CHAT-20
   # Exemption(e2e): the e2e server's SQLite store is real and healthy and no browser or HTTP action makes its write fail; alternative-proof: bnest-app:test:integration / A chat that cannot be saved says the saved chat is unchanged
   @e2e-exempt
   Scenario: A chat that cannot be saved says the saved chat is unchanged
@@ -264,6 +292,7 @@ Feature: Beaver Nest chat
     Background:
       Given an approved admin is logged in
 
+  # Behaviour: BN-CHAT-41
   Scenario: A visitor starts a second chat from the conversation rail
     Given a visitor opens "/chat"
     When the visitor sends "First chat topic"
@@ -273,6 +302,7 @@ Feature: Beaver Nest chat
     And the conversation list shows "First chat topic"
     And the conversation list shows "New chat"
 
+  # Behaviour: BN-CHAT-42
   Scenario: A visitor switches between two chats and each keeps its messages
     Given a visitor opens "/chat"
     When the visitor sends "First chat topic"
@@ -287,6 +317,7 @@ Feature: Beaver Nest chat
     Then the conversation displays the visitor message "Second chat topic"
     And the conversation does not display the visitor message "First chat topic"
 
+  # Behaviour: BN-CHAT-43
   Scenario: A visitor deletes a chat from the conversation rail
     Given a visitor opens "/chat"
     When the visitor sends "First chat topic"
@@ -298,6 +329,7 @@ Feature: Beaver Nest chat
     Then the conversation list does not show "First chat topic"
     And the conversation displays the visitor message "Second chat topic"
 
+  # Behaviour: BN-CHAT-44
   Scenario: A visitor renames a chat from the conversation rail
     Given a visitor opens "/chat"
     When the visitor sends "First chat topic"
@@ -306,6 +338,7 @@ Feature: Beaver Nest chat
     Then the conversation list shows "Renamed chat"
     And the conversation list does not show "First chat topic"
 
+  # Behaviour: BN-CHAT-45
   Scenario: A visitor keeps every chat after a reload
     Given a visitor opens "/chat"
     When the visitor sends "First chat topic"
@@ -318,6 +351,7 @@ Feature: Beaver Nest chat
     And the conversation list shows "Second chat topic"
     And the conversation displays the visitor message "Second chat topic"
 
+  # Behaviour: BN-CHAT-46
   # Exemption(integration): the drawer's open state is client-side browser state Phoenix.LiveViewTest never runs; alternative-proof: bnest-app-fe-e2e:test:e2e / A visitor opens and closes the conversation drawer
   @integration-exempt
   Scenario: A visitor opens and closes the conversation drawer
@@ -327,6 +361,7 @@ Feature: Beaver Nest chat
     When the visitor closes the conversation drawer
     Then the conversation drawer is closed
 
+  # Behaviour: BN-CHAT-47
   # Exemption(integration): the drawer's open state is client-side browser state Phoenix.LiveViewTest never runs; alternative-proof: bnest-app-fe-e2e:test:e2e / Opening a conversation from the drawer closes the drawer
   @integration-exempt
   Scenario: Opening a conversation from the drawer closes the drawer
@@ -342,6 +377,7 @@ Feature: Beaver Nest chat
     And the conversation displays the visitor message "First chat topic"
     And the conversation does not display the visitor message "Second chat topic"
 
+  # Behaviour: BN-CHAT-48
   # Exemption(integration): the drawer, its overlay and the scrolled transcript are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / A phone visitor reaches the newest message and the composer from the drawer
   @integration-exempt
   Scenario: A phone visitor reaches the newest message and the composer from the drawer
@@ -362,6 +398,8 @@ Feature: Beaver Nest chat
 
   Rule: Role-scoped Codex access
 
+  # Behaviour: BN-CHAT-11
+  # Behaviour: BN-CHAT-14
   Scenario Outline: A child, or a child administrator, is limited to read-only Luna at medium effort
     Given an approved <role> is logged in
     When a visitor opens "/chat"
@@ -380,6 +418,7 @@ Feature: Beaver Nest chat
       | child               |
       | child administrator |
 
+  # Behaviour: BN-CHAT-12
   Scenario: A parent chooses Luna or Terra at medium effort
     Given an approved parent is logged in
     When a visitor opens "/chat"
@@ -397,6 +436,7 @@ Feature: Beaver Nest chat
     And the selected reasoning effort is "Medium"
     And the reasoning effort selector is not shown
 
+  # Behaviour: BN-CHAT-13
   Scenario: An administrator turns repository writes on and off
     Given an approved admin is logged in
     When a visitor opens "/chat"
@@ -419,6 +459,7 @@ Feature: Beaver Nest chat
       | reloads the page |
       | clears the chat  |
 
+  # Behaviour: BN-CHAT-15
   # Exemption(e2e): the runner gets its sandbox mode only from the server and the e2e server's runner is fixed for the run, so nothing at the browser refuses one mode per scenario; alternative-proof: bnest-app:test:integration / A failed write-enable stays read-only and says so
   @e2e-exempt
   Scenario: A failed write-enable stays read-only and says so
@@ -428,6 +469,7 @@ Feature: Beaver Nest chat
     Then the page displays the alert "Repository write access could not be enabled. Chat remains read-only."
     And repository access is shown as read-only
 
+  # Behaviour: BN-CHAT-16
   # Exemption(e2e): the model catalog comes from a fixture runner fixed for the server's run and lists every offered model, so no scenario can remove one at the browser; alternative-proof: bnest-app:test:integration / A role whose model is missing in local Codex is unavailable
   @e2e-exempt
   Scenario Outline: A role whose model is missing in local Codex is unavailable
@@ -447,6 +489,7 @@ Feature: Beaver Nest chat
     Background:
       Given an approved admin is logged in
 
+  # Behaviour: BN-CHAT-26
   Scenario: Codex replies are formatted as Markdown
     Given a visitor opens "/chat"
     When the visitor sends "Format a sample reply"
@@ -463,6 +506,7 @@ Feature: Beaver Nest chat
     And the latest Codex reply contains a "pre" element with the text "IO.puts"
     And the latest Codex reply contains a "del" element with the text "Old"
 
+  # Behaviour: BN-CHAT-26
   Scenario: A Codex reply stays readable while its Markdown is unfinished
     Given a visitor opens "/chat"
     When the visitor sends "Stream unfinished Markdown"
@@ -474,6 +518,7 @@ Feature: Beaver Nest chat
     Then the latest Codex reply is complete
     And the latest Codex reply contains a "strong" element with the text "bold text"
 
+  # Behaviour: BN-CHAT-27
   Scenario: Raw HTML in a Codex reply is shown as text and never runs
     Given a visitor opens "/chat"
     When the visitor sends "Reply with raw HTML"
@@ -483,6 +528,7 @@ Feature: Beaver Nest chat
     And the latest Codex reply contains no "script" element
     And the latest Codex reply contains no "img" element
 
+  # Behaviour: BN-CHAT-27
   Scenario: Unsafe links in a Codex reply are not clickable
     Given a visitor opens "/chat"
     When the visitor sends "Reply with unsafe links"
@@ -491,6 +537,7 @@ Feature: Beaver Nest chat
     And the latest Codex reply shows the text "Unsafe link" without a link
     And the latest Codex reply has no link whose address starts with "javascript:"
 
+  # Behaviour: BN-CHAT-27
   Scenario: Links in a Codex reply open in a new tab without sharing the page
     Given a visitor opens "/chat"
     When the visitor sends "Reply with a safe link"
@@ -498,6 +545,7 @@ Feature: Beaver Nest chat
     Then the latest Codex reply links "Beaver Nest docs" to "https://example.com/docs"
     And the link "Beaver Nest docs" in the latest Codex reply opens in a new tab without sharing the page
 
+  # Behaviour: BN-CHAT-28
   @remote-image
   Scenario: Codex reply tables, task lists, links and images keep their layout
     Given a visitor opens "/chat"
@@ -509,6 +557,7 @@ Feature: Beaver Nest chat
 
   Rule: Codex reply diagrams
 
+  # Behaviour: BN-CHAT-31
   Scenario: A streaming Codex reply shows the diagram source until the reply is complete
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -521,6 +570,7 @@ Feature: Beaver Nest chat
     Then the latest Codex reply is complete
     And the latest Codex reply marks the diagram for drawing
 
+  # Behaviour: BN-CHAT-32
   Scenario: An oversized diagram stays as source with a note
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -528,6 +578,7 @@ Feature: Beaver Nest chat
     And a Codex response appears incrementally
     Then the latest Codex reply shows the text "Diagram not drawn: it is too large."
 
+  # Behaviour: BN-CHAT-32
   Scenario: An unsupported diagram type stays as source with a note
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -544,6 +595,7 @@ Feature: Beaver Nest chat
     And the latest Codex reply keeps 3 diagrams as plain code blocks
     And the latest Codex reply marks 4 diagrams for drawing
 
+  # Behaviour: BN-CHAT-31
   @fe-vitest-unit @codex-diagram
   Scenario: A Codex flowchart is drawn as a picture
     Given a completed Codex reply marks a flowchart for drawing
@@ -552,6 +604,7 @@ Feature: Beaver Nest chat
     And the diagram source "A --> B" is kept as text
     And the picture loads nothing from another origin
 
+  # Behaviour: BN-CHAT-32
   @fe-vitest-unit @codex-diagram
   Scenario: A Codex diagram with a syntax error stays visible as source with a note
     Given a completed Codex reply marks a flowchart with a syntax error for drawing
@@ -559,6 +612,7 @@ Feature: Beaver Nest chat
     Then the diagram shows the note "Diagram not drawn: it has a syntax error."
     And the diagram source "A -->" is kept as text
 
+  # Behaviour: BN-CHAT-32
   @fe-vitest-unit @codex-diagram
   Scenario: Hostile Codex diagram text is inert
     Given a completed Codex reply holds hostile diagram text
@@ -567,6 +621,7 @@ Feature: Beaver Nest chat
     And the picture loads nothing from another origin
     And the diagram text shows as text only
 
+  # Behaviour: BN-CHAT-32
   @fe-vitest-unit @codex-diagram
   Scenario: A diagram that carries settings is not drawn and shows a note
     Given a completed Codex reply holds hostile diagram text
@@ -581,6 +636,7 @@ Feature: Beaver Nest chat
     And the diagram source is still open
     And the conversation holds 1 flowchart picture
 
+  # Behaviour: BN-CHAT-33
   @fe-vitest-unit @codex-diagram
   Scenario: A Codex diagram stays as source when the diagram engine cannot load
     Given the diagram engine cannot be loaded
@@ -589,6 +645,7 @@ Feature: Beaver Nest chat
     Then the diagram shows the note "Diagram not drawn: the diagram tool did not load."
     And the diagram source "A --> B" is kept as text
 
+  # Behaviour: BN-CHAT-33
   @fe-vitest-unit @codex-diagram
   Scenario: A Codex diagram draws after the diagram engine starts on a later try
     Given the first start of the diagram engine fails
@@ -609,6 +666,7 @@ Feature: Beaver Nest chat
     And the browser draws the marked diagrams
     Then the picture is labelled "Flowchart"
 
+  # Behaviour: BN-CHAT-34
   @fe-vitest-unit @codex-diagram
   Scenario: A narrow Codex diagram fits a 320 pixel bubble
     Given a completed Codex reply marks a flowchart for drawing
@@ -616,6 +674,7 @@ Feature: Beaver Nest chat
     Then the picture is labelled "Flowchart"
     And the picture fits its own box at 320 pixels
 
+  # Behaviour: BN-CHAT-34
   @fe-vitest-unit @codex-diagram
   Scenario: A wide Codex diagram keeps a readable size and scrolls inside its own box
     Given a completed Codex reply marks a wide flowchart for drawing
@@ -624,6 +683,7 @@ Feature: Beaver Nest chat
     And the picture keeps a readable size at 320 pixels
     And the picture scrolls inside its own box at 320 pixels
 
+  # Behaviour: BN-PWA-04
   @fe-vitest-unit @codex-diagram
   Scenario: A Codex diagram draws again offline after it was drawn once
     Given a completed Codex reply marks a flowchart for drawing
@@ -648,6 +708,7 @@ Feature: Beaver Nest chat
 
   Rule: Codex message box keys follow the visitor's pointer, never the screen size
 
+  # Behaviour: BN-CHAT-05
   @fe-vitest-unit
   @fine-pointer
   Scenario Outline: Enter and Shift+Enter follow the visitor's pointer, not the screen size
@@ -669,6 +730,8 @@ Feature: Beaver Nest chat
       | touch   | tablet 1024x768  | Enter       | 0     | a new line after its draft |
       | touch   | tablet 1024x768  | Shift+Enter | 1     | an empty box               |
 
+  # Behaviour: BN-CHAT-03
+  # Behaviour: BN-CHAT-04
   @fe-vitest-unit
   @fine-pointer
   Scenario Outline: A filled draft is sent once, and a blank, whitespace or busy draft is never sent
@@ -689,6 +752,7 @@ Feature: Beaver Nest chat
       | touch   | ""              | idle     | Shift+Enter | 0     |
       | touch   | "Keyboard send" | replying | Shift+Enter | 0     |
 
+  # Behaviour: BN-CHAT-07
   @fe-vitest-unit
   @fine-pointer
   Scenario Outline: Keyboard focus stays in the Codex message box after a reply
@@ -720,6 +784,7 @@ Feature: Beaver Nest chat
     And Codex finishes the reply
     Then the Codex message box keeps " and more"
 
+  # Behaviour: BN-CHAT-06
   @fe-vitest-unit
   @fine-pointer
   Scenario Outline: A confirmed composition never sends in the Codex message box
@@ -736,6 +801,7 @@ Feature: Beaver Nest chat
       | touch   | Enter       |
       | touch   | Shift+Enter |
 
+  # Behaviour: BN-CHAT-07
   @fe-vitest-unit
   @fine-pointer
   Scenario Outline: The Codex send shortcut hint follows the visitor's pointer
@@ -752,6 +818,7 @@ Feature: Beaver Nest chat
       | touch   | mobile 390x844   | Shift+Enter to send                       | takes no row                                     |
       | touch   | tablet 1024x768  | Shift+Enter to send                       | takes no row                                     |
 
+  # Behaviour: BN-CHAT-07
   @fe-vitest-unit
   @fine-pointer
   Scenario: The Codex message box follows a pointer change while the page is open
@@ -778,6 +845,7 @@ Feature: Beaver Nest chat
       | landscape 844x390 |
       | desktop 1440x900  |
 
+  # Behaviour: BN-CHAT-49
   @fe-vitest-unit
   # Exemption(integration): the rendered height of the empty message box under a wide font is a browser layout result Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / The empty Codex message box keeps its resting height with a wide font
   @integration-exempt
@@ -799,6 +867,7 @@ Feature: Beaver Nest chat
     When the page is laid out
     Then the Codex message box has no resize handle
 
+  # Behaviour: BN-CHAT-39
   @fe-vitest-unit
   Scenario: The Codex message box placeholder meets the contrast target
     Given the Codex chat page is open at "mobile 390x844"
@@ -821,6 +890,7 @@ Feature: Beaver Nest chat
 
   Rule: Clear chat asks before it deletes
 
+  # Behaviour: BN-CHAT-24
   @fe-vitest-unit
   Scenario: Clear chat asks for confirmation before it deletes the conversation
     Given the Codex conversation holds "First message"
@@ -830,6 +900,7 @@ Feature: Beaver Nest chat
     And the conversation still shows "First message"
     And nothing is cleared yet
 
+  # Behaviour: BN-CHAT-24
   @fe-vitest-unit
   Scenario Outline: Cancel, Escape and tabbing away keep the conversation
     Given the Codex conversation holds "First message"
@@ -853,6 +924,7 @@ Feature: Beaver Nest chat
     When the visitor chooses Cancel
     Then keyboard focus is on the Clear chat button
 
+  # Behaviour: BN-CHAT-25
   @fe-vitest-unit
   Scenario: Confirming clears the conversation
     Given the Codex conversation holds "First message"
@@ -903,6 +975,7 @@ Feature: Beaver Nest chat
 
   Rule: Own messages in the Codex chat
 
+  # Behaviour: BN-CHAT-35
   @fe-vitest-unit
   Scenario: A visitor's message renders Markdown and can show its raw text
     Given a visitor's message with Markdown is in the Codex conversation
@@ -915,6 +988,7 @@ Feature: Beaver Nest chat
     When the visitor chooses "Show rendered" on the visitor's message
     Then the visitor's message shows its Markdown rendered
 
+  # Behaviour: BN-CHAT-39
   @fe-vitest-unit
   Scenario: The Show raw control reads on the dark visitor bubble
     Given a visitor's message with Markdown is in the Codex conversation
@@ -940,6 +1014,7 @@ Feature: Beaver Nest chat
 
   Rule: Single light appearance
 
+  # Behaviour: BN-HOME-07
   @fe-vitest-unit
   Scenario Outline: The home page and Codex chat keep one light appearance and have no theme control
     Given the visitor's system prefers a dark color scheme
@@ -979,6 +1054,7 @@ Feature: Beaver Nest chat
 
   Rule: Codex chat on touch and short screens
 
+  # Behaviour: BN-CHAT-39
   @fe-vitest-unit
   Scenario: The Codex header controls are at least 44 pixels tall on a touch screen
     Given the Codex chat page is open at "mobile 390x844"
@@ -1015,6 +1091,7 @@ Feature: Beaver Nest chat
     When the page is laid out
     Then the logo is no taller than 70 percent of the screen height
 
+  # Behaviour: BN-CHAT-39
   @fe-vitest-unit
   Scenario: The Codex diagram source is at least 44 pixels tall on a touch screen
     Given the visitor's pointer is a touch pointer
@@ -1022,6 +1099,7 @@ Feature: Beaver Nest chat
     When the page is laid out
     Then the diagram source summary is at least 44 pixels tall
 
+  # Behaviour: BN-CHAT-39
   @fe-vitest-unit
   Scenario Outline: Codex links, tables, code blocks and diagram sources show the room's coral focus ring
     Given the Codex chat page is open at "mobile 390x844"
@@ -1042,6 +1120,7 @@ Feature: Beaver Nest chat
     When the page is laid out
     Then the page does not overflow horizontally at 390 pixels
 
+  # Behaviour: BN-CHAT-40
   @fe-vitest-unit
   Scenario Outline: The Codex header is compact on a phone
     Given the Codex chat page is open at "<viewport>"
@@ -1086,6 +1165,7 @@ Feature: Beaver Nest chat
       | touch   | does not fill on hover |
       | fine    | fills on hover         |
 
+  # Behaviour: BN-CHAT-38
   @fe-vitest-unit
   Scenario Outline: The Codex options panel holds the model, the effort and Clear chat
     Given the Codex chat page is open at "<viewport>"
@@ -1119,6 +1199,7 @@ Feature: Beaver Nest chat
       | narrow 320x568 |
       | mobile 390x844 |
 
+  # Behaviour: BN-HOME-08
   @fe-vitest-unit
   Scenario Outline: The home page keeps a gap between the header and the hero card
     When the home page is open at "<viewport>"
@@ -1143,6 +1224,8 @@ Feature: Beaver Nest chat
       | presses Escape       |
       | taps the message box |
 
+  # Behaviour: BN-CHAT-39
+  # Behaviour: BN-CHAT-40
   @fe-vitest-unit
   Scenario Outline: The Codex repository access state is visible without scrolling the header
     Given the Codex chat page is open at "<viewport>"
@@ -1172,18 +1255,21 @@ Feature: Beaver Nest chat
 
   Rule: Codex chat follows the newest message and fits every screen
 
+  # Behaviour: BN-CHAT-36
   @fe-vitest-unit
   Scenario: The Codex conversation opens at its newest message
     Given the visitor has a Codex conversation with older replies
     When the visitor opens the Codex chat page
     Then the newest reply is at the bottom of the conversation
 
+  # Behaviour: BN-CHAT-36
   @fe-vitest-unit
   Scenario: The Codex conversation follows a new reply
     Given the visitor is at the bottom of the Codex conversation
     When the visitor sends a message and Codex streams the reply
     Then the newest part of the reply is in view
 
+  # Behaviour: BN-CHAT-36
   @fe-vitest-unit
   Scenario: The Codex conversation keeps a reader who scrolled up in place
     Given the visitor has sent a message and Codex is still streaming its reply
@@ -1215,6 +1301,7 @@ Feature: Beaver Nest chat
       | phone 375x667     |
       | mobile 390x844    |
 
+  # Behaviour: BN-CHAT-37
   @fe-vitest-unit
   Scenario Outline: The Codex panel fits the window on a tablet, a landscape phone and a desktop
     Given the Codex chat page is open at "<viewport>"
@@ -1249,12 +1336,14 @@ Feature: Beaver Nest chat
     Then the wide table is named "Table, scrollable"
     And the wide code block is named "Code, scrollable"
 
+  # Behaviour: BN-CHAT-39
   @fe-vitest-unit
   Scenario: The repository write toggle text meets the contrast target
     Given the Codex chat page is open at "desktop 1440x900"
     When the page is laid out
     Then the repository write toggle text has a contrast ratio of at least 4.5 to 1
 
+  # Behaviour: BN-CHAT-37
   @fe-vitest-unit
   Scenario Outline: A long unbroken draft keeps the Codex chat inside the screen
     Given the Codex chat page is open at "<viewport>"
@@ -1275,6 +1364,7 @@ Feature: Beaver Nest chat
 
   Rule: Codex header and composer stay in place while the messages scroll
 
+  # Behaviour: BN-CHAT-37
   @fe-vitest-unit
   @fine-pointer
   Scenario Outline: The Codex header and composer stay in place while the messages scroll
@@ -1359,6 +1449,7 @@ Feature: Beaver Nest chat
 
   Rule: Codex reply images
 
+  # Behaviour: BN-CHAT-29
   Scenario: A Codex reply shows an image from the repository
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1366,6 +1457,7 @@ Feature: Beaver Nest chat
     And a Codex response appears incrementally
     Then the latest Codex reply shows the repository image "apps/bnest-app/priv/static/images/beaver-nest-logo.png"
 
+  # Behaviour: BN-CHAT-29
   @remote-image
   Scenario: External https and small inline images in a Codex reply are shown
     Given an approved admin is logged in
@@ -1375,6 +1467,7 @@ Feature: Beaver Nest chat
     Then the latest Codex reply loads the inline image "Remote logo" from "https://images.example.test/remote-logo.png"
     And the latest Codex reply shows an inline image with the alt text "Inline dot"
 
+  # Behaviour: BN-CHAT-29
   Scenario: A Codex reply keeps http, svg and oversized images as text
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1398,6 +1491,7 @@ Feature: Beaver Nest chat
     Then the latest Codex reply is complete
     And the latest Codex reply loads the inline image "Remote logo" from "https://images.example.test/remote-logo.png"
 
+  # Behaviour: BN-HTTP-11
   Scenario: A signed-in visitor can fetch a repository image
     Given an approved admin is logged in
     When the visitor requests the repository image "apps/bnest-app/priv/static/images/beaver-nest-logo.png"
@@ -1409,6 +1503,7 @@ Feature: Beaver Nest chat
     When the visitor requests the repository image "apps/bnest-app/priv/static/images/beaver-nest-logo.png"
     Then the image response redirects to "/login"
 
+  # Behaviour: BN-HTTP-12
   # Exemption(e2e): the browser suite serves the real checkout and must not place files beside it or outside it; alternative-proof: bnest-app:test:integration / A repository image path that leaves the repository is refused
   @e2e-exempt
   Scenario: A repository image path that leaves the repository is refused
@@ -1423,6 +1518,7 @@ Feature: Beaver Nest chat
     When the visitor requests the repository image "apps/bnest-app/../../../secret.png"
     Then the image response is an empty not found response
 
+  # Behaviour: BN-HTTP-12
   # Exemption(e2e): the browser suite serves the real checkout and must not place files in it; alternative-proof: bnest-app:test:integration / Hidden and runtime-data locations are refused
   @e2e-exempt
   Scenario: Hidden and runtime-data locations are refused
@@ -1440,6 +1536,7 @@ Feature: Beaver Nest chat
     When the visitor requests the repository image "Data/prod/beaver-nest-logo.png"
     Then the image response is an empty not found response
 
+  # Behaviour: BN-HTTP-12
   # Exemption(e2e): the browser suite serves the real checkout and must not place a non-image file in it; alternative-proof: bnest-app:test:integration / A file that is not a raster image is refused
   @e2e-exempt
   Scenario: A file that is not a raster image is refused
@@ -1448,6 +1545,7 @@ Feature: Beaver Nest chat
     When the visitor requests the repository image "docs/not-an-image.png"
     Then the image response is an empty not found response
 
+  # Behaviour: BN-HTTP-12
   # Exemption(e2e): the browser suite serves the real checkout and must not place a symbolic link in it; alternative-proof: bnest-app:test:integration / A repository image behind a symbolic link is refused
   @e2e-exempt
   Scenario: A repository image behind a symbolic link is refused
@@ -1456,6 +1554,7 @@ Feature: Beaver Nest chat
     When the visitor requests the repository image "docs/linked-logo.png"
     Then the image response is an empty not found response
 
+  # Behaviour: BN-HTTP-12
   # Exemption(e2e): the browser suite serves the real checkout and must not write a file larger than the limit into it; alternative-proof: bnest-app:test:integration / A repository image over the size limit is refused
   @e2e-exempt
   Scenario: A repository image over the size limit is refused
@@ -1464,6 +1563,7 @@ Feature: Beaver Nest chat
     When the visitor requests the repository image "docs/too-large.png"
     Then the image response is an empty not found response
 
+  # Behaviour: BN-CHAT-30
   Scenario: Codex-generated images show inline in the reply
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1472,6 +1572,8 @@ Feature: Beaver Nest chat
     Then the latest Codex reply shows the generated image "exec-fixture-image.png" inline
     And the family room shows the same reference as text
 
+  # Behaviour: BN-HTTP-12
+  # Behaviour: BN-HTTP-13
   Scenario Outline: Every image answer is private-cached and sandboxed
     Given an approved admin is logged in
     And <setup>
@@ -1487,6 +1589,7 @@ Feature: Beaver Nest chat
       | a generated image "exec-served.png" is saved  | the visitor requests the generated image "exec-served.png"                                         | the image response has status 200                   |
       | no generated image is saved                   | the visitor requests the generated image "exec-absent.png"                                         | the image response is an empty not found response    |
 
+  # Behaviour: BN-HTTP-14
   Scenario: A signed-in visitor can fetch a generated image
     Given an approved admin is logged in
     And a generated image "exec-fixture-image.png" is saved
@@ -1504,6 +1607,8 @@ Feature: Beaver Nest chat
     And the visitor requests the generated image "exec-fixture-image.png"
     Then the image response redirects to "/login"
 
+  # Behaviour: BN-HTTP-13
+  # Behaviour: BN-HTTP-15
   # Exemption(e2e): the e2e Codex home is the run's own and writing hostile names or links into it needs files the browser suite must not place beside the real checkout; alternative-proof: bnest-app:test:integration / A malformed or unknown generated image path is an empty not found response
   @e2e-exempt
   Scenario Outline: A malformed or unknown generated image path is an empty not found response
@@ -1523,12 +1628,14 @@ Feature: Beaver Nest chat
 
   Rule: Codex image attachments
 
+  # Behaviour: BN-CHAT-50
   Scenario: A visitor attaches a photo from the library and sees its preview
     Given an approved admin is logged in
     And a visitor opens "/chat"
     When the visitor attaches the photo "library-photo.png" from the photo library
     Then the composer shows a photo preview
 
+  # Behaviour: BN-CHAT-51
   Scenario: A visitor removes an attached photo before sending
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1536,6 +1643,7 @@ Feature: Beaver Nest chat
     When the visitor removes the photo preview
     Then the composer shows 0 photo previews
 
+  # Behaviour: BN-CHAT-52
   @fe-vitest-unit
   # Exemption(integration): the attach menu and its camera capture are client-side browser state that Phoenix.LiveViewTest never runs; alternative-proof: bnest-app-fe-e2e:test:e2e / The camera option takes its photo through the camera input
   @integration-exempt
@@ -1546,6 +1654,7 @@ Feature: Beaver Nest chat
     When the visitor chooses "Camera" in the attach menu
     Then the photo input captures from the camera
 
+  # Behaviour: BN-CHAT-53
   @fe-vitest-unit
   # Exemption(integration): the attach menu's keyboard handling is client-side browser state that Phoenix.LiveViewTest never runs; alternative-proof: bnest-app-fe-e2e:test:e2e / The attach menu moves between its choices from the keyboard
   @integration-exempt
@@ -1566,6 +1675,7 @@ Feature: Beaver Nest chat
     When the visitor presses "Tab" in the attach menu
     Then the attach menu is closed
 
+  # Behaviour: BN-CHAT-54
   @fe-vitest-unit
   # Exemption(integration): the focus a chosen source leaves behind is client-side browser state that Phoenix.LiveViewTest never runs; alternative-proof: bnest-app-fe-e2e:test:e2e / A chosen source returns focus to the Attach button
   @integration-exempt
@@ -1576,6 +1686,7 @@ Feature: Beaver Nest chat
     Then the focus is on the "Attach" button
     And the attach menu is closed
 
+  # Behaviour: BN-CHAT-55
   Scenario: Each attached photo's remove button names its place in the composer
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1583,6 +1694,7 @@ Feature: Beaver Nest chat
     And the visitor attaches the photo "photo-2.png" from the photo library
     Then the photo remove buttons are named "Remove photo 1 of 2" and "Remove photo 2 of 2"
 
+  # Behaviour: BN-CHAT-56
   Scenario: A visitor sends a photo with a message and Codex receives it
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1592,6 +1704,7 @@ Feature: Beaver Nest chat
     And a Codex response appears incrementally
     And the latest Codex reply shows the text "Fixture images: 1"
 
+  # Behaviour: BN-CHAT-57
   Scenario: A visitor sends a photo without a message
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1603,6 +1716,7 @@ Feature: Beaver Nest chat
     And a Codex response appears incrementally
     And the latest Codex reply shows the text "Fixture images: 1"
 
+  # Behaviour: BN-CHAT-58
   Scenario: A file that is not a photo is refused with a message
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1611,6 +1725,7 @@ Feature: Beaver Nest chat
     And the refusal has a "Dismiss message" button
     And the composer shows 0 photo previews
 
+  # Behaviour: BN-CHAT-59
   # Exemption(e2e): the stored file lies on the server's disk, which no browser page can read; alternative-proof: bnest-app:test:integration / A file that is not a photo is never kept
   @e2e-exempt
   Scenario: A file that is not a photo is never kept
@@ -1620,6 +1735,7 @@ Feature: Beaver Nest chat
     Then the attachment is refused with the message "Only PNG, JPEG, GIF or WebP photos can be attached."
     And the photo store holds no photos for the visitor
 
+  # Behaviour: BN-CHAT-60
   Scenario: A photo over 5 MiB is refused with a message
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1627,6 +1743,7 @@ Feature: Beaver Nest chat
     Then the attachment is refused with the message "Each photo must be 5 MiB or smaller."
     And the composer shows 0 photo previews
 
+  # Behaviour: BN-CHAT-61
   Scenario: A fifth photo is refused and the first four stay attached
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1638,6 +1755,7 @@ Feature: Beaver Nest chat
     Then the attachment is refused with the message "You can attach up to 4 photos."
     And the composer shows 4 photo previews
 
+  # Behaviour: BN-CHAT-62
   Scenario: Identical refusals show once
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1645,6 +1763,7 @@ Feature: Beaver Nest chat
     Then the composer shows 1 refusal
     And the refusal is "Only PNG, JPEG, GIF or WebP photos can be attached."
 
+  # Behaviour: BN-CHAT-63
   Scenario: The two newest refusals show when a third one arrives
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1658,6 +1777,7 @@ Feature: Beaver Nest chat
     Then the composer shows 2 refusals
     And the composer's refusals are "Each photo must be 5 MiB or smaller." and "You can attach up to 4 photos."
 
+  # Behaviour: BN-CHAT-64
   Scenario: Deleting a conversation removes its photos
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1672,6 +1792,7 @@ Feature: Beaver Nest chat
     Then the image response is an empty not found response
     And the earlier photo link answers not found
 
+  # Behaviour: BN-CHAT-65
   Scenario: Clearing the chat removes its photos
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1686,6 +1807,7 @@ Feature: Beaver Nest chat
     Then the image response is an empty not found response
     And the earlier photo link answers not found
 
+  # Behaviour: BN-CHAT-66
   Scenario: Another visitor cannot open a photo
     Given an approved admin is logged in
     And a visitor opens "/chat"
@@ -1696,6 +1818,7 @@ Feature: Beaver Nest chat
     When another visitor requests the remembered photo
     Then the image response is an empty not found response
 
+  # Behaviour: BN-CHAT-67
   # Exemption(e2e): the photo file is removed from the server's disk behind the page, which only the server-side layers reach; alternative-proof: bnest-app:test:integration / A missing photo shows a placeholder
   @e2e-exempt
   Scenario: A missing photo shows a placeholder
@@ -1708,6 +1831,7 @@ Feature: Beaver Nest chat
     And the visitor reloads the page
     Then the visitor message "Describe this photo" shows the missing photo placeholder
 
+  # Behaviour: BN-CHAT-68
   # Exemption(integration): the photo file reads are counted by the in-memory store double, which the file store does not have; alternative-proof: bnest-app:test:unit / A streamed reply does not read the photo files
   @integration-exempt
   # Exemption(e2e): the photo file reads are counted by the in-memory store double, which only the unit layer uses; alternative-proof: bnest-app:test:unit / A streamed reply does not read the photo files
@@ -1721,6 +1845,7 @@ Feature: Beaver Nest chat
     When Codex streams the rest of the reply
     Then the photo files were not read while the reply streamed
 
+  # Behaviour: BN-CHAT-69
   # Exemption(integration): automatic socket recovery crosses the browser and routed server boundary; alternative-proof: bnest-app-fe-e2e:test:e2e / A photo stays in the conversation after an automatic reconnect
   @integration-exempt
   Scenario: A photo stays in the conversation after an automatic reconnect
@@ -1733,6 +1858,7 @@ Feature: Beaver Nest chat
     Then the current route is "/chat"
     And the visitor message "Describe this photo" shows an attached photo
 
+  # Behaviour: BN-CHAT-70
   # Exemption(integration): the attach row's place in the composer is a browser layout result that Phoenix.LiveViewTest does not compute; alternative-proof: bnest-app-fe-e2e:test:e2e / The attach row fits inside the composer on a phone
   @integration-exempt
   Scenario: The attach row fits inside the composer on a phone
@@ -1740,6 +1866,7 @@ Feature: Beaver Nest chat
     When the visitor attaches the photo "library-photo.png" from the photo library
     Then the attach row sits inside the message composer
 
+  # Behaviour: BN-CHAT-71
   @fe-vitest-unit
   # Exemption(integration): the rendered tops and bottoms of the Attach button, the message box and Send are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Attach, the message box and Send share one height at rest
   @integration-exempt
@@ -1756,6 +1883,7 @@ Feature: Beaver Nest chat
       | landscape 844x390 |
       | compact 390x420   |
 
+  # Behaviour: BN-CHAT-72
   @fe-vitest-unit
   # Exemption(integration): the rendered tops and bottoms of the Attach button and Send are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Attach and Send keep one height with photos and a refusal
   @integration-exempt
@@ -1778,6 +1906,7 @@ Feature: Beaver Nest chat
       | landscape 844x390 |
       | compact 390x420   |
 
+  # Behaviour: BN-CHAT-73
   @fe-vitest-unit
   # Exemption(integration): the rendered gaps between the Attach button, the message box and Send are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / The Attach button, the message box and Send keep a gap on a short window
   @integration-exempt
@@ -1791,6 +1920,7 @@ Feature: Beaver Nest chat
       | landscape 844x390 |
       | compact 390x420   |
 
+  # Behaviour: BN-CHAT-74
   @fe-vitest-unit
   # Exemption(integration): the heights of the photo row, the refusal and the conversation are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Four photos and a refusal leave the conversation room on a landscape window
   @integration-exempt
@@ -1808,6 +1938,7 @@ Feature: Beaver Nest chat
     And the conversation is at least 35 percent of the screen height with the pending photos
     And the message composer takes at most 50 percent of the screen height
 
+  # Behaviour: BN-CHAT-75
   @fe-vitest-unit
   # Exemption(integration): the heights of the photo row, two refusals and the conversation are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Four photos and two refusals leave the conversation at least 120 pixels on a compact window
   @integration-exempt
@@ -1824,6 +1955,7 @@ Feature: Beaver Nest chat
     Then the pending photos sit in one row of about 48 pixels
     And the conversation is at least 120 pixels tall with the pending photos
 
+  # Behaviour: BN-CHAT-76
   @fe-vitest-unit
   # Exemption(integration): the heights of the photo row, two refusals and the conversation are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Four photos and two refusals leave the conversation room on a landscape window
   @integration-exempt
@@ -1841,6 +1973,7 @@ Feature: Beaver Nest chat
     And the conversation is at least 35 percent of the screen height with the pending photos
     And the message composer takes at most 50 percent of the screen height
 
+  # Behaviour: BN-CHAT-77
   @fe-vitest-unit
   # Exemption(integration): the size of a rendered control and the box of an open menu are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Every control in the message composer is a full-size touch target
   @integration-exempt
@@ -1857,6 +1990,7 @@ Feature: Beaver Nest chat
     And the page is laid out
     Then every control in the message composer is at least 44 pixels square
 
+  # Behaviour: BN-CHAT-78
   @fe-vitest-unit
   # Exemption(integration): the widths of the photo row and the page are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / The page and the message composer never scroll sideways with photos and a refusal
   @integration-exempt

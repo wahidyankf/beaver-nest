@@ -126,4 +126,40 @@ defmodule BnestApp.Behaviour.OperatorConfigurationTest do
       |> Adapter.assert_transport(loop, answer)
     end
   end
+
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-be/behaviours/operator_configuration.feature: BNEST_STORAGE_CONFIG moves the storage pointer file
+  test "the storage pointer file follows BNEST_STORAGE_CONFIG, then its setting, then the default" do
+    for {variable, setting, pointer} <- [
+          {"/runs/one/storage.json", "(unset)", "/runs/one/storage.json"},
+          {"(unset)", "/runs/two/storage.json", "/runs/two/storage.json"},
+          {"/runs/one/storage.json", "/runs/two/storage.json", "/runs/one/storage.json"},
+          {"(unset)", "(unset)", "(default)"}
+        ] do
+      context()
+      |> Adapter.storage_pointer_env(variable, setting)
+      |> Adapter.resolve_storage_pointer()
+      |> Adapter.assert_storage_pointer(pointer)
+    end
+  end
+
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-be/behaviours/operator_configuration.feature: BNEST_BACKUP_CONFIG and BNEST_REPOSITORY_ROOT find backups
+  test "the backup configuration and repository root follow their variables and settings" do
+    for {config_variable, config_setting, config, root_variable, root_setting, root} <- [
+          {"/runs/one/backup.json", "/runs/two/backup.json", "/runs/one/backup.json",
+           "/runs/one/repo", "(unset)", "/runs/one/repo"},
+          {"(unset)", "/runs/two/backup.json", "/runs/two/backup.json", "(unset)",
+           "/runs/two/repo", "/runs/two/repo"},
+          {"(unset)", "(unset)", "(default)", "(unset)", "(unset)", "(default)"},
+          {"(unset)", "(unset)", "(default)", "/runs/one/repo", "/runs/two/repo",
+           "/runs/two/repo"}
+        ] do
+      context()
+      |> Adapter.backup_config_env(config_variable, config_setting)
+      |> Adapter.backup_root_env(root_variable, root_setting)
+      |> Adapter.resolve_backup()
+      |> Adapter.assert_backup(config, root)
+    end
+  end
 end

@@ -29,4 +29,19 @@ defmodule BnestApp.Storage.Domain.LocationTest do
   test "accepts a private directory that does not exist yet" do
     assert Location.validate("/srv/bnest-unit/data", missing()) == {:ok, "/srv/bnest-unit/data"}
   end
+
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Each test run keeps its own data directory and needs a run identifier
+  test "each test run keeps its own data directory and needs a run identifier" do
+    first = Location.test_data_directory("run-first")
+    second = Location.test_data_directory("run-second")
+
+    assert first != second
+    assert first =~ ~r{/bnest/data/test/runs/run-first$}
+    assert second =~ ~r{/bnest/data/test/runs/run-second$}
+
+    assert_raise ArgumentError, "BNEST_TEST_RUN_ID is required", fn ->
+      Location.test_data_directory("")
+    end
+  end
 end

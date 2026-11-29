@@ -3,11 +3,14 @@ Feature: Bnest scheduled backups
   Background:
     Given an approved user is logged in
 
+  # Behaviour: BN-BACKUP-01
   Scenario: A daily backup with no saved folder is written to the repository backup folder
     Given no backup override exists
     When the daily backup runs
     Then the backup and its receipt appear in the ignored repository folder and the receipt holds no private path
 
+  # Behaviour: BN-BACKUP-02
+  # Behaviour: BN-BACKUP-20
   Scenario: Saving a backup folder confirms the save and queues one first check, however often it is submitted
     Given an administrator opened schedules and backups
     When the administrator saves a safe backup override
@@ -15,6 +18,8 @@ Feature: Bnest scheduled backups
     And Bnest stores the private backup configuration atomically
     And Bnest creates one idempotent setup claim for that destination
 
+  # Behaviour: BN-ADMIN-03
+  # Behaviour: BN-BACKUP-03
   # Exemption(e2e): the browser and HTTP client cannot restart the Bnest server process, which the When needs; alternative-proof: bnest-app:test:integration / A saved daily schedule survives a restart
   @e2e-exempt
   Scenario: A saved daily schedule survives a restart
@@ -24,6 +29,7 @@ Feature: Bnest scheduled backups
     And the schedule remains enabled in SQLite
     And the same future UTC slot remains due
 
+  # Behaviour: BN-BACKUP-04
   # Exemption(e2e): the browser and HTTP client cannot stop the Bnest server across missed daily slots and start it again; alternative-proof: bnest-app:test:integration / After downtime only one catch-up backup runs
   @e2e-exempt
   Scenario: After downtime only one catch-up backup runs
@@ -32,6 +38,7 @@ Feature: Bnest scheduled backups
     Then exactly one backup run is recorded and the next run shows tomorrow's time
     And only the latest eligible slot is claimed
 
+  # Behaviour: BN-BACKUP-06
   # Exemption(e2e): the browser and HTTP client cannot start two coordinators that race for one SQLite claim, or read the attempts they persist; alternative-proof: bnest-app:test:integration / Claim a slot once and recover
   @e2e-exempt
   Scenario: Claim a slot once and recover
@@ -40,6 +47,7 @@ Feature: Bnest scheduled backups
     Then SQLite accepts one claim and backup tasks do not overlap
     And transient failure receives at most three persisted attempts
 
+  # Behaviour: BN-BACKUP-09
   # Exemption(e2e): coordinator dispatch and ledger updates are internal same-machine boundaries; alternative-proof: bnest-app:test:integration / Reuse one scheduler across contexts
   @e2e-exempt
   Scenario: Reuse one scheduler across contexts
@@ -48,6 +56,15 @@ Feature: Bnest scheduled backups
     Then the shared coordinator and supervisor execute it
     And the shared ledger and contextual inventory record it
 
+  # Behaviour: BN-BACKUP-19
+  # Exemption(e2e): coordinator dispatch and its handler registry are internal same-machine boundaries that a browser cannot reach; alternative-proof: bnest-app:test:unit / The scheduler runs only the handler registered for a schedule
+  @e2e-exempt
+  Scenario: The scheduler runs only registered handlers
+    Given a daily family schedule names a handler that no one registered
+    When its daily slot becomes due
+    Then the scheduler records the run as an unknown handler and no verified run exists
+
+  # Behaviour: BN-BACKUP-09
   # Exemption(e2e): the browser and HTTP client cannot set a schedule's expiry policy or drive the coordinator's claim and retry loop; alternative-proof: bnest-app:test:integration / Expire schedules deterministically
   @e2e-exempt
   Scenario: Expire schedules deterministically
@@ -56,6 +73,7 @@ Feature: Bnest scheduled backups
     Then expiry blocks only ineligible future claims
     And retries do not consume occurrences or suppress the final occurrence
 
+  # Behaviour: BN-BACKUP-05
   # Exemption(e2e): the scheduled backup handler runs inside the Bnest server on a daily claim, which a browser and HTTP client cannot start; alternative-proof: bnest-app:test:integration / A scheduled backup produces a verified snapshot of the live database
   @e2e-exempt
   Scenario: A scheduled backup produces a verified snapshot of the live database
@@ -67,6 +85,7 @@ Feature: Bnest scheduled backups
 
   Rule: Reconciliation reports a verified run whose artifact is absent or changed
 
+    # Behaviour: BN-BACKUP-10
     # Exemption(e2e): reconciliation reads the ledger and the destination below every public application boundary; alternative-proof: bnest-app:test:integration / A verified run without its artifact is reported missing
     @e2e-exempt
     Scenario: A verified run without its artifact is reported missing
@@ -98,6 +117,7 @@ Feature: Bnest scheduled backups
       Then it exits 0 and does not flag the older backup of "2030-05-15" whose files are gone
       And it reports the newer run of "2030-05-15" as present
 
+    # Behaviour: BN-BACKUP-10
     # Exemption(e2e): the browser and HTTP client cannot read the destination's file bytes before and after the Mix task runs; alternative-proof: bnest-app:test:integration / The reconcile task changes no backup file
     @e2e-exempt
     Scenario: The reconcile task changes no backup file
@@ -111,6 +131,8 @@ Feature: Bnest scheduled backups
 
   Rule: The reconcile report states each result in one fixed wording
 
+    # Behaviour: BN-BACKUP-11
+    # Behaviour: BN-CLI-06
     # Exemption(e2e): the browser and HTTP client cannot run the reconcile Mix task or read the lines it prints; alternative-proof: bnest-app:test:integration / The report counts the backups that need attention
     @e2e-exempt
     Scenario Outline: The report counts the backups that need attention
@@ -128,6 +150,7 @@ Feature: Bnest scheduled backups
 
   Rule: The report and the log line disclose no private value
 
+    # Behaviour: BN-BACKUP-11
     # Exemption(e2e): the browser and HTTP client cannot read the reconcile Mix task's printed report or the post-run log line on the host; alternative-proof: bnest-app:test:integration / The report and the log line carry no private value
     @e2e-exempt
     Scenario: The report and the log line carry no private value
@@ -139,6 +162,7 @@ Feature: Bnest scheduled backups
 
   Rule: A reconciliation that fails never fails the backup
 
+    # Behaviour: BN-BACKUP-12
     # Exemption(e2e): the browser and HTTP client cannot make the post-run reconciliation of a scheduled run raise inside the Bnest server; alternative-proof: bnest-app:test:integration / A reconciliation that raises leaves the backup verified
     @e2e-exempt
     Scenario: A reconciliation that raises leaves the backup verified
@@ -149,6 +173,8 @@ Feature: Bnest scheduled backups
 
   Rule: The reconcile task's exit status follows its report
 
+    # Behaviour: BN-CLI-08
+    # Behaviour: BN-BACKUP-11
     # Exemption(e2e): the browser and HTTP client cannot run the reconcile Mix task or read its exit status and printed report; alternative-proof: bnest-app:test:integration / The task exits non-zero and names a <state> backup
     @e2e-exempt
     Scenario Outline: The task exits non-zero and names a <state> backup
@@ -166,6 +192,8 @@ Feature: Bnest scheduled backups
         | 3    | missing | 2030-05-16 | the artifact and receipt of "2030-05-16" are absent                     |
         | 2    | changed | 2030-05-15 | the artifact of "2030-05-15" has a different digest from the ledger    |
 
+    # Behaviour: BN-CLI-07
+    # Behaviour: BN-CLI-06
     # Exemption(e2e): the browser and HTTP client cannot run the reconcile Mix task or read its exit status and printed summary; alternative-proof: bnest-app:test:integration / The task exits zero only when every expected run is present
     @e2e-exempt
     Scenario: The task exits zero only when every expected run is present
@@ -176,6 +204,7 @@ Feature: Bnest scheduled backups
       And the report's first line is "Backup files: all 3 retained backups are present"
       And it prints no per-date line
 
+    # Behaviour: BN-CLI-09
     # Exemption(e2e): the browser and HTTP client cannot make the server's ledger unreadable or run the reconcile Mix task; alternative-proof: bnest-app:test:integration / The task exits non-zero when the ledger is unreadable
     @e2e-exempt
     Scenario: The task exits non-zero when the ledger is unreadable
@@ -200,6 +229,7 @@ Feature: Bnest scheduled backups
 
   Rule: The reconcile task takes no argument
 
+    # Behaviour: BN-CLI-10
     # Exemption(e2e): the browser and HTTP client cannot run the reconcile Mix task, which only the operator runs on the host; alternative-proof: bnest-app:test:integration / The reconcile task refuses any argument with its usage line
     @e2e-exempt
     Scenario: The reconcile task refuses any argument with its usage line
@@ -209,6 +239,8 @@ Feature: Bnest scheduled backups
 
   Rule: Receipts and artifacts that retention does not own never influence it
 
+    # Behaviour: BN-BACKUP-07
+    # Behaviour: BN-BACKUP-08
     # Exemption(e2e): the browser and HTTP client cannot place foreign receipts and malformed files in the destination or run retention; alternative-proof: bnest-app:test:integration / Foreign receipts and unreceipted files are never removed or counted
     @e2e-exempt
     Scenario: Foreign receipts and unreceipted files are never removed or counted
@@ -223,6 +255,8 @@ Feature: Bnest scheduled backups
 
   Rule: The restore drill restores one artifact into a root it creates and removes
 
+    # Behaviour: BN-CLI-11
+    # Behaviour: BN-BACKUP-17
     # Exemption(e2e): the browser and HTTP client cannot run the restore drill Mix task or read its printed evidence and temporary root; alternative-proof: bnest-app:test:integration / The drill restores a synthetic artifact and prints redacted evidence
     @e2e-exempt
     Scenario: The drill restores a synthetic artifact and prints redacted evidence
@@ -246,6 +280,7 @@ Feature: Bnest scheduled backups
       Then it exits 0 and its first line is "Restore drill: restored the artifact into a fresh isolated root"
       And its output carries no message body, push credential, filesystem path or artifact name
 
+    # Behaviour: BN-CLI-14
     # Exemption(e2e): the browser and HTTP client cannot read the restore root or the destination bytes that the drill leaves behind; alternative-proof: bnest-app:test:integration / The drill leaves the destination unchanged and removes its root
     @e2e-exempt
     Scenario: The drill leaves the destination unchanged and removes its root
@@ -255,6 +290,7 @@ Feature: Bnest scheduled backups
       And the destination listing and every file's bytes are unchanged
       And the live database is not opened
 
+    # Behaviour: BN-CLI-15
     # Exemption(e2e): the browser and HTTP client cannot run the restore drill Mix task with a bad argument list or read its usage line; alternative-proof: bnest-app:test:integration / The drill without exactly one artifact name raises its usage line
     @e2e-exempt
     Scenario Outline: The drill without exactly one artifact name raises its usage line
@@ -270,6 +306,7 @@ Feature: Bnest scheduled backups
         | --folder one       |
         | --artifact one two |
 
+    # Behaviour: BN-CLI-16
     # Exemption(e2e): the browser and HTTP client cannot run the restore drill Mix task against an unreadable destination or read its output; alternative-proof: bnest-app:test:integration / The drill reports an unreadable destination as one fixed line
     @e2e-exempt
     Scenario: The drill reports an unreadable destination as one fixed line
@@ -282,6 +319,7 @@ Feature: Bnest scheduled backups
 
   Rule: The restore drill refuses an artifact that fails its integrity proof
 
+    # Behaviour: BN-CLI-13
     # Exemption(e2e): the browser and HTTP client cannot run the restore drill Mix task against a cut-short artifact or read its exit status and temporary root; alternative-proof: bnest-app:test:integration / The drill refuses an artifact cut short of its last bytes
     @e2e-exempt
     Scenario: The drill refuses an artifact cut short of its last bytes
@@ -296,6 +334,7 @@ Feature: Bnest scheduled backups
 
   Rule: The restore drill restores only a regular file inside the configured destination
 
+    # Behaviour: BN-CLI-12
     # Exemption(e2e): the browser and HTTP client cannot run the restore drill Mix task with a target outside the destination or a directory or link inside it, or read its refusal; alternative-proof: bnest-app:test:integration / The drill refuses a target that is not a regular file inside the destination
     @e2e-exempt
     Scenario Outline: The drill refuses a target that is not a regular file inside the destination
@@ -317,6 +356,7 @@ Feature: Bnest scheduled backups
 
   Rule: A backup holds the chat photos its snapshot references
 
+    # Behaviour: BN-BACKUP-21
     # Exemption(e2e): the browser and HTTP client cannot read the backup's photo folder or run the scheduled backup against a chat photo; alternative-proof: bnest-app:test:integration / A backup holds the photos the chat references
     @e2e-exempt
     Scenario: A backup holds the photos the chat references
@@ -325,6 +365,7 @@ Feature: Bnest scheduled backups
       Then every photo the backup snapshot references is in the backup's photo folder
       And the receipt counts the two photos
 
+    # Behaviour: BN-BACKUP-22
     # Exemption(e2e): the browser and HTTP client cannot make a chat photo unreadable on disk or read the backup's partial folders; alternative-proof: bnest-app:test:integration / A photo copy failure still backs up the database and says photos are incomplete
     @e2e-exempt
     Scenario: A photo copy failure still backs up the database and says photos are incomplete
@@ -334,6 +375,7 @@ Feature: Bnest scheduled backups
       And the receipt says the photos are incomplete with the reason "io_failed"
       And no partial backup folder is left
 
+    # Behaviour: BN-BACKUP-23
     # Exemption(e2e): the browser and HTTP client cannot delete a live chat photo or run the restore drill Mix task; alternative-proof: bnest-app:test:integration / A photo deleted after the backup still restores from it
     @e2e-exempt
     Scenario: A photo deleted after the backup still restores from it
@@ -342,6 +384,7 @@ Feature: Bnest scheduled backups
       When the restore drill task is run against that artifact
       Then it exits 0 and prints the line "Photos readable: 1 (" followed by a byte count
 
+    # Behaviour: BN-BACKUP-24
     # Exemption(e2e): the browser and HTTP client cannot run retention or read the destination's photo folders; alternative-proof: bnest-app:test:integration / Retention removes a dropped backup's photo folder and keeps links shared with retained ones
     @e2e-exempt
     Scenario: Retention removes a dropped backup's photo folder and keeps links shared with retained ones
@@ -350,6 +393,7 @@ Feature: Bnest scheduled backups
       Then the photo folder of the dropped backup is removed
       And every retained backup still holds its photo
 
+    # Behaviour: BN-BACKUP-25
     # Exemption(e2e): the browser and HTTP client cannot run the restore drill Mix task against a backup made before photos were backed up; alternative-proof: bnest-app:test:integration / A legacy backup with no photo folder restores with no photos
     @e2e-exempt
     Scenario: A legacy backup with no photo folder restores with no photos
@@ -357,6 +401,7 @@ Feature: Bnest scheduled backups
       When the restore drill task is run against that artifact
       Then it exits 0 and prints the line "Photos: none in this backup"
 
+    # Behaviour: BN-BACKUP-26
     # Exemption(e2e): the browser and HTTP client cannot run the restore drill Mix task against a backup whose photos were not copied; alternative-proof: bnest-app:test:integration / A backup whose photos were incomplete restores its database and says so
     @e2e-exempt
     Scenario: A backup whose photos were incomplete restores its database and says so
@@ -364,6 +409,7 @@ Feature: Bnest scheduled backups
       When the restore drill task is run against that artifact
       Then it exits 0 and prints the line "Photos: incomplete in this backup (io_failed)"
 
+    # Behaviour: BN-BACKUP-27
     # Exemption(e2e): the browser and HTTP client cannot run the restore drill Mix task against a damaged photo folder or read its refusal; alternative-proof: bnest-app:test:integration / The drill refuses a backup photo folder that is not as written
     @e2e-exempt
     Scenario Outline: The drill refuses a backup photo folder that is not as written
@@ -388,8 +434,25 @@ Feature: Bnest scheduled backups
         | the receipt counts a different number of photos than the folder holds  |
         | the receipt counts photos but the photo folder is absent               |
 
+  Rule: The restore drill exits zero for a restore with no messages or no deliveries
+
+    # Behaviour: BN-DOC-02
+    # Exemption(e2e): the browser and HTTP client cannot run the restore drill Mix task or read its printed evidence; alternative-proof: bnest-app:test:integration / reports a restore of no messages without claiming an order and bnest-app:test:integration / reports a restore that holds no delivery state
+    @e2e-exempt
+    Scenario Outline: A restore drill with no messages or no deliveries still exits 0
+      Given an isolated destination holding a verified synthetic artifact of 1 room, <messages> messages and 2 push subscriptions with no delivery state
+      When the restore drill task is run against that artifact
+      Then it exits 0 and its first line is "Restore drill: restored the artifact into a fresh isolated root"
+      And it prints the line "<line>"
+
+      Examples:
+        | messages | line                  |
+        | 0        | Messages readable: 0  |
+        | 2        | Delivery states: none |
+
   Rule: A test cannot reach the production backup directory
 
+    # Behaviour: BN-BACKUP-13
     # Exemption(e2e): the browser and HTTP client cannot change the test run's backup configuration path or repository root, which are fixed before the server starts; alternative-proof: bnest-app:test:integration / The test environment refuses the production backup destination
     @e2e-exempt
     Scenario: The test environment refuses the production backup destination
@@ -397,4 +460,3 @@ Feature: Bnest scheduled backups
       When a test resolves the repository's default backup directory
       Then the operation fails closed before any file is created
       And the listing of the default backup directory is unchanged
-

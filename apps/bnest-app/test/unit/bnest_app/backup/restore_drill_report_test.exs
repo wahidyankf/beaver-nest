@@ -69,6 +69,24 @@ defmodule BnestApp.Backup.RestoreDrillReportTest do
       assert Enum.at(lines, 2) == "Messages readable: 0"
     end
 
+    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+    # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A restore drill with no messages or no deliveries still exits 0
+    test "a restore with no messages or no deliveries still exits 0" do
+      no_messages =
+        RestoreDrillReport.report(
+          {:restored, evidence(%{@facts | message_ids: [], delivery_states: []}), []}
+        )
+
+      assert no_messages.exit_status == 0
+      assert "Messages readable: 0" in no_messages.lines
+
+      no_deliveries =
+        RestoreDrillReport.report({:restored, evidence(%{@facts | delivery_states: []}), []})
+
+      assert no_deliveries.exit_status == 0
+      assert "Delivery states: none" in no_deliveries.lines
+    end
+
     test "names no delivery state when the copy holds none" do
       assert %{exit_status: 0, lines: lines} =
                RestoreDrillReport.report(

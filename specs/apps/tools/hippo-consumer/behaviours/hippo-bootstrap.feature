@@ -2,6 +2,7 @@ Feature: Safe HIPPO consumer bootstrap
   The repository consumer must serialize release installation without letting stale or corrupt
   ownership records block installation forever or disrupt a live installer.
 
+  # Behaviour: BN-BOOT-01
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario: A cold cache installs once and a warm cache needs no transport
@@ -9,6 +10,8 @@ Feature: Safe HIPPO consumer bootstrap
     When the HIPPO consumer bootstrap runs, and then runs again with transport unavailable
     Then the release is downloaded exactly once and both runs execute it
 
+  # Behaviour: BN-CFG-25
+  # Behaviour: BN-BOOT-03
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario: Repository worker settings precede the caller's run arguments
@@ -17,6 +20,7 @@ Feature: Safe HIPPO consumer bootstrap
     Then every repository worker mapping arrives ahead of the caller's arguments, whose order is
       unchanged
 
+  # Behaviour: BN-BOOT-04
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario: Tampered warm-cache payload never executes
@@ -24,6 +28,7 @@ Feature: Safe HIPPO consumer bootstrap
     When the HIPPO consumer bootstrap runs while release transport is unavailable
     Then it rejects the cached payload before that payload executes
 
+  # Behaviour: BN-BOOT-04
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario Outline: A downloaded release that fails verification is refused
@@ -36,6 +41,7 @@ Feature: Safe HIPPO consumer bootstrap
       | its archive digest misses the checksum the consumer lock pins |
       | its reported identity has a duplicated or additional field    |
 
+  # Behaviour: BN-BOOT-06
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario: Non-exact stable release version is rejected
@@ -43,6 +49,7 @@ Feature: Safe HIPPO consumer bootstrap
     When the HIPPO consumer bootstrap validates the lock
     Then it exits as invalid configuration before transport or cache escape
 
+  # Behaviour: BN-BOOT-07
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario: Unsupported platform is refused before any transport
@@ -50,6 +57,7 @@ Feature: Safe HIPPO consumer bootstrap
     When the HIPPO consumer bootstrap resolves its platform
     Then it exits as invalid configuration without reading a checksum or contacting transport
 
+  # Behaviour: BN-BOOT-08
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario Outline: A caller waits while another caller is installing
@@ -62,6 +70,7 @@ Feature: Safe HIPPO consumer bootstrap
       | its process is still running and its identity is intact  |
       | its process is still running and its identity is malformed |
 
+  # Behaviour: BN-BOOT-09
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario Outline: A caller takes over an install whose owner is gone
@@ -78,6 +87,7 @@ Feature: Safe HIPPO consumer bootstrap
       | an incomplete legacy lock left by an earlier consumer                    |
       | an orphan prepared owner record left by an earlier consumer              |
 
+  # Behaviour: BN-BOOT-10
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario Outline: Two callers starting together download once and both run the release
@@ -91,6 +101,7 @@ Feature: Safe HIPPO consumer bootstrap
       | a cache holding no copy of the pinned release           |
       | a cache left by an earlier install whose process ended  |
 
+  # Behaviour: BN-BOOT-08
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario: A consumer never removes an install lock it did not publish
@@ -98,6 +109,7 @@ Feature: Safe HIPPO consumer bootstrap
     When that consumer finishes installing and releases its lock
     Then it leaves the replacement in place rather than admitting a third installer
 
+  # Behaviour: BN-BOOT-11
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario: Install guard storage stays bounded across release versions
@@ -105,6 +117,7 @@ Feature: Safe HIPPO consumer bootstrap
     When release-directory retention prunes superseded versions
     Then the cache retains exactly one install guard for the whole cache root
 
+  # Behaviour: BN-BOOT-12
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario: Retention never deletes a release another consumer is using
@@ -112,6 +125,7 @@ Feature: Safe HIPPO consumer bootstrap
     When another consumer with a different pinned version prunes superseded releases
     Then the claimed release survives and both consumers keep verified executables
 
+  # Behaviour: BN-BOOT-12
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario: Retention never evicts a release another repository still uses
@@ -119,6 +133,7 @@ Feature: Safe HIPPO consumer bootstrap
     When every repository installs and prunes against its own distinct pinned version
     Then each repository keeps its release and none of them downloads a second time
 
+  # Behaviour: BN-BOOT-12
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario Outline: Retention reclaims releases left idle beyond its window
@@ -149,7 +164,7 @@ Feature: Safe HIPPO consumer bootstrap
     When the consumer applies the documented exit decision table
     Then it stops after one attempt and directs the operator to status and drain-or-upgrade recovery
 
-  # Carries BN-BOOT-15: pin refusals exit 125 before any transport.
+  # Behaviour: BN-BOOT-15
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario Outline: A missing, duplicated, or malformed pin exits 125 before any transport
@@ -165,7 +180,8 @@ Feature: Safe HIPPO consumer bootstrap
       | an invalid commit                          | hippo lock has an invalid commit                             |
       | an invalid platform checksum               | hippo lock has an invalid checksum                           |
 
-  # Carries BN-BOOT-16 and BN-DOC-03: bounded waits exit 124.
+  # Behaviour: BN-BOOT-16
+  # Behaviour: BN-DOC-03
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario Outline: A bounded wait for the install guard or lock that runs out exits 124
@@ -178,7 +194,7 @@ Feature: Safe HIPPO consumer bootstrap
       | the shared install guard that is never granted | hippo bootstrap timed out waiting for its install guard |
       | the install lock held by a live owner          | hippo bootstrap timed out waiting for its install lock  |
 
-  # Carries BN-BOOT-17: missing lock tool exits 125 before the guard opens.
+  # Behaviour: BN-BOOT-17
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario Outline: A host without flock or lockf exits 125
@@ -191,7 +207,7 @@ Feature: Safe HIPPO consumer bootstrap
       | Linux    | hippo bootstrap requires flock on Linux  |
       | Darwin   | hippo bootstrap requires lockf on Darwin |
 
-  # Carries BN-BOOT-21: worker policy resolution order.
+  # Behaviour: BN-BOOT-21
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario Outline: The worker policy comes from the checkout's own hippo.local.json, else the primary checkout's, and an explicit setting wins
@@ -207,7 +223,7 @@ Feature: Safe HIPPO consumer bootstrap
       | HIPPO_DEFAULT_CONFIG set by the caller             | the caller's HIPPO_DEFAULT_CONFIG |
       | any checkout                                       | hippo.identity.json as HIPPO_DEFAULT_IDENTITY |
 
-  # Carries BN-CFG-24: local resource policy hand-off.
+  # Behaviour: BN-CFG-24
   # Exemption(e2e): this tool has no browser or server boundary above the wrapper itself; alternative-proof: .github/scripts/test-hippo-bootstrap.sh
   @e2e-exempt
   Scenario: The wrapper hands the release the repository's local resource policy

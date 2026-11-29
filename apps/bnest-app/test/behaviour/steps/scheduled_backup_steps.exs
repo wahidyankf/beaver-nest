@@ -39,6 +39,14 @@ defmodule BnestApp.Behaviour.ScheduledBackupSteps do
     do: outcome(context, :shared_ledger_and_inventory)
   )
 
+  step("a daily family schedule names a handler that no one registered", context,
+    do: prepare(context, :unregistered_handler_schedule)
+  )
+
+  step("the scheduler records the run as an unknown handler and no verified run exists", context,
+    do: outcome(context, :unknown_handler_refused)
+  )
+
   step("an unauthenticated revoked or non-admin visitor", context,
     do: prepare(context, :denied_settings_visitor)
   )
@@ -323,6 +331,12 @@ defmodule BnestApp.Behaviour.ScheduledBackupSteps do
     "an isolated destination holding a verified synthetic artifact of 1 room, {int} messages and {int} push subscriptions with deliveries {string} and {string}",
     %{args: args} = context,
     do: prepare(context, :drill_artifact, args)
+  )
+
+  step(
+    "an isolated destination holding a verified synthetic artifact of 1 room, {int} messages and {int} push subscriptions with no delivery state",
+    %{args: [messages, subscriptions]} = context,
+    do: prepare(context, :drill_artifact, [messages, subscriptions, []])
   )
 
   step("an isolated destination holding a synthetic artifact", context,

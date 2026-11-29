@@ -20,6 +20,25 @@ defmodule BnestAppWeb.AuthenticationTest do
   end
 
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: Setup opens only with cutover on and no account yet
+  @tag :unauthenticated
+  test "setup answers its form only with cutover on and no account", %{conn: conn} do
+    previous = Application.fetch_env!(:bnest_app, :identity_cutover_enabled)
+    on_exit(fn -> Application.put_env(:bnest_app, :identity_cutover_enabled, previous) end)
+
+    FreshDatabaseCase.drop_current()
+    FreshDatabaseCase.spawn_for!(%{phase: :flat_primary}, [])
+
+    Application.put_env(:bnest_app, :identity_cutover_enabled, true)
+    open = get(conn, "/setup")
+    assert open.status == 200
+    assert open.resp_body =~ "bootstrap-form"
+
+    Application.put_env(:bnest_app, :identity_cutover_enabled, false)
+    assert get(conn, "/setup").status == 404
+  end
+
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: Initial setup creates the accounts once and then closes
   test "one-time setup and registration routes are unavailable after closure", %{conn: conn} do
     # Seeded accounts on a SQLite instance leave no bootstrap journal, so the status is a conflict rather than
@@ -77,6 +96,7 @@ defmodule BnestAppWeb.AuthenticationTest do
     assert conn |> recycle() |> put("/preferences/theme", %{"theme" => "sepia"}) |> response(422)
   end
 
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   @tag :unauthenticated
   test "valid login sets one persistent hardened opaque cookie", %{conn: conn} do
     {username, password} = test_credentials()
@@ -161,6 +181,8 @@ defmodule BnestAppWeb.AuthenticationTest do
     refute stored =~ password
   end
 
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: The production cookie is `_bnest_identity`, secure, Lax, HttpOnly
   @tag :unauthenticated
   test "routed HTTPS configuration marks the identity cookie secure", %{conn: conn} do
     previous = Application.fetch_env!(:bnest_app, :session_cookie)
@@ -174,7 +196,10 @@ defmodule BnestAppWeb.AuthenticationTest do
         "login" => %{"username" => username, "password" => password}
       })
 
-    assert get_resp_cookies(conn)["_bnest_identity"].secure
+    cookie = get_resp_cookies(conn)["_bnest_identity"]
+    assert cookie.secure
+    assert cookie.same_site == "Lax"
+    assert cookie.http_only
   end
 
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
@@ -228,6 +253,16 @@ defmodule BnestAppWeb.AuthenticationTest do
 
     followed = wrong |> recycle() |> get(redirected_to(wrong))
     assert html_response(followed, 200) =~ "Username or password is not valid."
+  end
+
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A protected route flashes a prompt to log in
+  @tag :unauthenticated
+  test "a protected route flashes a prompt to log in", %{conn: conn} do
+    response = get(conn, "/chat")
+
+    assert redirected_to(response) == "/login?return_to=%2Fchat"
+    assert Phoenix.Flash.get(response.assigns.flash, :error) == "Please log in to continue."
   end
 
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength

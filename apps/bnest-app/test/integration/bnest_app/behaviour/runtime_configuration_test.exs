@@ -105,4 +105,22 @@ defmodule BnestApp.Behaviour.RuntimeConfigurationIntegrationTest do
       |> Adapter.assert_boolean(outcome)
     end
   end
+
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-be/behaviours/runtime_configuration.feature: BNEST_BACKUP_TIMEOUT_MS accepts only an integer from 60000 to 7200000
+  test "backup timeout is read from the real runtime config within its bounds" do
+    for {raw, outcome} <- [
+          {"60000", "60000"},
+          {"7200000", "7200000"},
+          {"59999", "refused"},
+          {"7200001", "refused"},
+          {"ten", "refused"},
+          {"60000ms", "refused"}
+        ] do
+      context()
+      |> Adapter.backup_env(raw)
+      |> Adapter.derive_backup_timeout()
+      |> Adapter.assert_backup_timeout(outcome)
+    end
+  end
 end

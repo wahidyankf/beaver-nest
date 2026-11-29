@@ -30,4 +30,14 @@ defmodule BnestAppWeb.DevRoutesTest do
     assert Enum.filter(BnestAppWeb.Router.__routes__(), &String.contains?(&1.path, "graphiql")) ==
              []
   end
+
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-be/behaviours/operator_configuration.feature: A build without dev routes serves no dashboard, mailbox, or GraphiQL route
+  test "a build without dev routes serves no dashboard, mailbox, or GraphiQL route" do
+    refute DevRoutes.mounted?(Application.get_env(:bnest_app, :dev_routes))
+
+    paths = Enum.map(BnestAppWeb.Router.__routes__(), & &1.path)
+
+    refute Enum.any?(paths, &String.contains?(&1, ["dashboard", "mailbox", "graphiql"]))
+  end
 end

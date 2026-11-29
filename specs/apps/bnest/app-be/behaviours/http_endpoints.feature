@@ -5,7 +5,7 @@ Feature: Bnest HTTP endpoints
 
   Rule: Liveness reports the release it serves
 
-  # Carries BN-HTTP-01.
+  # Behaviour: BN-HTTP-01
   Scenario Outline: Liveness reports its status, revision, and slot
     Given the release names revision "<revision>" and slot "<slot>"
     When a visitor fetches the liveness probe
@@ -19,7 +19,7 @@ Feature: Bnest HTTP endpoints
 
   Rule: A theme change is saved or refused as invalid
 
-  # Carries BN-HTTP-10.
+  # Behaviour: BN-HTTP-10
   Scenario Outline: A theme change is saved or refused as invalid
     Given a visitor signed in as the scenario's owner
     And the owner saved theme "<saved>"
@@ -35,7 +35,7 @@ Feature: Bnest HTTP endpoints
       | dark   | neon    | 422    | Invalid theme. | dark   |
       | dark   | (empty) | 422    | Invalid theme. | dark   |
 
-  # Carries BN-HTTP-10.
+  # Behaviour: BN-HTTP-10
   # Exemption(e2e): every seeded account has a valid role and the e2e server's SQLite store is healthy, so nothing at the exact origin yields a 403 or a rejected write; alternative-proof: bnest-app:test:integration / A theme change is refused for a user without write rights or when the store rejects it
   @e2e-exempt
   Scenario Outline: A theme change is refused for a user without write rights or when the store rejects it
@@ -53,7 +53,7 @@ Feature: Bnest HTTP endpoints
 
   Rule: Public files are served without signing in
 
-  # Carries BN-HTTP-23.
+  # Behaviour: BN-HTTP-23
   Scenario Outline: A public static file is served without signing in
     Given a visitor with no session
     When the visitor fetches "<path>"
@@ -66,7 +66,9 @@ Feature: Bnest HTTP endpoints
 
   Rule: Unknown paths get the stock not found page
 
-  # Carries BN-HTTP-24.
+  # Behaviour: BN-HTTP-24
+  # Behaviour: BN-ERR-01
+  # Behaviour: BN-ERR-02
   Scenario Outline: An unknown path gets the stock not found page, as HTML or JSON
     Given a visitor asking for "<media>"
     When the visitor opens the unknown path

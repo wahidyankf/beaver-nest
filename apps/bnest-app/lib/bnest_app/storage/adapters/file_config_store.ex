@@ -9,14 +9,17 @@ defmodule BnestApp.Storage.Adapters.FileConfigStore do
   alias BnestApp.Storage
   alias BnestApp.Storage.Domain.FlatMigration
   alias BnestApp.Storage.Domain.Location
+  alias BnestApp.Storage.Domain.PointerPath
 
   @schema_version 1
 
   @impl true
   def pointer_path do
-    System.get_env("BNEST_STORAGE_CONFIG") ||
-      Application.get_env(:bnest_app, :storage_config_path) ||
-      Path.join(Location.config_directory(), "storage.json")
+    PointerPath.resolve(
+      %{"BNEST_STORAGE_CONFIG" => System.get_env("BNEST_STORAGE_CONFIG")},
+      Application.get_env(:bnest_app, :storage_config_path),
+      fn -> Path.join(Location.config_directory(), "storage.json") end
+    )
   end
 
   @impl true

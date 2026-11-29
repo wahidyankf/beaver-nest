@@ -117,8 +117,8 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
   end
 
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-  # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: rhino-consumer test:bootstrap runs the RHINO bootstrap proofs
-  test "test:bootstrap runs the bootstrap proofs" do
+  # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: rhino-consumer test:integration runs the RHINO bootstrap proofs
+  test "test:integration runs the bootstrap proofs" do
     assert Model.bootstrap_script() == ".github/scripts/test-rhino-bootstrap.sh"
     assert ".github/scripts/test-rhino-bootstrap.sh" in Model.bootstrap_inputs()
     assert "rhino.lock" in Model.bootstrap_inputs()
@@ -166,7 +166,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
   end
 
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-  # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: test:coverage:behaviour proves the adapters cover the whole scenario corpus
+  # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: test:behaviour:verify proves the adapters cover the whole scenario corpus
   test "coverage proof exits and names the unbound scenario" do
     assert Model.coverage_exit(:all_bound) == {:ok, 0}
     assert {:error, _} = Model.coverage_exit(:one_unbound)

@@ -621,6 +621,7 @@ test("reports a router beam that cannot be read as a violation that names the fi
   }
 });
 
+// @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: release refuses a built artifact that carries test-only code
 test("auditBuiltArtifact refuses a dirty artifact as an artifact error and logs the violation", async () => {
   const { auditBuiltArtifact, ReleaseError } = await loadRelease();
   const parent = mkdtempSync(join(tmpdir(), "bnest-build-audit-"));
@@ -784,6 +785,7 @@ test("the audit command audits a release directory and exits nonzero on a violat
   }
 });
 
+// @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: release refuses a built artifact that carries test-only code
 test("runs the artifact audit right after release:build and records artifact-audit before the manifest", async () => {
   const source = readFileSync(
     new URL("./release.mjs", import.meta.url),
@@ -3943,8 +3945,8 @@ test("development commands integration: tailnet targets propagate the tailscale 
 });
 
 // BN-CLI-27 (+BN-GATE-08): each Nx target runs the checks it names, in order.
-// The reviewed `test:coverage:behaviour` row is the `test:behaviour:verify`
-// target: verify runs the Elixir and Vitest binding checks.
+// The reviewed behaviour-coverage row is now two targets: `test:behaviour:verify`, which runs the Elixir
+// and Vitest binding checks that the row named, and `test:behaviour:coverage`, the static check.
 // @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: Each Nx target runs the checks it names, in order
 test("development commands: each Nx target runs the checks it names, in order", () => {
   const targets = readRepoJson("apps/bnest-app/project.json").targets;

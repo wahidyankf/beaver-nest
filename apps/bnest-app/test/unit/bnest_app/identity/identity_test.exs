@@ -107,6 +107,18 @@ defmodule BnestApp.Identity.IdentityUnitTest do
     end
 
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+    # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: New passwords are hashed with the configured Argon2id cost
+    test "the stored verifier records the configured Argon2id cost" do
+      verifier = Argon2.hash_pwd_salt("Synthetic Password 123!")
+
+      memory_kib = Integer.pow(2, Application.fetch_env!(:argon2_elixir, :m_cost))
+      time_cost = Application.fetch_env!(:argon2_elixir, :t_cost)
+      parallelism = Application.fetch_env!(:argon2_elixir, :parallelism)
+
+      assert verifier =~ "$argon2id$v=19$m=#{memory_kib},t=#{time_cost},p=#{parallelism}$"
+    end
+
+    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: Initial setup creates the accounts once and then closes
     test "bootstrap sorts roles, keeps the display username, and refuses a second run" do
       store = InMemoryIdentityStore.start()

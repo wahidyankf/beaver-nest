@@ -5,6 +5,8 @@ Feature: Family chat room
 
   Rule: Canonical route
 
+  # Behaviour: BN-HTTP-16
+  # Behaviour: BN-HTTP-17
   Scenario Outline: A visitor reaches Ruang Keluarga from either family chat address
     When a visitor opens "<address>"
     Then the current route is "/family-chat/ruang-keluarga"
@@ -15,6 +17,7 @@ Feature: Family chat room
       | /family-chat                |
       | /family-chat/ruang-keluarga |
 
+  # Behaviour: BN-FAM-01
   @fe-vitest-unit
   # Exemption(integration): the notice is hidden by browser JavaScript from GraphQL results and Phoenix.ConnTest executes no JavaScript, so it sees only the static shell; alternative-proof: bnest-app-fe-e2e:test:e2e / The room shows an empty state before any message
   @integration-exempt
@@ -25,6 +28,7 @@ Feature: Family chat room
     When the first message arrives
     Then the empty state notice is gone
 
+  # Behaviour: BN-HTTP-18
   Scenario: An unknown room slug is a plain not found response
     When a visitor opens "/family-chat/no-such-room"
     Then the room answers not found with the body "Not found"
@@ -32,6 +36,7 @@ Feature: Family chat room
 
   Rule: Online send status
 
+  # Behaviour: BN-FAM-02
   @fe-vitest-unit
   Scenario: A member sends a message online and sees it reach Sent
     Given a visitor opens "/family-chat/ruang-keluarga"
@@ -39,6 +44,7 @@ Feature: Family chat room
     Then the message shows status "Sending"
     And the message reaches status "Sent"
 
+  # Behaviour: BN-FAM-03
   @fe-vitest-unit
   Scenario: A network failure shows Retrying then automatic recovery
     Given a visitor opens "/family-chat/ruang-keluarga"
@@ -47,6 +53,7 @@ Feature: Family chat room
     When the network recovers
     Then the message reaches status "Sent"
 
+  # Behaviour: BN-FAM-04
   @fe-vitest-unit
   Scenario: A non-retryable rejection shows Couldn't send
     Given a visitor opens "/family-chat/ruang-keluarga"
@@ -56,6 +63,7 @@ Feature: Family chat room
 
   Rule: Bounded per-room outbox
 
+  # Behaviour: BN-FAM-05
   @fe-vitest-unit
   Scenario: A 101st waiting message in one room is refused with a retry-or-discard hint
     Given a visitor opens "/family-chat/ruang-keluarga"
@@ -66,6 +74,7 @@ Feature: Family chat room
 
   Rule: Message actions
 
+  # Behaviour: BN-FAM-06
   @fe-vitest-unit
   Scenario Outline: A member opens the message action menu
     Given a visitor opens "/family-chat/ruang-keluarga" with at least one committed message
@@ -99,6 +108,7 @@ Feature: Family chat room
     When the visitor opens the menu on a different message
     Then only the second message has an open menu
 
+  # Behaviour: BN-CFG-10
   @fe-vitest-unit
   Scenario: A committed message offers both actions
     Given a visitor opens "/family-chat/ruang-keluarga" with at least one committed message
@@ -139,6 +149,7 @@ Feature: Family chat room
     Then the message action menu opens for that message
     And no text is selected in the room
 
+  # Behaviour: BN-FAM-10
   @fe-vitest-unit
   Scenario Outline: A message that is not yet committed cannot be replied to
     Given the visitor's own message is in the "<state>" state
@@ -160,6 +171,7 @@ Feature: Family chat room
     When the visitor opens the action menu on it
     Then "Reply" is available
 
+  # Behaviour: BN-FAM-07
   @fe-vitest-unit
   Scenario: Copying a message puts its text on the clipboard
     Given the visitor opens the action menu on a message whose body is "Dinner is ready"
@@ -167,6 +179,7 @@ Feature: Family chat room
     Then the clipboard holds exactly "Dinner is ready"
     And the room announces that the message was copied
 
+  # Behaviour: BN-FAM-07
   @fe-vitest-unit
   # Exemption(e2e): a rejected Clipboard API promise is driven directly in the frontend Vitest+Gherkin harness, where a real browser would grant permission instead; alternative-proof: bnest-app:test:unit:fe / A refused clipboard is reported, not swallowed
   @e2e-exempt
@@ -196,6 +209,7 @@ Feature: Family chat room
 
   Rule: Composing a reply
 
+  # Behaviour: BN-FAM-08
   @fe-vitest-unit
   Scenario: Choosing Reply puts the target above the message input
     Given the visitor opens the action menu on a message from "Ayah" reading "Nanti aku jemput jam 5"
@@ -230,6 +244,7 @@ Feature: Family chat room
     Then at most 160 graphemes are shown before the ellipsis
     And the shown text ends with an ellipsis
 
+  # Behaviour: BN-FAM-08
   @fe-vitest-unit
   Scenario Outline: The member abandons the reply
     Given the composer shows a reply strip
@@ -258,6 +273,7 @@ Feature: Family chat room
 
   Rule: Reading a reply
 
+  # Behaviour: BN-FAM-09
   @fe-vitest-unit
   Scenario Outline: A reply carries its quote through each arrival path
     Given another member has replied to one of the visitor's messages
@@ -280,6 +296,7 @@ Feature: Family chat room
     Then that reply shows a quote of B
     And that quote shows no quote of its own
 
+  # Behaviour: BN-FAM-09
   @fe-vitest-unit
   Scenario: The original is already on screen
     Given a reply and the message it quotes are both loaded
@@ -288,6 +305,7 @@ Feature: Family chat room
     And that message is highlighted
     And keyboard focus moves to it
 
+  # Behaviour: BN-FAM-09
   @fe-vitest-unit
   Scenario: The original is above the loaded window
     Given a reply quotes a message two older pages above the loaded window
@@ -310,6 +328,7 @@ Feature: Family chat room
 
   Rule: Keyboard reach of the message history
 
+  # Behaviour: BN-FAM-11
   @fe-vitest-unit
   @fine-pointer
   Scenario: The whole journey works from the keyboard alone
@@ -319,6 +338,7 @@ Feature: Family chat room
     Then the sent message renders a quote of the selected message
     And focus is never left on a control the visitor cannot operate
 
+  # Behaviour: BN-FAM-11
   @fe-vitest-unit
   Scenario: Tab does not walk through every message in the room
     Given the history holds 50 messages
@@ -333,6 +353,7 @@ Feature: Family chat room
     Then the quote exposes an accessible name naming "Ayah"
     And the quote is exposed as an activatable control
 
+  # Behaviour: BN-FAM-11
   @fe-vitest-unit
   Scenario Outline: The keys that move focus through the history bring the focused message into view
     Given the viewport is set to "desktop 1440x900"
@@ -428,6 +449,7 @@ Feature: Family chat room
 
   Rule: Family Chat composer hint
 
+  # Behaviour: BN-FAM-32
   @fe-vitest-unit
   @fine-pointer
   Scenario Outline: The Family Chat send shortcut hint follows the pointer
@@ -447,12 +469,14 @@ Feature: Family chat room
 
   Rule: Family Chat message box reads clearly
 
+  # Behaviour: BN-FAM-32
   @fe-vitest-unit
   Scenario: The Family Chat message box has an accessible name
     Given a visitor opens "/family-chat/ruang-keluarga"
     When the page is laid out
     Then the Family Chat message box is named "Message the family"
 
+  # Behaviour: BN-FAM-32
   @fe-vitest-unit
   Scenario: The Family Chat message box placeholder meets the contrast target
     Given a visitor opens "/family-chat/ruang-keluarga"
@@ -467,6 +491,7 @@ Feature: Family chat room
 
   Rule: Single light appearance in Family Chat
 
+  # Behaviour: BN-FAM-31
   @fe-vitest-unit
   Scenario: Family Chat keeps one light appearance and has no theme control
     Given the visitor's system prefers a dark color scheme
@@ -476,6 +501,7 @@ Feature: Family chat room
 
   Rule: Keyboard reach of message content
 
+  # Behaviour: BN-FAM-11
   @fe-vitest-unit
   Scenario: Tab moves from a message into its links and opens one
     Given Ayah has sent the family chat message "Dinner plan: [home](https://example.test/home) and [list](https://example.test/list)"
@@ -489,6 +515,7 @@ Feature: Family chat room
     Then the link "list" opens its address in a new tab
     And no action menu opens
 
+  # Behaviour: BN-FAM-11
   @fe-vitest-unit
   Scenario: Tab and Shift+Tab pass through message content without a trap
     Given Ayah has sent this family chat message:
@@ -750,12 +777,14 @@ Feature: Family chat room
 
   Rule: Resume, online reaction, backoff, and seven-day expiry
 
+  # Behaviour: BN-FAM-12
   @fe-vitest-unit
   Scenario: Reopening the app resumes queued sends
     Given the visitor has a queued message left over from a closed session
     When the visitor reopens "/family-chat/ruang-keluarga"
     Then the queued message resumes toward Sent without visitor action
 
+  # Behaviour: BN-FAM-12
   @fe-vitest-unit
   Scenario: A queued message survives a real browser reload while offline
     Given a fresh visitor opens "/family-chat/ruang-keluarga"
@@ -766,6 +795,7 @@ Feature: Family chat room
     When the network recovers
     Then the message reaches status "Sent"
 
+  # Behaviour: BN-FAM-12
   @fe-vitest-unit
   Scenario: A waiting message is sent as soon as the connection returns
     Given a visitor opens "/family-chat/ruang-keluarga"
@@ -773,12 +803,14 @@ Feature: Family chat room
     When the device reports it is back online
     Then the message starts sending at once and reaches status "Sent" without waiting out the countdown
 
+  # Behaviour: BN-FAM-13
   @fe-vitest-unit
   Scenario: Each failed automatic retry waits longer than the last, up to one minute
     Given a visitor opens "/family-chat/ruang-keluarga"
     When a queued message fails five times with a retryable result
     Then the shown waits grow roughly 1, 2, 4, 8, 16 seconds and never exceed 60 seconds
 
+  # Behaviour: BN-FAM-13
   @fe-vitest-unit
   Scenario: A message queued more than seven days becomes manual-only
     Given the visitor has a queued message created more than seven days ago
@@ -786,6 +818,7 @@ Feature: Family chat room
     Then the message is not automatically retried
     And the visitor can still manually retry or discard it
 
+  # Behaviour: BN-FAM-14
   @fe-vitest-unit
   Scenario: An offline reply waits for the connection and stays a reply
     Given the visitor is offline with the room open
@@ -793,12 +826,14 @@ Feature: Family chat room
     Then the queued message shows status "Waiting for connection"
     And the waiting message will send as a reply to the message it answers
 
+  # Behaviour: BN-FAM-14
   @fe-vitest-unit
   Scenario: A queued reply survives closing the app
     Given an offline reply is queued
     When the visitor reopens "/family-chat/ruang-keluarga" while still offline
     Then the queued reply is still present with its target
 
+  # Behaviour: BN-FAM-14
   @fe-vitest-unit
   Scenario: A queued reply commits with its link on reconnect
     Given an offline reply is queued
@@ -815,6 +850,7 @@ Feature: Family chat room
 
   Rule: Auth expiry pause and logout isolation
 
+  # Behaviour: BN-FAM-15
   @fe-vitest-unit
   Scenario: A waiting message stays waiting after sign-in expires and is never sent by another member
     Given a visitor opens "/family-chat/ruang-keluarga"
@@ -823,6 +859,7 @@ Feature: Family chat room
     Then the message still shows status "Retrying in …"
     And another member signed in on the same device does not send it
 
+  # Behaviour: BN-FAM-15
   @fe-vitest-unit
   # Exemption(integration): pausing the drain is browser outbox state, and a second user's queue on the same device is browser storage Phoenix.LiveViewTest never sees; alternative-proof: bnest-app-fe-e2e:test:e2e / Authentication expiry pauses the queue without cross-user drain
   @integration-exempt
@@ -840,6 +877,7 @@ Feature: Family chat room
     When the visitor logs out
     Then the visitor's waiting messages are gone
 
+  # Behaviour: BN-AUTH-08
   @fe-vitest-unit
   Scenario: Logging out turns off push notifications for this device session
     Given a visitor opens "/family-chat/ruang-keluarga"
@@ -849,6 +887,8 @@ Feature: Family chat room
 
   Rule: Reconnect across Caddy promotion
 
+  # Behaviour: BN-FAM-16
+  # Behaviour: BN-REL-18
   @fe-vitest-unit
   # Exemption(integration): holding a socket across a live Caddy config reload crosses browser and release-infrastructure boundaries that Phoenix.LiveViewTest cannot observe; alternative-proof: bnest-app-fe-e2e:test:e2e / A connected client reconnects to the promoted slot without a page refresh
   @integration-exempt
@@ -881,6 +921,7 @@ Feature: Family chat room
 
   Rule: Reconnect on visibility resume
 
+  # Behaviour: BN-FAM-16
   @fe-vitest-unit
   Scenario: A tab that lost its connection while hidden receives new messages again once it is shown, without reloading
     Given a visitor opens "/family-chat/ruang-keluarga" with the socket connected to the current slot
@@ -900,6 +941,7 @@ Feature: Family chat room
 
   Rule: Release candidate proof
 
+  # Behaviour: BN-FAM-33
   # This scenario's two near-simultaneous authenticated first requests
   # against a freshly promoted candidate independently reproduced a real
   # production race in `StorageCoordinator.ensure_started!/1`: an unlocked
@@ -920,6 +962,7 @@ Feature: Family chat room
 
   Rule: Resuming at the last read position
 
+  # Behaviour: BN-FAM-17
   @fe-vitest-unit
   Scenario: A returning member lands on the first unread message with an unread marker
     Given the family chat holds more earlier messages than one context page
@@ -960,6 +1003,7 @@ Feature: Family chat room
     Then the newest message is in view
     And no unread marker is shown
 
+  # Behaviour: BN-FAM-18
   @fe-vitest-unit
   Scenario: More unread messages than one page still offer a way back to the newest
     Given the visitor left more unread messages behind than one page holds
@@ -971,6 +1015,7 @@ Feature: Family chat room
 
   Rule: Composer focus and keyboard
 
+  # Behaviour: BN-FAM-20
   @fe-vitest-unit
   Scenario: The composer keeps focus after a message is sent
     Given a visitor opens "/family-chat/ruang-keluarga" with focus in the composer
@@ -979,6 +1024,7 @@ Feature: Family chat room
     And activating the send control never takes focus from the message input
     And the composer is empty and ready for the next message
 
+  # Behaviour: BN-FAM-19
   @fe-vitest-unit
   @fine-pointer
   Scenario Outline: Enter and Shift+Enter follow the pointer in Family Chat
@@ -1000,6 +1046,7 @@ Feature: Family chat room
       | tablet 1024x768  | touch pointer | Enter       | 0     | a new line after its draft |
       | tablet 1024x768  | touch pointer | Shift+Enter | 1     | an empty box               |
 
+  # Behaviour: BN-FAM-19
   @fe-vitest-unit
   @fine-pointer
   Scenario Outline: Enter that confirms a composition does not send in Family Chat
@@ -1015,6 +1062,7 @@ Feature: Family chat room
       | standard    |
       | Safari      |
 
+  # Behaviour: BN-FAM-19
   @fe-vitest-unit
   @fine-pointer
   Scenario: Enter with keyCode 229 does not send in Family Chat
@@ -1025,6 +1073,7 @@ Feature: Family chat room
     Then nothing is sent yet
     And the composer holds the draft "Still composing"
 
+  # Behaviour: BN-FAM-19
   @fe-vitest-unit
   @fine-pointer
   Scenario: A held Enter sends one message in Family Chat
@@ -1034,6 +1083,7 @@ Feature: Family chat room
     When the visitor holds Enter in the family composer
     Then the family room sends 1 messages
 
+  # Behaviour: BN-FAM-19
   @fe-vitest-unit
   Scenario: Shift+Enter does not send an empty Family Chat draft
     Given a visitor opens "/family-chat/ruang-keluarga" with focus in the composer
@@ -1042,6 +1092,7 @@ Feature: Family chat room
     Then nothing is sent yet
     And the composer is empty and ready for the next message
 
+  # Behaviour: BN-FAM-20
   @fe-vitest-unit
   Scenario: Sending brings the visitor to their own message
     Given a visitor opens "/family-chat/ruang-keluarga" scrolled to a known older message
@@ -1050,12 +1101,14 @@ Feature: Family chat room
 
   Rule: Scroll anchor and live-region announcements
 
+  # Behaviour: BN-FAM-21
   @fe-vitest-unit
   Scenario: Loading older history preserves the visitor's scroll anchor
     Given a visitor opens "/family-chat/ruang-keluarga" scrolled to a known older message
     When the visitor loads an older history page
     Then the previously visible message remains at the same visual position
 
+  # Behaviour: BN-FAM-22
   @fe-vitest-unit
   Scenario: A new message is announced to assistive technology without moving focus from the composer
     Given a visitor opens "/family-chat/ruang-keluarga" with focus in the composer
@@ -1071,6 +1124,7 @@ Feature: Family chat room
 
   Rule: Push permission UX and no authenticated caching
 
+  # Behaviour: BN-FAM-23
   @fe-vitest-unit
   # Exemption(e2e): headless Playwright Chromium reports every notification permission as denied, always exposes Notification and PushManager, and is never an iOS browser, so it cannot present an undecided, subscribed, uninstalled, or unsupported device; alternative-proof: bnest-app:test:unit:fe / The room shows the correct push permission state
   @e2e-exempt
@@ -1088,12 +1142,14 @@ Feature: Family chat room
       | requires installation       | Install Beaver Nest first                 |
       | unsupported                 | Notifications unavailable in this browser |
 
+  # Behaviour: BN-FAM-23
   @fe-vitest-unit
   Scenario: The room shows that notifications are blocked
     Given the visitor's device reports push state "permission denied"
     When a visitor opens "/family-chat/ruang-keluarga"
     Then the room shows the control "Notifications blocked"
 
+  # Behaviour: BN-FAM-23
   @fe-vitest-unit
   # Exemption(e2e): headless Playwright Chromium reports the notification permission as denied, so the room never offers "Turn off" there and a subscription cannot be turned off from it; alternative-proof: bnest-app:test:unit:fe / A member disables notifications from the room
   @e2e-exempt
@@ -1104,6 +1160,7 @@ Feature: Family chat room
     When the visitor selects "Turn off"
     Then the room shows the control "Enable notifications"
 
+  # Behaviour: BN-FAM-24
   @fe-vitest-unit
   # Exemption(integration): inspecting the service worker's Cache Storage contents requires a real browser cache implementation; alternative-proof: bnest-app-fe-e2e:test:e2e / The service worker cache stores no authenticated content
   @integration-exempt
@@ -1113,6 +1170,7 @@ Feature: Family chat room
     Then it contains only static build assets
     And it contains no navigation response, message, or GraphQL response
 
+  # Behaviour: BN-FAM-24
   @fe-vitest-unit
   Scenario: Opening the room offline shows no signed-in messages from the device's saved copy
     Given a visitor has exchanged messages
@@ -1134,6 +1192,7 @@ Feature: Family chat room
       | mobile 393x852       |
       | desktop 1280x800 200%|
 
+  # Behaviour: BN-FAM-25
   @fe-vitest-unit
   Scenario Outline: The room has no horizontal page scroll
     Given the viewport is set to "<viewport>"
@@ -1235,6 +1294,7 @@ Feature: Family chat room
 
   Rule: Family Chat header and composer stay in place while the messages scroll
 
+  # Behaviour: BN-FAM-26
   @fe-vitest-unit
   Scenario Outline: The Family Chat header and composer stay in place while the messages scroll
     Given a visitor opens "/family-chat/ruang-keluarga"
@@ -1279,6 +1339,7 @@ Feature: Family chat room
     Then the Family Chat message list keeps its overscroll inside itself
     And the page does not scroll
 
+  # Behaviour: BN-FAM-26
   @fe-vitest-unit
   @fine-pointer
   Scenario Outline: The Family Chat header and composer stay in place with a fine pointer
@@ -1329,6 +1390,7 @@ Feature: Family chat room
 
   Rule: Formatted messages
 
+  # Behaviour: BN-FAM-27
   @fe-vitest-unit
   Scenario: A committed message is shown as formatted Markdown
     Given Ayah has sent the family chat message "**Dinner** is at [home](https://example.test/home)"
@@ -1336,6 +1398,7 @@ Feature: Family chat room
     Then the message shows "Dinner" in bold
     And the message links "home" to "https://example.test/home"
 
+  # Behaviour: BN-FAM-27
   @fe-vitest-unit
   Scenario: Raw HTML in a message is shown as text and never runs
     Given Ayah has sent the family chat message "<img src=x onerror=alert(1)> <script>alert(1)</script> done"
@@ -1357,18 +1420,21 @@ Feature: Family chat room
     When a visitor opens "/family-chat/ruang-keluarga"
     Then the message keeps its two lines on separate lines
 
+  # Behaviour: BN-FAM-28
   @fe-vitest-unit
   Scenario: An https image in a message is shown inline
     Given Ayah has sent the family chat message "![Garden](https://images.example.test/garden.png)"
     When a visitor opens "/family-chat/ruang-keluarga"
     Then the message shows the image "Garden" from "https://images.example.test/garden.png"
 
+  # Behaviour: BN-FAM-28
   @fe-vitest-unit
   Scenario: A repository image in a message is shown inline
     Given a visitor opens "/family-chat/ruang-keluarga"
     When the visitor sends the family chat message "![Beaver Nest logo](apps/bnest-app/priv/static/images/beaver-nest-logo.png)"
     Then the message shows the image "Beaver Nest logo" from "/chat/images/apps/bnest-app/priv/static/images/beaver-nest-logo.png"
 
+  # Behaviour: BN-FAM-28
   @fe-vitest-unit
   Scenario Outline: Images a message may not show stay as text
     Given a visitor opens "/family-chat/ruang-keluarga"
@@ -1382,12 +1448,14 @@ Feature: Family chat room
       | ![Icon](data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=) | [image not shown: Icon]  |
       | ![Local](javascript:alert(1))                      | [image not shown: Local] |
 
+  # Behaviour: BN-FAM-27
   @fe-vitest-unit
   Scenario: A formatted message that arrives live is formatted
     Given a visitor opens "/family-chat/ruang-keluarga"
     When Ayah sends the family chat message "**Live** update" while the visitor watches
     Then the message shows "Live" in bold
 
+  # Behaviour: BN-FAM-28
   @fe-vitest-unit
   Scenario: Links in a message open in a new tab
     Given Ayah has sent the family chat message "[home](https://example.test/home) and [list](https://example.test/list)"
@@ -1402,12 +1470,14 @@ Feature: Family chat room
     Then the message fits the phone width
     And the image in the message loads
 
+  # Behaviour: BN-FAM-30
   @fe-vitest-unit
   Scenario: Copying a formatted message copies what was typed
     Given the visitor opens the action menu on a message whose body is "**Dinner** is at [home](https://example.test/home)"
     When the visitor chooses "Copy text"
     Then the clipboard holds exactly "**Dinner** is at [home](https://example.test/home)"
 
+  # Behaviour: BN-FAM-30
   @fe-vitest-unit
   Scenario: Replying to a formatted message quotes plain text
     Given Ayah has sent the family chat message "**Dinner** is at [home](https://example.test/home)"
@@ -1433,6 +1503,7 @@ Feature: Family chat room
 
   Rule: Diagrams in messages
 
+  # Behaviour: BN-FAM-29
   @fe-vitest-unit
   Scenario: A committed message with a mermaid flowchart shows a diagram
     Given Ayah has sent this family chat message:
@@ -1446,6 +1517,7 @@ Feature: Family chat room
     Then the message shows a diagram labelled "Flowchart"
     And the message keeps its diagram source as text
 
+  # Behaviour: BN-FAM-29
   @fe-vitest-unit
   Scenario: A diagram with a syntax error stays visible as source with a note
     Given Ayah has sent this family chat message:
@@ -1479,6 +1551,7 @@ Feature: Family chat room
     And the message shows the note "Diagram not drawn: it uses settings that are not allowed."
     And no script from the message runs
 
+  # Behaviour: BN-FAM-29
   @fe-vitest-unit
   Scenario Outline: An oversized, unsupported or surplus diagram in a message stays as source
     Given Ayah has sent the diagram message "<message>"
@@ -1493,6 +1566,7 @@ Feature: Family chat room
       | unsupported diagram  | 0     | Diagram not drawn: this diagram type is not supported.                  |
       | five flowcharts      | 4     | Diagram not drawn: only the first 4 diagrams in a message are drawn.    |
 
+  # Behaviour: BN-FAM-29
   @fe-vitest-unit
   Scenario: A diagram that arrives live is drawn
     Given a visitor opens "/family-chat/ruang-keluarga"
@@ -1519,6 +1593,7 @@ Feature: Family chat room
     Then the message shows status "Sending"
     And the message shows the diagram source as typed text with no drawing
 
+  # Behaviour: BN-FAM-29
   @fe-vitest-unit
   Scenario: A diagram stays as source when the diagram engine cannot load
     Given the diagram engine cannot be loaded
@@ -1547,6 +1622,7 @@ Feature: Family chat room
     Then the diagram message shows a diagram labelled "Flowchart"
     And the diagram message adds no tab stop
 
+  # Behaviour: BN-FAM-30
   @fe-vitest-unit
   Scenario: Copying a message with a diagram copies the typed Markdown
     Given Ayah has sent this family chat message:
@@ -1561,6 +1637,7 @@ Feature: Family chat room
     And the visitor chooses "Copy text"
     Then the clipboard holds the message as typed
 
+  # Behaviour: BN-FAM-30
   @fe-vitest-unit
   Scenario: Replying to a message with a diagram quotes the typed Markdown as plain text
     Given Ayah has sent this family chat message:

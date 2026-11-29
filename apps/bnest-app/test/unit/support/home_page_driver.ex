@@ -2556,6 +2556,13 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
     Map.put(context, :schedule_key, key)
   end
 
+  # A daily family schedule whose handler no task registers, due at the scenario's clock.
+  def prepare_behaviour(context, :unregistered_handler_schedule, _args) do
+    key = "unit-unregistered-family"
+    :ok = put_schedule!(key, "unregistered", "family")
+    Map.put(context, :schedule_key, key)
+  end
+
   # The panels the contexts declare, and each owner's saved state: Storage's chosen database
   # location in its in-memory pointer store, and the backup schedule in the Scheduler's
   # in-memory store (the schedules-backups panel's daily fields live there).
@@ -2966,6 +2973,39 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
 
     response = dispatch_request(:post, "/login", nil, params)
     Map.put(context, :login_response, response)
+  end
+
+  # The setup page is answered by the router's open-setup guard, which asks the Identity
+  # process. That process runs over the empty store the Given made, so the guard sees no account.
+  def perform_behaviour(context, :open_setup_page, _args) do
+    {:ok, _apps} = Application.ensure_all_started(:plug)
+    previous = StoragePorts.install()
+    ExUnit.Callbacks.on_exit(fn -> StoragePorts.restore(previous) end)
+    store = InMemoryRecordBackend.start(self())
+    ExUnit.Callbacks.start_supervised!({Records, store: store})
+    ExUnit.Callbacks.start_supervised!({Identity, store: context.identity_store})
+
+    Map.put(context, :setup_response, dispatch_request(:get, "/setup", nil))
+  end
+
+  # The routed HTTPS origin sets the production session cookie as Secure. The setting is put
+  # back when the request returns, so no later scenario sees it.
+  def perform_behaviour(context, :login_over_https, _args) do
+    previous = Application.fetch_env!(:bnest_app, :session_cookie)
+    Application.put_env(:bnest_app, :session_cookie, Keyword.put(previous, :secure, true))
+
+    try do
+      params = %{
+        "login" => %{
+          "username" => context.identity_username,
+          "password" => context.identity_password
+        }
+      }
+
+      Map.put(context, :login_response, dispatch_request(:post, "/login", nil, params))
+    after
+      Application.put_env(:bnest_app, :session_cookie, previous)
+    end
   end
 
   # An unsigned browser opens home through the router, so the pipeline's own
@@ -3939,6 +3979,37 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
 
   def behaviour_outcome?(context, :no_identity_cookie, _args),
     do: identity_cookie(context.login_response) == nil
+
+  def behaviour_outcome?(context, :setup_not_found, _args),
+    do: context.setup_response.status == 404
+
+  # The open setup page answers with its bootstrap form.
+  def behaviour_outcome?(context, :setup_form_open, _args) do
+    response = context.setup_response
+    response.status == 200 and String.contains?(response.resp_body, "bootstrap-form")
+  end
+
+  # The production session cookie as the browser receives it on the routed login: named
+  # `_bnest_identity`, Secure, SameSite Lax, and HttpOnly.
+  def behaviour_outcome?(context, :hardened_identity_cookie, [name]) do
+    case context.login_response.resp_cookies[name] do
+      %{value: value, secure: true, http_only: true, same_site: "Lax"} when is_binary(value) ->
+        true
+
+      _other ->
+        false
+    end
+  end
+
+  def behaviour_outcome?(context, :unknown_handler_refused, _args) do
+    runs =
+      for run <- InMemoryScheduleStore.runs(Scheduler.store()),
+          run.schedule_key == context.schedule_key,
+          do: run
+
+    match?([%{state: "retryable", failure_category: "unknown_handler"}], runs) and
+      Scheduler.verified_runs("unregistered") == []
+  end
 
   # With cutover off the unsigned browser is the legacy local user: the
   # status names it, no log out control is offered, and the migration note

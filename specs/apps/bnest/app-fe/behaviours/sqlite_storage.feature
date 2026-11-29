@@ -3,6 +3,10 @@ Feature: Bnest SQLite storage
   Background:
     Given an approved user is logged in
 
+  # Behaviour: BN-HTTP-03
+  # Behaviour: BN-REL-14
+  # Behaviour: BN-REL-18
+  # Behaviour: BN-STORAGE-17
   # Exemption(integration): client-side LiveView auto-reconnect and DOM draft recovery run in the browser JS client and are not observable from Phoenix.LiveViewTest; alternative-proof: bnest-app-fe-e2e:test:e2e / A connected user keeps their state across a compatible release
   @integration-exempt
   Scenario: A connected user keeps their state across a compatible release
@@ -13,6 +17,8 @@ Feature: Bnest SQLite storage
     And the LiveView reconnects without a manual refresh
     And the acknowledged state and unsent draft remain available
 
+  # Behaviour: BN-STORAGE-01
+  # Behaviour: BN-STORAGE-05
   @flat-primary
   Scenario Outline: The storage status reads Not started, Blocked, or SQLite active
     Given a storage installation in "<setup>" state
@@ -25,6 +31,7 @@ Feature: Bnest SQLite storage
       | blocked migration  | Blocked — retry available |
       | active SQLite      | SQLite active             |
 
+  # Behaviour: BN-STORAGE-06
   @flat-primary
   Scenario: Move data and Retry migration start or retry the migration
     Given a flat-primary installation with seeded family data and one malformed source
@@ -34,6 +41,7 @@ Feature: Bnest SQLite storage
     When the operator repairs the malformed source and the administrator presses "Retry migration"
     Then the page reads "Status: SQLite active"
 
+  # Behaviour: BN-STORAGE-07
   @flat-primary
   Scenario: The folder is locked once migration has started
     Given a flat-primary installation with a migration in progress

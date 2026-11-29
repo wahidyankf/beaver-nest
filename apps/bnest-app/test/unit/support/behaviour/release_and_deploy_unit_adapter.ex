@@ -36,6 +36,28 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
     put_commands(context, %{result: Model.run_release(context.commands.host)})
   end
 
+  # release refuses a built artifact that carries test-only code (BN-REL-05). The unit layer
+  # gives the model the audit's refusal as the scenario's own data. The audit's decision is
+  # proven by the Node suite, and the integration layer runs the real audit.
+  def artifact_carries_test_only_module(context) do
+    refuse_artifact(context, [
+      "lib/bnest_app-0.1.0/ebin/Elixir.BnestApp.Test.Fixture.beam: test-only module"
+    ])
+  end
+
+  def refuse_artifact(context, violations) do
+    put_commands(context, %{host: Map.put(new_host(), :artifact, {:refused, violations})})
+  end
+
+  def assert_refusal_names_test_only_module(context) do
+    violations = Map.get(context.commands.result, :artifact_violations, [])
+
+    unless Enum.any?(violations, &String.contains?(&1, "test-only module")),
+      do: raise("the refusal names no test-only module: #{inspect(violations)}")
+
+    context
+  end
+
   def assert_call_order(context, order) do
     %{result: result} = context.commands
     # The step order names each release phase once, in the order the model

@@ -4,7 +4,7 @@ Feature: Safe FERRET consumer bootstrap
   happens to be on PATH. Verification is unconditional and happens before
   execution. A cached copy is re-digested every run.
 
-  # Carries BN-BOOT-19: cold cache downloads and verifies, warm cache re-digests.
+  # Behaviour: BN-BOOT-19
   # Exemption(e2e): shell wrapper with no application boundary; alternative-proof: .github/scripts/test-ferret-bootstrap.sh
   @e2e-exempt
   Scenario: ./ferret installs and verifies the pinned FERRET before running it
@@ -16,7 +16,8 @@ Feature: Safe FERRET consumer bootstrap
     And it publishes by atomic rename and execs it with the caller's arguments
     And a warm cache is re-digested on every run and needs no transport
 
-  # Carries BN-BOOT-20: refusal outline, no fallback, no bounded wait.
+  # Behaviour: BN-BOOT-04
+  # Behaviour: BN-BOOT-20
   # Exemption(e2e): shell wrapper with no application boundary; alternative-proof: .github/scripts/test-ferret-bootstrap.sh
   @e2e-exempt
   Scenario Outline: ./ferret refuses an unpinned fallback or a failed install
@@ -33,7 +34,8 @@ Feature: Safe FERRET consumer bootstrap
       | the artifact reports another version | the pinned artifact reports a version the pin does not name                  |
       | a cached binary with a wrong digest  | the installed FERRET did not verify immediately after installation           |
 
-  # Carries BN-BOOT-15 (ferret rows): pin refusals exit 125 before any transport.
+  # Behaviour: BN-BOOT-06
+  # Behaviour: BN-BOOT-15
   # A ferret on PATH is never used, and ./ferret has no bounded wait, so it never exits 124.
   # Exemption(e2e): shell wrapper with no application boundary; alternative-proof: .github/scripts/test-ferret-bootstrap.sh
   @e2e-exempt

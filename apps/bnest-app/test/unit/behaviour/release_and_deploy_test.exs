@@ -272,4 +272,15 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
     |> Adapter.pick_adapter()
     |> Adapter.assert_adapter("systemd", "none")
   end
+
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: release refuses a built artifact that carries test-only code
+  test "a built artifact that carries test-only code is refused before any later step" do
+    context()
+    |> Adapter.artifact_carries_test_only_module()
+    |> Adapter.run_release()
+    |> Adapter.assert_exit_status("failed", 1)
+    |> Adapter.assert_call_order("preflight gates build")
+    |> Adapter.assert_refusal_names_test_only_module()
+  end
 end

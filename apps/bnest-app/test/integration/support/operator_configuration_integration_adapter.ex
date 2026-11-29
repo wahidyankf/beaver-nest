@@ -3,7 +3,9 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.IntegrationAdapter do
   The integration layer adapter for operator_configuration.feature.
   """
 
+  alias BnestApp.Backup.Adapters.FileConfigStore, as: BackupConfig
   alias BnestApp.Behaviour.OperatorConfiguration.UnitAdapter, as: Unit
+  alias BnestApp.Storage.Adapters.FileConfigStore, as: StorageConfig
 
   def install(context) do
     context
@@ -128,4 +130,141 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.IntegrationAdapter do
   defdelegate transport_env(context, host, scheme), to: Unit
   defdelegate derive_transport(context), to: Unit
   defdelegate assert_transport(context, bind, answer), to: Unit
+  # Storage pointer and backup configuration: the real adapters read the variables and the
+  # application settings. Each scenario sets them to paths under a temporary directory, which
+  # is removed afterwards, and restores every previous value.
+  defdelegate storage_pointer_env(context, variable, setting), to: Unit
+  defdelegate backup_config_env(context, variable, setting), to: Unit
+  defdelegate backup_root_env(context, variable, setting), to: Unit
+
+  def resolve_storage_pointer(context) do
+    %{pointer_variable: variable, pointer_setting: setting} = context.operator_config
+    tmp = temp_dir!()
+
+    try do
+      pointer =
+        with_environment([{"BNEST_STORAGE_CONFIG", under(tmp, variable)}], fn ->
+          with_app_environment([{:storage_config_path, under(tmp, setting)}], fn ->
+            StorageConfig.pointer_path()
+          end)
+        end)
+
+      put_config(context, %{pointer_path: pointer, tmp: tmp})
+    after
+      File.rm_rf!(tmp)
+    end
+  end
+
+  def assert_storage_pointer(context, pointer) do
+    %{pointer_path: actual, tmp: tmp} = context.operator_config
+    expected = expected_path(tmp, pointer, Path.expand("~/.config/bnest/storage.json"))
+
+    unless actual == expected do
+      raise "storage pointer is #{actual}, expected #{expected}"
+    end
+
+    context
+  end
+
+  def resolve_backup(context) do
+    %{
+      config_variable: config_variable,
+      config_setting: config_setting,
+      root_variable: root_variable,
+      root_setting: root_setting
+    } = context.operator_config
+
+    tmp = temp_dir!()
+
+    try do
+      {config, root} =
+        with_environment(
+          [
+            {"BNEST_BACKUP_CONFIG", under(tmp, config_variable)},
+            {"BNEST_REPOSITORY_ROOT", under(tmp, root_variable)}
+          ],
+          fn ->
+            with_app_environment(
+              [
+                {:backup_config_path, under(tmp, config_setting)},
+                {:backup_repository_root, under(tmp, root_setting)}
+              ],
+              fn -> {BackupConfig.config_path(), BackupConfig.repository_root()} end
+            )
+          end
+        )
+
+      put_config(context, %{backup_config: config, backup_root: root, tmp: tmp})
+    after
+      File.rm_rf!(tmp)
+    end
+  end
+
+  def assert_backup(context, config, root) do
+    %{backup_config: actual_config, backup_root: actual_root, tmp: tmp} = context.operator_config
+
+    expected_config =
+      expected_path(tmp, config, Path.expand("~/.config/bnest/backup.json"))
+
+    expected_root = expected_path(tmp, root, Path.expand("../../../../..", __DIR__))
+
+    unless actual_config == expected_config and actual_root == expected_root do
+      raise "backup resolved to #{actual_config} and #{actual_root}, expected #{expected_config} and #{expected_root}"
+    end
+
+    context
+  end
+
+  # A scenario value names a path under the temporary directory; "(unset)" is no value.
+  defp under(_tmp, "(unset)"), do: nil
+  defp under(tmp, raw), do: Path.join(tmp, raw)
+
+  # "(default)" names the real default the adapter computes, given here independently.
+  defp expected_path(_tmp, "(default)", default), do: default
+  defp expected_path(tmp, raw, _default), do: Path.join(tmp, raw)
+
+  defp temp_dir! do
+    dir =
+      Path.join(System.tmp_dir!(), "bnest-operator-config-#{:erlang.unique_integer([:positive])}")
+
+    File.mkdir_p!(dir)
+    dir
+  end
+
+  defp with_environment(pairs, fun) do
+    previous = Enum.map(pairs, fn {name, _value} -> {name, System.get_env(name)} end)
+
+    Enum.each(pairs, fn
+      {name, nil} -> System.delete_env(name)
+      {name, value} -> System.put_env(name, value)
+    end)
+
+    try do
+      fun.()
+    after
+      Enum.each(previous, fn
+        {name, nil} -> System.delete_env(name)
+        {name, value} -> System.put_env(name, value)
+      end)
+    end
+  end
+
+  defp with_app_environment(pairs, fun) do
+    previous =
+      Enum.map(pairs, fn {key, _value} -> {key, Application.get_env(:bnest_app, key)} end)
+
+    Enum.each(pairs, fn
+      {key, nil} -> Application.delete_env(:bnest_app, key)
+      {key, value} -> Application.put_env(:bnest_app, key, value)
+    end)
+
+    try do
+      fun.()
+    after
+      Enum.each(previous, fn
+        {key, nil} -> Application.delete_env(:bnest_app, key)
+        {key, value} -> Application.put_env(:bnest_app, key, value)
+      end)
+    end
+  end
 end
