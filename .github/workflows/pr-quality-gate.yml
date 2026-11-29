@@ -221,11 +221,28 @@ jobs:
       - name: Install Chromium and system dependencies
         run: ./hippo run --class transactional --resource-tier standard --disk-path . -- npm exec -- playwright install --with-deps chromium
 
+      # TEMPORARY DIAGNOSTIC (do not merge): runs the registry command of the
+      # test-integration entry directly, so its full output streams to the log.
       - name: Run the integration suites
         run: |
           set -eu
           ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-            ./rhino gate run --surface pull-request --entry test-integration
+            npm exec --no -- nx run-many -t test:integration --outputStyle=stream
+
+      # TEMPORARY DIAGNOSTIC (do not merge): prints the e2e output tail and the
+      # failure summary when a step above failed, if those files exist.
+      - name: Print the integration failure output
+        if: failure()
+        run: |
+          set -u
+          log=apps/bnest-app-fe-e2e/test-results/e2e-output.log
+          summary=apps/bnest-app-fe-e2e/test-results/e2e-summary.json
+          if [ -f "${log}" ]; then
+            tail -n 300 "${log}"
+          fi
+          if [ -f "${log}" ] && [ -f "${summary}" ]; then
+            node scripts/e2e-failure-summary.mjs "${summary}"
+          fi
 
   # The formatters replayed over the range, and the Elixir format check. Each
   # verifies that the change is already formatted rather than rewriting it.
