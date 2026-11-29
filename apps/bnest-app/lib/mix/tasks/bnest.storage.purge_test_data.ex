@@ -36,8 +36,12 @@ defmodule Mix.Tasks.Bnest.Storage.PurgeTestData do
   """
   @spec parse!([String.t()]) :: %{generation: String.t(), dry_run?: boolean()}
   def parse!(arguments) do
+    strict = [generation: :string, dry_run: :boolean]
+
     {options, remaining, invalid} =
-      OptionParser.parse(arguments, strict: [generation: :string, dry_run: :boolean])
+      arguments
+      |> BnestAppCli.join_option_values(strict)
+      |> OptionParser.parse(strict: strict)
 
     if remaining != [] or invalid != [] or is_nil(options[:generation]) do
       Mix.raise(@usage)
