@@ -25,3 +25,24 @@ safe default remains.
 This convention does not waive explicit authorization requirements or permit unauthorized action. When a rule reserves a
 decision for the user, obtain it after completing every independent prerequisite and check. Do not create extra work
 merely to avoid a genuinely necessary question.
+
+## Handed-Over Steps
+
+Every agent applies this section whenever it reports, lists, or asks for a step for the user, including status updates
+and final messages. Before it does, the agent checks whether the user has already decided or approved the step (in the
+conversation, an approved plan, or a recorded decision) and whether the agent can do the step with its own access and
+tools.
+
+Hand the user only a step that needs the user's own access, presence, or a new decision.
+
+Reason: a listed step the agent could do, or one the user already decided, wastes the user's time and misstates what
+blocks the work.
+
+Do a step the user has already decided or approved, or one the agent can do with its own access and tools, and never
+list it as the user's.
+
+Followed: each handed step names which of those three needs it has. Violated: a handed step whose decision is already
+recorded, or that the agent's own access and tools can carry out.
+
+Plan delivery items keep their [executor labels](../development/planning-capabilities/004-executor-authority.md); this
+section governs every report.
