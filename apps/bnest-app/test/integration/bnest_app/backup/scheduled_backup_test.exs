@@ -50,6 +50,13 @@ defmodule BnestApp.ScheduledBackupTest do
 
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A daily backup with no saved folder is written to the repository backup folder
+
+  test "a busy retry matches the busy and the database is locked refusals" do
+    assert busy_refusal?("database is locked")
+    assert busy_refusal?("database is busy")
+    refute busy_refusal?("no such table: rooms")
+  end
+
   test "resolves the ignored default from the runtime repository checkout", context do
     repository = Path.join(context.runtime.path, "release-checkout")
     File.mkdir_p!(repository)
@@ -143,6 +150,11 @@ defmodule BnestApp.ScheduledBackupTest do
   end
 
   # Authenticated family chat reads and sends through the facade, run beside the backup.
+
+  # The refusal a busy database gives a read or a send: "busy", or Exqlite's "database is locked".
+  @doc false
+  def busy_refusal?(message) when is_binary(message), do: message =~ ~r/busy|database is locked/
+
   defp family_chat_probe_rounds(count) do
     user = "test-user-backup-probe"
     :ok = FamilyChat.ensure_ready!()
@@ -369,17 +381,17 @@ defmodule BnestApp.ScheduledBackupTest do
         message.id
       end
 
-    # The snapshot holds the database's write lock while it copies, so a read or send
-    # that lands mid-copy is refused busy; a member's client retries those, and the test
-    # does the same, because the scenario only constrains the snapshot, not the probes.
-    # Only the transient lock refusal is retried: any other error raises immediately.
+    # The snapshot reads through its own read-only connection, so it does not hold the database's write lock. A read or
+    # send that still lands while the database is locked is refused, and Exqlite reports that as "database is locked".
+    # A member's client retries those, and the test does the same, because the scenario only constrains the snapshot,
+    # not the probes. Only that transient refusal is retried: any other error raises immediately.
     with_busy_retries = fn fun ->
       Enum.reduce_while(1..100, nil, fn _, _ ->
         try do
           {:halt, fun.()}
         rescue
           e in [Exqlite.Error] ->
-            if e.message =~ "busy" do
+            if busy_refusal?(e.message) do
               Process.sleep(20)
               {:cont, nil}
             else
@@ -464,7 +476,7 @@ defmodule BnestApp.ScheduledBackupTest do
           {:halt, fun.()}
         rescue
           e in [Exqlite.Error] ->
-            if e.message =~ "busy" do
+            if busy_refusal?(e.message) do
               Process.sleep(20)
               {:cont, nil}
             else
