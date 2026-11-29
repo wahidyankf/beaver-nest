@@ -73,6 +73,7 @@ These run in the pull-request workflow, outside the registry, because their inpu
 - **E2E homes carry no numeric coverage.** Behaviour coverage is their only static gate; `test:unit` in those homes
   checks support code and carries no floor.
 - **`test:live` is dev-only.** Its scenarios carry `ci-exempt`; the pull-request gate never runs it (C12).
+- **Documentation gate.** It has no end-to-end target.
 - **Scenario exemptions.** A scenario may skip the integration or end-to-end level only with a reach reason in a
   `# Exemption(<level>)` comment. `behaviour coverage validate` checks each one. The unit level is never exempt.
 - **Network denial.** `test:quick` does not run network-denied here. Hermeticity is enforced by the import and API ban

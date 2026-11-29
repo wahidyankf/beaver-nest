@@ -69,17 +69,14 @@ must also enable **Stop usage when budget limit is reached**. Repository code ca
 applicable account control, so treat it as `unenforced-by-repo` and verify it through Billing
 settings without recording private details in this public repository.
 
+### Job logs
+
+- A CI job that runs a gate prints the failing check's own output in its log.
+  - Reason: a bare failure line cannot be diagnosed, so each failure costs a full rerun.
+  - Enforcement: unenforced by decision. RHINO's runner drops the output and this repository cannot change it; see
+    [Upstream Tool Defects](upstream-tool-defects.md).
+
 ## Examples
-
-Use one-day retention for a cross-job handoff:
-
-```yaml
-- uses: actions/upload-artifact@v4
-  with:
-    name: test-output
-    path: reports/test-output.json
-    retention-days: 1
-```
 
 When ref churn could exceed the cache allowance, use `actions/cache/restore` on all refs and guard
 `actions/cache/save` with `github.ref == 'refs/heads/main'`.

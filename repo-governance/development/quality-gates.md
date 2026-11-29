@@ -53,12 +53,8 @@ during changes; do not add a repository-wide topology validator unless a demonst
 
 - Run the narrowest relevant gate during development and keep every gate applicable under the
   [enforcement map](software-quality-enforcement.md) green before completion.
-- Invoke compute-bearing local gates through [resource-aware development](resource-aware-development.md); capacity
-  deferral is not a test failure and must not be bypassed.
 - A deliberate failing test during the red phase of [TDD](test-driven-development.md) is temporary evidence, not a
   completed state.
-- Run `test:quick` after the final red–green–refactor cycle. Select `test:e2e` cases according to the
-  [end-to-end testing standard](end-to-end-testing.md).
 - Do not duplicate tool commands outside their canonical Nx target. Aggregate gates must compose named targets.
 - `test:unit` is the only numeric gate. Exclude from its denominator only modules a unit test may not touch, and name
   them in the project README. Never split one project's behaviour check across projects or compose a coverage target
@@ -69,6 +65,10 @@ during changes; do not add a repository-wide topology validator unless a demonst
 - An end-to-end harness has no `test:unit` or numeric coverage target; behaviour coverage is its only static gate.
 - Fix failures at their root cause. Do not disable, weaken, bypass, or superficially satisfy a gate to obtain a passing
   result.
+- Output that a gate or test run writes inside the repository is git-ignored.
+  - Reason: the release tool needs an unchanged source tree, so untracked gate output fails every release.
+  - Enforcement: gated. Intent: a check runs `test:quick` and asserts an empty `git status --porcelain`; the check is
+    pending as `swe-developer` work.
 - Do not invent an inapplicable target merely for naming symmetry; explain legitimate omissions in the project README.
 
 This standard follows [minimal sufficiency](../principles/minimal-sufficiency.md),
