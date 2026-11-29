@@ -14,6 +14,7 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   alias BnestApp.Behaviour.IntegrationFamilyChatDriver
   alias BnestApp.Behaviour.TestIsolation.IntegrationAdapter
   alias BnestApp.CodexChat
+  alias BnestApp.CodexChat.Adapters.AttachmentFiles
   alias BnestApp.CodexChat.Domain.{Conversations, Transcript}
   alias BnestApp.CodexChat.Domain.RunnerEvent
   alias BnestApp.CodexChat.ModelCatalog
@@ -44,6 +45,8 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   alias BnestApp.Storage.Ports.RecordBackend
   alias BnestApp.Storage.Records
   alias BnestApp.Test.BackupIntegrity
+  alias BnestApp.Test.ChatPhotoBackups
+  alias BnestApp.Test.ChatPhotos
   alias BnestApp.Test.CodexFixtureConversation
   alias BnestApp.Test.CodexFixtureModels, as: FixtureModels
   alias BnestApp.Test.CodexReplyPage
@@ -85,6 +88,9 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   @drill_prepares RestoreDrill.prepares()
   @drill_performs RestoreDrill.performs()
   @drill_outcomes RestoreDrill.outcomes()
+  @photo_prepares ChatPhotoBackups.prepares()
+  @photo_performs ChatPhotoBackups.performs()
+  @photo_outcomes ChatPhotoBackups.outcomes()
 
   # The statuses the schedules page may show for a schedule without exposing its failure.
   @safe_schedule_status ~r/Enabled|Running|Verified|Never run/u
@@ -455,10 +461,15 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
 
   @impl true
   def stream_codex_response(context) do
-    {prompt, session, context} = unanswered_prompt!(context)
+    {prompt, session, images, context} = unanswered_prompt!(context)
 
     {events, threads} =
-      CodexFixtureConversation.answer(Map.get(context, :codex_threads, %{}), session, prompt)
+      CodexFixtureConversation.answer(
+        Map.get(context, :codex_threads, %{}),
+        session,
+        prompt,
+        images
+      )
 
     context = context |> Map.put(:codex_threads, threads) |> deliver_codex_events(events)
     snapshot = await_push_event(context.view, "persist-chat")
@@ -498,7 +509,7 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
 
   @impl true
   def report_public_codex_progress(context) do
-    {_prompt, _session, context} = unanswered_prompt!(context)
+    {_prompt, _session, _images, context} = unanswered_prompt!(context)
 
     context =
       deliver_codex_events(context, [
@@ -550,7 +561,7 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
 
   @impl true
   def report_codex_error(context, message) do
-    {_prompt, _session, context} = unanswered_prompt!(context)
+    {_prompt, _session, _images, context} = unanswered_prompt!(context)
     deliver_codex_events(context, [{:error, message}])
   end
 
@@ -625,7 +636,7 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   end
 
   defp answer_current_prompt(context) do
-    {prompt, session, context} = unanswered_prompt!(context)
+    {prompt, session, _images, context} = unanswered_prompt!(context)
 
     {events, threads} =
       CodexFixtureConversation.answer(Map.get(context, :codex_threads, %{}), session, prompt)
@@ -871,10 +882,15 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   # after the first part, then after the rest. Each part is persisted before the page is read.
   @impl true
   def stream_first_codex_part(context) do
-    {prompt, session, context} = unanswered_prompt!(context)
+    {prompt, session, images, context} = unanswered_prompt!(context)
 
     {events, threads} =
-      CodexFixtureConversation.answer(Map.get(context, :codex_threads, %{}), session, prompt)
+      CodexFixtureConversation.answer(
+        Map.get(context, :codex_threads, %{}),
+        session,
+        prompt,
+        images
+      )
 
     {first, rest} = CodexFixtureConversation.split_first_part(events)
 
@@ -2118,6 +2134,9 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
     |> RestoreDrill.prepare(state, args)
   end
 
+  def prepare_behaviour(context, state, _args) when state in @photo_prepares,
+    do: ChatPhotoBackups.prepare(context, state, [@behaviour_now])
+
   def prepare_behaviour(context, state, args) when state in @drill_prepares,
     do: RestoreDrill.prepare(context, state, args)
 
@@ -2827,6 +2846,19 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   # not per feature file, so only one driver clause can own this exact text.
   # The family-chat scenario's own `:insufficient_capacity` Given step is
   # the unambiguous signal for which one applies.
+  # A scenario with chat photos runs the backup task itself, so the run's own result is read back.
+  def perform_behaviour(context, :run_backup_handler, _args)
+      when is_map_key(context, :chat_photos),
+      do:
+        Map.put(
+          context,
+          :backup_execution,
+          ScheduledBackupTask.execute(
+            context.backup_claim,
+            @behaviour_now
+          )
+        )
+
   def perform_behaviour(context, :run_backup_handler, _args)
       when is_map_key(context, :family_chat_backup_capacity) do
     IntegrationFamilyChatDriver.perform_behaviour(
@@ -3134,6 +3166,9 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   def perform_behaviour(context, action, args) when action in @integrity_performs,
     do: BackupIntegrity.perform(context, action, args)
 
+  def perform_behaviour(context, action, _args) when action in @photo_performs,
+    do: ChatPhotoBackups.perform(context, action, [@behaviour_now])
+
   def perform_behaviour(context, action, args) when action in @drill_performs,
     do: RestoreDrill.perform(context, action, args)
 
@@ -3202,7 +3237,7 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   end
 
   def perform_behaviour(context, :complete_image_reply, _args) do
-    {prompt, session, context} = unanswered_prompt!(context)
+    {prompt, session, _images, context} = unanswered_prompt!(context)
 
     {events, threads} =
       CodexFixtureConversation.answer(Map.get(context, :codex_threads, %{}), session, prompt)
@@ -4228,6 +4263,9 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   def behaviour_outcome?(context, expected, args) when expected in @label_outcomes,
     do: IntegrityLabel.outcome?(context, expected, args)
 
+  def behaviour_outcome?(context, expected, args) when expected in @photo_outcomes,
+    do: ChatPhotoBackups.outcome?(context, expected, args)
+
   def behaviour_outcome?(context, expected, args) when expected in @drill_outcomes,
     do: RestoreDrill.outcome?(context, expected, args)
 
@@ -4463,6 +4501,14 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   # received since the last answer, as the fixture session reported it. The session is the
   # LiveView itself, and its conversation is the one the LiveView opened last, before that
   # prompt.
+  # The session reports a prompt's photos just before the prompt itself (CodexFixtureSession.send_prompt/3).
+  defp images_sent_before(calls, prompt_index) do
+    case Enum.at(calls, prompt_index - 1) do
+      {:images, _owner, images} -> images
+      _no_images -> []
+    end
+  end
+
   defp unanswered_prompt!(context) do
     owner = context.view.pid
     calls = Map.get(context, :codex_calls, []) ++ codex_fixture_calls()
@@ -4488,7 +4534,7 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
           reasoning_effort: effort
         }
 
-        {text, session,
+        {text, session, images_sent_before(calls, prompt_index),
          Map.merge(context, %{codex_calls: calls, answered_codex_calls: length(calls)})}
 
       _no_new_prompt ->
@@ -5366,6 +5412,184 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
       await_scheduler_restart(supervisor, old_scheduler, attempts - 1)
     end
   end
+
+  # Codex image attachments. The integration layer uploads through the LiveView test upload and
+  # reads the rendered page and the real photo store. A phone layout is measured by a browser, so
+  # the attach row's place in the composer is never asserted here.
+
+  defp rendered(context),
+    do: context.view |> Phoenix.LiveViewTest.render() |> LazyHTML.from_fragment()
+
+  @impl true
+  def open_chat_at(_context, viewport),
+    do:
+      raise(
+        exempt_message(
+          "a browser viewport of #{viewport}",
+          "The attach row fits inside the composer on a phone"
+        )
+      )
+
+  @impl true
+  def attach_photo(context, name, kind) do
+    upload = %{name: name, content: ChatPhotos.bytes(kind), type: "image/png"}
+    input = choose_files(context, [upload])
+
+    # The browser uploads only what the change event left in the upload list: an oversized file is refused there. A file
+    # that is not a photo passes the browser's checks and is refused by its bytes once it has uploaded.
+    if kind != :oversized, do: Phoenix.LiveViewTest.render_upload(input, name)
+
+    context
+  end
+
+  # The browser's change event for a file choice. The LiveView refuses what it cannot take in this event.
+  defp choose_files(context, uploads) do
+    input =
+      Phoenix.LiveViewTest.file_input(context.view, "form#chat-composer-form", :images, uploads)
+
+    context.view
+    |> Phoenix.LiveViewTest.form("form#chat-composer-form")
+    |> Phoenix.LiveViewTest.render_change(input)
+
+    input
+  end
+
+  @impl true
+  def composer_photo_previews?(context, count),
+    do: ChatPhotos.preview_count(rendered(context)) == count
+
+  @impl true
+  def remove_photo_preview(context) do
+    context.view
+    |> Phoenix.LiveViewTest.element("[data-role=attachment-remove]")
+    |> Phoenix.LiveViewTest.render_click()
+
+    context
+  end
+
+  @impl true
+  def attachment_refused_with?(context, message),
+    do: Phoenix.LiveViewTest.has_element?(context.view, "[data-role=attachment-error]", message)
+
+  @impl true
+  def attach_refused_together(context) do
+    choose_files(context, [
+      %{name: "notes-1.txt", content: "notes", type: "text/plain"},
+      %{name: "notes-2.txt", content: "notes", type: "text/plain"}
+    ])
+
+    context
+  end
+
+  @impl true
+  def refusal_count?(context, count),
+    do: length(ChatPhotos.error_texts(rendered(context))) == count
+
+  @impl true
+  def refusal_texts(context), do: ChatPhotos.error_texts(rendered(context))
+
+  @impl true
+  def send_photo_without_message(context), do: submit_composer(context, "")
+
+  @impl true
+  def visitor_message_photo_count?(context, message, count) do
+    context
+    |> rendered()
+    |> ChatPhotos.visitor_messages(message)
+    |> Enum.any?(&(ChatPhotos.photo_count(&1) == count))
+  end
+
+  @impl true
+  def latest_visitor_message_photo_count?(context, count) do
+    case context |> rendered() |> ChatPhotos.latest_visitor_message() do
+      nil -> false
+      element -> ChatPhotos.photo_count(element) == count
+    end
+  end
+
+  @impl true
+  def latest_visitor_message_raw_toggle?(context),
+    do: ChatPhotos.latest_visitor_message_raw_toggle?(rendered(context))
+
+  @impl true
+  def remove_button_names(context), do: ChatPhotos.remove_button_names(rendered(context))
+
+  @impl true
+  def refusal_has_button?(context, name),
+    do: ChatPhotos.dismiss_button_named?(rendered(context), name)
+
+  @impl true
+  def photo_store_empty?(context),
+    do: AttachmentFiles.files(context.user_id) == []
+
+  @impl true
+  def remember_photo(context, message) do
+    context
+    |> rendered()
+    |> ChatPhotos.visitor_messages(message)
+    |> Enum.flat_map(&ChatPhotos.photo_ids/1)
+    |> case do
+      [id | _] -> Map.put(context, :remembered_photo_id, id)
+      [] -> raise "the visitor message #{inspect(message)} shows no photo to remember"
+    end
+  end
+
+  # A second visitor is a second account with its own session cookie, so the route must refuse
+  # the photo the first visitor's conversation holds.
+  @impl true
+  def request_remembered_photo(context, who) do
+    route = "/chat/attachments/" <> Map.fetch!(context, :remembered_photo_id)
+
+    conn =
+      if who == :visitor do
+        context.conn
+      else
+        key = "#{inspect(context.module)}:#{context.test}:other-visitor"
+
+        {other_conn, _account} =
+          BnestAppWeb.ConnCase.scenario_authenticated_conn(build_conn(), key)
+
+        other_conn
+      end
+
+    Map.put(context, :image_response, get(conn, route))
+  end
+
+  @impl true
+  def photo_reads_while_streaming(_context) do
+    raise "the photo read count belongs to the in-memory store double; the unit layer proves A streamed reply does not read the photo files"
+  end
+
+  @impl true
+  def remove_photo_from_server(context, message) do
+    [id | _] =
+      context
+      |> rendered()
+      |> ChatPhotos.visitor_messages(message)
+      |> Enum.flat_map(&ChatPhotos.photo_ids/1)
+
+    {:ok, path} = CodexChat.attachment_path(context.user_id, id)
+    File.rm!(path)
+    context
+  end
+
+  @impl true
+  def missing_photo_placeholder?(context, message) do
+    context
+    |> rendered()
+    |> ChatPhotos.visitor_messages(message)
+    |> Enum.any?(&ChatPhotos.missing_placeholder?/1)
+  end
+
+  @impl true
+  def attach_row_in_composer?(_context),
+    do:
+      raise(
+        exempt_message(
+          "the attach row's place in the composer",
+          "The attach row fits inside the composer on a phone"
+        )
+      )
 end
 
 defmodule BnestApp.Behaviour.FailingProgressStore do

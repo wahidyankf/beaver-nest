@@ -11,6 +11,16 @@ defmodule BnestApp.Storage.Domain.Location do
       when is_binary(directory) and is_binary(filename),
       do: Path.join(directory, filename)
 
+  @attachments_directory "codex-attachments"
+
+  @doc """
+  The chat photo folder beside the database at `database_path`: one folder per owner, each holding that owner's
+  photos. Chat storage writes it and the backup copies it, so both name it here.
+  """
+  @spec attachments_directory(String.t()) :: String.t()
+  def attachments_directory(database_path) when is_binary(database_path),
+    do: database_path |> Path.dirname() |> Path.join(@attachments_directory)
+
   @spec config_directory() :: String.t()
   def config_directory, do: Path.expand("~/.config/bnest")
 

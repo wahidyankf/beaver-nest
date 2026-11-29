@@ -33,7 +33,8 @@ defmodule BnestApp.Test.InMemory.AgentSession do
   end
 
   @impl true
-  def send_prompt(%{owner: owner} = session, prompt) do
+  def send_prompt(%{owner: owner} = session, prompt, images \\ []) do
+    if images != [], do: send(owner, {:agent_session, :images, session, images})
     send(owner, {:agent_session, :prompt, session, prompt})
     if prompt == "Are you there?", do: {:error, :closed}, else: :ok
   end

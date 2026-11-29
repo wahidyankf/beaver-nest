@@ -315,6 +315,79 @@ Feature: Bnest scheduled backups
         | a directory sits inside the destination                                       | the restore drill task is run against that directory                                                 |
         | a symbolic link inside the destination points to a restorable file outside it | the restore drill task is run against that symbolic link                                             |
 
+  Rule: A backup holds the chat photos its snapshot references
+
+    # Exemption(e2e): the browser and HTTP client cannot read the backup's photo folder or run the scheduled backup against a chat photo; alternative-proof: bnest-app:test:integration / A backup holds the photos the chat references
+    @e2e-exempt
+    Scenario: A backup holds the photos the chat references
+      Given an isolated destination and two chat photos sent by two test users
+      When the backup handler runs
+      Then every photo the backup snapshot references is in the backup's photo folder
+      And the receipt counts the two photos
+
+    # Exemption(e2e): the browser and HTTP client cannot make a chat photo unreadable on disk or read the backup's partial folders; alternative-proof: bnest-app:test:integration / A photo copy failure still backs up the database and says photos are incomplete
+    @e2e-exempt
+    Scenario: A photo copy failure still backs up the database and says photos are incomplete
+      Given an isolated destination and a chat photo that cannot be read
+      When the backup handler runs
+      Then the run succeeds and the database artifact is kept
+      And the receipt says the photos are incomplete with the reason "io_failed"
+      And no partial backup folder is left
+
+    # Exemption(e2e): the browser and HTTP client cannot delete a live chat photo or run the restore drill Mix task; alternative-proof: bnest-app:test:integration / A photo deleted after the backup still restores from it
+    @e2e-exempt
+    Scenario: A photo deleted after the backup still restores from it
+      Given an isolated destination holding a backup with one chat photo
+      And the live chat photo is deleted
+      When the restore drill task is run against that artifact
+      Then it exits 0 and prints the line "Photos readable: 1 (" followed by a byte count
+
+    # Exemption(e2e): the browser and HTTP client cannot run retention or read the destination's photo folders; alternative-proof: bnest-app:test:integration / Retention removes a dropped backup's photo folder and keeps links shared with retained ones
+    @e2e-exempt
+    Scenario: Retention removes a dropped backup's photo folder and keeps links shared with retained ones
+      Given owned backups for eight WIB dates each holding one chat photo
+      When retention runs
+      Then the photo folder of the dropped backup is removed
+      And every retained backup still holds its photo
+
+    # Exemption(e2e): the browser and HTTP client cannot run the restore drill Mix task against a backup made before photos were backed up; alternative-proof: bnest-app:test:integration / A legacy backup with no photo folder restores with no photos
+    @e2e-exempt
+    Scenario: A legacy backup with no photo folder restores with no photos
+      Given an isolated destination holding a backup written before photos were backed up
+      When the restore drill task is run against that artifact
+      Then it exits 0 and prints the line "Photos: none in this backup"
+
+    # Exemption(e2e): the browser and HTTP client cannot run the restore drill Mix task against a backup whose photos were not copied; alternative-proof: bnest-app:test:integration / A backup whose photos were incomplete restores its database and says so
+    @e2e-exempt
+    Scenario: A backup whose photos were incomplete restores its database and says so
+      Given an isolated destination holding a backup whose photos were incomplete
+      When the restore drill task is run against that artifact
+      Then it exits 0 and prints the line "Photos: incomplete in this backup (io_failed)"
+
+    # Exemption(e2e): the browser and HTTP client cannot run the restore drill Mix task against a damaged photo folder or read its refusal; alternative-proof: bnest-app:test:integration / The drill refuses a backup photo folder that is not as written
+    @e2e-exempt
+    Scenario Outline: The drill refuses a backup photo folder that is not as written
+      Given an isolated destination holding a backup with one chat photo
+      And <defect>
+      When the restore drill task is run against that artifact
+      Then it exits non-zero and prints only the line "Restore drill: the backup photos could not be read."
+      And the destination listing and every file's bytes are unchanged
+      And the live database is not opened
+
+      # Only filesystem shapes are rows here. A file name that holds a path separator (a name that climbs out of its
+      # folder, or names two levels) cannot exist as a file name on Linux, so no row can hold one; those names are
+      # refused by the domain's name checks, which the domain unit tests cover on their own.
+      Examples:
+        | defect                                                                 |
+        | the photo folder is a symbolic link to a folder outside it             |
+        | a photo folder's owner folder is a symbolic link                       |
+        | a photo in the folder is a symbolic link                               |
+        | a photo in the folder is a directory                                   |
+        | a photo in the folder is a named pipe                                  |
+        | a file in the folder is not a photo                                    |
+        | the receipt counts a different number of photos than the folder holds  |
+        | the receipt counts photos but the photo folder is absent               |
+
   Rule: A test cannot reach the production backup directory
 
     # Exemption(e2e): the browser and HTTP client cannot change the test run's backup configuration path or repository root, which are fixed before the server starts; alternative-proof: bnest-app:test:integration / The test environment refuses the production backup destination

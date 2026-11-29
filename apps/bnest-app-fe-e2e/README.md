@@ -179,11 +179,25 @@ database through production routes, except the `mix run -e` reads and writes lis
 - `tests/steps/chat-composer-look.steps.ts` owns the measured look of the two message boxes: the Codex Send button lines
   up with its box (within 1 pixel), the box has no resize handle, the Codex and Family placeholders reach 4.5 to 1, the
   Codex Send button shares the Family Chat Send colour, and the Family box keeps its accessible name.
+- `tests/steps/codex-attachment-layout.steps.ts` owns the Codex image attachment layout checks: the two-refusal
+  dedupe, the one-row photo strip, the conversation share on short windows, the touch-target and sideways-scroll
+  checks, and the empty message box's resting height with a wide font (`applyWideFont`).
+  `tests/support/layout-geometry.ts` holds the shared geometry helpers (`expectTapTargets`,
+  `expectNoHorizontalOverflow`, `expectConversationBudget`, `expectComposerShare`, `applyWideFont`) that every layout
+  invariant uses.
 - `tests/steps/codex-chrome-layout.steps.ts` owns the page chrome of the home page (the gap above the hero card) and of
   the Codex chat (the Clear chat hover fill). `tests/steps/codex-header-height.steps.ts` owns the 110 pixel limit of the
   Codex header. `tests/steps/codex-hint-contrast.steps.ts` owns the contrast of the send shortcut hint against the
   composer. `tests/steps/codex-own-message-contrast.steps.ts` owns the contrast of the Show raw label and its focus ring
   on a visitor's own bubble.
+- `tests/steps/codex-attachments.steps.ts` owns the Codex photo attachment checks in real Chromium, with synthetic PNG
+  bytes and bytes that are not a photo. It covers attaching from the photo library, the preview and removal, the
+  refusals (a file that is not a photo, a file over 5 MiB, and a fifth photo) and their dismiss button, sending a photo
+  with or without text (its title and its missing raw toggle), the photo's address after a delete or Clear chat, the
+  remove buttons' names, the Attach menu's camera choice on its photo input, its keyboard use (the arrow keys, Tab, and
+  focus back on Attach), and the attach row's fit inside the composer (no sideways scroll and a 64-pixel phone
+  thumbnail). `tests/support/codex-image-response.ts` holds the last image response a scenario requested, so a later
+  step can check it.
 - `tests/steps/codex_layout.steps.ts` owns the phone-width layout checks of a Codex reply: a wide table scrolls inside
   the bubble, a task checkbox sits beside its text, a link is underlined, and an image stays inside the bubble.
   `tests/steps/codex_touch.steps.ts` owns the touch and short-screen checks, such as touch-target size, code-block

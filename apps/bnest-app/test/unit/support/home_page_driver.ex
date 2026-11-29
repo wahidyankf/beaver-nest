@@ -10,6 +10,7 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   alias BnestApp.Behaviour.TestIsolation.UnitAdapter
   alias BnestApp.Behaviour.UnitFamilyChatDriver
   alias BnestApp.CodexChat
+  alias BnestApp.CodexChat.Domain.Attachment
   alias BnestApp.CodexChat.Domain.RunnerEvent
   alias BnestApp.CodexChat.Domain.Transcript
   alias BnestApp.CodexChat.ModelCatalog
@@ -33,11 +34,14 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   alias BnestApp.Storage.Ports.RecordBackend
   alias BnestApp.Storage.Records
   alias BnestApp.Test.BackupIntegrity
+  alias BnestApp.Test.ChatPhotoBackups
+  alias BnestApp.Test.ChatPhotos
   alias BnestApp.Test.CodexFixtureConversation
   alias BnestApp.Test.CodexFixtureModels, as: FixtureModels
   alias BnestApp.Test.CodexReplyPage
   alias BnestApp.Test.InMemory.AgentSession, as: InMemoryAgentSession
   alias BnestApp.Test.InMemory.ArtifactStore, as: InMemoryArtifactStore
+  alias BnestApp.Test.InMemory.AttachmentStore, as: InMemoryAttachmentStore
   alias BnestApp.Test.InMemory.BackupConfigStore, as: InMemoryBackupConfigStore
   alias BnestApp.Test.InMemory.DatabaseSnapshot, as: InMemoryDatabaseSnapshot
   alias BnestApp.Test.InMemory.FailingTranscriptStore, as: InMemoryFailingTranscriptStore
@@ -55,6 +59,7 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   alias BnestApp.Test.RestoreDrill
   alias BnestApp.Test.SchedulerDispatch
   alias BnestAppWeb.AdminScheduleSettingsLive
+  alias BnestAppWeb.ChatAttachmentController
   alias BnestAppWeb.ChatComponents
   alias BnestAppWeb.ChatLive
   alias BnestAppWeb.ChatMarkdown
@@ -91,6 +96,9 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   @drill_prepares RestoreDrill.prepares()
   @drill_performs RestoreDrill.performs()
   @drill_outcomes RestoreDrill.outcomes()
+  @photo_prepares ChatPhotoBackups.prepares()
+  @photo_performs ChatPhotoBackups.performs()
+  @photo_outcomes ChatPhotoBackups.outcomes()
 
   # The statuses the schedules page may show for a schedule without exposing its failure.
   @safe_schedule_status ~r/Enabled|Running|Verified|Never run/u
@@ -929,11 +937,17 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   @impl true
   def stream_rest_of_codex_reply(context) do
     rest = Map.fetch!(context, :pending_codex_events)
+    InMemoryAttachmentStore.reset_reads()
 
     context
     |> Map.delete(:pending_codex_events)
     |> deliver_codex_events(rest)
+    |> Map.put(:photo_reads_while_streaming, InMemoryAttachmentStore.reads())
   end
+
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A streamed reply does not read the photo files
+  @impl true
+  def photo_reads_while_streaming(context), do: Map.fetch!(context, :photo_reads_while_streaming)
 
   @impl true
   def latest_codex_reply_streaming?(context), do: CodexReplyPage.streaming?(latest_reply(context))
@@ -1512,7 +1526,8 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
           model: model,
           reasoning_effort: effort
         },
-        prompt
+        prompt,
+        images_sent_with_last_prompt(context)
       )
 
     {events, Map.put(context, :codex_threads, threads)}
@@ -1528,6 +1543,20 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   end
 
   defp zeros(count), do: :binary.copy(<<0>>, count)
+
+  # The photos the session's last prompt carried: the agent session reports them just before the prompt.
+  defp images_sent_with_last_prompt(context) do
+    session = context.chat_socket.assigns.codex_session
+
+    {_pending, last} =
+      Enum.reduce(context.codex_calls, {[], []}, fn
+        {:agent_session, :images, ^session, images}, {_pending, last} -> {images, last}
+        {:agent_session, :prompt, ^session, _prompt}, {pending, _last} -> {[], pending}
+        _other, acc -> acc
+      end)
+
+    last
+  end
 
   defp unanswered_prompt!(context) do
     session = context.chat_socket.assigns.codex_session
@@ -1587,6 +1616,7 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
     receive do
       {:agent_session, _call, _detail} = call -> agent_session_calls([call | calls])
       {:agent_session, :prompt, _session, _prompt} = call -> agent_session_calls([call | calls])
+      {:agent_session, :images, _session, _images} = call -> agent_session_calls([call | calls])
     after
       0 -> Enum.reverse(calls)
     end
@@ -2633,6 +2663,9 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
     |> RestoreDrill.prepare(state, args)
   end
 
+  def prepare_behaviour(context, state, _args) when state in @photo_prepares,
+    do: ChatPhotoBackups.prepare(context, state, [@behaviour_now])
+
   def prepare_behaviour(context, state, args) when state in @drill_prepares,
     do: RestoreDrill.prepare(context, state, args)
 
@@ -2658,6 +2691,43 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
     |> prepare_behaviour(:label_destination, ["watched"])
   end
 
+  # Unit bindings for the Codex image attachments Rule live in this driver:
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor attaches a photo from the library and sees its preview
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor removes an attached photo before sending
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The camera option takes its photo through the camera input
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The attach menu moves between its choices from the keyboard
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A chosen source returns focus to the Attach button
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Each attached photo's remove button names its place in the composer
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor sends a photo with a message and Codex receives it
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor sends a photo without a message
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A file that is not a photo is refused with a message
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A file that is not a photo is never kept
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A photo over 5 MiB is refused with a message
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A fifth photo is refused and the first four stay attached
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Identical refusals show once
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The two newest refusals show when a third one arrives
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Deleting a conversation removes its photos
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Clearing the chat removes its photos
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Another visitor cannot open a photo
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A missing photo shows a placeholder
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A photo stays in the conversation after an automatic reconnect
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The attach row fits inside the composer on a phone
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Four photos and a refusal leave the conversation room on a landscape window
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Four photos and two refusals leave the conversation at least 120 pixels on a compact window
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Four photos and two refusals leave the conversation room on a landscape window
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Every control in the message composer is a full-size touch target
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The page and the message composer never scroll sideways with photos and a refusal
   # Unit bindings for the phase-8 FE ADD rows below live in this driver:
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A conversation continues in another tab or browser of the same user
@@ -3360,6 +3430,12 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   # driver clause can own this exact text. The family-chat scenario's own
   # `:insufficient_capacity` Given step is the unambiguous signal for which
   # one applies.
+  # A scenario with chat photos runs the backup task itself, so the run's own result is read back.
+  def perform_behaviour(context, :run_backup_handler, _args)
+      when is_map_key(context, :chat_photos),
+      do:
+        Map.put(context, :backup_execution, ChatPhotoBackups.run_backup(context, @behaviour_now))
+
   def perform_behaviour(context, :run_backup_handler, _args)
       when is_map_key(context, :family_chat_backup_capacity) do
     UnitFamilyChatDriver.perform_behaviour(
@@ -3661,6 +3737,9 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
 
   def perform_behaviour(context, action, args) when action in @integrity_performs,
     do: BackupIntegrity.perform(context, action, args)
+
+  def perform_behaviour(context, action, _args) when action in @photo_performs,
+    do: ChatPhotoBackups.perform(context, action, [@behaviour_now])
 
   def perform_behaviour(context, action, args) when action in @drill_performs,
     do: RestoreDrill.perform(context, action, args)
@@ -4923,6 +5002,9 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   def behaviour_outcome?(context, expected, args) when expected in @label_outcomes,
     do: IntegrityLabel.outcome?(context, expected, args)
 
+  def behaviour_outcome?(context, expected, args) when expected in @photo_outcomes,
+    do: ChatPhotoBackups.outcome?(context, expected, args)
+
   def behaviour_outcome?(context, expected, args) when expected in @drill_outcomes,
     do: RestoreDrill.outcome?(context, expected, args)
 
@@ -5929,4 +6011,165 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   # the way its run records one.
   defp fail_attempt(run_id, attempt, now),
     do: ScheduleStore.fail_attempt(Scheduler.store(), run_id, attempt, :capacity, now)
+
+  # Codex image attachments. The unit layer attaches through the facade's own store call, keeps the
+  # stored photos as the composer's pending attachments, and renders the page the LiveView shows.
+  # The file chooser, the camera capture and the layout are proven by the Vitest and FE E2E layers.
+
+  @impl true
+  def open_chat_at(context, viewport),
+    do: context |> open("/chat") |> Map.put(:viewport, viewport)
+
+  # Limit: the unit layer has no LiveView upload entries and no file chooser (the integration layer drives both). The
+  # photo is therefore stored through the facade and kept as the composer's pending
+  # attachments, and a refusal is the facade's message, as the composer would show it.
+  @impl true
+  def attach_photo(context, _name, kind) do
+    socket = context.chat_socket
+    pending = Map.get(socket.assigns, :pending_attachments, [])
+    owner = context.chat_user["userId"]
+    bytes = ChatPhotos.bytes(kind)
+
+    socket =
+      case CodexChat.store_attachments(owner, [bytes], existing: length(pending)) do
+        {:ok, stored} ->
+          Phoenix.Component.assign(socket, pending_attachments: pending ++ stored)
+
+        {:error, reason} ->
+          refusals = Map.get(socket.assigns, :attachment_refusals, [])
+
+          Phoenix.Component.assign(socket,
+            attachment_refusals: Enum.uniq(refusals ++ [Attachment.refusal_message(reason)])
+          )
+      end
+
+    render_chat(context, socket)
+  end
+
+  @impl true
+  def composer_photo_previews?(context, count),
+    do: ChatPhotos.preview_count(context.page) == count
+
+  @impl true
+  def remove_photo_preview(context) do
+    control =
+      LazyHTML.query(context.page, "[data-role=attachment-remove][phx-click=remove_attachment]")
+
+    if Enum.empty?(control), do: raise("the composer offers no photo remove control")
+
+    [id | _] = LazyHTML.attribute(control, "phx-value-id")
+    chat_event(context, "remove_attachment", %{"id" => id})
+  end
+
+  @impl true
+  def attachment_refused_with?(context, message),
+    do: message in ChatPhotos.error_texts(context.page)
+
+  # Two identical refusals are assigned to the production LiveView as the composer would hold them, and the page the
+  # production template renders is read. ChatLive decides what shows (identical messages once, at most two), so the
+  # assertions hold only while that render path does.
+  @impl true
+  def attach_refused_together(context) do
+    refusals = List.duplicate(Attachment.refusal_message(:unsupported), 2)
+
+    render_chat(
+      context,
+      Phoenix.Component.assign(context.chat_socket, attachment_refusals: refusals)
+    )
+  end
+
+  @impl true
+  def refusal_count?(context, count),
+    do: length(ChatPhotos.error_texts(context.page)) == count
+
+  @impl true
+  def refusal_texts(context), do: ChatPhotos.error_texts(context.page)
+
+  @impl true
+  def send_photo_without_message(context), do: submit_composer(context, "")
+
+  @impl true
+  def visitor_message_photo_count?(context, message, count) do
+    context.page
+    |> ChatPhotos.visitor_messages(message)
+    |> Enum.any?(&(ChatPhotos.photo_count(&1) == count))
+  end
+
+  @impl true
+  def latest_visitor_message_photo_count?(context, count) do
+    case ChatPhotos.latest_visitor_message(context.page) do
+      nil -> false
+      element -> ChatPhotos.photo_count(element) == count
+    end
+  end
+
+  @impl true
+  def latest_visitor_message_raw_toggle?(context),
+    do: ChatPhotos.latest_visitor_message_raw_toggle?(context.page)
+
+  @impl true
+  def remove_button_names(context), do: ChatPhotos.remove_button_names(context.page)
+
+  @impl true
+  def refusal_has_button?(context, name), do: ChatPhotos.dismiss_button_named?(context.page, name)
+
+  @impl true
+  def photo_store_empty?(context),
+    do: InMemoryAttachmentStore.files(context.chat_user["userId"]) == []
+
+  @impl true
+  def remember_photo(context, message) do
+    context.page
+    |> ChatPhotos.visitor_messages(message)
+    |> Enum.flat_map(&ChatPhotos.photo_ids/1)
+    |> case do
+      [id | _] -> Map.put(context, :remembered_photo_id, id)
+      [] -> raise "the visitor message #{inspect(message)} shows no photo to remember"
+    end
+  end
+
+  # The route's controller answers the request as the router would, for the owner the request
+  # carries. Another visitor is a different owner, so the same photo must refuse.
+  @impl true
+  def request_remembered_photo(context, who) do
+    id = Map.fetch!(context, :remembered_photo_id)
+
+    owner =
+      if who == :visitor,
+        do: context.chat_user["userId"],
+        else: chat_user(context, "-other")["userId"]
+
+    conn =
+      :get
+      |> Plug.Test.conn("/chat/attachments/" <> id)
+      |> Plug.Conn.assign(:current_user, %{"userId" => owner})
+
+    Map.put(
+      context,
+      :image_response,
+      ChatAttachmentController.show(conn, %{"id" => id})
+    )
+  end
+
+  @impl true
+  def remove_photo_from_server(context, message) do
+    [id | _] =
+      context.page
+      |> ChatPhotos.visitor_messages(message)
+      |> Enum.flat_map(&ChatPhotos.photo_ids/1)
+
+    :ok = InMemoryAttachmentStore.remove_file(context.chat_user["userId"], id)
+    context
+  end
+
+  @impl true
+  def missing_photo_placeholder?(context, message) do
+    context.page
+    |> ChatPhotos.visitor_messages(message)
+    |> Enum.any?(&ChatPhotos.missing_placeholder?/1)
+  end
+
+  @impl true
+  def attach_row_in_composer?(context),
+    do: ChatPhotos.attach_row_in_composer?(context.page)
 end

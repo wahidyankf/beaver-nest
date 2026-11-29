@@ -18,6 +18,9 @@
   --bnest-lagoon: #80c5b8;
   --bnest-grid: #47857a;
   --bnest-error: #822b25;
+  /* The shared touch target: the smallest side of a control a finger can hit (44 CSS pixels). Every composer and attach
+   * control sizes itself from this token, so a new control cannot ship smaller unnoticed. */
+  --touch-min: 2.75rem;
   --bnest-error-surface: #f8dfdc;
   --bnest-display:
     ui-rounded, "Arial Rounded MT Bold", ui-sans-serif, sans-serif;

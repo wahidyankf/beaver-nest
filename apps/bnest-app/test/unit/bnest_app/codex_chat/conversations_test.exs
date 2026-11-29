@@ -101,6 +101,13 @@ defmodule BnestApp.CodexChat.ConversationsTest do
     assert {:ok, %{id: "chat-2", title: "New chat"}} = Conversations.selected(reseeded)
   end
 
+  test "delete of the last conversation leaves only the fresh one" do
+    state = Conversations.new(id: "chat-1", now: @now)
+
+    assert {:ok, reseeded} = Conversations.delete(state, "chat-1", id: "chat-2", now: @later)
+    assert [%{id: "chat-2", title: "New chat"}] = Conversations.list(reseeded)
+  end
+
   test "delete refuses an unknown conversation" do
     state = Conversations.new(id: "chat-1", now: @now)
 
@@ -155,6 +162,13 @@ defmodule BnestApp.CodexChat.ConversationsTest do
 
   test "placeholder_title names the title of a conversation with no user message yet" do
     assert Conversations.placeholder_title() == "New chat"
+  end
+
+  test "a first message that is only photos takes the title Photo, or Photos for more than one" do
+    assert Conversations.title_for("", 1) == "Photo"
+    assert Conversations.title_for("   ", 3) == "Photos"
+    assert Conversations.title_for("Describe this", 1) == "Describe this"
+    assert Conversations.title_for("", 0) == "New chat"
   end
 
   test "title_for keeps the first line capped at eighty scalars" do

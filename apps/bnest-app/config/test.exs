@@ -206,7 +206,8 @@ else
   # and whose drivers install a synthetic repository per scenario. Integration keeps the real
   # adapter that config/config.exs sets.
   config :bnest_app, BnestApp.CodexChat,
-    repository_images: BnestApp.Test.InMemory.RepositoryImages
+    repository_images: BnestApp.Test.InMemory.RepositoryImages,
+    attachment_store: BnestApp.Test.InMemory.AttachmentStore
 
   config :bnest_app, BnestApp.Identity,
     credential_hasher: BnestApp.Test.InMemory.CredentialHasher,
@@ -239,6 +240,7 @@ else
     config_store: BnestApp.Test.InMemory.BackupConfigStore,
     artifact_store: BnestApp.Test.InMemory.ArtifactStore,
     database_snapshot: BnestApp.Test.InMemory.DatabaseSnapshot,
+    attachment_archive: BnestApp.Test.InMemory.AttachmentArchive,
     capacity_probe: BnestApp.Test.InMemory.CapacityProbe,
     ignore_check: BnestApp.Test.InMemory.IgnoreCheck
 

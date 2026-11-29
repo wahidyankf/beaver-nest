@@ -8,6 +8,7 @@ defmodule BnestApp.Backup.ScheduledBackupRaiseTest do
   alias BnestApp.Backup.Domain.Receipt
   alias BnestApp.Scheduler
   alias BnestApp.Test.InMemory.ArtifactStore
+  alias BnestApp.Test.InMemory.AttachmentArchive, as: InMemoryAttachmentArchive
   alias BnestApp.Test.InMemory.BackupConfigStore
   alias BnestApp.Test.InMemory.CapacityProbe
   alias BnestApp.Test.InMemory.DatabaseSnapshot
@@ -23,6 +24,7 @@ defmodule BnestApp.Backup.ScheduledBackupRaiseTest do
   setup do
     RoomStore.install()
     artifacts = ArtifactStore.install()
+    InMemoryAttachmentArchive.install()
     DatabaseSnapshot.install()
     CapacityProbe.install()
     IgnoreCheck.install()

@@ -40,6 +40,7 @@ defmodule BnestApp.Backup.Ports.ArtifactStore do
   @callback digest(handle(), path :: String.t()) :: String.t()
   @callback size(handle(), path :: String.t()) :: non_neg_integer()
   @callback regular?(handle(), path :: String.t()) :: boolean()
+  @callback exists?(handle(), path :: String.t()) :: boolean()
   @callback write_receipt(handle(), path :: String.t(), receipt :: map()) :: :ok
   @callback receipts(handle(), directory :: String.t()) :: [term()]
 
@@ -76,6 +77,9 @@ defmodule BnestApp.Backup.Ports.ArtifactStore do
 
   @spec regular?(handle(), String.t()) :: boolean()
   def regular?(store, path), do: store.adapter.regular?(store, path)
+
+  @spec exists?(handle(), String.t()) :: boolean()
+  def exists?(store, path), do: store.adapter.exists?(store, path)
 
   @spec write_receipt(handle(), String.t(), map()) :: :ok
   def write_receipt(store, path, receipt), do: store.adapter.write_receipt(store, path, receipt)

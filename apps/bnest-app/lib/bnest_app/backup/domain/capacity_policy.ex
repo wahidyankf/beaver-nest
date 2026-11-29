@@ -11,16 +11,24 @@ defmodule BnestApp.Backup.Domain.CapacityPolicy do
 
   @typedoc "What a capacity probe measured: the destination's free bytes and the source's size."
   @type measurement :: %{
-          available_bytes: non_neg_integer(),
-          page_count: non_neg_integer(),
-          page_size: pos_integer(),
-          wal_bytes: non_neg_integer()
+          required(:available_bytes) => non_neg_integer(),
+          required(:page_count) => non_neg_integer(),
+          required(:page_size) => pos_integer(),
+          required(:wal_bytes) => non_neg_integer(),
+          optional(:attachment_bytes) => non_neg_integer()
         }
 
-  @doc "The free bytes a snapshot of the measured source needs, reserve included."
+  @doc """
+  The free bytes a backup of the measured source needs, reserve included. `attachment_bytes` (default 0) is the size of
+  every live chat photo: counted in full, though a backup that hard-links a photo takes no room for it.
+  """
   @spec required_bytes(measurement()) :: non_neg_integer()
-  def required_bytes(%{page_count: page_count, page_size: page_size, wal_bytes: wal_bytes}),
-    do: page_count * page_size + wal_bytes + @reserve_bytes
+  def required_bytes(
+        %{page_count: page_count, page_size: page_size, wal_bytes: wal_bytes} = measurement
+      ),
+      do:
+        page_count * page_size + wal_bytes + Map.get(measurement, :attachment_bytes, 0) +
+          @reserve_bytes
 
   @doc "Whether the measured destination has the free bytes the snapshot needs."
   @spec sufficient?(measurement()) :: boolean()

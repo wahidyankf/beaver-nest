@@ -779,6 +779,21 @@ Feature: Beaver Nest chat
       | desktop 1440x900  |
 
   @fe-vitest-unit
+  # Exemption(integration): the rendered height of the empty message box under a wide font is a browser layout result Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / The empty Codex message box keeps its resting height with a wide font
+  @integration-exempt
+  Scenario Outline: The empty Codex message box keeps its resting height with a wide font
+    Given the Codex chat page is open at "<viewport>"
+    When the page is laid out
+    Then the empty Codex message box keeps its resting height with a wide font
+    And the Attach button, the message box and Send share one height
+
+    Examples:
+      | viewport       |
+      | narrow 320x568 |
+      | phone 360x640  |
+      | mobile 390x844 |
+
+  @fe-vitest-unit
   Scenario: The Codex message box has no resize handle
     Given the Codex chat page is open at "mobile 390x844"
     When the page is laid out
@@ -1505,3 +1520,362 @@ Feature: Beaver Nest chat
       | abcdef12-3456/photo.txt       |
       | abcdef12-3456/../exec-escape.png |
       | 01a1caeb-9f2c-4d3e-8a1b-2c3d4e5f6071/exec-missing.png |
+
+  Rule: Codex image attachments
+
+  Scenario: A visitor attaches a photo from the library and sees its preview
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    When the visitor attaches the photo "library-photo.png" from the photo library
+    Then the composer shows a photo preview
+
+  Scenario: A visitor removes an attached photo before sending
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    And the visitor attaches the photo "library-photo.png" from the photo library
+    When the visitor removes the photo preview
+    Then the composer shows 0 photo previews
+
+  @fe-vitest-unit
+  # Exemption(integration): the attach menu and its camera capture are client-side browser state that Phoenix.LiveViewTest never runs; alternative-proof: bnest-app-fe-e2e:test:e2e / The camera option takes its photo through the camera input
+  @integration-exempt
+  Scenario: The camera option takes its photo through the camera input
+    Given the Codex chat page is open at "mobile 390x844"
+    When the visitor opens the attach menu
+    Then the attach menu offers "Photo library" and "Camera"
+    When the visitor chooses "Camera" in the attach menu
+    Then the photo input captures from the camera
+
+  @fe-vitest-unit
+  # Exemption(integration): the attach menu's keyboard handling is client-side browser state that Phoenix.LiveViewTest never runs; alternative-proof: bnest-app-fe-e2e:test:e2e / The attach menu moves between its choices from the keyboard
+  @integration-exempt
+  Scenario: The attach menu moves between its choices from the keyboard
+    Given the Codex chat page is open at "mobile 390x844"
+    When the visitor opens the attach menu
+    Then the focus is on the "Photo library" choice
+    When the visitor presses "ArrowDown" in the attach menu
+    Then the focus is on the "Camera" choice
+    When the visitor presses "ArrowDown" in the attach menu
+    Then the focus is on the "Photo library" choice
+    When the visitor presses "ArrowUp" in the attach menu
+    Then the focus is on the "Camera" choice
+    When the visitor presses "Home" in the attach menu
+    Then the focus is on the "Photo library" choice
+    When the visitor presses "End" in the attach menu
+    Then the focus is on the "Camera" choice
+    When the visitor presses "Tab" in the attach menu
+    Then the attach menu is closed
+
+  @fe-vitest-unit
+  # Exemption(integration): the focus a chosen source leaves behind is client-side browser state that Phoenix.LiveViewTest never runs; alternative-proof: bnest-app-fe-e2e:test:e2e / A chosen source returns focus to the Attach button
+  @integration-exempt
+  Scenario: A chosen source returns focus to the Attach button
+    Given the Codex chat page is open at "mobile 390x844"
+    When the visitor opens the attach menu
+    And the visitor chooses "Camera" in the attach menu
+    Then the focus is on the "Attach" button
+    And the attach menu is closed
+
+  Scenario: Each attached photo's remove button names its place in the composer
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    When the visitor attaches the photo "photo-1.png" from the photo library
+    And the visitor attaches the photo "photo-2.png" from the photo library
+    Then the photo remove buttons are named "Remove photo 1 of 2" and "Remove photo 2 of 2"
+
+  Scenario: A visitor sends a photo with a message and Codex receives it
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    And the visitor attaches the photo "library-photo.png" from the photo library
+    When the visitor sends "Describe this photo"
+    Then the visitor message "Describe this photo" shows an attached photo
+    And a Codex response appears incrementally
+    And the latest Codex reply shows the text "Fixture images: 1"
+
+  Scenario: A visitor sends a photo without a message
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    And the visitor attaches the photo "library-photo.png" from the photo library
+    When the visitor sends the photo without a message
+    Then the latest visitor message shows an attached photo
+    And the latest visitor message has no raw toggle
+    And the conversation list shows "Photo"
+    And a Codex response appears incrementally
+    And the latest Codex reply shows the text "Fixture images: 1"
+
+  Scenario: A file that is not a photo is refused with a message
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    When the visitor attaches the file "fake-photo.png" that is not a photo
+    Then the attachment is refused with the message "Only PNG, JPEG, GIF or WebP photos can be attached."
+    And the refusal has a "Dismiss message" button
+    And the composer shows 0 photo previews
+
+  # Exemption(e2e): the stored file lies on the server's disk, which no browser page can read; alternative-proof: bnest-app:test:integration / A file that is not a photo is never kept
+  @e2e-exempt
+  Scenario: A file that is not a photo is never kept
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    When the visitor attaches the file "fake-photo.png" that is not a photo
+    Then the attachment is refused with the message "Only PNG, JPEG, GIF or WebP photos can be attached."
+    And the photo store holds no photos for the visitor
+
+  Scenario: A photo over 5 MiB is refused with a message
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    When the visitor attaches the file "huge-photo.png" that is larger than 5 MiB
+    Then the attachment is refused with the message "Each photo must be 5 MiB or smaller."
+    And the composer shows 0 photo previews
+
+  Scenario: A fifth photo is refused and the first four stay attached
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    And the visitor attaches the photo "photo-1.png" from the photo library
+    And the visitor attaches the photo "photo-2.png" from the photo library
+    And the visitor attaches the photo "photo-3.png" from the photo library
+    And the visitor attaches the photo "photo-4.png" from the photo library
+    When the visitor attaches the photo "photo-5.png" from the photo library
+    Then the attachment is refused with the message "You can attach up to 4 photos."
+    And the composer shows 4 photo previews
+
+  Scenario: Identical refusals show once
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    When the visitor attaches two text files at once
+    Then the composer shows 1 refusal
+    And the refusal is "Only PNG, JPEG, GIF or WebP photos can be attached."
+
+  Scenario: The two newest refusals show when a third one arrives
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    When the visitor attaches the file "fake-photo.png" that is not a photo
+    And the visitor attaches the file "huge-photo.png" that is larger than 5 MiB
+    And the visitor attaches the photo "photo-1.png" from the photo library
+    And the visitor attaches the photo "photo-2.png" from the photo library
+    And the visitor attaches the photo "photo-3.png" from the photo library
+    And the visitor attaches the photo "photo-4.png" from the photo library
+    And the visitor attaches the photo "photo-5.png" from the photo library
+    Then the composer shows 2 refusals
+    And the composer's refusals are "Each photo must be 5 MiB or smaller." and "You can attach up to 4 photos."
+
+  Scenario: Deleting a conversation removes its photos
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    And the visitor attaches the photo "library-photo.png" from the photo library
+    And the visitor sends "Describe this photo"
+    And a Codex response appears incrementally
+    And the visitor remembers the photo of the visitor message "Describe this photo"
+    When the visitor requests the remembered photo
+    Then the image response has status 200
+    When the visitor deletes the conversation "Describe this photo"
+    And the visitor requests the remembered photo
+    Then the image response is an empty not found response
+    And the earlier photo link answers not found
+
+  Scenario: Clearing the chat removes its photos
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    And the visitor attaches the photo "library-photo.png" from the photo library
+    And the visitor sends "Describe this photo"
+    And a Codex response appears incrementally
+    And the visitor remembers the photo of the visitor message "Describe this photo"
+    When the visitor requests the remembered photo
+    Then the image response has status 200
+    When the visitor clears the chat
+    And the visitor requests the remembered photo
+    Then the image response is an empty not found response
+    And the earlier photo link answers not found
+
+  Scenario: Another visitor cannot open a photo
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    And the visitor attaches the photo "library-photo.png" from the photo library
+    And the visitor sends "Describe this photo"
+    And a Codex response appears incrementally
+    And the visitor remembers the photo of the visitor message "Describe this photo"
+    When another visitor requests the remembered photo
+    Then the image response is an empty not found response
+
+  # Exemption(e2e): the photo file is removed from the server's disk behind the page, which only the server-side layers reach; alternative-proof: bnest-app:test:integration / A missing photo shows a placeholder
+  @e2e-exempt
+  Scenario: A missing photo shows a placeholder
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    And the visitor attaches the photo "library-photo.png" from the photo library
+    And the visitor sends "Describe this photo"
+    And a Codex response appears incrementally
+    When the photo of the visitor message "Describe this photo" is removed from the server
+    And the visitor reloads the page
+    Then the visitor message "Describe this photo" shows the missing photo placeholder
+
+  # Exemption(integration): the photo file reads are counted by the in-memory store double, which the file store does not have; alternative-proof: bnest-app:test:unit / A streamed reply does not read the photo files
+  @integration-exempt
+  # Exemption(e2e): the photo file reads are counted by the in-memory store double, which only the unit layer uses; alternative-proof: bnest-app:test:unit / A streamed reply does not read the photo files
+  @e2e-exempt
+  Scenario: A streamed reply does not read the photo files
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    And the visitor attaches the photo "library-photo.png" from the photo library
+    And the visitor sends "Describe this photo"
+    And Codex streams the first part of the reply
+    When Codex streams the rest of the reply
+    Then the photo files were not read while the reply streamed
+
+  # Exemption(integration): automatic socket recovery crosses the browser and routed server boundary; alternative-proof: bnest-app-fe-e2e:test:e2e / A photo stays in the conversation after an automatic reconnect
+  @integration-exempt
+  Scenario: A photo stays in the conversation after an automatic reconnect
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    And the visitor attaches the photo "library-photo.png" from the photo library
+    And the visitor sends "Describe this photo"
+    And a Codex response appears incrementally
+    When the visitor reconnects after a deployment
+    Then the current route is "/chat"
+    And the visitor message "Describe this photo" shows an attached photo
+
+  # Exemption(integration): the attach row's place in the composer is a browser layout result that Phoenix.LiveViewTest does not compute; alternative-proof: bnest-app-fe-e2e:test:e2e / The attach row fits inside the composer on a phone
+  @integration-exempt
+  Scenario: The attach row fits inside the composer on a phone
+    Given the Codex chat page is open at "mobile 390x844"
+    When the visitor attaches the photo "library-photo.png" from the photo library
+    Then the attach row sits inside the message composer
+
+  @fe-vitest-unit
+  # Exemption(integration): the rendered tops and bottoms of the Attach button, the message box and Send are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Attach, the message box and Send share one height at rest
+  @integration-exempt
+  Scenario Outline: Attach, the message box and Send share one height at rest
+    Given the Codex chat page is open at "<viewport>"
+    When the page is laid out
+    Then the Attach button, the message box and Send share one height
+
+    Examples:
+      | viewport          |
+      | narrow 320x568    |
+      | phone 390x844     |
+      | tablet 768x1024   |
+      | landscape 844x390 |
+      | compact 390x420   |
+
+  @fe-vitest-unit
+  # Exemption(integration): the rendered tops and bottoms of the Attach button and Send are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Attach and Send keep one height with photos and a refusal
+  @integration-exempt
+  Scenario Outline: Attach and Send keep one height with photos and a refusal
+    Given the Codex chat page is open at "<viewport>"
+    And the visitor attaches the photo "photo-1.png" from the photo library
+    And the visitor attaches the photo "photo-2.png" from the photo library
+    And the visitor attaches the photo "photo-3.png" from the photo library
+    And the visitor attaches the photo "photo-4.png" from the photo library
+    And the visitor attaches the file "fake-photo.png" that is not a photo
+    And the composer shows 1 refusal
+    When the page is laid out
+    Then the Attach button and Send share their top and bottom edges
+
+    Examples:
+      | viewport          |
+      | narrow 320x568    |
+      | phone 390x844     |
+      | tablet 768x1024   |
+      | landscape 844x390 |
+      | compact 390x420   |
+
+  @fe-vitest-unit
+  # Exemption(integration): the rendered gaps between the Attach button, the message box and Send are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / The Attach button, the message box and Send keep a gap on a short window
+  @integration-exempt
+  Scenario Outline: The Attach button, the message box and Send keep a gap on a short window
+    Given the Codex chat page is open at "<viewport>"
+    When the page is laid out
+    Then the Attach button, the message box and Send keep at least 4 pixels between them
+
+    Examples:
+      | viewport          |
+      | landscape 844x390 |
+      | compact 390x420   |
+
+  @fe-vitest-unit
+  # Exemption(integration): the heights of the photo row, the refusal and the conversation are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Four photos and a refusal leave the conversation room on a landscape window
+  @integration-exempt
+  Scenario: Four photos and a refusal leave the conversation room on a landscape window
+    Given the visitor's pointer is a touch pointer
+    And the Codex chat page is open at "landscape 844x390"
+    And the visitor attaches the photo "photo-1.png" from the photo library
+    And the visitor attaches the photo "photo-2.png" from the photo library
+    And the visitor attaches the photo "photo-3.png" from the photo library
+    And the visitor attaches the photo "photo-4.png" from the photo library
+    When the visitor attaches the file "fake-photo.png" that is not a photo
+    And the composer shows 1 refusal
+    And the page is laid out
+    Then the pending photos sit in one row of about 48 pixels
+    And the conversation is at least 35 percent of the screen height with the pending photos
+    And the message composer takes at most 50 percent of the screen height
+
+  @fe-vitest-unit
+  # Exemption(integration): the heights of the photo row, two refusals and the conversation are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Four photos and two refusals leave the conversation at least 120 pixels on a compact window
+  @integration-exempt
+  Scenario: Four photos and two refusals leave the conversation at least 120 pixels on a compact window
+    Given the visitor's pointer is a touch pointer
+    And the Codex chat page is open at "compact 390x420"
+    And the visitor attaches the photo "photo-1.png" from the photo library
+    And the visitor attaches the photo "photo-2.png" from the photo library
+    And the visitor attaches the photo "photo-3.png" from the photo library
+    And the visitor attaches the photo "photo-4.png" from the photo library
+    When the visitor attaches two text files and a fifth photo at once
+    And the composer shows 2 refusals
+    And the page is laid out
+    Then the pending photos sit in one row of about 48 pixels
+    And the conversation is at least 120 pixels tall with the pending photos
+
+  @fe-vitest-unit
+  # Exemption(integration): the heights of the photo row, two refusals and the conversation are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Four photos and two refusals leave the conversation room on a landscape window
+  @integration-exempt
+  Scenario: Four photos and two refusals leave the conversation room on a landscape window
+    Given the visitor's pointer is a touch pointer
+    And the Codex chat page is open at "landscape 844x390"
+    And the visitor attaches the photo "photo-1.png" from the photo library
+    And the visitor attaches the photo "photo-2.png" from the photo library
+    And the visitor attaches the photo "photo-3.png" from the photo library
+    And the visitor attaches the photo "photo-4.png" from the photo library
+    When the visitor attaches two text files and a fifth photo at once
+    And the composer shows 2 refusals
+    And the page is laid out
+    Then the pending photos sit in one row of about 48 pixels
+    And the conversation is at least 35 percent of the screen height with the pending photos
+    And the message composer takes at most 50 percent of the screen height
+
+  @fe-vitest-unit
+  # Exemption(integration): the size of a rendered control and the box of an open menu are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / Every control in the message composer is a full-size touch target
+  @integration-exempt
+  Scenario: Every control in the message composer is a full-size touch target
+    Given the visitor's pointer is a touch pointer
+    And the Codex chat page is open at "phone 390x844"
+    And the visitor attaches the photo "photo-1.png" from the photo library
+    And the visitor attaches the photo "photo-2.png" from the photo library
+    And the visitor attaches the photo "photo-3.png" from the photo library
+    And the visitor attaches the photo "photo-4.png" from the photo library
+    When the visitor attaches two text files and a fifth photo at once
+    And the composer shows 2 refusals
+    When the visitor opens the attach menu
+    And the page is laid out
+    Then every control in the message composer is at least 44 pixels square
+
+  @fe-vitest-unit
+  # Exemption(integration): the widths of the photo row and the page are browser layout results Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / The page and the message composer never scroll sideways with photos and a refusal
+  @integration-exempt
+  Scenario Outline: The page and the message composer never scroll sideways with photos and a refusal
+    Given the visitor's pointer is a touch pointer
+    And the Codex chat page is open at "<viewport>"
+    And the visitor attaches the photo "photo-1.png" from the photo library
+    And the visitor attaches the photo "photo-2.png" from the photo library
+    And the visitor attaches the photo "photo-3.png" from the photo library
+    And the visitor attaches the photo "photo-4.png" from the photo library
+    And the visitor attaches the file "fake-photo.png" that is not a photo
+    And the composer shows 1 refusal
+    When the page is laid out
+    Then the page and the message composer do not scroll sideways
+
+    Examples:
+      | viewport          |
+      | narrow 320x568    |
+      | phone 390x844     |
+      | tablet 768x1024   |
+      | landscape 844x390 |
+      | compact 390x420   |

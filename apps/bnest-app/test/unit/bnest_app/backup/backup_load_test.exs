@@ -8,6 +8,7 @@ defmodule BnestApp.Backup.LoadTest do
   alias BnestApp.Backup
   alias BnestApp.FamilyChat
   alias BnestApp.Test.InMemory.ArtifactStore
+  alias BnestApp.Test.InMemory.AttachmentArchive, as: InMemoryAttachmentArchive
   alias BnestApp.Test.InMemory.BackupConfigStore
   alias BnestApp.Test.InMemory.CapacityProbe
   alias BnestApp.Test.InMemory.DatabaseSnapshot
@@ -20,6 +21,7 @@ defmodule BnestApp.Backup.LoadTest do
   setup do
     RoomStore.install()
     ArtifactStore.install()
+    InMemoryAttachmentArchive.install()
     snapshot = DatabaseSnapshot.install()
     CapacityProbe.install()
     IgnoreCheck.install()

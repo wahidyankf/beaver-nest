@@ -1022,10 +1022,19 @@ defmodule BnestApp.Test.BackupIntegrity do
     }
   end
 
+  # A named pipe is recorded by its kind and never opened: a read of a pipe blocks until a writer comes.
+  defp snapshot_entry(path) do
+    case File.lstat(path) do
+      {:ok, %File.Stat{type: :directory}} -> :directory
+      {:ok, %File.Stat{type: :regular}} -> File.read!(path)
+      {:ok, %File.Stat{type: type}} -> {:not_regular, type}
+    end
+  end
+
   defp disk_snapshot(directory) do
     entries =
       Map.new(Path.wildcard(Path.join(directory, "**"), match_dot: true), fn path ->
-        {path, if(File.dir?(path), do: :directory, else: File.read!(path))}
+        {path, snapshot_entry(path)}
       end)
 
     %{present?: File.dir?(directory), entries: entries}

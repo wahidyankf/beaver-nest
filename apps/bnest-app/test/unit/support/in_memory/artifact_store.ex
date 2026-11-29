@@ -127,6 +127,9 @@ defmodule BnestApp.Test.InMemory.ArtifactStore do
   def regular?(store, path), do: file(store, path) != nil
 
   @impl true
+  def exists?(store, path), do: regular?(store, path)
+
+  @impl true
   def write_receipt(%{pid: pid}, path, receipt),
     do: Agent.update(pid, &put_private(&1, path, receipt, true))
 

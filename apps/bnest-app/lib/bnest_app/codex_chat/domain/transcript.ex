@@ -1,10 +1,15 @@
 defmodule BnestApp.CodexChat.Domain.Transcript do
   @moduledoc false
 
+  alias BnestApp.CodexChat.Domain.Attachment
   alias BnestApp.CodexChat.Domain.ModelAccess
   alias BnestApp.CodexChat.Domain.Settings
 
-  @snapshot_version 4
+  # Version 5 carries each photo's metadata. A chat with no photo is written as version 4, the shape the previous
+  # revision reads, so a rollback still shows it (ADR 009, Consequences).
+  @snapshot_version 5
+  @photo_free_snapshot_version 4
+  @max_attachments Attachment.max_count()
   @max_messages 200
   @max_content_bytes 100_000
   @max_thread_id_bytes 512
@@ -29,7 +34,8 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
           streaming: boolean(),
           update_count: non_neg_integer(),
           active_item_id: String.t() | nil,
-          progress: [progress_item()]
+          progress: [progress_item()],
+          attachments: [Attachment.attachment()]
         }
 
   @type t :: %{
@@ -95,14 +101,16 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
     if is_boolean(busy) and valid_pending_turn?(pending_turn, messages, busy) and
          valid_snapshot_thread?(thread_id, messages) and valid_model?(model) and
          reasoning_effort in @reasoning_efforts do
+      version = snapshot_version(messages, pending_turn)
+
       {:ok,
        %{
-         "version" => @snapshot_version,
+         "version" => version,
          "thread_id" => thread_id,
          "model" => model,
          "reasoning_effort" => reasoning_effort,
-         "messages" => Enum.map(messages, &snapshot_message/1),
-         "pending_turn" => snapshot_pending_turn(pending_turn)
+         "messages" => Enum.map(messages, &snapshot_message(&1, version)),
+         "pending_turn" => snapshot_pending_turn(pending_turn, version)
        }}
     else
       :error
@@ -145,45 +153,74 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
   end
 
   def restore(%{"version" => version, "messages" => messages} = snapshot)
-      when version in [1, 2, 3] do
+      when version in [1, 2, 3, 4] do
     restore(
       snapshot
       |> Map.put("version", @snapshot_version)
       |> Map.put("model", upgraded_model(Map.get(snapshot, "model")))
       |> Map.put_new("reasoning_effort", Settings.preferred_reasoning_effort())
       |> Map.put_new("pending_turn", nil)
+      |> Map.update("pending_turn", nil, &upgrade_pending_turn/1)
       |> Map.put("messages", Enum.map(messages, &upgrade_message/1))
     )
   end
 
   def restore(_snapshot), do: :error
 
-  @spec submit(t(), String.t()) :: {:ok, t()} | {:error, t()}
-  def submit(%{busy: true} = chat, _prompt), do: {:error, chat}
+  @doc """
+  Adds the visitor's message and the assistant's pending reply. The message is trimmed, and it
+  may be empty only when it carries at least one photo. `attachments` are the photos the message
+  already stored (see `BnestApp.CodexChat.Domain.Attachment`).
+  """
+  @spec submit(t(), String.t(), [Attachment.attachment()]) :: {:ok, t()} | {:error, t()}
+  def submit(chat, prompt, attachments \\ [])
 
-  def submit(chat, prompt) do
-    case String.trim(prompt) do
-      "" ->
-        {:error, chat}
+  def submit(%{busy: true} = chat, _prompt, _attachments), do: {:error, chat}
 
-      content ->
-        visitor = message(chat.next_id, :visitor, content, false)
-        assistant = message(chat.next_id + 1, :assistant, "", true)
+  def submit(chat, prompt, attachments) do
+    content = String.trim(prompt)
 
-        {:ok,
-         %{
-           chat
-           | messages: chat.messages ++ [visitor, assistant],
-             next_id: chat.next_id + 2,
-             busy: true,
-             pending_turn: %{
-               prompt: content,
-               assistant_message_id: assistant.id,
-               continuation_attempted: false
-             },
-             error: nil
-         }}
+    if sendable?(content, attachments) do
+      visitor = %{message(chat.next_id, :visitor, content, false) | attachments: attachments}
+      assistant = message(chat.next_id + 1, :assistant, "", true)
+
+      {:ok,
+       %{
+         chat
+         | messages: chat.messages ++ [visitor, assistant],
+           next_id: chat.next_id + 2,
+           busy: true,
+           pending_turn: %{
+             prompt: content,
+             assistant_message_id: assistant.id,
+             continuation_attempted: false,
+             attachments: attachments
+           },
+           error: nil
+       }}
+    else
+      {:error, chat}
     end
+  end
+
+  defp sendable?(content, attachments) do
+    (content != "" or attachments != []) and length(attachments) <= @max_attachments and
+      Enum.all?(attachments, &Attachment.valid_attachment?/1)
+  end
+
+  @doc "The ids of every photo the transcript references: in its messages and in its pending turn."
+  @spec attachment_ids(t()) :: [String.t()]
+  def attachment_ids(chat) do
+    message_ids =
+      for message <- chat.messages, attachment <- message.attachments, do: attachment.id
+
+    pending_ids =
+      case chat.pending_turn do
+        nil -> []
+        pending_turn -> Enum.map(pending_turn.attachments, & &1.id)
+      end
+
+    Enum.uniq(message_ids ++ pending_ids)
   end
 
   @spec update_assistant(t(), String.t()) :: t()
@@ -271,11 +308,28 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
       streaming: streaming,
       update_count: 0,
       active_item_id: nil,
-      progress: []
+      progress: [],
+      attachments: []
     }
   end
 
-  defp snapshot_message(message) do
+  defp snapshot_version(messages, pending_turn) do
+    pending_photos = if pending_turn, do: pending_turn.attachments, else: []
+
+    if Enum.any?(messages, &(&1.attachments != [])) or pending_photos != [],
+      do: @snapshot_version,
+      else: @photo_free_snapshot_version
+  end
+
+  defp snapshot_message(message, @snapshot_version) do
+    message
+    |> snapshot_message_fields()
+    |> Map.put("attachments", Enum.map(message.attachments, &snapshot_attachment/1))
+  end
+
+  defp snapshot_message(message, _photo_free_version), do: snapshot_message_fields(message)
+
+  defp snapshot_message_fields(message) do
     %{
       "id" => message.id,
       "role" => Atom.to_string(message.role),
@@ -284,6 +338,10 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
       "active_item_id" => message.active_item_id,
       "progress" => Enum.map(message.progress, &snapshot_progress_item/1)
     }
+  end
+
+  defp snapshot_attachment(%{id: id, content_type: content_type, bytes: bytes}) do
+    %{"id" => id, "content_type" => content_type, "bytes" => bytes}
   end
 
   defp snapshot_progress_item(%{item_id: item_id, kind: kind, content: content}) do
@@ -303,22 +361,36 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
     message
     |> Map.put_new("active_item_id", nil)
     |> Map.put_new("progress", [])
+    |> Map.put_new("attachments", [])
   end
 
   defp upgrade_message(message), do: message
 
-  defp snapshot_pending_turn(nil), do: nil
+  defp upgrade_pending_turn(pending_turn) when is_map(pending_turn),
+    do: Map.put_new(pending_turn, "attachments", [])
 
-  defp snapshot_pending_turn(%{
-         prompt: prompt,
-         assistant_message_id: assistant_message_id,
-         continuation_attempted: continuation_attempted
-       }) do
-    %{
+  defp upgrade_pending_turn(pending_turn), do: pending_turn
+
+  defp snapshot_pending_turn(nil, _version), do: nil
+
+  defp snapshot_pending_turn(
+         %{
+           prompt: prompt,
+           assistant_message_id: assistant_message_id,
+           continuation_attempted: continuation_attempted
+         } = pending_turn,
+         version
+       ) do
+    fields = %{
       "prompt" => prompt,
       "assistant_message_id" => assistant_message_id,
       "continuation_attempted" => continuation_attempted
     }
+
+    if version == @snapshot_version,
+      do:
+        Map.put(fields, "attachments", Enum.map(pending_turn.attachments, &snapshot_attachment/1)),
+      else: fields
   end
 
   defp restore_messages(messages) do
@@ -342,7 +414,8 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
            "content" => content,
            "update_count" => update_count,
            "active_item_id" => active_item_id,
-           "progress" => progress
+           "progress" => progress,
+           "attachments" => attachments
          },
          id
        )
@@ -350,7 +423,8 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
               byte_size(content) <= @max_content_bytes and is_integer(update_count) and
               update_count >= 0 do
     with true <- valid_active_item_id?(active_item_id),
-         {:ok, restored_progress} <- restore_progress(progress) do
+         {:ok, restored_progress} <- restore_progress(progress),
+         {:ok, restored_attachments} <- restore_attachments(attachments, role) do
       {:ok,
        %{
          id: id,
@@ -359,7 +433,8 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
          streaming: false,
          update_count: update_count,
          active_item_id: active_item_id,
-         progress: restored_progress
+         progress: restored_progress,
+         attachments: restored_attachments
        }}
     else
       _invalid -> :error
@@ -367,6 +442,26 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
   end
 
   defp restore_message(_snapshot, _expected_id), do: :error
+
+  defp restore_attachments(attachments, "visitor")
+       when is_list(attachments) and length(attachments) <= @max_attachments do
+    restored = Enum.map(attachments, &restore_attachment/1)
+
+    if Enum.all?(restored, &match?({:ok, _attachment}, &1)),
+      do: {:ok, Enum.map(restored, fn {:ok, attachment} -> attachment end)},
+      else: :error
+  end
+
+  defp restore_attachments([], "assistant"), do: {:ok, []}
+  defp restore_attachments(_attachments, _role), do: :error
+
+  defp restore_attachment(%{"id" => id, "content_type" => content_type, "bytes" => bytes}) do
+    attachment = %{id: id, content_type: content_type, bytes: bytes}
+
+    if Attachment.valid_attachment?(attachment), do: {:ok, attachment}, else: :error
+  end
+
+  defp restore_attachment(_attachment), do: :error
 
   defp validate_roles(messages) do
     roles = Enum.map(messages, & &1.role)
@@ -451,7 +546,7 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
   defp valid_pending_turn?(%{} = pending_turn, messages, true) do
     match?(
       {:ok, _pending_turn},
-      restore_pending_turn(snapshot_pending_turn(pending_turn), messages)
+      restore_pending_turn(snapshot_pending_turn(pending_turn, @snapshot_version), messages)
     )
   end
 
@@ -463,23 +558,25 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
          %{
            "prompt" => prompt,
            "assistant_message_id" => assistant_message_id,
-           "continuation_attempted" => continuation_attempted
+           "continuation_attempted" => continuation_attempted,
+           "attachments" => attachments
          },
          messages
        )
-       when is_binary(prompt) and byte_size(prompt) in 1..@max_content_bytes and
+       when is_binary(prompt) and byte_size(prompt) <= @max_content_bytes and
+              (prompt != "" or attachments != []) and
               is_integer(assistant_message_id) and is_boolean(continuation_attempted) do
-    case List.last(messages) do
-      %{id: ^assistant_message_id, role: :assistant} ->
-        {:ok,
-         %{
-           prompt: prompt,
-           assistant_message_id: assistant_message_id,
-           continuation_attempted: continuation_attempted
-         }}
-
-      _other ->
-        :error
+    with {:ok, restored_attachments} <- restore_attachments(attachments, "visitor"),
+         %{id: ^assistant_message_id, role: :assistant} <- List.last(messages) do
+      {:ok,
+       %{
+         prompt: prompt,
+         assistant_message_id: assistant_message_id,
+         continuation_attempted: continuation_attempted,
+         attachments: restored_attachments
+       }}
+    else
+      _other -> :error
     end
   end
 

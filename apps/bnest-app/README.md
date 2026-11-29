@@ -422,10 +422,11 @@ Each connected LiveView owns one Node bridge for the selected conversation. The 
 fresh conversation or resumes that conversation's stored thread ID. The conversation rail beside the chat lists every
 conversation with its title and update time; **New chat** opens an empty conversation, choosing an entry patches the
 address to `?conversation=<id>` and reconnects that conversation's bridge, and deleting the selected conversation closes
-its bridge first. A conversation takes its title from its first visitor message, and renaming trims the title to eighty
-characters. Admin model and reasoning-effort selectors are disabled during an active turn; parent and child sessions
-have no selector to manipulate. Selecting either setting between turns replaces only the bridge process while preserving
-the transcript and thread. Active turns checkpoint their prompt, thread, partial transcript, and public
+its bridge first. A conversation takes its title from its first visitor message (a message with only photos is titled
+**Photo**, or **Photos** for more than one), and renaming trims the title to eighty characters. Admin model and
+reasoning-effort selectors are disabled during an active turn; parent and child sessions have no selector to manipulate.
+Selecting either setting between turns replaces only the bridge process while preserving the transcript and thread.
+Active turns checkpoint their prompt, the ids of their attached photos, thread, partial transcript, and public
 reasoning/progress entries; after a deployment reconnect, Bnest asks the retained thread to continue once without
 repeating shown text. If a retained Codex thread is unavailable, Bnest keeps the transcript, reports the fallback,
 clears only that thread ID, and starts a fresh conversation. **Clear chat** atomically saves an empty transcript for the
@@ -447,6 +448,27 @@ composer and **Shift+Enter** adds a line; with a touch pointer **Shift+Enter** s
 reader who scrolled up keeps their place while the reply streams. The composer and the Send button stay on screen on a
 phone, and the panel is no taller than the window
 ([ADR 004](../../docs/explanation/decisions/004-mermaid-diagrams-in-both-chat-rooms.md), Decision 8).
+
+Visitors can attach photos to a Codex message. The composer's **Attach** button opens a menu with **Photo library** and
+**Camera**; both choices use one hidden file input. A message carries at most 4 photos, and each photo is at most 5 MiB.
+The server decides each photo by its bytes: only PNG, JPEG, GIF and WebP pass, and the file name and the browser's type
+are ignored. A refused file (empty, too large, not a photo, or a fifth photo) shows a message in the composer and is not
+kept; photos already in the composer stay. A message can be sent with photos and no text. The Attach menu moves between
+its two choices with the arrow keys (wrapping), Home and End, and Tab closes it; a chosen source returns focus to the
+Attach button. Each remove button is named by its place (**Remove photo 2 of 4**), and every refusal has a **Dismiss
+message** button and stays until the visitor dismisses it or sends the photos. A pending thumbnail is 64 CSS pixels on a
+phone and 88 from 42rem, and a sent photo keeps its 7rem box; both show the whole photo on the paper colour. A visitor
+message with no text has no **Show raw** toggle. The Attach button is not shown in the legacy browser-storage mode, or
+when no model is available. Photos are files, not database rows: they are written to a `codex-attachments` folder beside
+the SQLite database, with one private folder for each owner, and the chat record keeps only each photo's id, type and
+size. The runner gives each photo to Codex as a local image input by its absolute path. The transcript shows the photos
+above the message text. Each photo opens from `GET /chat/attachments/:id`, which serves only the signed-in owner's
+photos; every refusal is the same empty `404`. Deleting a conversation or clicking **Clear chat** removes the photo
+files that no remaining conversation uses, once the change is saved. Each backup writes its photos into a folder beside
+its artifact (`<artifact>.attachments/`), and the restore drill reads that folder in place. A backup written before
+photos were backed up restores with no photos. The automated tests use fixture runners, so they do not prove that a real
+model reads the photos. Decision records: [ADR 009](../../docs/explanation/decisions/009-codex-image-attachments.md) and
+[ADR 010](../../docs/explanation/decisions/010-chat-photos-in-backups.md).
 
 Both chat rooms show a message as formatted Markdown through one shared component.
 `BnestAppWeb.ChatComponents.markdown_body/1` renders it in the Codex chat (`/chat`), and `markdown_body_html/2` renders
@@ -541,16 +563,18 @@ record, so it continues across that user's browsers. Version-1 browser snapshots
 import while preserving progress; invalid optional activity state falls back to the dashboard without losing valid
 progress. **Reset progress** requires a second confirmation and saves a fresh zero-progress revision. Its two repeat
 queues remain question-level, quiz answers still lock before five-second advancement, and Browser Back still returns an
-active exercise to the mission dashboard. The app has no uploads. The only Markdown it renders is a Codex reply and a
-Family Chat message, through the one sanitizing renderer described under [Chat runtime](#chat-runtime). The underlying
-Codex CLI may still create its normal account-level session artifacts outside the application.
+active exercise to the mission dashboard. Photo uploads exist only in the Codex chat (see [Chat
+runtime](#chat-runtime)). The only Markdown it renders is a Codex reply and a Family Chat message, through the one
+sanitizing renderer described under [Chat runtime](#chat-runtime). The underlying Codex CLI may still create its normal
+account-level session artifacts outside the application.
 
 The test environment substitutes a deterministic model catalog and session, and browser tests start deterministic
 catalog and chat runners. These fixtures verify the complete model catalog, model-specific effort choices, effective
 model, effort, and sandbox arguments, streaming, and same-thread resume protocol. They also send fixed Markdown and
-repository-image replies, so the browser tests need no model. The canonical Gherkin never requires particular model
-wording. A real-model smoke check should assert only discovery, protocol health, stable thread identity, and non-empty
-completed responses; model-quality requirements belong in representative evals with outcome-based graders.
+repository-image replies, and a reply that counts the photos a turn received (`Fixture images: N`), so the browser tests
+need no model. The canonical Gherkin never requires particular model wording. A real-model smoke check should assert
+only discovery, protocol health, stable thread identity, and non-empty completed responses; model-quality requirements
+belong in representative evals with outcome-based graders.
 
 ## Structure
 
@@ -571,7 +595,27 @@ completed responses; model-quality requirements belong in representative evals w
   and model discovery. The repository image rules for chat replies are the pure `Domain.RepositoryImage` (path syntax,
   content signature and size limit); `Ports.RepositoryImages` reads the files, and `Adapters.RepositoryImageFiles`
   serves them from the configured working directory after refusing symbolic links below it. The facade is
-  `BnestApp.CodexChat.repository_image/1`.
+  `BnestApp.CodexChat.repository_image/1`. The photos a visitor attaches to a message follow the same split: the pure
+  `Domain.Attachment` holds the limits, the byte checks, the photo ids and the refusal wording; `Ports.AttachmentStore`
+  writes, reads, deletes and prunes the files; and `Adapters.AttachmentFiles` keeps them under the `codex-attachments`
+  folder beside the database, in one directory per owner (named by the SHA-256 of the owner's id), with `lstat` checks
+  and mode 0600 files. The facade functions are `BnestApp.CodexChat.store_attachments/3`, `attachment/3`,
+  `attachment_path/3`, `delete_attachments/3` and `prune_attachments/3`; `config :bnest_app, BnestApp.CodexChat` selects
+  the store with `attachment_store:`, and the unit layer selects the in-memory double. The transcript snapshot is
+  version 4 for a chat with no photo, the same bytes the previous revision writes, and version 5 for a chat with a
+  photo: messages and the pending turn keep their photo entries. Versions 1 to 5 load, and versions 1 to 4 load with
+  none.
+- `lib/bnest_app_web/controllers/chat_attachment_controller.ex` serves `GET /chat/attachments/:id`, one photo of the
+  signed-in owner. `lib/bnest_app_web/live/chat_live.ex` declares the photo upload (`allow_upload(:images, ...)`),
+  stores each finished upload, deletes a removed conversation's photos by id after a delete or Clear chat, and sweeps
+  orphan photos at least `orphan_grace_seconds` old (one hour by default). `assets/js/chat_attach.js` owns the Attach
+  menu and its camera or library choice; `assets/js/app.js` installs it and keeps an open menu across LiveView patches.
+- Test support for photos: `test/support/chat_photos.ex` (synthetic photo bytes and readers of the photo markup, shared
+  by the behaviour drivers), `test/support/contracts/attachment_store_contract.ex` (the contract every store runs, used
+  by `test/integration/bnest_app/codex_chat/attachment_files_test.exs` and by the in-memory double in
+  `test/unit/support/in_memory/attachment_store.ex`), and the Vitest bindings
+  `assets/test/behaviour/codex_attachments.steps.ts` and `assets/test/unit/chat_attach.test.ts`, plus the plain CSS
+  checks of the photo rules in `assets/test/unit/chat_attachment_css.test.ts`.
 - `lib/bnest_app/storage.ex` and `lib/bnest_app/storage/` own the typed record store, record schemas, SQLite location
   validation, the storage pointer, the flat-file migration service and its adapters, and the phase-aware storage
   coordinator.

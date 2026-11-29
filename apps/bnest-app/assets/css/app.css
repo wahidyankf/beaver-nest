@@ -1067,20 +1067,31 @@ body:has(.family-chat-shell) {
   background: var(--bnest-paper);
 }
 
-/* The placeholder reads on the paper box at 7.3 to 1, above the 4.5 to 1 text minimum. The default grey is about 2.75 to 1. */
+/* The placeholder reads on the paper box at 7.3 to 1, above the 4.5 to 1 text minimum. The default grey is about 2.75 to 1.
+ * It stays on one line: field-sizing counts every line of the placeholder, so a wrapped placeholder in a narrow box
+ * would make the empty box taller than its resting min-height, while Send and Attach keep theirs. Only typed text may
+ * grow the box. A placeholder longer than the box is cut at its edge: Chromium draws no ellipsis on a textarea's
+ * placeholder. */
 .composer textarea::placeholder {
   color: var(--bnest-ink-soft);
   opacity: 1;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .composer textarea:focus {
   box-shadow: 0 0 0 3px var(--bnest-coral);
 }
 
+/* Attach and Send share one height at every breakpoint, equal to the box's resting min-height, so at rest their top
+   and bottom edges coincide. Attach may be taller than the touch token; it is never shorter. */
+.send-button,
+[data-role="attach-toggle"] {
+  min-height: 5.25rem;
+}
+
 .send-button {
   min-width: 6.5rem;
-  /* Equal to the box's resting height (its min-height), so at rest Send's top and bottom edges match the box's. */
-  min-height: 5.25rem;
   border: 2px solid var(--bnest-ink);
   /* Four equal corners, the same radius as the Family Chat Send button. */
   border-radius: 0.75rem;
@@ -1296,9 +1307,13 @@ body:has(.family-chat-shell) {
     min-height: 3.25rem;
   }
 
+  .send-button,
+  [data-role="attach-toggle"] {
+    min-height: 3.25rem;
+  }
+
   .send-button {
     min-width: 4.5rem;
-    min-height: 3.25rem;
   }
 }
 
@@ -1359,7 +1374,8 @@ body:has(.family-chat-shell) {
     min-height: 3.25rem;
   }
 
-  .send-button {
+  .send-button,
+  [data-role="attach-toggle"] {
     min-height: 3.25rem;
   }
 }
@@ -3422,6 +3438,269 @@ body:has(.family-chat-shell) {
 /* On a phone width the controls are direct children of the header. The Options button then shares the brand's line and
  * the access state and model badge take the second line, which fits at 320 CSS pixels. A short landscape window keeps
  * the single row, because its header is wide enough. The panel hangs from the header. */
+/* Codex photos (chat.feature, Rule "Codex image attachments"). The attach row has no box of its own: its parts are cells of
+ * the composer's grid. The photos and the refusals take a full line each above the message line, and Attach sits on the
+ * message line, left of the box and Send, so an empty draft costs the composer no extra line (Rule "Codex chat
+ * conversation has most of a phone screen"). Every thumbnail has a fixed size, so a photo that loads late does not move
+ * the conversation, and four of them wrap inside their line instead of widening the page. The composer is the menu's
+ * anchor. */
+.composer[data-attach="true"] {
+  position: relative;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+[data-role="attach-row"] {
+  display: contents;
+}
+
+.composer[data-attach="true"] .composer-hint {
+  grid-column: 1 / -1;
+}
+
+[data-role="attach-toggle"] {
+  align-self: end;
+  min-width: var(--touch-min);
+  padding-inline: 0.65rem;
+  border: 2px solid var(--bnest-ink);
+  border-radius: 0.75rem;
+  background: var(--bnest-paper);
+  color: var(--bnest-ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+[data-role="attach-toggle"]:hover {
+  background: var(--bnest-sun-light);
+}
+
+/* The menu hangs above the composer, at its start edge. Its hidden state is the button's aria-expanded (chat_attach.js). */
+[data-role="attach-menu"] {
+  position: absolute;
+  z-index: 40;
+  inset-block-end: calc(100% + 0.5rem);
+  inset-inline-start: 0.75rem;
+  display: grid;
+  gap: 0.25rem;
+  min-width: 12rem;
+  padding: 0.5rem;
+  border: 1px solid var(--bnest-ink-soft);
+  border-radius: 0.75rem;
+  background: var(--bnest-paper);
+  box-shadow: 0 0.5rem 1.25rem rgb(0 0 0 / 0.18);
+}
+
+[data-role="attach-menu"][hidden] {
+  display: none;
+}
+
+[data-role="attach-menu"] [role="menuitem"] {
+  min-height: var(--touch-min);
+  padding-inline: 0.85rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--bnest-ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+
+[data-role="attach-menu"] [role="menuitem"]:hover {
+  background: var(--bnest-canvas);
+}
+
+[data-role="attach-toggle"]:focus-visible,
+[data-role="attach-menu"] [role="menuitem"]:focus-visible,
+[data-role="attachment-remove"]:focus-visible,
+[data-role="attachment-dismiss"]:focus-visible {
+  outline: 3px solid var(--bnest-coral);
+  outline-offset: 2px;
+}
+
+/* The row wraps its thumbnails. The remove badge hangs 0.9rem past each thumbnail's top and end edges, so the row
+ * keeps that much padding on those sides and the page does not scroll sideways. */
+[data-role="attachment-previews"] {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding-block-start: 0.9rem;
+  padding-inline-end: 0.9rem;
+  padding-block-end: 0;
+  padding-inline-start: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+/* A thumbnail is 64 CSS pixels on a phone and 88 from 42rem, so a photo can be told apart. */
+[data-role="attachment-preview"] {
+  position: relative;
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+}
+
+@media (min-width: 42rem) {
+  [data-role="attachment-preview"] {
+    width: 5.5rem;
+    height: 5.5rem;
+  }
+}
+
+/* A short window (the composer's own max-height condition) keeps the pending photos to one row of 48 CSS pixels that
+ * scrolls sideways inside itself, so the conversation keeps its room and the page never scrolls sideways. A phone held
+ * upright is taller than the window and keeps the wrapping row. This comes after the 42 rem rule, so it wins there. */
+@media (max-height: 33rem) {
+  [data-role="attachment-previews"] {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  [data-role="attachment-preview"] {
+    width: 3rem;
+    height: 3rem;
+  }
+}
+
+/* object-fit: contain shows the whole photo, not a crop, on the neutral paper colour. */
+[data-role="attachment-image"] {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: 2px solid var(--bnest-ink);
+  border-radius: 0.5rem;
+  background: var(--bnest-paper);
+}
+
+/* The button's hit area is a 2.75 rem square at the thumbnail's corner; the visible disc is the span inside it. */
+[data-role="attachment-remove"],
+[data-role="attachment-dismiss"] {
+  position: absolute;
+  inset-block-start: -0.9rem;
+  inset-inline-end: -0.9rem;
+  display: grid;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  flex: none;
+  min-width: var(--touch-min);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+[data-role="attachment-remove"] > span,
+[data-role="attachment-dismiss"] > span {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--bnest-ink);
+  color: var(--bnest-paper);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+[data-role="attachment-errors"] {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+/* A notice is one inline flow: its text and dismiss button share the text's last line, so the button follows the last
+ * word whether the text wraps or not, and it is never pinned to the row's far edge. */
+/* The line's strut takes the notice's own size and line height, not the composer's 16 pixel body, so the inline line
+ * is no taller than the 24 pixel row the dismiss button allows. */
+.inline-notice {
+  position: relative;
+  display: block;
+  min-width: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.inline-notice-text {
+  display: inline;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Bold ink on the composer's lagoon fill: 5 to 1 or more. The coral ink reads 3 to 1, too faint for a refusal. */
+[data-role="attachment-error"] {
+  min-width: 0;
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--bnest-ink);
+  overflow-wrap: anywhere;
+}
+
+/* The notice row is 24 CSS pixels tall. The 44 pixel hit area (the shared token) reaches 10 pixels above and below the
+ * button's own 24 pixels through negative margins, so the row does not grow to the hit area's height. */
+.inline-notice-dismiss {
+  position: static;
+  display: inline-grid;
+  vertical-align: top;
+  margin-block-start: -0.625rem;
+  margin-block-end: -0.625rem;
+}
+
+/* A visitor's photos sit above the text of the message, in boxes of the same size whether the photo loaded or not. */
+.own-message [data-role="message-attachments"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-end: 0.5rem;
+}
+
+/* The box keeps its size whether the photo loads or not, and the whole photo shows on the neutral paper colour. */
+.own-message [data-role="message-attachment-link"] {
+  display: block;
+  flex: none;
+  width: 7rem;
+  height: 7rem;
+  overflow: hidden;
+  border: 2px solid var(--bnest-paper);
+  border-radius: 0.5rem;
+  background: var(--bnest-paper);
+}
+
+.own-message [data-role="message-attachment"] {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.own-message [data-role="message-attachment-missing"] {
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 7rem;
+  height: 7rem;
+  padding: 0.5rem;
+  border: 2px dashed var(--bnest-paper);
+  border-radius: 0.5rem;
+  color: var(--chat-ink);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.own-message [data-role="message-attachment-missing"]::after {
+  content: "Photo no longer available";
+}
+
 @media (max-width: 767px) {
   /* The header wraps onto a second line: the brand and Options on the first, the access state and model badge on the
    * second. Nothing sits under the repository access state, so a tap on the brand never reaches the write toggle. */
@@ -3456,7 +3735,8 @@ body:has(.family-chat-shell) {
     font-size: 1rem;
   }
 
-  .send-button {
+  .send-button,
+  [data-role="attach-toggle"] {
     min-height: 3.25rem;
   }
 }
@@ -3496,5 +3776,45 @@ body:has(.family-chat-shell) {
   .family-chat-message-input {
     min-height: 2.75rem;
     font-size: 1rem;
+  }
+}
+
+/* The short-window composer and conversation rules come last: a landscape phone is a coarse pointer too, and the touch
+ * block above sets the composer's padding and gap. Here the composer packs its parts and the conversation keeps about
+ * 35 percent of the window with four photos and a refusal (chat.feature, Rule "Codex image attachments"). */
+@media (max-height: 33rem) {
+  .composer {
+    gap: 0.25rem;
+    padding-block: 0.25rem;
+  }
+
+  .composer .fieldset {
+    padding-block-start: 0;
+  }
+
+  /* The page shell belongs to the Codex chat alone (the Family Chat has its own shell), so its vertical padding can give
+   * the conversation its room on a short window. */
+  .chat-shell {
+    padding-block: 0.25rem;
+  }
+
+  /* The panel fills the shell less 4 pixels top and bottom, not 16: the conversation keeps its room. */
+  .chat-panel {
+    height: calc(100dvh - 0.5rem);
+    height: calc(var(--vvh, 100dvh) - 0.5rem);
+  }
+
+  /* The photo row, the refusal rows and the message box sit flush vertically, so the composer's rows give back their room
+   * to the conversation (the touch targets keep their own size). The columns keep 4 CSS pixels, so the box's focus ring
+   * clears Attach and Send. */
+  .composer {
+    row-gap: 0;
+    column-gap: 0.25rem;
+    padding-block-start: 0;
+    padding-block-end: 0;
+  }
+
+  [data-role="attachment-errors"] {
+    gap: 0;
   }
 }

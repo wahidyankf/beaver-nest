@@ -31,9 +31,21 @@ defmodule BnestApp.Backup.RestoreDrillReportTest do
                  "Messages readable: 3, in ascending order",
                  "Push subscriptions: 2",
                  "Delivery states: delivered, pending",
+                 "Photos: none in this backup",
                  "Restore root: removed"
                ]
              }
+    end
+
+    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+    # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A photo deleted after the backup still restores from it
+    test "states how many chat photos the backup holds and their bytes" do
+      facts = Map.put(@facts, :photos, %{files: 2, bytes: 9})
+
+      assert %{exit_status: 0, lines: lines} =
+               RestoreDrillReport.report({:restored, evidence(facts), []})
+
+      assert Enum.at(lines, 5) == "Photos readable: 2 (9 bytes)"
     end
 
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
@@ -97,7 +109,7 @@ defmodule BnestApp.Backup.RestoreDrillReportTest do
                )
 
       assert List.last(lines) == "Restore root: not removed"
-      assert length(lines) == 6
+      assert length(lines) == 7
       refute Enum.any?(lines, &String.contains?(&1, "bnest-restore-"))
     end
   end
@@ -116,6 +128,9 @@ defmodule BnestApp.Backup.RestoreDrillReportTest do
 
       assert RestoreDrillReport.report({:error, :restore_failed}) ==
                %{exit_status: 1, lines: ["Restore drill: the artifact could not be restored."]}
+
+      assert RestoreDrillReport.report({:error, :photos_unreadable}) ==
+               %{exit_status: 1, lines: ["Restore drill: the backup photos could not be read."]}
     end
   end
 

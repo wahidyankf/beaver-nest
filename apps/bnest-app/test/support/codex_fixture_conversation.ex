@@ -34,14 +34,14 @@ defmodule BnestApp.Test.CodexFixtureConversation do
   The events the fixture Codex sends for `prompt` on `session`, and the threads' answered
   prompts afterwards. A fresh session's thread is its `new_thread_id`.
   """
-  @spec answer(threads(), session(), String.t()) :: {[term()], threads()}
-  def answer(threads, session, prompt) do
+  @spec answer(threads(), session(), String.t(), [String.t()]) :: {[term()], threads()}
+  def answer(threads, session, prompt, images \\ []) do
     thread = session.thread_id || session.new_thread_id
     history = Map.get(threads, thread, [])
 
     case refusal(prompt, history, session) do
       nil ->
-        {events(thread, prompt), Map.put(threads, thread, history ++ [prompt])}
+        {events(thread, prompt, images), Map.put(threads, thread, history ++ [prompt])}
 
       message ->
         {[{:error, message}], threads}
@@ -58,7 +58,17 @@ defmodule BnestApp.Test.CodexFixtureConversation do
     Enum.split(events, index + 1)
   end
 
-  defp events(thread, "Generate an image without a reference") do
+  # A turn with photos answers with how many the runner received (codex_fixture_runner.mjs).
+  defp events(thread, _prompt, [_ | _] = images) do
+    [
+      {:thread_started, thread},
+      {:assistant_update, "fixture-images", "Fixture images"},
+      {:assistant_update, "fixture-images", "Fixture images: #{length(images)}"},
+      :turn_completed
+    ]
+  end
+
+  defp events(thread, "Generate an image without a reference", []) do
     [
       {:thread_started, thread},
       {:assistant_update, "fixture-image", "Here is your image."},
@@ -67,7 +77,7 @@ defmodule BnestApp.Test.CodexFixtureConversation do
     ]
   end
 
-  defp events(thread, prompt) do
+  defp events(thread, prompt, []) do
     case Map.fetch(@replies, prompt) do
       {:ok, %{"prefix" => prefix, "text" => text}} ->
         [

@@ -9,6 +9,7 @@ defmodule BnestApp.Backup.FacadeTest do
   alias BnestApp.Test.BackupIntegrity
   alias BnestApp.Test.CallTrace
   alias BnestApp.Test.InMemory.ArtifactStore
+  alias BnestApp.Test.InMemory.AttachmentArchive, as: InMemoryAttachmentArchive
   alias BnestApp.Test.InMemory.BackupConfigStore
   alias BnestApp.Test.InMemory.CapacityProbe
   alias BnestApp.Test.InMemory.DatabaseSnapshot
@@ -30,6 +31,7 @@ defmodule BnestApp.Backup.FacadeTest do
     %{
       rooms: rooms,
       artifacts: ArtifactStore.install(),
+      attachments: InMemoryAttachmentArchive.install(),
       snapshot: DatabaseSnapshot.install(),
       capacity: CapacityProbe.install(),
       ignore: IgnoreCheck.install(),
@@ -51,6 +53,17 @@ defmodule BnestApp.Backup.FacadeTest do
         do: %{acc | completed: acc.completed + 1},
         else: %{acc | failures: acc.failures + 1}
     end)
+  end
+
+  defp put_live_photo(context) do
+    owner = String.duplicate("a", 64)
+    photo = String.duplicate("1", 32) <> ".png"
+
+    InMemoryAttachmentArchive.put_file(
+      context.attachments,
+      "#{InMemoryAttachmentArchive.live_root()}/#{owner}/#{photo}",
+      "photo"
+    )
   end
 
   defp store_state(context), do: Agent.get(context.artifacts.pid, & &1)
@@ -386,6 +399,94 @@ defmodule BnestApp.Backup.FacadeTest do
       assert backups_in(context) == []
     end
 
+    test "a photo folder is flushed before it is promoted", context do
+      put_live_photo(context)
+
+      assert {:ok, _artifact} = Backup.run(deadline: @now, destination_directory: @destination)
+
+      events = InMemoryAttachmentArchive.events(context.attachments)
+      flushed = Enum.find_index(events, &match?({:sync, _partial}, &1))
+      promoted = Enum.find_index(events, &match?({:promote, _from, _to}, &1))
+      assert is_integer(flushed) and flushed < promoted
+    end
+
+    test "a photo folder that cannot be flushed still backs up the database and flags the photos incomplete",
+         context do
+      put_live_photo(context)
+      :ok = InMemoryAttachmentArchive.fail_sync(context.attachments)
+
+      assert {:ok, artifact} = Backup.run(deadline: @now, destination_directory: @destination)
+      assert artifact.attachment_incomplete == :io_failed
+      refute Map.has_key?(artifact, :attachment_files)
+      assert ArtifactStore.file(context.artifacts, artifact.path) != nil
+      assert InMemoryAttachmentArchive.photo_dirs(context.attachments, @destination) == []
+    end
+
+    test "a photo stage that times out still backs up the database and flags the photos incomplete",
+         context do
+      :ok = InMemoryAttachmentArchive.fail_stage(context.attachments, :timeout)
+
+      assert {:ok, artifact} = Backup.run(deadline: @now, destination_directory: @destination)
+      assert artifact.attachment_incomplete == :timeout
+      assert InMemoryAttachmentArchive.photo_dirs(context.attachments, @destination) == []
+    end
+
+    test "photos that cannot be measured still back up the database and flag the photos incomplete",
+         context do
+      :ok = InMemoryAttachmentArchive.fail_measure(context.attachments)
+
+      assert {:ok, artifact} = Backup.run(deadline: @now, destination_directory: @destination)
+      assert artifact.attachment_incomplete == :io_failed
+      assert [_snapshot] = DatabaseSnapshot.snapshots(context.snapshot)
+    end
+
+    test "a photo shortfall degrades the photos and still backs up the database", context do
+      put_live_photo(context)
+      measurement = CapacityProbe.measurement(context.capacity)
+
+      required =
+        measurement.page_count * measurement.page_size + measurement.wal_bytes + 256 * 1024 * 1024
+
+      :ok = CapacityProbe.put_available_bytes(context.capacity, required)
+
+      assert {:ok, artifact} = Backup.run(deadline: @now, destination_directory: @destination)
+      assert artifact.attachment_incomplete == :io_failed
+      assert [_snapshot] = DatabaseSnapshot.snapshots(context.snapshot)
+    end
+
+    test "the receipt of a backup whose photos are incomplete flags them and counts none",
+         context do
+      %{location: location} = context
+      put_live_photo(context)
+      :ok = InMemoryAttachmentArchive.fail_sync(context.attachments)
+      {:ok, artifact} = Backup.run(deadline: @now, destination_directory: @destination)
+      claim = claim("run-1", location)
+
+      assert {:ok, receipt} = Backup.record_receipt(claim, location, @now, artifact)
+      assert receipt["attachmentsIncomplete"] == "io_failed"
+      refute Map.has_key?(receipt, "attachmentFiles")
+      assert Receipt.valid?(receipt, location.destination_id)
+    end
+
+    test "a proof that fails discards the photo folder it staged", context do
+      :ok = DatabaseSnapshot.fail_next(context.snapshot, :prove, :corrupt)
+
+      assert Backup.run(deadline: @now, destination_directory: @destination) ==
+               {:error, {:retryable, :integrity_failed, nil}}
+
+      assert InMemoryAttachmentArchive.photo_dirs(context.attachments, @destination) == []
+    end
+
+    test "a refusal right before promotion discards the photo folder it staged", context do
+      assert Backup.run(
+               deadline: @now,
+               destination_directory: @destination,
+               before_promote: fn -> {:error, :stale_claim} end
+             ) == {:error, {:retryable, :stale_claim, nil}}
+
+      assert InMemoryAttachmentArchive.photo_dirs(context.attachments, @destination) == []
+    end
+
     # The family chat load proof runs its probes from the test drivers, so a backup runs no
     # workload of its own: an option naming one changes nothing, the result is the artifact
     # alone, and the live room gains no message.
@@ -402,7 +503,9 @@ defmodule BnestApp.Backup.FacadeTest do
                  :quick_check,
                  :schema_versions,
                  :logical_proof_sha256,
-                 :source_generation
+                 :source_generation,
+                 :attachment_files,
+                 :attachment_bytes
                ])
 
       assert %{messages: []} = RoomStore.contents(context.rooms)
@@ -506,6 +609,79 @@ defmodule BnestApp.Backup.FacadeTest do
 
       assert ArtifactStore.regular?(artifacts, unknown)
       assert ArtifactStore.regular?(artifacts, tampered_artifact.path)
+    end
+  end
+
+  describe "retain_owned/2 removes only photo folders no backup still holds" do
+    @sweep_owner String.duplicate("a", 64)
+    @sweep_photo String.duplicate("1", 32) <> ".png"
+
+    defp sweep_photo(context, folder) do
+      InMemoryAttachmentArchive.put_dir(context.attachments, folder)
+
+      InMemoryAttachmentArchive.put_file(
+        context.attachments,
+        "#{folder}/#{@sweep_owner}/#{@sweep_photo}",
+        "photo"
+      )
+    end
+
+    test "keeps a photo folder whose artifact is still in the destination, though no owned receipt names it",
+         context do
+      folder = "#{@destination}/bnest-prod-20260918T000000Z-kept.attachments"
+
+      ArtifactStore.put_file(
+        context.artifacts,
+        "#{@destination}/bnest-prod-20260918T000000Z-kept.sqlite3",
+        "artifact"
+      )
+
+      sweep_photo(context, folder)
+
+      assert {:ok, _kept} = Backup.retain_owned(@destination)
+      assert InMemoryAttachmentArchive.dir?(context.attachments, folder)
+    end
+
+    test "keeps a photo folder whose receipt is still in the destination, though its artifact is gone",
+         context do
+      folder = "#{@destination}/bnest-prod-20260918T000000Z-receipted.attachments"
+
+      ArtifactStore.put_file(
+        context.artifacts,
+        "#{@destination}/bnest-prod-20260918T000000Z-receipted.receipt.json",
+        "{}"
+      )
+
+      sweep_photo(context, folder)
+
+      assert {:ok, _kept} = Backup.retain_owned(@destination)
+      assert InMemoryAttachmentArchive.dir?(context.attachments, folder)
+    end
+
+    test "removes a photo folder with neither its artifact nor its receipt beside it", context do
+      folder = "#{@destination}/bnest-prod-20260918T000000Z-gone.attachments"
+      sweep_photo(context, folder)
+
+      assert {:ok, _kept} = Backup.retain_owned(@destination)
+      refute InMemoryAttachmentArchive.dir?(context.attachments, folder)
+    end
+
+    test "removes a partial photo folder that is not the in-flight run's", context do
+      foreign = "#{@destination}/bnest-prod-20260918T000000Z-foreign.attachments.partial"
+      sweep_photo(context, foreign)
+
+      assert {:ok, _kept} = Backup.retain_owned(@destination, "current-run")
+      refute InMemoryAttachmentArchive.dir?(context.attachments, foreign)
+    end
+
+    test "keeps the in-flight run's partial photo folder", context do
+      inflight =
+        "#{@destination}/bnest-prod-20260918T000000Z-current-run.attachments.partial"
+
+      sweep_photo(context, inflight)
+
+      assert {:ok, _kept} = Backup.retain_owned(@destination, "current-run")
+      assert InMemoryAttachmentArchive.dir?(context.attachments, inflight)
     end
   end
 
@@ -668,7 +844,8 @@ defmodule BnestApp.Backup.FacadeTest do
                },
                "orderedMessageIds" => ids,
                "subscriptionCount" => 1,
-               "deliveryStates" => ["pending"]
+               "deliveryStates" => ["pending"],
+               "photos" => %{"files" => 0, "bytes" => 0}
              }
 
       refute evidence =~ secret

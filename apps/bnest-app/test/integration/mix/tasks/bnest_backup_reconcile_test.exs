@@ -463,10 +463,15 @@ defmodule BnestApp.BackupReconcileTaskTest do
     entries =
       for name <- File.ls!(directory) |> Enum.sort() do
         path = Path.join(directory, name)
-        {name, File.stat!(path).mode, File.read!(path)}
+        {name, File.stat!(path).mode, entry_state(path)}
       end
 
     {File.stat!(directory).mode, entries}
+  end
+
+  # A backup's photo folder is a directory inside the destination: it is compared entry by entry, recursively.
+  defp entry_state(path) do
+    if File.dir?(path), do: directory_state(path), else: File.read!(path)
   end
 
   defp snapshot(source),

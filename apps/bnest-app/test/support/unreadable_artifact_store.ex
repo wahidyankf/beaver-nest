@@ -81,6 +81,10 @@ defmodule BnestApp.Test.UnreadableArtifactStore do
   @impl true
   def promote(%{wrapped: wrapped}, from, to), do: ArtifactStore.promote(wrapped, from, to)
 
+  # A presence check reads no file, so it is not the read error this store simulates.
+  @impl true
+  def exists?(%{wrapped: wrapped}, path), do: ArtifactStore.exists?(wrapped, path)
+
   @impl true
   def digest(store, path), do: ArtifactStore.digest(readable!(store, path), path)
 

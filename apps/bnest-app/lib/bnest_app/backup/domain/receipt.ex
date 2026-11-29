@@ -13,6 +13,18 @@ defmodule BnestApp.Backup.Domain.Receipt do
     schemaVersions logicalProofSha256
   )
 
+  # Written by backups that copy chat photos. Older receipts have neither key. A receipt carries exactly one of three
+  # shapes: both photo counts (every photo was copied), the incomplete flag with a closed reason (the photos were not
+  # copied and the database backup still is), or neither (a legacy receipt).
+  @attachment_keys ~w(attachmentFiles attachmentBytes)
+  @incomplete_key "attachmentsIncomplete"
+  @incomplete_reasons ~w(io_failed timeout)
+
+  # The photo folder a backup writes beside its artifact: strict names only, so retention never matches another file.
+  @attachments_dir_pattern ~r/\Abnest-prod-\d{8}T\d{6}Z-[A-Za-z0-9_-]+\.attachments(\.partial)?\z/
+  @owner_pattern ~r/\A[0-9a-f]{64}\z/
+  @photo_pattern ~r/\A[0-9a-f]{32}\.(png|jpg|gif|webp)\z/
+
   @spec valid?(map(), String.t()) :: boolean()
   def valid?(receipt, destination_id) when is_map(receipt) do
     valid_shape?(receipt) and valid_owner?(receipt, destination_id) and
@@ -24,6 +36,32 @@ defmodule BnestApp.Backup.Domain.Receipt do
   @doc "The receipt's path, beside the artifact at `artifact_path`."
   @spec path(String.t()) :: String.t()
   def path(artifact_path), do: String.replace_suffix(artifact_path, ".sqlite3", ".receipt.json")
+
+  @doc "The chat photo folder beside the artifact at `artifact_path`."
+  @spec attachments_path(String.t()) :: String.t()
+  def attachments_path(artifact_path),
+    do: String.replace_suffix(artifact_path, ".sqlite3", ".attachments")
+
+  @doc "Whether `name` is a photo folder name a backup writes (final or partial)."
+  @spec attachments_dir_name?(term()) :: boolean()
+  def attachments_dir_name?(name) when is_binary(name),
+    do: Regex.match?(@attachments_dir_pattern, name)
+
+  def attachments_dir_name?(_name), do: false
+
+  @doc "Whether `name` is an owner folder name: the SHA-256 of an owner's id, in lowercase hexadecimal."
+  @spec photo_owner_name?(term()) :: boolean()
+  def photo_owner_name?(name) when is_binary(name), do: Regex.match?(@owner_pattern, name)
+  def photo_owner_name?(_name), do: false
+
+  @doc "Whether `name` is a photo file name: a 32-character id and a photo extension."
+  @spec photo_name?(term()) :: boolean()
+  def photo_name?(name) when is_binary(name), do: Regex.match?(@photo_pattern, name)
+  def photo_name?(_name), do: false
+
+  @doc "Whether the receipt carries the photo counts (a backup that copied photos)."
+  @spec attachment_counts?(map()) :: boolean()
+  def attachment_counts?(receipt), do: Map.has_key?(receipt, "attachmentFiles")
 
   @doc "The receipt of `claim`'s run, verified at `now` into `artifact` at `location`."
   @spec build(map(), map(), DateTime.t(), map()) :: map()
@@ -47,9 +85,42 @@ defmodule BnestApp.Backup.Domain.Receipt do
       "schemaVersions" => artifact.schema_versions,
       "logicalProofSha256" => artifact.logical_proof_sha256
     }
+    |> Map.merge(attachment_counts(artifact))
   end
 
-  defp valid_shape?(receipt), do: Enum.sort(Map.keys(receipt)) == Enum.sort(@required_keys)
+  defp attachment_counts(%{attachment_files: files, attachment_bytes: bytes}),
+    do: %{"attachmentFiles" => files, "attachmentBytes" => bytes}
+
+  defp attachment_counts(%{attachment_incomplete: reason}),
+    do: %{@incomplete_key => Atom.to_string(reason)}
+
+  defp attachment_counts(_artifact), do: %{}
+
+  defp valid_shape?(receipt) do
+    keys = Map.keys(receipt)
+    optional = Enum.filter(keys, &(&1 in [@incomplete_key | @attachment_keys]))
+
+    Enum.sort(keys -- optional) == Enum.sort(@required_keys) and valid_attachment_counts?(receipt)
+  end
+
+  defp valid_attachment_counts?(receipt) do
+    case {Map.has_key?(receipt, "attachmentFiles"), Map.has_key?(receipt, "attachmentBytes"),
+          Map.has_key?(receipt, @incomplete_key)} do
+      {false, false, false} ->
+        true
+
+      {true, true, false} ->
+        count?(receipt["attachmentFiles"]) and count?(receipt["attachmentBytes"])
+
+      {false, false, true} ->
+        receipt[@incomplete_key] in @incomplete_reasons
+
+      _mixed ->
+        false
+    end
+  end
+
+  defp count?(value), do: is_integer(value) and value >= 0
 
   defp valid_owner?(receipt, destination_id) do
     receipt["schemaVersion"] == 1 and receipt["ownershipScope"] == @scope and

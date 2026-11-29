@@ -1,6 +1,13 @@
-import { expect, type APIResponse, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import {
+  requestedImageResponse,
+  setRequestedImageResponse,
+} from "../support/codex-image-response";
 import { createBdd } from "playwright-bdd";
 import { makePng } from "../support/family-chat-markdown";
+
+// image-fe-additions.steps.ts imports the image-response helpers from this module.
+export { requestedImageResponse, setRequestedImageResponse };
 
 // Codex replies are rendered as Markdown inside `data-role=assistant-message`; the newest one is the
 // reply a scenario is about. The canned replies come from `codex_fixture_replies.json`, which the
@@ -37,24 +44,8 @@ Before("@remote-image", async ({ context }) => {
   );
 });
 
-// The last image response a scenario requested, whichever image route served
-// it. A scenario runs one step after another in its worker.
-let imageResponse: APIResponse | undefined;
-
-export function setRequestedImageResponse(response: APIResponse): void {
-  imageResponse = response;
-}
-
 function latestReply(page: Page) {
   return page.locator("[data-role=assistant-message]").last();
-}
-
-export function requestedImageResponse(): APIResponse {
-  if (imageResponse === undefined) {
-    throw new Error("The scenario has not requested a repository image.");
-  }
-
-  return imageResponse;
 }
 
 When("Codex streams the first part of the reply", async ({ page }) => {
@@ -226,9 +217,10 @@ When(
   async ({ page }, path: string) => {
     // The whole path is one encoded segment, so the browser keeps `..` and `/` in the request.
     // Redirects are not followed: a signed-out visitor's answer is the login redirect itself.
-    imageResponse = await page.request.get(
-      `${IMAGE_ROUTE}${encodeURIComponent(path)}`,
-      { maxRedirects: 0 },
+    setRequestedImageResponse(
+      await page.request.get(`${IMAGE_ROUTE}${encodeURIComponent(path)}`, {
+        maxRedirects: 0,
+      }),
     );
   },
 );

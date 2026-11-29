@@ -203,6 +203,46 @@ defmodule BnestApp.CodexChat.TranscriptTest do
     assert restricted.pending_turn == busy.pending_turn
   end
 
+  test "a chat without photos snapshots as version 4, the shape the previous revision writes" do
+    {:ok, chat} = Transcript.submit(Transcript.new("gpt-6-luna", "medium"), "Hello")
+
+    assert {:ok, snapshot} = Transcript.snapshot(chat)
+
+    assert snapshot == %{
+             "version" => 4,
+             "thread_id" => nil,
+             "model" => "gpt-6-luna",
+             "reasoning_effort" => "medium",
+             "messages" => [
+               %{
+                 "id" => 1,
+                 "role" => "visitor",
+                 "content" => "Hello",
+                 "update_count" => 0,
+                 "active_item_id" => nil,
+                 "progress" => []
+               },
+               %{
+                 "id" => 2,
+                 "role" => "assistant",
+                 "content" => "",
+                 "update_count" => 0,
+                 "active_item_id" => nil,
+                 "progress" => []
+               }
+             ],
+             "pending_turn" => %{
+               "prompt" => "Hello",
+               "assistant_message_id" => 2,
+               "continuation_attempted" => false
+             }
+           }
+
+    # A version 4 snapshot restores, and the restored chat writes the same version 4 snapshot again.
+    assert {:ok, restored} = Transcript.restore(snapshot)
+    assert Transcript.snapshot(restored) == {:ok, snapshot}
+  end
+
   test "snapshots the selected model and effort" do
     chat = Transcript.new("gpt-6-luna", "medium")
 

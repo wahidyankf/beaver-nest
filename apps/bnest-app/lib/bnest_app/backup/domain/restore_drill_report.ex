@@ -19,7 +19,7 @@ defmodule BnestApp.Backup.Domain.RestoreDrillReport do
   @type outcome ::
           {:restored, evidence :: String.t(), left_behind :: [String.t()]}
           | :refused
-          | {:error, :destination_unreadable | :restore_failed}
+          | {:error, :destination_unreadable | :restore_failed | :photos_unreadable}
 
   @type report :: %{exit_status: 0 | 1, lines: [String.t()]}
 
@@ -41,6 +41,7 @@ defmodule BnestApp.Backup.Domain.RestoreDrillReport do
         messages_line(length(message_ids), ascending?),
         "Push subscriptions: #{document["subscriptionCount"]}",
         "Delivery states: " <> states(document["deliveryStates"]),
+        photos_line(document["photos"]),
         if(left_behind == [], do: "Restore root: removed", else: "Restore root: not removed")
       ]
     }
@@ -58,6 +59,9 @@ defmodule BnestApp.Backup.Domain.RestoreDrillReport do
   def report({:error, :restore_failed}),
     do: failure("Restore drill: the artifact could not be restored.")
 
+  def report({:error, :photos_unreadable}),
+    do: failure("Restore drill: the backup photos could not be read.")
+
   defp failure(line), do: %{exit_status: 1, lines: [line]}
 
   # Strictly ascending: an ID that repeats or goes back is an order the copy does not hold.
@@ -68,6 +72,15 @@ defmodule BnestApp.Backup.Domain.RestoreDrillReport do
   defp messages_line(0, _ascending?), do: "Messages readable: 0"
   defp messages_line(count, true), do: "Messages readable: #{count}, in ascending order"
   defp messages_line(count, false), do: "Messages readable: #{count}, not in ascending order"
+
+  # A backup written before photos were backed up has no photo folder, so it says so rather than counting none.
+  defp photos_line(nil), do: "Photos: none in this backup"
+
+  # The database restore is whole; only the photos are not. Exit 0 with this line, so the drill still passes.
+  defp photos_line(%{"incomplete" => reason}), do: "Photos: incomplete in this backup (#{reason})"
+
+  defp photos_line(%{"files" => files, "bytes" => bytes}),
+    do: "Photos readable: #{files} (#{bytes} bytes)"
 
   defp states([]), do: "none"
   defp states(states), do: states |> Enum.sort() |> Enum.join(", ")
