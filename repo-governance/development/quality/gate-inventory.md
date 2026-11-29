@@ -19,6 +19,9 @@ because it includes the static behaviour check.
 | `public-safety-tree`          | `pull-request` | global        | `check.sh` over the tree         | none             |
 | `public-safety-tests`         | `pull-request` | global        | `public-safety/tests/run.sh`     | unit             |
 | `remote-dispatch-refusal`     | `pull-request` | global        | check-remote-dispatch-refusal.sh | none             |
+| `ui-class-coverage`           | `pull-request` | global        | check-ui-class-coverage.mjs      | none, static     |
+| `ui-class-coverage-tests`     | `pull-request` | global        | `node --test` [7]                | unit             |
+| `e2e-failure-summary-tests`   | `pull-request` | global        | `node --test` [7]                | unit             |
 | `repo-config`                 | `pull-request` | global        | `repo-config validate`           | none             |
 | `word-budget`                 | `pull-request` | global        | `word-budget validate` [4]       | none             |
 | `directory-map`               | `pull-request` | global        | `directory-map validate` [4]     | none             |
@@ -51,6 +54,7 @@ because it includes the static behaviour check.
 6. Command shows `<project> <target>`, which runs `npm exec --no -- nx run -p <project> -t <target>`. The `run-many` row
    runs `nx run-many -t <target>` in every project. Each `test-e2e-fe-*` row adds `-- --workers=1 --project=<name>`; it
    runs as its own job in the scheduled workflow, and together the three cover every browser project.
+7. Runs `node --test` on the gate's `scripts/*.test.mjs` file.
 
 Each `./rhino <command>` in the registry is shown here without its prefix. The registry holds the full argv.
 
@@ -78,3 +82,6 @@ These run in the pull-request workflow, outside the registry, because their inpu
   `# Exemption(<level>)` comment. `behaviour coverage validate` checks each one. The unit level is never exempt.
 - **Network denial.** `test:quick` does not run network-denied here. Hermeticity is enforced by the import and API ban
   scoped to unit-test paths and by the boundary-policy scan in `test:behaviour:verify`.
+- **Integration denial.** The `bnest-app` and `bnest-app-fe-e2e` integration targets run under `bwrap --unshare-net`,
+  leaving only loopback. Without `bwrap` they stop with `DENIAL-UNAVAILABLE`. The fe-e2e
+  wrapper sets `BNEST_NETWORK_DENIED=1` so the browser reports online, since Chromium reports offline on loopback alone.
