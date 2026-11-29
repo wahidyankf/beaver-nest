@@ -83,7 +83,7 @@
       "cache": false
     },
     "test:integration": {
-      "command": "BNEST_E2E_PORT=${BNEST_E2E_PORT:-4010} ./hippo run --class ephemeral --resource-tier standard --disk-path . --lease-port ${BNEST_E2E_PORT:-4010} --lease-owner fe-integration --lease-min 4010 --lease-max 4019 -- node apps/bnest-app-fe-e2e/tools/run-integration.mts",
+      "command": "BNEST_E2E_PORT=${BNEST_E2E_PORT:-4010} ./hippo run --class ephemeral --resource-tier standard --disk-path . --lease-port ${BNEST_E2E_PORT:-4010} --lease-owner fe-integration --lease-min 4010 --lease-max 4019 -- apps/bnest-app-fe-e2e/tools/run-integration-denied.sh",
       "dependsOn": [
         "test:behaviour:verify",
         {
@@ -94,7 +94,7 @@
       "cache": false
     },
     "test:unit": {
-      "command": "node --test apps/bnest-app-fe-e2e/tests/support/test-instance-paths.test.mts apps/bnest-app-fe-e2e/tests/support/testing-control.test.mts apps/bnest-app-fe-e2e/tests/support/testing-control-errors.test.mts apps/bnest-app-fe-e2e/tests/support/test-runtime.test.mts apps/bnest-app-fe-e2e/tests/support/browser-environment.test.mts apps/bnest-app-fe-e2e/tests/support/run-base-leaks.test.mts apps/bnest-app-fe-e2e/tests/support/test-instance-lifecycle.test.mts apps/bnest-app-fe-e2e/tests/support/test-instance-lifecycle-state.test.mts apps/bnest-app-fe-e2e/tests/support/instance-record-read.test.mts apps/bnest-app-fe-e2e/tests/support/secondary-environment.test.mts apps/bnest-app-fe-e2e/tests/support/backup-repository.test.mts apps/bnest-app-fe-e2e/tests/support/delete-when-idle.test.mts apps/bnest-app-fe-e2e/tests/support/scenario-tags.test.mts apps/bnest-app-fe-e2e/tests/support/pages-idle.test.mts apps/bnest-app-fe-e2e/tests/support/codex-fixture-runner.test.mts apps/bnest-app-fe-e2e/tests/support/family-chat-previous-revision-judge.test.mts apps/bnest-app-fe-e2e/tests/support/family-chat-previous-revision.test.mts apps/bnest-app-fe-e2e/tests/support/family-chat-previous-revision-judged.test.mts",
+      "command": "node --test apps/bnest-app-fe-e2e/tests/support/test-instance-paths.test.mts apps/bnest-app-fe-e2e/tests/support/testing-control.test.mts apps/bnest-app-fe-e2e/tests/support/testing-control-errors.test.mts apps/bnest-app-fe-e2e/tests/support/test-runtime.test.mts apps/bnest-app-fe-e2e/tests/support/browser-environment.test.mts apps/bnest-app-fe-e2e/tests/support/run-base-leaks.test.mts apps/bnest-app-fe-e2e/tests/support/test-instance-lifecycle.test.mts apps/bnest-app-fe-e2e/tests/support/test-instance-lifecycle-state.test.mts apps/bnest-app-fe-e2e/tests/support/instance-record-read.test.mts apps/bnest-app-fe-e2e/tests/support/secondary-environment.test.mts apps/bnest-app-fe-e2e/tests/support/backup-repository.test.mts apps/bnest-app-fe-e2e/tests/support/delete-when-idle.test.mts apps/bnest-app-fe-e2e/tests/support/scenario-tags.test.mts apps/bnest-app-fe-e2e/tests/support/pages-idle.test.mts apps/bnest-app-fe-e2e/tests/support/codex-fixture-runner.test.mts apps/bnest-app-fe-e2e/tests/support/family-chat-previous-revision-judge.test.mts apps/bnest-app-fe-e2e/tests/support/family-chat-previous-revision.test.mts apps/bnest-app-fe-e2e/tests/support/family-chat-previous-revision-judged.test.mts apps/bnest-app-fe-e2e/tests/support/integration-denial.test.mts apps/bnest-app-fe-e2e/tests/support/network-state.test.mts",
       "cache": false
     },
     "test:quick": {

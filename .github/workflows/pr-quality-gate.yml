@@ -187,6 +187,21 @@ jobs:
           restore-keys: |
             plt-bnest-app-otp29.1.2-ex1.20.4-
 
+      # The fe-e2e unit target launches Chromium under the denial wrapper, as the
+      # integration job does (see that job for the reason).
+      - name: Prepare network denial
+        if: matrix.project == 'bnest-app-fe-e2e'
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install --yes bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --unshare-net --bind / / --proc /proc --dev /dev true
+
+      - name: Install Chromium and system dependencies
+        if: matrix.project == 'bnest-app-fe-e2e'
+        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- npm exec -- playwright install --with-deps chromium
+
       - name: Run the project's quick suite
         run: |
           set -eu
@@ -220,6 +235,17 @@ jobs:
 
       - name: Install Chromium and system dependencies
         run: ./hippo run --class transactional --resource-tier standard --disk-path . -- npm exec -- playwright install --with-deps chromium
+
+      # Ubuntu 24.04 blocks unprivileged user namespaces by default, so bwrap cannot
+      # unshare the network there. The probe fails this step, so the suite never runs
+      # without the denial. See actions/runner-images issue 10443.
+      - name: Prepare network denial
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install --yes bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --unshare-net --bind / / --proc /proc --dev /dev true
 
       - name: Run the integration suites
         run: |

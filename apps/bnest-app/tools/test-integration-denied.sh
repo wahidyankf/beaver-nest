@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # test-integration-denied.sh — run the bnest-app integration suite with the
-# network denied when bubblewrap is available, plainly otherwise.
+# network denied under bubblewrap.
 #
 # Under denial the suite runs inside `bwrap --unshare-net` with the host root
 # re-bound, so any test that needs real egress fails instead of silently
-# reaching the network. When `bwrap` is not on PATH the suite still runs, but
-# the run prints NO-DENIAL so the missing denial is never silent.
+# reaching the network. The script fails closed: when bwrap is missing, or the
+# host refuses to unshare the network, it prints DENIAL-UNAVAILABLE and runs
+# nothing, so a passing run always had its network denied.
 set -euo pipefail
 
 suite_args=(
@@ -19,10 +20,12 @@ suite_args=(
 export BNEST_TEST_LAYER=integration
 export MIX_ENV=test
 
-if command -v bwrap >/dev/null 2>&1; then
-  exec bwrap --unshare-net --bind / / --proc /proc --dev /dev \
-    mix do compile --warnings-as-errors + test "${suite_args[@]}" "$@"
-else
-  printf '%s\n' 'NO-DENIAL: bwrap not found on PATH; running test:integration without network denial'
-  exec mix do compile --warnings-as-errors + test "${suite_args[@]}" "$@"
+if ! command -v bwrap >/dev/null 2>&1 ||
+  ! bwrap --unshare-net --bind / / --proc /proc --dev /dev true >/dev/null 2>&1; then
+  printf '%s\n' 'DENIAL-UNAVAILABLE: bwrap is missing or cannot unshare the network.' \
+    '  Install bubblewrap and allow unprivileged user namespaces, then rerun.' >&2
+  exit 1
 fi
+
+exec bwrap --unshare-net --bind / / --proc /proc --dev /dev \
+  mix "do" compile --warnings-as-errors + test "${suite_args[@]}" "$@"

@@ -4042,15 +4042,59 @@ test("integration suite: the denied runner pins its arguments and runs under bwr
     "1",
     "test/integration",
   ]);
-  const bwrapBranch = [
-    "if command -v bwrap >/dev/null 2>&1; then",
-    "  exec bwrap --unshare-net --bind / / --proc /proc --dev /dev \\",
-    '    mix do compile --warnings-as-errors + test "${suite_args[@]}" "$@"',
+  const probe = [
+    "if ! command -v bwrap >/dev/null 2>&1 ||",
+    "  ! bwrap --unshare-net --bind / / --proc /proc --dev /dev true >/dev/null 2>&1; then",
+    "  printf '%s\\n' 'DENIAL-UNAVAILABLE: bwrap is missing or cannot unshare the network.' \\",
+    "    '  Install bubblewrap and allow unprivileged user namespaces, then rerun.' >&2",
+    "  exit 1",
+    "fi",
   ].join("\n");
-  assert.ok(
-    script.includes(bwrapBranch),
-    "the bwrap branch runs the suite with the network denied",
+  assert.ok(script.includes(probe), "the suite stops without a working bwrap");
+  const denied = [
+    "exec bwrap --unshare-net --bind / / --proc /proc --dev /dev \\",
+    '  mix "do" compile --warnings-as-errors + test "${suite_args[@]}" "$@"',
+  ].join("\n");
+  assert.ok(script.includes(denied), "the suite runs with the network denied");
+  assert.doesNotMatch(script, /NO-DENIAL|exec mix/u, "no run without denial");
+});
+
+// Without a working bwrap the integration run refuses: it prints DENIAL-UNAVAILABLE and never runs mix.
+function refusedWithoutDenial(directory) {
+  const marker = join(directory, "mix-ran");
+  writeFileSync(join(directory, "mix"), `#!/bin/sh\necho ran > "${marker}"\n`, {
+    mode: 0o755,
+  });
+  const result = spawnSync(
+    "/bin/bash",
+    [join(worktreeRoot, "apps/bnest-app/tools/test-integration-denied.sh")],
+    { encoding: "utf8", env: { PATH: directory }, timeout: 30_000 },
   );
+  assert.notEqual(result.status, 0, result.stdout);
+  assert.match(result.stderr, /DENIAL-UNAVAILABLE/u);
+  assert.match(result.stderr, /bwrap/u);
+  assert.equal(existsSync(marker), false, "mix must not run without denial");
+}
+
+test("integration suite: the denied runner refuses to run when bwrap is not on PATH", () => {
+  const directory = mkdtempSync(join(tmpdir(), "bnest-denial-no-bwrap-"));
+  try {
+    refusedWithoutDenial(directory);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("integration suite: the denied runner refuses to run when the bwrap probe is refused", () => {
+  const directory = mkdtempSync(join(tmpdir(), "bnest-denial-probe-"));
+  try {
+    writeFileSync(join(directory, "bwrap"), "#!/bin/sh\nexit 1\n", {
+      mode: 0o755,
+    });
+    refusedWithoutDenial(directory);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 // The unit gate writes coverage under apps/bnest-app/assets. The release

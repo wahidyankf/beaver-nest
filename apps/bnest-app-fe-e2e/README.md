@@ -59,8 +59,15 @@ browser. `test:e2e` is intentionally excluded from `test:quick` because browser 
 
 `test:integration` is the integration level of this corpus. It runs the scenarios that `tests/integration/bindings.ts`
 names with `@scenario` lines, through the same steps as `test:e2e`, against the primary server alone on loopback (no
-Caddy), on the desktop Chromium project. It fails when no integration binding exists, and it is not part of
-`test:quick`.
+Caddy), on the desktop Chromium project. The run goes through `tools/run-integration-denied.sh`, which runs the suite
+under `bwrap --unshare-net`, so no scenario can reach the network; loopback still works. The wrapper fails closed: when
+`bwrap` is missing, or the host refuses to unshare the network, it prints `DENIAL-UNAVAILABLE` and runs nothing. It
+fails when no integration binding exists, and it is not part of `test:quick`.
+
+Under the denial the wrapper exports `BNEST_NETWORK_DENIED=1`. A loopback-only namespace makes Chromium report
+`navigator.onLine` as false, so the browser the tests get reports it as true unless a test emulates offline (see
+`tests/support/network-state.mts`). Egress stays denied; only the browser's connectivity flag changes. The `test:unit`
+target needs a working `bwrap` too, because its network-state test runs under the wrapper.
 
 `test:e2e` runs in the scheduled job `bnest-test-e2e-fe`, a matrix job with one run per browser project: the registry
 entries `test-e2e-fe-chromium`, `test-e2e-fe-tablet-chromium` and `test-e2e-fe-mobile-chromium` each pass one
