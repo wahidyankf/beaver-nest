@@ -17,6 +17,10 @@ adapters.
 - Add only enough production code to make the test pass, then improve the design while keeping the tests green.
 - Include bug fixes: first add a test that reproduces the defect, then fix it through the same cycle.
 - Keep tests deterministic, focused on behaviour, and at the narrowest practical level that gives confidence.
+- A test that passes a random value as a command-line argument covers every character its generator can emit, including
+  a leading dash.
+  - Reason: an option parser reads a leading dash as a flag, so the test fails on some runs only.
+  - Enforcement: unenforced by decision; judging a generator's alphabet needs reading the generator.
 - Treat an intermittent test as a defect in the test or in the code under test, never as noise to tolerate. Reproduce
   it, identify what makes it nondeterministic — ordering, timing, shared state, real clocks, randomness, network or
   filesystem dependence, or leaked fixtures — and remove that source. Never mask one by retrying, sleeping, widening a
@@ -24,7 +28,6 @@ adapters.
   race in production code is a production defect and is fixed there.
 - Keep test declarations, support code, and production behaviour synchronized so the tests remain trustworthy
   documentation.
-- Run the relevant broader test targets after completing the cycles to detect regressions.
 
 Pure refactoring must begin from a green test baseline, preserve behaviour, and keep relevant tests green throughout. If
 existing code lacks coverage for the behaviour being refactored, add characterization tests before restructuring it.

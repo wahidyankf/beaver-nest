@@ -56,14 +56,15 @@ For example:
 npm exec -- nx run -p bnest-app-fe-e2e -t test:e2e -- --project chromium --grep "A visitor opens a fresh chat"
 ```
 
-Bnest splits its browser-facing E2E boundary between [backend](../../apps/bnest-app-be-e2e/README.md) (bare server) and
-[frontend/PWA](../../apps/bnest-app-fe-e2e/README.md) (full Caddy rollout); each target owns its HIPPO boundary and port
-lease. The documentation gate has no end-to-end target.
-
 ## Layout Invariants
 
 Assert layout invariants (touch-target size, horizontal overflow, scroll-area budget on short viewports) with geometry
 tests at fixed viewports through the shared helpers; manual inspection alone is not enough.
+
+Also run each geometry check with a wide font (added letter-spacing or a wide fallback face) and assert the control
+keeps its height, because text width differs between machines.
+
+**Enforcement: gated.** Intent: each geometry suite proves a wide-font case; pending `swe-developer` work.
 
 ## Full Suite
 
