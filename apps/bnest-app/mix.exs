@@ -100,6 +100,10 @@ defmodule BnestApp.MixProject do
       {:ecto, "~> 3.13"},
       {:ecto_sql, "~> 3.13"},
       {:ecto_sqlite3, "~> 0.19"},
+      # exqlite 0.42 stops the cleanup of a statement from waiting on a connection that sits in
+      # its busy handler. Before it, one connection waiting for the write lock could block the
+      # schedulers, and so the lock holder's own process, until the 5 s busy timeout ended.
+      {:exqlite, "~> 0.42.0"},
       {:absinthe, "~> 1.12"},
       {:absinthe_plug, "~> 1.5.10"},
       {:absinthe_phoenix, "~> 2.0.5"},

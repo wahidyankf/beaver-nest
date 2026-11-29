@@ -45,10 +45,12 @@ defmodule Mix.Tasks.Bnest.Storage.Retire do
           dry_run?: boolean()
         }
   def parse!(arguments) do
+    strict = [root: :string, generation: :string, dry_run: :boolean]
+
     {options, remaining, invalid} =
-      OptionParser.parse(arguments,
-        strict: [root: :string, generation: :string, dry_run: :boolean]
-      )
+      arguments
+      |> BnestAppCli.join_option_values(strict)
+      |> OptionParser.parse(strict: strict)
 
     if remaining != [] or invalid != [] or is_nil(options[:root]) or
          is_nil(options[:generation]) do
