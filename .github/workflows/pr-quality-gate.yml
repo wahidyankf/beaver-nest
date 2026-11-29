@@ -221,13 +221,14 @@ jobs:
       - name: Install Chromium and system dependencies
         run: ./hippo run --class transactional --resource-tier standard --disk-path . -- npm exec -- playwright install --with-deps chromium
 
-      # TEMPORARY DIAGNOSTIC (do not merge): runs the registry command of the
-      # test-integration entry directly, so its full output streams to the log.
+      # TEMPORARY DIAGNOSTIC (do not merge): runs only the Send-button geometry scenario of the app-fe e2e project, so
+      # the composer geometry dump streams to the log quickly. Other projects are not run here.
       - name: Run the integration suites
         run: |
           set -eu
           ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-            npm exec --no -- nx run-many -t test:integration --outputStyle=stream
+            npm exec --no -- nx run bnest-app-fe-e2e:test:integration -- \
+              --grep "The Send button lines up with the message box"
 
       # TEMPORARY DIAGNOSTIC (do not merge): prints the e2e output tail and the
       # failure summary when a step above failed, if those files exist.

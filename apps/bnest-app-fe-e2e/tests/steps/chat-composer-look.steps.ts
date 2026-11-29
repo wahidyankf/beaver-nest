@@ -1,4 +1,4 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
 import { TEXTAREA } from "../support/chat-ui-steps";
@@ -49,9 +49,82 @@ function contrastOf(first: string, second: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
+// TEMPORARY DIAGNOSTIC (ci-debug branch only, do not merge): logs the rendered geometry and the computed styles of the
+// composer, so a CI-only layout difference shows in the run log before the edge check fails.
+const COMPOSER_PARTS = {
+  form: "#chat-composer-form",
+  label: "#chat-composer-form .fieldset label",
+  attachRow: '#chat-composer-form [data-role="attach-row"]',
+  attach: '#chat-composer-form [data-role="attach-toggle"]',
+  hint: "#chat-composer-hint",
+} as const;
+
+const FORM_STYLES = [
+  "display",
+  "grid-template-columns",
+  "grid-template-rows",
+  "align-items",
+  "row-gap",
+  "column-gap",
+] as const;
+
+const CONTROL_STYLES = [
+  "min-height",
+  "height",
+  "align-self",
+  "margin",
+  "padding",
+  "font-family",
+  "line-height",
+  "field-sizing",
+] as const;
+
+async function logComposerGeometry(page: Page): Promise<void> {
+  const boxOf = async (selector: string) => {
+    const locator = page.locator(selector);
+    const count = await locator.count();
+    return {
+      count,
+      box: count > 0 ? await locator.first().boundingBox() : null,
+    };
+  };
+  const stylesOf = async (selector: string, names: readonly string[]) => {
+    const locator = page.locator(selector);
+    if ((await locator.count()) === 0) return null;
+    return locator.first().evaluate((element, properties) => {
+      const style = getComputedStyle(element);
+      return Object.fromEntries(
+        properties.map((name) => [name, style.getPropertyValue(name)]),
+      );
+    }, names);
+  };
+  const dump = {
+    marker: "composer-geometry",
+    viewport: page.viewportSize(),
+    userAgent: await page.evaluate(() => navigator.userAgent),
+    boxes: {
+      form: await boxOf(COMPOSER_PARTS.form),
+      label: await boxOf(COMPOSER_PARTS.label),
+      textarea: await boxOf(TEXTAREA),
+      send: await boxOf(SEND),
+      attach: await boxOf(COMPOSER_PARTS.attach),
+      attachRow: await boxOf(COMPOSER_PARTS.attachRow),
+      hint: await boxOf(COMPOSER_PARTS.hint),
+    },
+    styles: {
+      form: await stylesOf(COMPOSER_PARTS.form, FORM_STYLES),
+      textarea: await stylesOf(TEXTAREA, CONTROL_STYLES),
+      send: await stylesOf(SEND, CONTROL_STYLES),
+      attach: await stylesOf(COMPOSER_PARTS.attach, CONTROL_STYLES),
+    },
+  };
+  console.log(JSON.stringify(dump));
+}
+
 Then(
   "the Send button's top and bottom edges are within 1 pixel of the message box's",
   async ({ page }) => {
+    await logComposerGeometry(page);
     const box = await page.locator(TEXTAREA).boundingBox();
     const send = await page.locator(SEND).boundingBox();
     if (!box || !send)
