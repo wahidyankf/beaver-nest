@@ -34,3 +34,6 @@ bnest_app-*.tar
 # In case you use Node.js/npm, you want to ignore these.
 npm-debug.log
 /assets/node_modules/
+
+# Vitest coverage output written by the unit gate (test:unit:fe --coverage).
+/assets/coverage/
