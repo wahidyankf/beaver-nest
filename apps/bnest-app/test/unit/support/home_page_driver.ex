@@ -34,6 +34,7 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   alias BnestApp.Storage.Ports.RecordBackend
   alias BnestApp.Storage.Records
   alias BnestApp.Test.BackupIntegrity
+  alias BnestApp.Test.ChatPhotoBackups
   alias BnestApp.Test.ChatPhotos
   alias BnestApp.Test.CodexFixtureConversation
   alias BnestApp.Test.CodexFixtureModels, as: FixtureModels
@@ -95,6 +96,9 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   @drill_prepares RestoreDrill.prepares()
   @drill_performs RestoreDrill.performs()
   @drill_outcomes RestoreDrill.outcomes()
+  @photo_prepares ChatPhotoBackups.prepares()
+  @photo_performs ChatPhotoBackups.performs()
+  @photo_outcomes ChatPhotoBackups.outcomes()
 
   # The statuses the schedules page may show for a schedule without exposing its failure.
   @safe_schedule_status ~r/Enabled|Running|Verified|Never run/u
@@ -2659,6 +2663,9 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
     |> RestoreDrill.prepare(state, args)
   end
 
+  def prepare_behaviour(context, state, _args) when state in @photo_prepares,
+    do: ChatPhotoBackups.prepare(context, state, [@behaviour_now])
+
   def prepare_behaviour(context, state, args) when state in @drill_prepares,
     do: RestoreDrill.prepare(context, state, args)
 
@@ -3423,6 +3430,12 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   # driver clause can own this exact text. The family-chat scenario's own
   # `:insufficient_capacity` Given step is the unambiguous signal for which
   # one applies.
+  # A scenario with chat photos runs the backup task itself, so the run's own result is read back.
+  def perform_behaviour(context, :run_backup_handler, _args)
+      when is_map_key(context, :chat_photos),
+      do:
+        Map.put(context, :backup_execution, ChatPhotoBackups.run_backup(context, @behaviour_now))
+
   def perform_behaviour(context, :run_backup_handler, _args)
       when is_map_key(context, :family_chat_backup_capacity) do
     UnitFamilyChatDriver.perform_behaviour(
@@ -3724,6 +3737,9 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
 
   def perform_behaviour(context, action, args) when action in @integrity_performs,
     do: BackupIntegrity.perform(context, action, args)
+
+  def perform_behaviour(context, action, _args) when action in @photo_performs,
+    do: ChatPhotoBackups.perform(context, action, [@behaviour_now])
 
   def perform_behaviour(context, action, args) when action in @drill_performs,
     do: RestoreDrill.perform(context, action, args)
@@ -4985,6 +5001,9 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
 
   def behaviour_outcome?(context, expected, args) when expected in @label_outcomes,
     do: IntegrityLabel.outcome?(context, expected, args)
+
+  def behaviour_outcome?(context, expected, args) when expected in @photo_outcomes,
+    do: ChatPhotoBackups.outcome?(context, expected, args)
 
   def behaviour_outcome?(context, expected, args) when expected in @drill_outcomes,
     do: RestoreDrill.outcome?(context, expected, args)

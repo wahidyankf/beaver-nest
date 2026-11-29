@@ -33,7 +33,8 @@ defmodule BnestApp.Backup.Adapters.ScheduledBackupTask do
          {:ok, artifact} <- run_backup(claim, location, now),
          {:ok, receipt} <- Backup.record_receipt(claim, location, now, artifact),
          :ok <- Scheduler.complete_run(claim.run_id, claim.attempt, receipt, now) do
-      {:ok, _retained} = Backup.retain_owned(location.directory)
+      warn_incomplete_photos(receipt)
+      {:ok, _retained} = Backup.retain_owned(location.directory, claim.run_id)
       reconcile(location.directory)
       {:ok, receipt}
     else
@@ -45,6 +46,16 @@ defmodule BnestApp.Backup.Adapters.ScheduledBackupTask do
         {:error, reason}
     end
   end
+
+  # A run whose photos were not copied still backed up the database. The receipt the run recorded says so, and this
+  # line says so in the log; it names neither a path nor an identifier.
+  defp warn_incomplete_photos(%{"attachmentsIncomplete" => reason}) do
+    Logger.warning(
+      "The database backup is complete, but its chat photos are incomplete (#{reason}); the next backup retries them."
+    )
+  end
+
+  defp warn_incomplete_photos(_receipt), do: :ok
 
   # The check after the run: does the destination still hold the artifact of every verified
   # run retention keeps? The result is only reported, never acted on.

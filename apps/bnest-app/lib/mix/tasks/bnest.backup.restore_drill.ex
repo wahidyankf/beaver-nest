@@ -75,6 +75,7 @@ defmodule Mix.Tasks.Bnest.Backup.RestoreDrill do
 
     case Backup.restore(target) do
       {:ok, %{evidence: evidence}} -> {:restored, evidence, Backup.restore_roots() -- before}
+      {:error, :photos_unreadable} -> {:error, :photos_unreadable}
       {:error, _reason} -> {:error, :restore_failed}
     end
   rescue

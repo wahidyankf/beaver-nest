@@ -5,8 +5,15 @@ defmodule BnestApp.Backup.Domain.RestoreEvidence do
   counts, IDs and states only, never a message body or push credential.
   """
 
-  @typedoc "What a restored copy holds, as a database snapshot reads it back."
+  @typedoc """
+  What a restored copy holds, as a database snapshot reads it back, and the photo folder a restore inspected: `nil`
+  for a backup written before photos were backed up.
+  """
   @type facts :: %{
+          optional(:photos) =>
+            %{files: non_neg_integer(), bytes: non_neg_integer()}
+            | %{incomplete: String.t()}
+            | nil,
           room: %{
             id: pos_integer(),
             slug: String.t(),
@@ -30,7 +37,12 @@ defmodule BnestApp.Backup.Domain.RestoreEvidence do
       },
       "orderedMessageIds" => facts.message_ids,
       "subscriptionCount" => facts.subscription_count,
-      "deliveryStates" => facts.delivery_states
+      "deliveryStates" => facts.delivery_states,
+      "photos" => photo_document(Map.get(facts, :photos))
     }
   end
+
+  defp photo_document(nil), do: nil
+  defp photo_document(%{files: files, bytes: bytes}), do: %{"files" => files, "bytes" => bytes}
+  defp photo_document(%{incomplete: reason}), do: %{"incomplete" => reason}
 end

@@ -186,6 +186,7 @@ config :bnest_app, BnestApp.Backup,
   config_store: BnestApp.Backup.Adapters.FileConfigStore,
   artifact_store: BnestApp.Backup.Adapters.FileArtifactStore,
   database_snapshot: BnestApp.Backup.Adapters.SqliteDatabaseSnapshot,
+  attachment_archive: BnestApp.Backup.Adapters.FileAttachmentArchive,
   capacity_probe: BnestApp.Backup.Adapters.DfCapacityProbe,
   ignore_check: BnestApp.Backup.Adapters.GitIgnoreCheck
 

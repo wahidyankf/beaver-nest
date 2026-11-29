@@ -5,6 +5,7 @@ defmodule BnestApp.Backup.RestoreDrillTaskTest do
 
   alias BnestApp.Backup
   alias BnestApp.Test.InMemory.ArtifactStore
+  alias BnestApp.Test.InMemory.AttachmentArchive, as: InMemoryAttachmentArchive
   alias BnestApp.Test.InMemory.BackupConfigStore
   alias BnestApp.Test.InMemory.DatabaseSnapshot
   alias BnestApp.Test.InMemory.IgnoreCheck
@@ -15,6 +16,7 @@ defmodule BnestApp.Backup.RestoreDrillTaskTest do
 
   setup do
     _artifacts = ArtifactStore.install()
+    InMemoryAttachmentArchive.install()
     snapshot = DatabaseSnapshot.install()
     _ignore = IgnoreCheck.install()
     _config = BackupConfigStore.install()

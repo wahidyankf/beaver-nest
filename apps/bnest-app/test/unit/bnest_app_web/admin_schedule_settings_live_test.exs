@@ -10,6 +10,7 @@ defmodule BnestAppWeb.AdminScheduleSettingsLiveTest do
 
   alias BnestApp.Scheduler
   alias BnestApp.Test.InMemory.ArtifactStore
+  alias BnestApp.Test.InMemory.AttachmentArchive, as: InMemoryAttachmentArchive
   alias BnestApp.Test.InMemory.BackupConfigStore
   alias BnestApp.Test.InMemory.CapacityProbe
   alias BnestApp.Test.InMemory.DatabaseSnapshot
@@ -32,6 +33,7 @@ defmodule BnestAppWeb.AdminScheduleSettingsLiveTest do
     InMemoryScheduleStore.install()
     BackupConfigStore.install()
     ArtifactStore.install()
+    InMemoryAttachmentArchive.install()
     DatabaseSnapshot.install()
     CapacityProbe.install()
     IgnoreCheck.install()

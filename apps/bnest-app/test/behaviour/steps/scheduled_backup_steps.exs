@@ -375,6 +375,104 @@ defmodule BnestApp.Behaviour.ScheduledBackupSteps do
     do: perform(context, :restore_drill, ["symlink"])
   )
 
+  step("an isolated destination holding a backup whose photos were incomplete", context,
+    do: prepare(context, :drill_artifact_photos_incomplete)
+  )
+
+  step("an isolated destination holding a backup with one chat photo", context,
+    do: prepare(context, :drill_artifact_with_photo)
+  )
+
+  step("an isolated destination holding a backup written before photos were backed up", context,
+    do: prepare(context, :drill_artifact_legacy)
+  )
+
+  step("the live chat photo is deleted", context, do: prepare(context, :live_photo_deleted))
+
+  step("the photo folder is a symbolic link to a folder outside it", context,
+    do: prepare(context, :drill_photo_folder_link)
+  )
+
+  step("a photo in the folder is a symbolic link", context,
+    do: prepare(context, :drill_photo_entry_link)
+  )
+
+  step("a photo folder's owner folder is a symbolic link", context,
+    do: prepare(context, :drill_photo_owner_link)
+  )
+
+  step("a photo in the folder is a directory", context,
+    do: prepare(context, :drill_photo_entry_directory)
+  )
+
+  step("a photo in the folder is a named pipe", context,
+    do: prepare(context, :drill_photo_entry_fifo)
+  )
+
+  step("the receipt counts a different number of photos than the folder holds", context,
+    do: prepare(context, :drill_photo_count_disagrees)
+  )
+
+  step("the receipt counts photos but the photo folder is absent", context,
+    do: prepare(context, :drill_photo_folder_absent)
+  )
+
+  step("a file in the folder is not a photo", context,
+    do: prepare(context, :drill_photo_wrong_file)
+  )
+
+  step("it exits 0 and prints the line {string}", %{args: [line]} = context,
+    do: outcome(context, :drill_exit_zero_prints_line, [line])
+  )
+
+  step(
+    "it exits 0 and prints the line {string} followed by a byte count",
+    %{args: [prefix]} = context,
+    do: outcome(context, :drill_prints_photo_line, [prefix])
+  )
+
+  step("an isolated destination and two chat photos sent by two test users", context,
+    do: prepare(prepare(context, :accepted_backup_claim), :two_chat_photos)
+  )
+
+  step("every photo the backup snapshot references is in the backup's photo folder", context,
+    do: outcome(context, :backup_holds_chat_photos)
+  )
+
+  step("the receipt counts the two photos", context,
+    do: outcome(context, :receipt_counts_chat_photos, [2])
+  )
+
+  step("an isolated destination and a chat photo that cannot be read", context,
+    do: prepare(prepare(context, :accepted_backup_claim), :unreadable_chat_photo)
+  )
+
+  step("the run succeeds and the database artifact is kept", context,
+    do: outcome(context, :backup_kept_with_photos_incomplete)
+  )
+
+  step(
+    "the receipt says the photos are incomplete with the reason {string}",
+    %{args: [reason]} = context,
+    do: outcome(context, :receipt_says_photos_incomplete, [reason])
+  )
+
+  step("no partial backup folder is left", context, do: outcome(context, :no_partial_folder))
+
+  step("owned backups for eight WIB dates each holding one chat photo", context,
+    do: prepare(prepare(context, :accepted_backup_claim), :retention_photo_backups)
+  )
+
+  step("retention runs", context, do: perform(context, :retain_backups))
+
+  step("the photo folder of the dropped backup is removed", context,
+    do: outcome(context, :dropped_photo_folder_removed)
+  )
+
+  step("every retained backup still holds its photo", context,
+    do: outcome(context, :retained_backups_hold_photos)
+  )
+
   step("it exits 0 and its first line is {string}", %{args: [line]} = context,
     do: outcome(context, :drill_exit_zero_first_line, [line])
   )

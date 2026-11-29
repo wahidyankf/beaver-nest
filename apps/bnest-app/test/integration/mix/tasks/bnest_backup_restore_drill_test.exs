@@ -96,6 +96,7 @@ defmodule BnestApp.BackupRestoreDrillTaskTest do
                "Messages readable: 3, in ascending order",
                "Push subscriptions: 2",
                "Delivery states: delivered, pending",
+               "Photos: none in this backup",
                "Restore root: removed"
              ]
 
@@ -265,6 +266,7 @@ defmodule BnestApp.BackupRestoreDrillTaskTest do
                "Messages readable: 0",
                "Push subscriptions: 1",
                "Delivery states: pending",
+               "Photos: none in this backup",
                "Restore root: removed"
              ]
     end
@@ -282,6 +284,7 @@ defmodule BnestApp.BackupRestoreDrillTaskTest do
                "Messages readable: 2, in ascending order",
                "Push subscriptions: 1",
                "Delivery states: none",
+               "Photos: none in this backup",
                "Restore root: removed"
              ]
     end
@@ -299,6 +302,7 @@ defmodule BnestApp.BackupRestoreDrillTaskTest do
                "Messages readable: 1, in ascending order",
                "Push subscriptions: 3",
                "Delivery states: failed, pending, sent",
+               "Photos: none in this backup",
                "Restore root: removed"
              ]
     end

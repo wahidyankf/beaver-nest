@@ -122,6 +122,10 @@ defmodule BnestApp.Test.ObservedArtifactStore do
   @impl true
   def regular?(store, path), do: ArtifactStore.regular?(observed(store, :regular?, path), path)
 
+  # A presence check is not a read of the artifact's state, so it is not recorded.
+  @impl true
+  def exists?(%{wrapped: wrapped}, path), do: ArtifactStore.exists?(wrapped, path)
+
   @impl true
   def write_receipt(%{wrapped: wrapped}, path, receipt),
     do: ArtifactStore.write_receipt(wrapped, path, receipt)

@@ -464,10 +464,11 @@ the SQLite database, with one private folder for each owner, and the chat record
 size. The runner gives each photo to Codex as a local image input by its absolute path. The transcript shows the photos
 above the message text. Each photo opens from `GET /chat/attachments/:id`, which serves only the signed-in owner's
 photos; every refusal is the same empty `404`. Deleting a conversation or clicking **Clear chat** removes the photo
-files that no remaining conversation uses, once the change is saved. Photo files are not in the SQLite backup, so a
-restored chat keeps its text, and each photo shows a placeholder labelled "Photo no longer available". The automated
-tests use fixture runners, so they do not prove that a real model reads the photos. Decision record: [ADR
-009](../../docs/explanation/decisions/009-codex-image-attachments.md).
+files that no remaining conversation uses, once the change is saved. Each backup writes its photos into a folder beside
+its artifact (`<artifact>.attachments/`), and the restore drill reads that folder in place. A backup written before
+photos were backed up restores with no photos. The automated tests use fixture runners, so they do not prove that a real
+model reads the photos. Decision records: [ADR 009](../../docs/explanation/decisions/009-codex-image-attachments.md) and
+[ADR 010](../../docs/explanation/decisions/010-chat-photos-in-backups.md).
 
 Both chat rooms show a message as formatted Markdown through one shared component.
 `BnestAppWeb.ChatComponents.markdown_body/1` renders it in the Codex chat (`/chat`), and `markdown_body_html/2` renders

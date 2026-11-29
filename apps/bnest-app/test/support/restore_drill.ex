@@ -27,11 +27,16 @@ defmodule BnestApp.Test.RestoreDrill do
   use Boundary, top_level?: true, check: [in: false, out: false]
 
   alias BnestApp.Backup
+  alias BnestApp.Backup.Adapters.FileArtifactStore
+  alias BnestApp.Backup.Domain.Receipt
+  alias BnestApp.Backup.Ports.ArtifactStore
   alias BnestApp.Backup.Ports.DatabaseSnapshot, as: SnapshotPort
+  alias BnestApp.CodexChat
   alias BnestApp.FamilyChat
   alias BnestApp.Test.BackupIntegrity
   alias BnestApp.Test.CallTrace
   alias BnestApp.Test.InMemory.ArtifactStore, as: InMemoryArtifactStore
+  alias BnestApp.Test.InMemory.AttachmentArchive, as: InMemoryAttachmentArchive
   alias BnestApp.Test.InMemory.BackupConfigStore, as: InMemoryBackupConfigStore
   alias BnestApp.Test.InMemory.RoomStore, as: InMemoryRoomStore
   alias Mix.Tasks.Bnest.Backup.RestoreDrill, as: DrillTask
@@ -65,8 +70,29 @@ defmodule BnestApp.Test.RestoreDrill do
     "CREATE TABLE family_chat_push_deliveries (id INTEGER PRIMARY KEY AUTOINCREMENT, message_id INTEGER NOT NULL, subscription_id INTEGER NOT NULL, state TEXT NOT NULL)"
   ]
 
-  @destination_prepares [:drill_artifact, :drill_artifact_cut_short]
-  @prepares [:drill_outside_file, :drill_directory, :drill_symlink, :destination_unreadable]
+  @destination_prepares [
+    :drill_artifact,
+    :drill_artifact_cut_short,
+    :drill_artifact_with_photo,
+    :drill_artifact_photos_incomplete,
+    :drill_artifact_legacy
+  ]
+
+  @prepares [
+    :drill_outside_file,
+    :drill_directory,
+    :drill_symlink,
+    :destination_unreadable,
+    :live_photo_deleted,
+    :drill_photo_folder_link,
+    :drill_photo_entry_link,
+    :drill_photo_wrong_file,
+    :drill_photo_owner_link,
+    :drill_photo_entry_directory,
+    :drill_photo_entry_fifo,
+    :drill_photo_count_disagrees,
+    :drill_photo_folder_absent
+  ]
   @performs [:restore_drill, :restore_drill_usage, :restore_drill_unreadable]
   @outcomes [
     :drill_exit_zero_first_line,
@@ -79,7 +105,9 @@ defmodule BnestApp.Test.RestoreDrill do
     :drill_no_root_created,
     :live_database_not_opened,
     :drill_usage_line,
-    :drill_nonzero_only_line
+    :drill_nonzero_only_line,
+    :drill_exit_zero_prints_line,
+    :drill_prints_photo_line
   ]
 
   @drill_usage "usage: mix bnest.backup.restore_drill --artifact <basename>"
@@ -116,6 +144,9 @@ defmodule BnestApp.Test.RestoreDrill do
   def prepare(context, :drill_artifact, [messages, subscriptions, states]) when is_list(states) do
     spec = fixture(messages, subscriptions, states)
     path = Path.join(context.backup_directory, @artifact_basename)
+
+    # The unit layer's archive double is installed per test; a drill reads its photo folder through it.
+    if in_memory?(), do: InMemoryAttachmentArchive.install()
     write_artifact(path, spec)
 
     Map.put(context, :drill, %{
@@ -165,6 +196,112 @@ defmodule BnestApp.Test.RestoreDrill do
     write_artifact(target, context.drill.spec)
     link_to(target, link, context.drill.spec)
     put_in(context, [:drill, :link_path], link)
+  end
+
+  # The chat photo a backup copies: a live photo stored under a synthetic owner id, and the copy the photo
+  # folder holds beside the artifact, named as the backup names it.
+  @photo_owner "test-user-photo-owner"
+  @photo_bytes <<0x89, "PNG\r\n", 0x1A, ?\n>> <> :binary.copy(<<0>>, 64)
+
+  def prepare(context, :drill_artifact_legacy, []), do: prepare(context, :drill_artifact, [])
+
+  # The destination holding the artifact, its receipt counting one photo, and the photo's copy in the
+  # photo folder, owner folder and all, as a backup writes it.
+  def prepare(context, :drill_artifact_with_photo, []) do
+    context = prepare(context, :drill_artifact, [])
+    {:ok, [photo]} = CodexChat.store_attachments(@photo_owner, [@photo_bytes])
+    artifact = context.drill.artifact_path
+    folder = Receipt.attachments_path(artifact)
+    owner_folder = Path.join(folder, owner_hash(@photo_owner))
+    copy = Path.join(owner_folder, photo.id <> ".png")
+
+    make_archive_directory(folder)
+    make_archive_directory(owner_folder)
+    write_archive_file(copy, @photo_bytes)
+    write_receipt(artifact, 1, byte_size(@photo_bytes))
+
+    Map.update!(
+      context,
+      :drill,
+      &Map.merge(&1, %{
+        photo_id: photo.id,
+        photo_folder: folder,
+        owner_folder: owner_folder,
+        photo_path: copy
+      })
+    )
+  end
+
+  # A backup whose photos were not copied: its receipt flags them incomplete and no photo folder exists.
+  def prepare(context, :drill_artifact_photos_incomplete, []) do
+    context = prepare(context, :drill_artifact, [])
+    write_incomplete_receipt(context.drill.artifact_path, "io_failed")
+    context
+  end
+
+  # The live photo goes once the backup has copied it; the copy in the photo folder stays.
+  def prepare(context, :live_photo_deleted, []) do
+    :ok = CodexChat.delete_attachments(@photo_owner, [context.drill.photo_id])
+    context
+  end
+
+  def prepare(context, :drill_photo_folder_link, []) do
+    folder = context.drill.photo_folder
+    outside = Path.join(Path.dirname(context.backup_directory), "outside-photo-folder")
+    make_archive_directory(outside)
+    remove_archive_tree(folder)
+    link_archive(outside, folder)
+    context
+  end
+
+  def prepare(context, :drill_photo_entry_link, []) do
+    copy = context.drill.photo_path
+    outside = Path.join(Path.dirname(context.backup_directory), "outside-photo.png")
+    write_archive_file(outside, @photo_bytes)
+    remove_archive_tree(copy)
+    link_archive(outside, copy)
+    context
+  end
+
+  # A photo folder whose owner folder is a link out of the folder.
+  def prepare(context, :drill_photo_owner_link, []) do
+    owner = context.drill.owner_folder
+    outside = Path.join(Path.dirname(context.backup_directory), "outside-owner-folder")
+    make_archive_directory(outside)
+    remove_archive_tree(owner)
+    link_archive(outside, owner)
+    context
+  end
+
+  # A photo copy replaced by a folder that has its name.
+  def prepare(context, :drill_photo_entry_directory, []) do
+    remove_archive_tree(context.drill.photo_path)
+    make_archive_directory(context.drill.photo_path)
+    context
+  end
+
+  # A photo copy replaced by a named pipe that has its name.
+  def prepare(context, :drill_photo_entry_fifo, []) do
+    remove_archive_tree(context.drill.photo_path)
+    make_archive_fifo(context.drill.photo_path)
+    context
+  end
+
+  # The receipt counts two photos where the folder holds one.
+  def prepare(context, :drill_photo_count_disagrees, []) do
+    write_receipt(context.drill.artifact_path, 2, byte_size(@photo_bytes))
+    context
+  end
+
+  # The receipt counts a photo, and the photo folder is gone.
+  def prepare(context, :drill_photo_folder_absent, []) do
+    remove_archive_tree(context.drill.photo_folder)
+    context
+  end
+
+  def prepare(context, :drill_photo_wrong_file, []) do
+    write_archive_file(Path.join(context.drill.owner_folder, "notes.txt"), "not a photo")
+    context
   end
 
   # ---------------------------------------------------------------------------------------
@@ -278,6 +415,15 @@ defmodule BnestApp.Test.RestoreDrill do
     touches == [] and strays == []
   end
 
+  def outcome?(context, :drill_exit_zero_prints_line, [line]),
+    do: context.task.exit_status == 0 and line in lines(context)
+
+  # The photo line states one photo's count and its size in bytes, after the words given.
+  def outcome?(context, :drill_prints_photo_line, [prefix]) do
+    pattern = ~r/\A#{Regex.escape(prefix)}\d+ bytes\)\z/
+    context.task.exit_status == 0 and Enum.any?(lines(context), &Regex.match?(pattern, &1))
+  end
+
   defp live_access?(SnapshotPort, function),
     do: function in [:vacuum_into, :prove, :source_generation]
 
@@ -287,6 +433,76 @@ defmodule BnestApp.Test.RestoreDrill do
   # ---------------------------------------------------------------------------------------
   # Fixtures and evidence
   # ---------------------------------------------------------------------------------------
+
+  defp owner_hash(owner), do: :crypto.hash(:sha256, owner) |> Base.encode16(case: :lower)
+
+  defp artifact_store_handle do
+    if in_memory?(), do: InMemoryArtifactStore.new(), else: FileArtifactStore.new()
+  end
+
+  defp write_incomplete_receipt(artifact, reason) do
+    receipt = %{"artifactBasename" => Path.basename(artifact), "attachmentsIncomplete" => reason}
+
+    _written =
+      ArtifactStore.write_receipt(artifact_store_handle(), Receipt.path(artifact), receipt)
+
+    :ok
+  end
+
+  defp write_receipt(artifact, files, bytes) do
+    receipt = %{
+      "artifactBasename" => Path.basename(artifact),
+      "attachmentFiles" => files,
+      "attachmentBytes" => bytes
+    }
+
+    _written =
+      ArtifactStore.write_receipt(artifact_store_handle(), Receipt.path(artifact), receipt)
+
+    :ok
+  end
+
+  # The photo folder's own files and folders, in the unit layer's archive double or on disk. A folder is
+  # owner-only, as the backup makes it; a photo copy is owner-read-write only.
+  defp make_archive_directory(path) do
+    if in_memory?() do
+      InMemoryAttachmentArchive.put_dir(InMemoryAttachmentArchive.new(), path)
+    else
+      File.mkdir_p!(path)
+      File.chmod!(path, 0o700)
+    end
+  end
+
+  defp write_archive_file(path, bytes) do
+    if in_memory?() do
+      InMemoryAttachmentArchive.put_file(InMemoryAttachmentArchive.new(), path, bytes)
+    else
+      File.write!(path, bytes)
+      File.chmod!(path, 0o600)
+    end
+  end
+
+  defp make_archive_fifo(path) do
+    if in_memory?() do
+      InMemoryAttachmentArchive.put_special(InMemoryAttachmentArchive.new(), path)
+    else
+      File.mkdir_p!(Path.dirname(path))
+      {_output, 0} = System.cmd("mkfifo", [path])
+      :ok
+    end
+  end
+
+  defp link_archive(target, link) do
+    if in_memory?(),
+      do: InMemoryAttachmentArchive.put_link(InMemoryAttachmentArchive.new(), link, target),
+      else: File.ln_s!(target, link)
+  end
+
+  defp remove_archive_tree(path) do
+    if in_memory?(),
+      do: InMemoryAttachmentArchive.remove(InMemoryAttachmentArchive.new(), path),
+      else: File.rm_rf!(path)
+  end
 
   defp fixture(messages, subscriptions, delivery_states) do
     token = Base.url_encode64(:crypto.strong_rand_bytes(6), padding: false)

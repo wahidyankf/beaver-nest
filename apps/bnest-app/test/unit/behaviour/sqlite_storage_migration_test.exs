@@ -10,6 +10,7 @@ defmodule BnestApp.Behaviour.SqliteStorageMigrationTest do
   alias BnestApp.Behaviour.TestIsolation.UnitAdapter
   alias BnestApp.Behaviour.UnitHomePageDriver
   alias BnestApp.Test.InMemory.ArtifactStore
+  alias BnestApp.Test.InMemory.AttachmentArchive, as: InMemoryAttachmentArchive
   alias BnestApp.Test.InMemory.BackupConfigStore
   alias BnestApp.Test.InMemory.CapacityProbe
   alias BnestApp.Test.InMemory.DatabaseSnapshot
@@ -30,6 +31,7 @@ defmodule BnestApp.Behaviour.SqliteStorageMigrationTest do
     ScheduleStore.install()
     BackupConfigStore.install()
     ArtifactStore.install()
+    InMemoryAttachmentArchive.install()
     DatabaseSnapshot.install()
     CapacityProbe.install()
     IgnoreCheck.install()

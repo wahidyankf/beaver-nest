@@ -85,6 +85,10 @@ defmodule BnestApp.Backup.Adapters.FileArtifactStore do
   @impl true
   def regular?(_store, path), do: File.regular?(path)
 
+  # A presence check that reads nothing: a file that exists, of any kind, is not read here.
+  @impl true
+  def exists?(_store, path), do: match?({:ok, _stat}, File.lstat(path))
+
   # Written beside its path, made private and flushed before the rename, so the receipt
   # appears whole or not at all.
   @impl true

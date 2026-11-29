@@ -240,6 +240,7 @@ else
     config_store: BnestApp.Test.InMemory.BackupConfigStore,
     artifact_store: BnestApp.Test.InMemory.ArtifactStore,
     database_snapshot: BnestApp.Test.InMemory.DatabaseSnapshot,
+    attachment_archive: BnestApp.Test.InMemory.AttachmentArchive,
     capacity_probe: BnestApp.Test.InMemory.CapacityProbe,
     ignore_check: BnestApp.Test.InMemory.IgnoreCheck
 

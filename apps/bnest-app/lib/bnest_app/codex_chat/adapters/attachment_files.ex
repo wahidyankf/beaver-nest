@@ -17,8 +17,8 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
 
   alias BnestApp.CodexChat.Domain.Attachment
   alias BnestApp.Storage
+  alias BnestApp.Storage.Domain.Location, as: StorageLocation
 
-  @root_name "codex-attachments"
   @extensions Enum.uniq(Map.values(Attachment.extensions()))
 
   @impl true
@@ -195,9 +195,5 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
     Path.join(root(), digest)
   end
 
-  defp root do
-    Storage.database_path()
-    |> Path.dirname()
-    |> Path.join(@root_name)
-  end
+  defp root, do: StorageLocation.attachments_directory(Storage.database_path())
 end
