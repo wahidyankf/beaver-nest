@@ -156,3 +156,17 @@ export async function expectMinGap(
     `${first} and ${second} are ${gap} px apart`,
   ).toBeGreaterThanOrEqual(minPx);
 }
+
+/**
+ * Applies a wide font to every element, the way CI's fallback font lays the composer out: its text is wider than the
+ * local font's, so the placeholder and the Attach label take more room in the narrow row. Letter spacing widens text in
+ * any font the browser has, so the result does not depend on which fonts are installed. 0.4em is a stress wider than
+ * CI's font: on the current CSS the empty box grows to 76 or 100 px at 320, 360 and 390 wide, while 0.12em
+ * reproduces CI's 76 px at 320 alone.
+ */
+export async function applyWideFont(page: Page): Promise<void> {
+  await page.addStyleTag({
+    content: "* { letter-spacing: 0.4em !important; }",
+  });
+  await page.evaluate(() => document.fonts.ready);
+}

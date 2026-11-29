@@ -18,6 +18,7 @@ import {
   expectConversationBudget,
   expectMinGap,
   expectNoHorizontalOverflow,
+  applyWideFont,
   expectRowEdgesAligned,
   expectTapTargets,
 } from "../support/layout-geometry";
@@ -211,5 +212,25 @@ Then(
   "the Attach button and Send share their top and bottom edges",
   async ({ page }) => {
     await expectRowEdgesAligned(page, [ATTACH_TOGGLE, SEND_BUTTON], 1);
+  },
+);
+
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The empty Codex message box keeps its resting height with a wide font
+Then(
+  "the empty Codex message box keeps its resting height with a wide font",
+  async ({ page }) => {
+    await applyWideFont(page);
+    const resting = await page
+      .locator(TEXTAREA)
+      .evaluate((element) =>
+        Number(getComputedStyle(element).minHeight.replace("px", "")),
+      );
+    const box = await page.locator(TEXTAREA).boundingBox();
+    if (box === null) throw new Error("The message box is not on screen.");
+    // An empty box is exactly its resting min-height: a placeholder that wraps onto more lines makes it taller.
+    expect(
+      Math.abs(box.height - resting),
+      `the message box is ${box.height} px tall, its resting height is ${resting} px`,
+    ).toBeLessThanOrEqual(1);
   },
 );

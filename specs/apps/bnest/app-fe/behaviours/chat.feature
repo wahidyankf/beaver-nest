@@ -779,6 +779,21 @@ Feature: Beaver Nest chat
       | desktop 1440x900  |
 
   @fe-vitest-unit
+  # Exemption(integration): the rendered height of the empty message box under a wide font is a browser layout result Phoenix.LiveViewTest never computes; alternative-proof: bnest-app-fe-e2e:test:e2e / The empty Codex message box keeps its resting height with a wide font
+  @integration-exempt
+  Scenario Outline: The empty Codex message box keeps its resting height with a wide font
+    Given the Codex chat page is open at "<viewport>"
+    When the page is laid out
+    Then the empty Codex message box keeps its resting height with a wide font
+    And the Attach button, the message box and Send share one height
+
+    Examples:
+      | viewport       |
+      | narrow 320x568 |
+      | phone 360x640  |
+      | mobile 390x844 |
+
+  @fe-vitest-unit
   Scenario: The Codex message box has no resize handle
     Given the Codex chat page is open at "mobile 390x844"
     When the page is laid out

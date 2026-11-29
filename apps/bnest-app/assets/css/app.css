@@ -1067,10 +1067,16 @@ body:has(.family-chat-shell) {
   background: var(--bnest-paper);
 }
 
-/* The placeholder reads on the paper box at 7.3 to 1, above the 4.5 to 1 text minimum. The default grey is about 2.75 to 1. */
+/* The placeholder reads on the paper box at 7.3 to 1, above the 4.5 to 1 text minimum. The default grey is about 2.75 to 1.
+ * It stays on one line: field-sizing counts every line of the placeholder, so a wrapped placeholder in a narrow box
+ * would make the empty box taller than its resting min-height, while Send and Attach keep theirs. Only typed text may
+ * grow the box. A placeholder longer than the box is cut at its edge: Chromium draws no ellipsis on a textarea's
+ * placeholder. */
 .composer textarea::placeholder {
   color: var(--bnest-ink-soft);
   opacity: 1;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .composer textarea:focus {

@@ -180,9 +180,11 @@ database through production routes, except the `mix run -e` reads and writes lis
   up with its box (within 1 pixel), the box has no resize handle, the Codex and Family placeholders reach 4.5 to 1, the
   Codex Send button shares the Family Chat Send colour, and the Family box keeps its accessible name.
 - `tests/steps/codex-attachment-layout.steps.ts` owns the Codex image attachment layout checks: the two-refusal
-  dedupe, the one-row photo strip, the conversation share on short windows, and the touch-target and sideways-scroll
-  checks. `tests/support/layout-geometry.ts` holds the shared geometry helpers (`expectTapTargets`,
-  `expectNoHorizontalOverflow`, `expectConversationBudget`, `expectComposerShare`) that every layout invariant uses.
+  dedupe, the one-row photo strip, the conversation share on short windows, the touch-target and sideways-scroll
+  checks, and the empty message box's resting height with a wide font (`applyWideFont`).
+  `tests/support/layout-geometry.ts` holds the shared geometry helpers (`expectTapTargets`,
+  `expectNoHorizontalOverflow`, `expectConversationBudget`, `expectComposerShare`, `applyWideFont`) that every layout
+  invariant uses.
 - `tests/steps/codex-chrome-layout.steps.ts` owns the page chrome of the home page (the gap above the hero card) and of
   the Codex chat (the Clear chat hover fill). `tests/steps/codex-header-height.steps.ts` owns the 110 pixel limit of the
   Codex header. `tests/steps/codex-hint-contrast.steps.ts` owns the contrast of the send shortcut hint against the

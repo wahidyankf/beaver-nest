@@ -981,6 +981,26 @@ step("the Attach button, the message box and Send share one height", () => {
   expect(send).toBeGreaterThanOrEqual(TOUCH_TARGET_PX);
 });
 
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The empty Codex message box keeps its resting height with a wide font
+step(
+  "the empty Codex message box keeps its resting height with a wide font",
+  () => {
+    // A wide font can wrap the placeholder onto more lines than the box has room for, and field-sizing counts every
+    // line, so the empty box would grow past its resting min-height. The shipped placeholder rule keeps it on one line
+    // with its overflow cut. The rendered height is measured in Chromium by bnest-app-fe-e2e.
+    const placeholder = declarationsFor(
+      ".composer textarea::placeholder",
+      laidOut(),
+    );
+    expect(placeholder["white-space"], "the placeholder's white-space").toBe(
+      "nowrap",
+    );
+    expect(placeholder["overflow"], "the placeholder's overflow").toBe(
+      "hidden",
+    );
+  },
+);
+
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Attach and Send keep one height with photos and a refusal
 step("the Attach button and Send share their top and bottom edges", () => {
   const env = laidOut();
