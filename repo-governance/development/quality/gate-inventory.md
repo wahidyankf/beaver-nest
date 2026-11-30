@@ -82,6 +82,5 @@ These run in the pull-request workflow, outside the registry, because their inpu
   `# Exemption(<level>)` comment. `behaviour coverage validate` checks each one. The unit level is never exempt.
 - **Network denial.** `test:quick` does not run network-denied here. Hermeticity is enforced by the import and API ban
   scoped to unit-test paths and by the boundary-policy scan in `test:behaviour:verify`.
-- **Integration denial.** The `bnest-app` and `bnest-app-fe-e2e` integration targets run under `bwrap --unshare-net`,
-  leaving only loopback. Without `bwrap` they stop with `DENIAL-UNAVAILABLE`. The fe-e2e
-  wrapper sets `BNEST_NETWORK_DENIED=1` so the browser reports online, since Chromium reports offline on loopback alone.
+- **Integration denial.** The `bnest-app` and `bnest-app-fe-e2e` integration targets run under
+  `bwrap --unshare-net`; details are in the [fe-e2e README](../../../apps/bnest-app-fe-e2e/README.md).
