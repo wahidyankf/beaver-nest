@@ -5,13 +5,17 @@
 # The project compiles before the denial, outside bwrap. On a cold checkout the
 # first compile downloads precompiled NIFs (lazy_html, exqlite), which needs the
 # network, so a compile inside the denial fails. Compiling is not running tests:
-# the suite itself still runs entirely under the denial.
+# the suite itself still runs entirely under the denial. The compile before the
+# denial also runs the dependencies' compile hooks with network access, so the
+# denial covers only the suite.
 #
 # Under denial the suite runs inside `bwrap --unshare-net` with the host root
 # re-bound, so any test that needs real egress fails instead of silently
 # reaching the network. The script fails closed: when bwrap is missing, or the
 # host refuses to unshare the network, it prints DENIAL-UNAVAILABLE and runs
 # nothing, not even the compile, so a passing run always had its network denied.
+#
+# Where the denial is documented: apps/bnest-app-fe-e2e/README.md
 set -euo pipefail
 
 suite_args=(
