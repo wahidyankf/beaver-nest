@@ -10,6 +10,10 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.IntegrationAdapter do
   """
 
   alias BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter, as: Unit
+  alias BnestApp.TestRuntimeRoot
+
+  # The Node audit that release:build runs on the built artifact, from the apps/bnest-app root.
+  @audit_script Path.expand("../../../tools/release-artifact-audit.mjs", __DIR__)
 
   @doc "Installs the model and this adapter in the scenario context."
   def install(context) do
@@ -24,6 +28,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.IntegrationAdapter do
   defdelegate record_host(context), to: Unit
   defdelegate run_release(context), to: Unit
   defdelegate assert_call_order(context, order), to: Unit
+  defdelegate assert_refusal_names_test_only_module(context), to: Unit
   defdelegate assert_json_result(context, outcome), to: Unit
   defdelegate throwing_host(context, category, outcome), to: Unit
   defdelegate assert_exit_status(context, outcome, status), to: Unit
@@ -58,6 +63,34 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.IntegrationAdapter do
   defdelegate run_builds(context), to: Unit
   defdelegate assert_worktrees(context), to: Unit
   defdelegate platform_is(context, platform), to: Unit
+
+  @doc """
+  Writes one real compiled module, named like a test-only module, into a release directory and
+  runs the real artifact audit over it. The audit's refusal is the one the release host receives.
+  """
+  def artifact_carries_test_only_module(context) do
+    runtime = TestRuntimeRoot.create!("release-artifact-audit")
+
+    try do
+      module = "BnestApp.Test.ReleaseAuditFixture#{System.unique_integer([:positive])}"
+      [{_name, beam}] = Code.compile_string("defmodule #{module} do\nend")
+      ebin = Path.join([runtime.path, "lib", "bnest_app-0.1.0", "ebin"])
+      File.mkdir_p!(ebin)
+      File.write!(Path.join(ebin, "Elixir.#{module}.beam"), beam)
+
+      case System.cmd("node", [@audit_script, runtime.path], stderr_to_stdout: true) do
+        {output, 1} ->
+          violations = for "- " <> violation <- String.split(output, "\n"), do: violation
+          Unit.refuse_artifact(context, violations)
+
+        {output, status} ->
+          raise "the real artifact audit did not refuse the fixture (exit #{status}): #{output}"
+      end
+    after
+      TestRuntimeRoot.cleanup!(runtime)
+    end
+  end
+
   defdelegate pick_adapter(context), to: Unit
   defdelegate assert_adapter(context, adapter, message), to: Unit
 end

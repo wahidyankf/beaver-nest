@@ -30,12 +30,24 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployModel do
   def run_release(host) do
     host = record(host, "preflight")
 
-    if host.thrown do
-      failed_result(host, host.thrown)
-    else
-      host = Enum.reduce(tl(@release_steps), host, &record(&2, &1))
-      passed_result(host)
+    cond do
+      host.thrown -> failed_result(host, host.thrown)
+      refused_artifact?(host) -> refused_artifact_result(host)
+      true -> passed_result(Enum.reduce(tl(@release_steps), host, &record(&2, &1)))
     end
+  end
+
+  # The artifact audit runs right after release:build and before the manifest is written, so a
+  # refused artifact ends the release there, under the artifact category.
+  defp refused_artifact?(host), do: match?({:refused, _violations}, Map.get(host, :artifact))
+
+  defp refused_artifact_result(host) do
+    {:refused, violations} = host.artifact
+    host = Enum.reduce(Enum.slice(@release_steps, 1, 2), host, &record(&2, &1))
+
+    host
+    |> failed_result({"artifact", "failed"})
+    |> Map.put(:artifact_violations, violations)
   end
 
   defp record(host, step), do: %{host | calls: host.calls ++ [step]}

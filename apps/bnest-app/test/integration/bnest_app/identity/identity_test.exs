@@ -75,6 +75,30 @@ defmodule BnestApp.Identity.IdentityTest do
 
   describe "one-time bootstrap" do
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+    # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: New passwords are hashed with the configured Argon2id cost
+    test "the stored verifier records the configured Argon2id cost", %{
+      runtime: runtime,
+      store: store
+    } do
+      assert {:ok, [_account]} =
+               Bootstrap.create(store, [
+                 account("Test-User-Cost-Admin", "Synthetic Password 123!", ["admin"])
+               ])
+
+      memory_kib = Integer.pow(2, Application.fetch_env!(:argon2_elixir, :m_cost))
+      time_cost = Application.fetch_env!(:argon2_elixir, :t_cost)
+      parallelism = Application.fetch_env!(:argon2_elixir, :parallelism)
+
+      all_bytes =
+        runtime.path
+        |> Path.join("**/*.json")
+        |> Path.wildcard()
+        |> Enum.map_join(&File.read!/1)
+
+      assert all_bytes =~ "$argon2id$v=19$m=#{memory_kib},t=#{time_cost},p=#{parallelism}$"
+    end
+
+    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: Initial setup creates the accounts once and then closes
     test "creates multiple roles and closes permanently without plaintext", %{
       runtime: runtime,

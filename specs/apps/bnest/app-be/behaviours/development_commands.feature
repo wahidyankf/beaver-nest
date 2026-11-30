@@ -2,7 +2,8 @@ Feature: Bnest development commands
 
   Rule: Each server keeps to its own loopback port range
 
-  # Carries BN-DOC-05: the back-end E2E pool 4030 to 4039 is the back-end
+  # Behaviour: BN-DOC-05
+  # The back-end E2E pool 4030 to 4039 is the back-end
   # project's own pool, alongside the front-end E2E 4010 to 4019 row.
   # Exemption(integration): the lease is granted by the pinned HIPPO release, a downloaded binary outside this repository, so no integration boundary of this repository sees a range being granted; alternative-proof: bnest-app:test:unit / Each server keeps to its own loopback port range
   @integration-exempt
@@ -24,7 +25,9 @@ Feature: Bnest development commands
 
   Rule: The start command serves the development app on its loopback port
 
-  # Carries BN-CLI-01 and BN-CFG-02: the BNEST_DEV_PORT row is the CFG-02 half.
+  # Behaviour: BN-CLI-01
+  # Behaviour: BN-CFG-02
+  # The BNEST_DEV_PORT row is the BN-CFG-02 half.
   # Exemption(e2e): E2E boots the test profile on its own leased port, never the stable dev profile; alternative-proof: bnest-app:test:integration / npm start serves the development app on its loopback port
   @e2e-exempt
   Scenario Outline: npm start serves the development app on its loopback port
@@ -40,7 +43,8 @@ Feature: Bnest development commands
 
   Rule: Every test command runs its Nx target under a HIPPO admission
 
-  # Carries BN-CLI-02 and BN-CLI-03.
+  # Behaviour: BN-CLI-02
+  # Behaviour: BN-CLI-03
   # Exemption(integration): running the real command re-enters the suite that is running it, and the E2E rows need browsers and booted servers, so no boundary is left to observe; alternative-proof: bnest-app:test:unit / Each npm test command runs its Nx target under a HIPPO admission
   @integration-exempt
   # Exemption(e2e): running the real command re-enters the suite that is running it, and the E2E rows need browsers and booted servers, so no boundary is left to observe; alternative-proof: bnest-app:test:unit / Each npm test command runs its Nx target under a HIPPO admission
@@ -61,6 +65,7 @@ Feature: Bnest development commands
 
   Rule: The tailnet commands drive Tailscale Serve for the Caddy port
 
+  # Behaviour: BN-CLI-04
   # Exemption(e2e): it needs a real tailscaled and a tailnet, which are host state outside any repository or test boundary; alternative-proof: bnest-app:test:integration / The tailnet commands drive Tailscale Serve for the Caddy port
   @e2e-exempt
   Scenario Outline: The tailnet commands drive Tailscale Serve for the Caddy port
@@ -76,11 +81,11 @@ Feature: Bnest development commands
 
   Rule: Every Nx target runs the checks it names, in order
 
-  # Carries BN-CLI-27 and BN-GATE-08: the lint, typecheck, format and
-  # test:quick rows are the GATE-08 half. The reviewed `test:coverage:behaviour`
-  # row is the `test:behaviour:verify` target below: the behaviour check was
-  # split into the runner-side verify and the static coverage check, and verify
-  # is the Elixir and Vitest binding check the row names.
+  # Behaviour: BN-CLI-27
+  # Behaviour: BN-GATE-08
+  # The lint, typecheck, format and
+  # The reviewed behaviour-coverage row is now two targets: `test:behaviour:verify` (below) runs the Elixir
+  # and Vitest binding checks that row named, and `test:behaviour:coverage` runs the static coverage check.
   # Exemption(integration): running the real targets re-enters the suite that executes them, so there is no boundary left to observe; alternative-proof: bnest-app:test:unit / Each Nx target runs the checks it names, in order
   @integration-exempt
   # Exemption(e2e): running the real targets re-enters the suite that executes them; alternative-proof: bnest-app:test:unit / Each Nx target runs the checks it names, in order

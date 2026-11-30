@@ -2,7 +2,8 @@ Feature: Bnest release and deploy
 
   Rule: The release run builds an immutable artifact and reports one JSON result
 
-  # Carries BN-REL-01 and BN-DOC-04.
+  # Behaviour: BN-REL-01
+  # Behaviour: BN-DOC-04
   # A real run needs host state no integration boundary provides; the scenario
   # carries an integration reference to its model execution below, and the
   # release:test suite is the executable proof.
@@ -14,6 +15,8 @@ Feature: Bnest release and deploy
     Then the recorded call order is "preflight gates build migration prepare promote routed drain converge"
     And the printed line is one JSON result with outcome "passed"
 
+  # Behaviour: BN-REL-02
+  # Behaviour: BN-DOC-04
   # The queued and deferred rows need host state no integration boundary
   # provides; the scenario carries an integration reference to its model
   # execution below, and the failed row is also proven by a child process.
@@ -34,6 +37,8 @@ Feature: Bnest release and deploy
 
   Rule: Release refuses the removed --mode flag
 
+  # Behaviour: BN-REL-03
+  # Behaviour: BN-REL-04
   # The mode check runs before any host exists; the release unit suite runs the real command.
   # Exemption(e2e): the mode check runs below every public boundary; alternative-proof: release:test / release:run fails closed when --mode is passed at all, with an error naming its removal
   @e2e-exempt
@@ -45,6 +50,7 @@ Feature: Bnest release and deploy
 
   Rule: Artifact steps run one step each against the immutable artifact
 
+  # Behaviour: BN-REL-06
   # The build row needs a full application build no test boundary performs; the
   # migrate and converge rows are proven by child processes against a fake
   # artifact binary.
@@ -66,8 +72,19 @@ Feature: Bnest release and deploy
       | release:converge | present  | (none)          | converge eval with the production environment       | (none)                                   | none                                                         |
       | release:converge | missing  | (none)          | (none)                                              | (none)                                   | Release 0123456789abcdef0123456789abcdef01234567 does not exist. |
 
+  # Behaviour: BN-REL-05
+  # Exemption(e2e): the audit reads the artifact that release:build writes on the release host, which the E2E gate cannot build without running the release that runs it; alternative-proof: bnest-app:test:unit / release refuses a built artifact that carries test-only code
+  @e2e-exempt
+  Scenario: release refuses a built artifact that carries test-only code
+    Given a built release artifact carries a test-only module
+    When release:run runs for the revision
+    Then the printed JSON carries outcome "failed" and the exit status is 1
+    And the recorded call order is "preflight gates build"
+    And the refusal names the test-only module
+
   Rule: Slot commands take a blue or green slot and promote through Caddy
 
+  # Behaviour: BN-REL-07
   # Exemption(e2e): the slot commands need real service units on the host; alternative-proof: bnest-app:test:integration / deploy:prepare and deploy:promote take a blue or green slot
   @e2e-exempt
   Scenario Outline: deploy:prepare and deploy:promote take a blue or green slot
@@ -88,6 +105,7 @@ Feature: Bnest release and deploy
       | deploy:promote  | --slot teal                                            | blue active, green ready  | (none)                                                       | --slot must be blue or green.                      |
       | deploy:promote  | --slot blue                                            | fresh                     | (none)                                                       | blue has not been prepared.                        |
 
+  # Behaviour: BN-REL-08
   # The timeout row needs 60 seconds of wall time no test boundary shortens;
   # the ready row is proven by a child process with a curl double.
   # Exemption(e2e): production slot ports are host state; alternative-proof: release:test / Promotion waits up to 60 seconds for the slot to report its revision
@@ -102,6 +120,7 @@ Feature: Bnest release and deploy
       | blue  | the revision at once | ready                                               |
       | green | another revision     | green did not become ready within 60 seconds.       |
 
+  # Behaviour: BN-REL-09
   # Exemption(e2e): rollback drives real Caddy and slot services; alternative-proof: bnest-app:test:integration / deploy:rollback returns traffic to the previous slot or refuses
   @e2e-exempt
   Scenario Outline: deploy:rollback returns traffic to the previous slot or refuses
@@ -114,6 +133,7 @@ Feature: Bnest release and deploy
       | blue     | blue   | none                                             |
       | (none)   | (none) | No previous slot is available for rollback.      |
 
+  # Behaviour: BN-REL-10
   # Exemption(e2e): retiring a real user service needs the host's service manager; alternative-proof: bnest-app:test:integration / deploy:retire stops a slot through the platform service adapter and refuses the active slot
   @e2e-exempt
   Scenario Outline: deploy:retire stops a slot through the platform service adapter and refuses the active slot
@@ -129,6 +149,7 @@ Feature: Bnest release and deploy
 
   Rule: The deployment dispatcher and its configuration refuse bad input
 
+  # Behaviour: BN-REL-11
   # Exemption(e2e): the dispatcher runs below every public boundary; alternative-proof: bnest-app:test:integration / A missing revision or an unknown deployment command is refused
   @e2e-exempt
   Scenario Outline: A missing revision or an unknown deployment command is refused
@@ -144,6 +165,7 @@ Feature: Bnest release and deploy
       | deploy:unknown              | Unknown deployment command: deploy:unknown        |
       | (no arguments)              | Unknown deployment command: (missing)              |
 
+  # Behaviour: BN-REL-12
   # Exemption(e2e): operator configuration is checked below every public boundary; alternative-proof: bnest-app:test:integration / A deploy root inside the repository or a production origin that is not a bare HTTPS origin is refused
   @e2e-exempt
   Scenario Outline: A deploy root inside the repository or a production origin that is not a bare HTTPS origin is refused
@@ -165,6 +187,7 @@ Feature: Bnest release and deploy
 
   Rule: The release builds in a detached worktree the platform service owns
 
+  # Behaviour: BN-REL-13
   # Exemption(e2e): the release host's checkout is host state; alternative-proof: bnest-app:test:integration / The release builds in a detached worktree and removes it afterwards, also when the build fails
   @e2e-exempt
   Scenario: The release builds in a detached worktree and removes it afterwards, also when the build fails
@@ -172,6 +195,7 @@ Feature: Bnest release and deploy
     When the build succeeds and when the build throws
     Then both runs add and remove the same detached worktree and the checkout is unchanged
 
+  # Behaviour: BN-REL-15
   # The other platforms cannot be observed from this host without injecting
   # code; the host's own platform row is bound below at integration.
   # Exemption(e2e): the platform check runs below every public boundary; alternative-proof: release:test / The release tool picks the service manager for the platform and stops on any other platform
@@ -190,7 +214,8 @@ Feature: Bnest release and deploy
 
   Rule: The proxy commands install Caddy and report the routed slot
 
-  # Carries BN-CLI-05 (proxy:install): installing the Caddy service writes
+  # Behaviour: BN-CLI-05
+  # The proxy:install row: installing the Caddy service writes
   # host state through the platform service manager and needs the real Caddy
   # binary, so no test boundary can run it; the unit suite below is the
   # executable proof.
@@ -204,7 +229,8 @@ Feature: Bnest release and deploy
     Then it writes the Caddy configuration for the active slot, validates it, and installs its service
     And it leaves "Caddy is managed at 127.0.0.1:4100 for blue." on standard output
 
-  # Carries BN-CLI-05 (proxy:status): the E2E suites drive browser journeys
+  # Behaviour: BN-CLI-05
+  # The proxy:status row: the E2E suites drive browser journeys
   # against leased ports and cannot observe the loopback proxy probe; the
   # integration suite runs the real command below.
   # Exemption(e2e): the E2E suites drive browser journeys against leased ports and cannot observe the loopback proxy probe; alternative-proof: bnest-app:test:integration / proxy:status prints the routed slot and revision and exits 1 when Caddy is not ready

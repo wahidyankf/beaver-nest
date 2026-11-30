@@ -319,4 +319,39 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
         raise "boolean outcome mismatch"
     end
   end
+
+  # Backup timeout: the pure setting function reads the scenario's value.
+  def backup_env(context, raw), do: put_runtime(context, %{backup_raw: raw})
+
+  def derive_backup_timeout(context) do
+    %{backup_raw: raw} = context.runtime
+    env = env_of([{"BNEST_BACKUP_TIMEOUT_MS", raw}])
+
+    outcome =
+      try do
+        {:ok, RuntimeSettings.backup_timeout_ms!(env)}
+      rescue
+        e in RuntimeError -> {:error, Exception.message(e)}
+      end
+
+    put_runtime(context, %{backup_outcome: outcome})
+  end
+
+  def assert_backup_timeout(context, outcome) do
+    %{backup_raw: raw, backup_outcome: actual} = context.runtime
+    expected = Model.backup_timeout_for(raw)
+
+    unless actual == expected do
+      raise "backup timeout is #{inspect(actual)}, expected #{inspect(expected)}"
+    end
+
+    unless backup_outcome_text(actual) == outcome do
+      raise "backup timeout outcome is not #{outcome}"
+    end
+
+    context
+  end
+
+  defp backup_outcome_text({:ok, ms}), do: Integer.to_string(ms)
+  defp backup_outcome_text({:error, _message}), do: "refused"
 end

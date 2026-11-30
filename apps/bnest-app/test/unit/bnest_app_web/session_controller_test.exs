@@ -132,4 +132,31 @@ defmodule BnestAppWeb.SessionControllerTest do
       assert response.resp_cookies["_bnest_identity"] == nil
     end
   end
+
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: The production cookie is `_bnest_identity`, secure, Lax, HttpOnly
+  test "a login sets one hardened identity cookie" do
+    previous = Application.fetch_env!(:bnest_app, :session_cookie)
+    on_exit(fn -> Application.put_env(:bnest_app, :session_cookie, previous) end)
+
+    params = %{
+      "login" => %{"username" => @username, "password" => @password},
+      "return_to" => "/chat"
+    }
+
+    cookie = params |> login_conn() |> SessionController.create(params) |> cookie_of()
+
+    assert cookie.http_only
+    assert cookie.same_site == "Lax"
+    assert cookie.max_age > 60 * 60 * 24 * 365
+    refute cookie.secure
+    refute cookie.value =~ @username
+
+    Application.put_env(:bnest_app, :session_cookie, Keyword.put(previous, :secure, true))
+
+    routed = params |> login_conn() |> SessionController.create(params) |> cookie_of()
+    assert routed.secure
+  end
+
+  defp cookie_of(response), do: response.resp_cookies["_bnest_identity"]
 end

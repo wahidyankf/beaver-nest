@@ -1,5 +1,6 @@
 Feature: Bnest operator commands
 
+  # Behaviour: BN-CLI-21
   # Exemption(e2e): an operator Mix task on the host database, below every public application boundary; alternative-proof: bnest-app:test:integration / mix bnest.storage.purge_test_data verifies or purges verified legacy test data
   @e2e-exempt
   Scenario Outline: mix bnest.storage.purge_test_data verifies or purges verified legacy test data
@@ -15,6 +16,7 @@ Feature: Bnest operator commands
       | --generation other         | legacy test data cleanup refused: generation_mismatch                        | kept    |
       | --dry-run                  | usage: mix bnest.storage.purge_test_data --generation <generation> [--dry-run] | kept    |
 
+  # Behaviour: BN-CLI-22
   # Exemption(e2e): the audit's report is printed by the Mix task below every public application boundary; alternative-proof: bnest-app:test:integration / mix bnest.schema.audit prints one pass or fail line per record type
   @e2e-exempt
   Scenario Outline: mix bnest.schema.audit prints one pass or fail line per record type
@@ -29,6 +31,7 @@ Feature: Bnest operator commands
       | (other root)   | chat:v1 fail                         | raises schema audit failed                    |
       | (refused root) | schema audit refused: unsupported_root | raises schema audit refused: unsupported_root |
 
+  # Behaviour: BN-CLI-23
   # Exemption(e2e): an operator Mix task below every public boundary; alternative-proof: bnest-app:test:integration / mix bnest.identity.benchmark prints the Argon2id cost and a timing class, never a secret
   @e2e-exempt
   Scenario Outline: mix bnest.identity.benchmark prints the Argon2id cost and a timing class, never a secret
@@ -42,6 +45,7 @@ Feature: Bnest operator commands
       | 1000 ms Argon2id | argon2id memory_kib=32768 iterations=2 parallelism=1 timing_class=one-second-or-more |
       | not Argon2id     | configured password hasher did not produce Argon2id                            |
 
+  # Behaviour: BN-CLI-24
   # Exemption(e2e): Mix tasks below every public boundary; alternative-proof: bnest-app:test:integration / The storage tasks refuse unknown options with their usage line
   @e2e-exempt
   Scenario Outline: The storage tasks refuse unknown options with their usage line
@@ -60,6 +64,7 @@ Feature: Bnest operator commands
       | purge_test_data       | --dry-run         | usage: mix bnest.storage.purge_test_data --generation <generation> [--dry-run]          |
       | bnest.schema.audit    | stray             | usage: mix bnest.schema.audit [--root <runtime-root>]                                   |
 
+  # Behaviour: BN-CLI-25
   # Exemption(e2e): a host-tree maintenance tool below every public application boundary; alternative-proof: bnest-app:test:integration / node tools/test-data-cleanup.mjs removes only stale marked test runs and reports the counts
   @e2e-exempt
   Scenario Outline: node tools/test-data-cleanup.mjs removes only stale marked test runs and reports the counts
@@ -76,6 +81,7 @@ Feature: Bnest operator commands
       | a stale legacy run                   | test data cleanup: removed=1 retained=0 |
       | a symlinked run                      | test data cleanup: removed=0 retained=0 |
 
+  # Behaviour: BN-CLI-26
   # Exemption(e2e): a host maintenance tool below every public boundary; alternative-proof: bnest-app:test:integration / Test-data cleanup refuses bad arguments and negative hours
   @e2e-exempt
   Scenario Outline: Test-data cleanup refuses bad arguments and negative hours

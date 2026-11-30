@@ -42,6 +42,19 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploySteps do
     adapter(context).assert_call_order(context, order)
   end
 
+  # A built artifact that carries test-only code stops the release before its manifest is
+  # written (BN-REL-05).
+
+  step("a built release artifact carries a test-only module", context) do
+    context = commands(context)
+    adapter(context).artifact_carries_test_only_module(context)
+  end
+
+  step("the refusal names the test-only module", context) do
+    context = commands(context)
+    adapter(context).assert_refusal_names_test_only_module(context)
+  end
+
   step(
     "the printed line is one JSON result with outcome {string}",
     %{args: [outcome]} = context

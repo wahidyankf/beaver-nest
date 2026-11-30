@@ -3,6 +3,7 @@ Feature: Revising the 20 attributes of Allah
   Background:
     Given an approved child is logged in
 
+  # Behaviour: BN-SIFAT-01
   Scenario: A child opens the revision dashboard
     When a visitor opens "/apps/sifat-allah"
     Then the page displays the heading "Misi Hafal 40 Sifat Allah"
@@ -15,6 +16,7 @@ Feature: Revising the 20 attributes of Allah
     And the study mode is available
     And the quiz mode is available
 
+  # Behaviour: BN-SIFAT-02
   Scenario: A child learns a pair and keeps the progress after a reload
     Given a visitor opens "/apps/sifat-allah"
     When the visitor starts learning
@@ -27,6 +29,7 @@ Feature: Revising the 20 attributes of Allah
     Then the progress shows "6 dari 120 soal sudah hafal"
     And the study card shows "Wujud" and "Ada"
 
+  # Behaviour: BN-SIFAT-06
   Scenario: A child resets saved progress from the mission
     Given a visitor opens "/apps/sifat-allah"
     When the visitor starts learning
@@ -39,6 +42,7 @@ Feature: Revising the 20 attributes of Allah
     When the visitor reloads the page
     Then the progress shows "0 dari 120 soal sudah hafal"
 
+  # Behaviour: BN-SIFAT-03
   Scenario: A child learns the earliest pair that is not remembered yet
     Given a visitor opens "/apps/sifat-allah"
     When the visitor starts learning
@@ -47,6 +51,7 @@ Feature: Revising the 20 attributes of Allah
     And the visitor starts learning
     Then the study card shows "Qidam" and "Dahulu"
 
+  # Behaviour: BN-SIFAT-07
   Scenario Outline: A quiz skips individual questions that are already remembered
     Given a visitor opens "/apps/sifat-allah"
     And the visitor has remembered the first pair by "<how>"
@@ -58,6 +63,7 @@ Feature: Revising the 20 attributes of Allah
       | study mark       |
       | a correct answer |
 
+  # Behaviour: BN-SIFAT-07
   Scenario: A quiz prioritizes individual questions that are not remembered yet
     Given a visitor opens "/apps/sifat-allah"
     When the visitor starts learning
@@ -69,6 +75,7 @@ Feature: Revising the 20 attributes of Allah
     And the visitor starts a quiz
     Then the page displays the text "Apa arti Fana’?"
 
+  # Behaviour: BN-SIFAT-07
   Scenario: A quiz continues as reinforcement after every pair is remembered
     Given a visitor opens "/apps/sifat-allah"
     And the visitor has remembered every Sifat Allah pair
@@ -77,6 +84,7 @@ Feature: Revising the 20 attributes of Allah
     When the visitor continues to the next quiz question
     Then the page displays the text "Apa lawan dari Qidam?"
 
+  # Behaviour: BN-SIFAT-04
   # Exemption(integration): touch gestures require a browser input implementation; alternative-proof: bnest-app-fe-e2e:test:e2e / A child swipes through a learning session
   @integration-exempt
   Scenario: A child swipes through a learning session
@@ -87,6 +95,7 @@ Feature: Revising the 20 attributes of Allah
     When the visitor swipes right on the study card
     Then the study card shows "Wujud" and "Ada"
 
+  # Behaviour: BN-SIFAT-05
   Scenario: A child can return to the mission while learning
     Given a visitor opens "/apps/sifat-allah"
     When the visitor starts learning
@@ -94,6 +103,7 @@ Feature: Revising the 20 attributes of Allah
     Then the study mode is available
     And the quiz mode is available
 
+  # Behaviour: BN-SIFAT-05
   # Exemption(integration): browser history navigation requires a browser session; alternative-proof: bnest-app-fe-e2e:test:e2e / Browser Back returns a child from a quiz to the mission
   @integration-exempt
   Scenario: Browser Back returns a child from a quiz to the mission
@@ -103,6 +113,7 @@ Feature: Revising the 20 attributes of Allah
     Then the study mode is available
     And the quiz mode is available
 
+  # Behaviour: BN-SIFAT-08
   Scenario: A child receives kind feedback for a correct quiz answer
     Given a visitor opens "/apps/sifat-allah"
     When the visitor starts a quiz
@@ -112,6 +123,7 @@ Feature: Revising the 20 attributes of Allah
     And the progress shows "1 dari 120 soal sudah hafal"
     And the progress shows "119 soal masih perlu diulang"
 
+  # Behaviour: BN-SIFAT-09
   Scenario: A quiz locks one answer and moves on automatically
     Given a visitor opens "/apps/sifat-allah"
     When the visitor starts a quiz
@@ -120,11 +132,13 @@ Feature: Revising the 20 attributes of Allah
     When five seconds pass after a quiz answer
     Then the page displays the text "Apa lawan dari Qidam?"
 
+  # Behaviour: BN-SIFAT-09
   Scenario: A child sees correct answers in varied positions
     Given a visitor opens "/apps/sifat-allah"
     When the visitor starts a quiz
     Then the quiz puts correct answers in varied positions
 
+  # Behaviour: BN-SIFAT-10
   Scenario: A child keeps the current quiz question after a reload
     Given a visitor opens "/apps/sifat-allah"
     When the visitor starts a quiz
@@ -133,6 +147,7 @@ Feature: Revising the 20 attributes of Allah
     When the visitor reloads the page
     Then the page displays the text "Apa lawan dari Qidam?"
 
+  # Behaviour: BN-SIFAT-04
   # Exemption(integration): touch gestures require a browser input implementation; alternative-proof: bnest-app-fe-e2e:test:e2e / A child swipes through quiz questions
   @integration-exempt
   Scenario: A child swipes through quiz questions
@@ -143,6 +158,7 @@ Feature: Revising the 20 attributes of Allah
     When the visitor swipes right on the quiz question
     Then the page displays the text "Apa arti Wujud?"
 
+  # Behaviour: BN-SIFAT-11
   Scenario Outline: A child practises every question form of a pair
     Given a visitor opens "/apps/sifat-allah"
     When the visitor starts a quiz
@@ -158,6 +174,8 @@ Feature: Revising the 20 attributes of Allah
       | 4               | Sifat wajib apa yang artinya Berbeda dengan makhluk? | Mukhalafatuhu lil hawaditsi |
       | 5               | Apa lawan dari Qiyamuhu bighairihi?                  | Qiyamuhu binafsihi          |
 
+  # Behaviour: BN-SIFAT-08
+  # Behaviour: BN-SIFAT-12
   Scenario: A difficult pair is kept for another try
     Given a visitor opens "/apps/sifat-allah"
     When the visitor starts a quiz
@@ -165,6 +183,7 @@ Feature: Revising the 20 attributes of Allah
     Then the page displays the text "Belum tepat. Jawaban yang benar: Ada. Nanti kita ulang lagi, ya."
     And the revision list contains "Wujud"
 
+  # Behaviour: BN-SIFAT-12
   Scenario: A child retests a difficult pair until it is correct
     Given a visitor opens "/apps/sifat-allah"
     When the visitor starts a quiz
@@ -181,6 +200,8 @@ Feature: Revising the 20 attributes of Allah
     When the visitor continues focused review
     Then the page displays the text "Ulangi yang masih bikin bingung (0)"
 
+  # Behaviour: BN-SIFAT-04
+  # Behaviour: BN-SIFAT-14
   # Exemption(integration): combined browser gestures and history are not observable at the local process boundary; alternative-proof: bnest-app-fe-e2e:test:e2e / A child moves through remembered individual questions
   @integration-exempt
   Scenario: A child moves through remembered individual questions
@@ -194,6 +215,7 @@ Feature: Revising the 20 attributes of Allah
     When the visitor swipes right on the quiz question
     Then the page displays the text "Apa arti Wujud?"
 
+  # Behaviour: BN-SIFAT-13
   Scenario: Every answered question moves between the review lists immediately
     Given a visitor opens "/apps/sifat-allah"
     When the visitor starts a quiz
@@ -219,6 +241,8 @@ Feature: Revising the 20 attributes of Allah
     And the progress shows "1 dari 120 soal sudah hafal"
     And the progress shows "119 soal masih perlu diulang"
 
+  # Behaviour: BN-SIFAT-13
+  # Behaviour: BN-SIFAT-14
   Scenario: A pair moves between remembered and difficult review
     Given a visitor opens "/apps/sifat-allah"
     When the visitor starts learning
@@ -239,6 +263,7 @@ Feature: Revising the 20 attributes of Allah
     Then the page displays the text "Ulangi yang sudah hafal (6)"
     And the page displays the text "Ulangi yang masih bikin bingung (0)"
 
+  # Behaviour: BN-SIFAT-12
   Scenario: A child gets another difficult pair before repeating one
     Given a visitor opens "/apps/sifat-allah"
     When the visitor starts a quiz
@@ -255,7 +280,7 @@ Feature: Revising the 20 attributes of Allah
     And the visitor continues focused review
     Then the page displays the text "Apa arti Wujud?"
 
-  # Carries BN-SIFAT-15.
+  # Behaviour: BN-SIFAT-15
   @fe-vitest-unit
   # Exemption(integration): reach: confetti is drawn by browser JavaScript from the `sifat-celebrate` push event, which Phoenix.LiveViewTest never executes (it can assert only the event); alternative-proof: bnest-app-fe-e2e:test:e2e / A celebration plays on success and is skipped with reduced motion
   @integration-exempt
@@ -272,7 +297,7 @@ Feature: Revising the 20 attributes of Allah
       | Ada    | reduced | 0      | Betul!                                                                |
       | Lemah  | allowed | 0      | Belum tepat. Jawaban yang benar: Ada. Nanti kita ulang lagi, ya. |
 
-  # Carries BN-SIFAT-16.
+  # Behaviour: BN-SIFAT-16
   # Exemption(e2e): reach: the e2e server's SQLite store is healthy and no browser action makes its write fail; alternative-proof: bnest-app:test:integration / A failed progress save says the saved progress is unchanged
   @e2e-exempt
   Scenario: A failed progress save says the saved progress is unchanged
@@ -283,7 +308,7 @@ Feature: Revising the 20 attributes of Allah
     When the visitor reloads the page
     Then the progress shows the earlier saved progress
 
-  # Carries BN-SIFAT-17.
+  # Behaviour: BN-SIFAT-17
   Scenario Outline: The page says where progress is stored for this user
     Given <ready>
     When the revision page opens

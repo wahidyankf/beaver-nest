@@ -12,6 +12,8 @@ defmodule BnestApp.Backup.Adapters.FileConfigStore do
 
   @behaviour BnestApp.Backup.Ports.ConfigStore
 
+  alias BnestApp.Backup.Domain.ConfigLocation
+
   @compiled_repository_root Path.expand("../../../../../..", __DIR__)
 
   @impl true
@@ -68,16 +70,21 @@ defmodule BnestApp.Backup.Adapters.FileConfigStore do
     # `BNEST_REPOSITORY_ROOT` naming the permanent checkout, whose `data/backup` is the
     # production backup directory, so a test inheriting it must still resolve its own run's
     # root. Production configuration never sets `:backup_repository_root`.
-    Application.get_env(:bnest_app, :backup_repository_root) ||
-      System.get_env("BNEST_REPOSITORY_ROOT") || @compiled_repository_root
+    ConfigLocation.repository_root(
+      %{"BNEST_REPOSITORY_ROOT" => System.get_env("BNEST_REPOSITORY_ROOT")},
+      Application.get_env(:bnest_app, :backup_repository_root),
+      fn -> @compiled_repository_root end
+    )
   end
 
   @doc "The configuration file, resolved in the order the module documentation gives."
   @spec config_path() :: String.t()
   def config_path do
-    System.get_env("BNEST_BACKUP_CONFIG") ||
-      Application.get_env(:bnest_app, :backup_config_path) ||
-      Path.expand("~/.config/bnest/backup.json")
+    ConfigLocation.config_path(
+      %{"BNEST_BACKUP_CONFIG" => System.get_env("BNEST_BACKUP_CONFIG")},
+      Application.get_env(:bnest_app, :backup_config_path),
+      fn -> Path.expand("~/.config/bnest/backup.json") end
+    )
   end
 
   defp random_id, do: Base.url_encode64(:crypto.strong_rand_bytes(8), padding: false)

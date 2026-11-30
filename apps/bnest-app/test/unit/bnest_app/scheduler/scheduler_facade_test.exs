@@ -371,6 +371,24 @@ defmodule BnestApp.Scheduler.FacadeTest do
       assert [%{last_run_state: "verified"}] = Scheduler.family_inventory()
     end
 
+    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+    # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The scheduler runs only registered handlers
+    test "The scheduler runs only the handler registered for a schedule" do
+      put_schedule("unregistered-daily", "unregistered", "family")
+
+      for claim <- Scheduler.claim_due(@now), do: assert(:ok = Scheduler.execute(claim, @now))
+
+      assert [
+               %{
+                 schedule_key: "unregistered-daily",
+                 state: "retryable",
+                 failure_category: "unknown_handler"
+               }
+             ] = InMemoryScheduleStore.runs(Scheduler.store())
+
+      assert Scheduler.verified_runs("unregistered") == []
+    end
+
     test "records a failed attempt for a failing, raising, or unregistered task" do
       put_tasks(%{"failing" => FailingTask, "raising" => RaisingTask})
       put_schedule("failing-daily", "failing", "family")

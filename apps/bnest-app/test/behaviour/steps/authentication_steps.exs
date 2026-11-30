@@ -99,6 +99,22 @@ defmodule BnestApp.Behaviour.AuthenticationSteps do
 
   step("no identity cookie is set", context, do: outcome(context, :no_identity_cookie))
 
+  step("the visitor opens the setup page", context, do: perform(context, :open_setup_page))
+
+  step("the setup page answers not found", context, do: outcome(context, :setup_not_found))
+
+  step("the setup page answers the setup form", context, do: outcome(context, :setup_form_open))
+
+  step("the user logs in over the routed HTTPS origin", context,
+    do: perform(context, :login_over_https)
+  )
+
+  step(
+    "the identity cookie is {string} and is secure, Lax, and HttpOnly",
+    %{args: [name]} = context,
+    do: outcome(context, :hardened_identity_cookie, [name])
+  )
+
   step("identity cutover is off", context, do: prepare(context, :cutover_off))
 
   step("identity cutover is on", context, do: prepare(context, :cutover_on))
@@ -208,6 +224,33 @@ defmodule BnestApp.Behaviour.AuthenticationSteps do
   step("Bnest keeps the second user's data unchanged", context,
     do: outcome(context, :second_user_data_unchanged)
   )
+
+  step("the Argon2id cost settings are configured", context,
+    do:
+      Map.put(context, :argon2_cost, {
+        Application.fetch_env!(:argon2_elixir, :m_cost),
+        Application.fetch_env!(:argon2_elixir, :t_cost),
+        Application.fetch_env!(:argon2_elixir, :parallelism)
+      })
+  )
+
+  step("a password is hashed for a new account", context, do: hash_new_password(context))
+
+  step(
+    "the stored verifier is Argon2id and records the configured memory, iterations, and parallelism",
+    context,
+    do: assert_verifier_cost(context)
+  )
+
+  defp hash_new_password(context) do
+    verifier = Argon2.hash_pwd_salt("Synthetic Password 123!")
+    Map.put(context, :verifier, verifier)
+  end
+
+  defp assert_verifier_cost(%{argon2_cost: {m, t, p}, verifier: verifier} = context) do
+    assert verifier =~ "$argon2id$v=19$m=#{Integer.pow(2, m)},t=#{t},p=#{p}$"
+    context
+  end
 
   defp prepare(context, state, args \\ []),
     do: context.behaviour_driver.prepare_behaviour(context, state, args)

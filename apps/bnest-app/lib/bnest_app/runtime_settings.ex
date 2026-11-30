@@ -96,6 +96,26 @@ defmodule BnestApp.RuntimeSettings do
     end
   end
 
+  @doc """
+  The backup timeout override in milliseconds, or nil when `BNEST_BACKUP_TIMEOUT_MS` is unset.
+  The value must be an integer from 60000 to 7200000 with no other text, else this raises.
+  """
+  def backup_timeout_ms!(env) do
+    case Map.get(env, "BNEST_BACKUP_TIMEOUT_MS") do
+      nil ->
+        nil
+
+      raw ->
+        case Integer.parse(raw) do
+          {ms, ""} when ms in 60_000..7_200_000 ->
+            ms
+
+          _invalid ->
+            raise "BNEST_BACKUP_TIMEOUT_MS must be an integer between 60000 and 7200000"
+        end
+    end
+  end
+
   @doc "The chat runner: `BNEST_CODEX_RUNNER` or the bundled runner."
   def codex_runner(env, bundled), do: Map.get(env, "BNEST_CODEX_RUNNER") || bundled
 

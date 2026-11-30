@@ -3,9 +3,11 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
   The unit layer adapter for operator_configuration.feature.
   """
 
+  alias BnestApp.Backup.Domain.ConfigLocation
   alias BnestApp.Behaviour.OperatorConfigurationModel, as: Model
   alias BnestApp.Operations
   alias BnestApp.RuntimeSettings
+  alias BnestApp.Storage.Domain.PointerPath
   alias BnestApp.Test.InMemory.ReleaseEnvironment
 
   def install(context) do
@@ -267,4 +269,80 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
 
     context
   end
+
+  # Storage pointer: the pure resolution reads the scenario's variable and setting. An unset
+  # value is absent, and the default is the marker "(default)".
+  def storage_pointer_env(context, variable, setting) do
+    put_config(context, %{pointer_variable: variable, pointer_setting: setting})
+  end
+
+  def resolve_storage_pointer(context) do
+    %{pointer_variable: variable, pointer_setting: setting} = context.operator_config
+
+    pointer =
+      PointerPath.resolve(
+        maybe_put(%{}, "BNEST_STORAGE_CONFIG", variable),
+        unset_nil(setting),
+        fn -> "(default)" end
+      )
+
+    put_config(context, %{pointer_path: pointer})
+  end
+
+  def assert_storage_pointer(context, pointer) do
+    actual = context.operator_config.pointer_path
+
+    unless actual == pointer do
+      raise "storage pointer is #{actual}, expected #{pointer}"
+    end
+
+    context
+  end
+
+  # Backup configuration and repository root: the same pure resolution, per value.
+  def backup_config_env(context, variable, setting) do
+    put_config(context, %{config_variable: variable, config_setting: setting})
+  end
+
+  def backup_root_env(context, variable, setting) do
+    put_config(context, %{root_variable: variable, root_setting: setting})
+  end
+
+  def resolve_backup(context) do
+    %{
+      config_variable: config_variable,
+      config_setting: config_setting,
+      root_variable: root_variable,
+      root_setting: root_setting
+    } = context.operator_config
+
+    config =
+      ConfigLocation.config_path(
+        maybe_put(%{}, "BNEST_BACKUP_CONFIG", config_variable),
+        unset_nil(config_setting),
+        fn -> "(default)" end
+      )
+
+    root =
+      ConfigLocation.repository_root(
+        maybe_put(%{}, "BNEST_REPOSITORY_ROOT", root_variable),
+        unset_nil(root_setting),
+        fn -> "(default)" end
+      )
+
+    put_config(context, %{backup_config: config, backup_root: root})
+  end
+
+  def assert_backup(context, config, root) do
+    %{backup_config: actual_config, backup_root: actual_root} = context.operator_config
+
+    unless actual_config == config and actual_root == root do
+      raise "backup resolved to #{actual_config} and #{actual_root}, expected #{config} and #{root}"
+    end
+
+    context
+  end
+
+  defp unset_nil("(unset)"), do: nil
+  defp unset_nil(value), do: value
 end

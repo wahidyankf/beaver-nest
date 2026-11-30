@@ -438,4 +438,24 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
   # Silence unused alias in rows that delegate fully.
   def _model, do: Model
   def _settings, do: RuntimeSettings
+  # Backup timeout: bound through Config.Reader.read! of the real runtime.exs, which calls the
+  # pure setting function. A refused value is the RuntimeError the boot raises.
+  def backup_env(context, raw), do: put_runtime(context, %{backup_raw: raw})
+
+  def derive_backup_timeout(context) do
+    %{backup_raw: raw} = context.runtime
+    pairs = maybe_pair([], "BNEST_BACKUP_TIMEOUT_MS", raw)
+
+    outcome =
+      try do
+        config = runtime_config(pairs, :dev)
+        {:ok, config[:bnest_app][:backup_timeout_ms]}
+      rescue
+        e in RuntimeError -> {:error, Exception.message(e)}
+      end
+
+    put_runtime(context, %{backup_outcome: outcome})
+  end
+
+  defdelegate assert_backup_timeout(context, outcome), to: Unit
 end

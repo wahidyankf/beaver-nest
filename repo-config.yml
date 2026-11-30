@@ -1024,8 +1024,10 @@ gates:
     - id: test-integration
       type: check
       command:
-        executable: npm
+        executable: bash
         args:
+          - { literal: scripts/log-gate-output.sh }
+          - { literal: npm }
           - { literal: exec }
           - { literal: --no }
           - { literal: -- }

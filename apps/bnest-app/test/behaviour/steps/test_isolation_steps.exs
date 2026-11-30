@@ -13,6 +13,7 @@ defmodule BnestApp.Behaviour.TestIsolationSteps do
   import ExUnit.Assertions
 
   alias BnestApp.Behaviour.TestIsolation.Fixtures
+  alias BnestApp.Storage.Domain.Location
 
   # Given
 
@@ -499,6 +500,43 @@ defmodule BnestApp.Behaviour.TestIsolationSteps do
     text = inspect(body)
 
     Enum.each(sent, fn value -> refute String.contains?(text, value) end)
+    context
+  end
+
+  step("two test runs with different run identifiers", context,
+    do: Map.put(context, :run_ids, ["run-first", "run-second"])
+  )
+
+  step("each run resolves its data directory", %{run_ids: [first, second]} = context,
+    do:
+      Map.put(context, :run_directories, {
+        Location.test_data_directory(first),
+        Location.test_data_directory(second)
+      })
+  )
+
+  step(
+    "the two directories differ and each lies in its own run folder under the test data root",
+    %{run_directories: {first, second}} = context,
+    do: assert_run_folders(context, first, second)
+  )
+
+  step("a test run with an empty run identifier is refused", context,
+    do: refuse_empty_run_identifier(context)
+  )
+
+  defp assert_run_folders(context, first, second) do
+    assert first != second
+    assert first =~ ~r{/bnest/data/test/runs/run-first$}
+    assert second =~ ~r{/bnest/data/test/runs/run-second$}
+    context
+  end
+
+  defp refuse_empty_run_identifier(context) do
+    assert_raise ArgumentError, "BNEST_TEST_RUN_ID is required", fn ->
+      Location.test_data_directory("")
+    end
+
     context
   end
 end

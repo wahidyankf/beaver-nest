@@ -1,5 +1,6 @@
 Feature: Bnest authentication
 
+  # Behaviour: BN-HTTP-04
   Scenario Outline: A logged-out visitor is sent to login from any protected page
     Given a visitor has no authenticated Bnest session
     When the visitor opens the protected route "<route>"
@@ -13,6 +14,14 @@ Feature: Bnest authentication
       | /chat |
       | /     |
 
+  # Behaviour: BN-ERR-04
+  Scenario: A protected route flashes a prompt to log in
+    Given a visitor has no authenticated Bnest session
+    When the visitor opens the protected route "/chat"
+    Then Bnest redirects the visitor to login
+    And the login page flashes "Please log in to continue."
+
+  # Behaviour: BN-SETUP-02
   @flat-primary @open-setup
   Scenario: First-time setup warns that accounts cannot be managed or recovered later, then closes
     Given Bnest has not been set up yet
@@ -20,6 +29,12 @@ Feature: Bnest authentication
     Then Bnest warns that later account management and password recovery are unavailable
     And setup and public registration are unavailable afterward
 
+  # Behaviour: BN-AUTH-01
+  # Behaviour: BN-AUTH-02
+  # Behaviour: BN-AUTH-07
+  # Behaviour: BN-HTTP-06
+  # Behaviour: BN-HTTP-08
+  # Behaviour: BN-HTTP-22
   Scenario: Approved user logs in and logs out
     Given an approved user account exists
     When the user logs in with valid credentials
@@ -27,7 +42,7 @@ Feature: Bnest authentication
     When the user logs out from that browser
     Then that browser must log in again
 
-  # Carries BN-HTTP-05.
+  # Behaviour: BN-HTTP-05
   Scenario Outline: A login return path stays on this site
     Given an approved user account exists
     When the user logs in with return path "<return_to>"
@@ -41,7 +56,8 @@ Feature: Bnest authentication
       | chat               | /     |
       | (empty)            | /     |
 
-  # Carries BN-HTTP-07 and BN-AUTH-03.
+  # Behaviour: BN-AUTH-03
+  # Behaviour: BN-HTTP-07
   Scenario: A wrong login stays on the login page and says it is not valid
     Given an approved user account exists
     When the user logs in with the wrong password
@@ -51,7 +67,7 @@ Feature: Bnest authentication
     Then the login page says the login is not valid
     And no identity cookie is set
 
-  # Carries BN-AUTH-11.
+  # Behaviour: BN-AUTH-11
   Scenario: With identity cutover off an unsigned browser acts as the local user
     Given identity cutover is off
     And a visitor has no authenticated Bnest session
@@ -61,7 +77,7 @@ Feature: Bnest authentication
     And the visitor opens this site's home page
     Then Bnest redirects the visitor to login
 
-  # Carries BN-SETUP-01.
+  # Behaviour: BN-SETUP-01
   # Exemption(integration): the cards are added by browser JavaScript that Phoenix.LiveViewTest never executes, and /setup markup alone shows only the first card; alternative-proof: bnest-app:test:unit / the vitest scenario and bnest-app-fe-e2e:test:e2e / The setup page adds and removes family member cards
   @open-setup @flat-primary @integration-exempt
   Scenario: The setup page adds and removes family member cards
@@ -72,7 +88,9 @@ Feature: Bnest authentication
     And it offers to add another initial account
     And the card template numbers a new family member card
 
-  # Carries BN-SETUP-03, BN-SETUP-04 and BN-SETUP-06.
+  # Behaviour: BN-SETUP-03
+  # Behaviour: BN-SETUP-04
+  # Behaviour: BN-SETUP-06
   @open-setup @flat-primary
   Scenario Outline: A setup submission that breaks a rule is refused and creates no account
     Given Bnest has not been set up yet
@@ -89,7 +107,7 @@ Feature: Bnest authentication
       | password mismatch  | Each password and confirmation must match.               |
       | unchecked box      | Confirm that setup closes permanently before continuing. |
 
-  # Carries BN-SETUP-07.
+  # Behaviour: BN-SETUP-07
   @open-setup @flat-primary
   Scenario: A failed setup keeps the names and roles and clears every password
     Given Bnest has not been set up yet

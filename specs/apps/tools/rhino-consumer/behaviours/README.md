@@ -17,5 +17,5 @@ corpus that no longer matches its implementation before the push rather than aft
   published platform matrix, safe install-lock ownership and reclamation under contention, the
   retention rules that keep one shared cache root safe for every repository using it, and the
   isolation that keeps this wrapper and the HIPPO wrapper out of each other's state.
-- [Repository gates](repository_gates.feature) specifies the test:repo and test:bootstrap surfaces, the pre-push
+- [Repository gates](repository_gates.feature) specifies the test:repo and test:integration surfaces, the pre-push
   and pull-request gate routing, the scheduled gates, Conventional Commits, and behaviour coverage.

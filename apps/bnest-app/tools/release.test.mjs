@@ -621,6 +621,7 @@ test("reports a router beam that cannot be read as a violation that names the fi
   }
 });
 
+// @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: release refuses a built artifact that carries test-only code
 test("auditBuiltArtifact refuses a dirty artifact as an artifact error and logs the violation", async () => {
   const { auditBuiltArtifact, ReleaseError } = await loadRelease();
   const parent = mkdtempSync(join(tmpdir(), "bnest-build-audit-"));
@@ -784,6 +785,7 @@ test("the audit command audits a release directory and exits nonzero on a violat
   }
 });
 
+// @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: release refuses a built artifact that carries test-only code
 test("runs the artifact audit right after release:build and records artifact-audit before the manifest", async () => {
   const source = readFileSync(
     new URL("./release.mjs", import.meta.url),
@@ -3943,8 +3945,8 @@ test("development commands integration: tailnet targets propagate the tailscale 
 });
 
 // BN-CLI-27 (+BN-GATE-08): each Nx target runs the checks it names, in order.
-// The reviewed `test:coverage:behaviour` row is the `test:behaviour:verify`
-// target: verify runs the Elixir and Vitest binding checks.
+// The reviewed behaviour-coverage row is now two targets: `test:behaviour:verify`, which runs the Elixir
+// and Vitest binding checks that the row named, and `test:behaviour:coverage`, the static check.
 // @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: Each Nx target runs the checks it names, in order
 test("development commands: each Nx target runs the checks it names, in order", () => {
   const targets = readRepoJson("apps/bnest-app/project.json").targets;
@@ -4042,15 +4044,152 @@ test("integration suite: the denied runner pins its arguments and runs under bwr
     "1",
     "test/integration",
   ]);
-  const bwrapBranch = [
-    "if command -v bwrap >/dev/null 2>&1; then",
-    "  exec bwrap --unshare-net --bind / / --proc /proc --dev /dev \\",
-    '    mix do compile --warnings-as-errors + test "${suite_args[@]}" "$@"',
+  const probe = [
+    "if ! command -v bwrap >/dev/null 2>&1 ||",
+    "  ! bwrap --unshare-net --bind / / --proc /proc --dev /dev true >/dev/null 2>&1; then",
+    "  printf '%s\\n' 'DENIAL-UNAVAILABLE: bwrap is missing or cannot unshare the network.' \\",
+    "    '  Install bubblewrap and allow unprivileged user namespaces, then rerun.' >&2",
+    "  exit 1",
+    "fi",
   ].join("\n");
-  assert.ok(
-    script.includes(bwrapBranch),
-    "the bwrap branch runs the suite with the network denied",
+  assert.ok(script.includes(probe), "the suite stops without a working bwrap");
+  const denied = [
+    "exec bwrap --unshare-net --bind / / --proc /proc --dev /dev \\",
+    '  mix "do" compile --warnings-as-errors + test "${suite_args[@]}" "$@"',
+  ].join("\n");
+  assert.ok(script.includes(denied), "the suite runs with the network denied");
+  assert.doesNotMatch(script, /NO-DENIAL|exec mix/u, "no run without denial");
+});
+
+// Without a working bwrap the integration run refuses: it prints DENIAL-UNAVAILABLE and never runs mix.
+function refusedWithoutDenial(directory) {
+  const marker = join(directory, "mix-ran");
+  writeFileSync(join(directory, "mix"), `#!/bin/sh\necho ran > "${marker}"\n`, {
+    mode: 0o755,
+  });
+  const result = spawnSync(
+    "/bin/bash",
+    [join(worktreeRoot, "apps/bnest-app/tools/test-integration-denied.sh")],
+    { encoding: "utf8", env: { PATH: directory }, timeout: 30_000 },
   );
+  assert.notEqual(result.status, 0, result.stdout);
+  assert.match(result.stderr, /DENIAL-UNAVAILABLE/u);
+  assert.match(result.stderr, /bwrap/u);
+  assert.equal(existsSync(marker), false, "mix must not run without denial");
+}
+
+test("integration suite: the denied runner refuses to run when bwrap is not on PATH", () => {
+  const directory = mkdtempSync(join(tmpdir(), "bnest-denial-no-bwrap-"));
+  try {
+    refusedWithoutDenial(directory);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("integration suite: the denied runner refuses to run when the bwrap probe is refused", () => {
+  const directory = mkdtempSync(join(tmpdir(), "bnest-denial-probe-"));
+  try {
+    writeFileSync(join(directory, "bwrap"), "#!/bin/sh\nexit 1\n", {
+      mode: 0o755,
+    });
+    refusedWithoutDenial(directory);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+// A cold checkout must compile before the denial, because a precompiled NIF download needs the network. The fake
+// bwrap logs "denied" and marks its child as inside the denial; the fake mix logs each call with where it ran.
+function fakeMixAndBwrap(withBwrap) {
+  const directory = mkdtempSync(join(tmpdir(), "bnest-denial-order-"));
+  writeFileSync(
+    join(directory, "mix"),
+    [
+      "#!/bin/sh",
+      'printf \'%s mix %s MIX_ENV=%s BNEST_TEST_LAYER=%s\\n\' "${FAKE_WHERE:-outside}" "$*" "$MIX_ENV" "$BNEST_TEST_LAYER" >> "$FAKE_LOG"',
+      "",
+    ].join("\n"),
+    { mode: 0o755 },
+  );
+  if (withBwrap) {
+    writeFileSync(
+      join(directory, "bwrap"),
+      [
+        "#!/bin/sh",
+        "shift 8",
+        'if [ "$#" -eq 1 ] && [ "$1" = true ]; then exit 0; fi',
+        "printf 'denied\\n' >> \"$FAKE_LOG\"",
+        "FAKE_WHERE=inside",
+        "export FAKE_WHERE",
+        'exec "$@"',
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+  }
+  return directory;
+}
+
+function runDeniedSuite(directory) {
+  const log = join(directory, "calls.log");
+  const result = spawnSync(
+    "/bin/bash",
+    [join(worktreeRoot, "apps/bnest-app/tools/test-integration-denied.sh")],
+    {
+      encoding: "utf8",
+      env: { PATH: directory, FAKE_LOG: log },
+      timeout: 30_000,
+    },
+  );
+  const calls = existsSync(log)
+    ? readFileSync(log, "utf8").split("\n").filter(Boolean)
+    : [];
+  return { result, calls };
+}
+
+test("integration suite: the denied runner compiles outside the denial, then runs the suite inside it", () => {
+  const directory = fakeMixAndBwrap(true);
+  try {
+    const { result, calls } = runDeniedSuite(directory);
+    assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
+    const compile = calls.findIndex((call) =>
+      /^outside mix compile --warnings-as-errors MIX_ENV=test BNEST_TEST_LAYER=integration$/u.test(
+        call,
+      ),
+    );
+    const denied = calls.indexOf("denied");
+    const firstInside = calls.findIndex((call) => call.startsWith("inside "));
+    assert.notEqual(
+      compile,
+      -1,
+      `mix compile must run outside bwrap with the test env, got: ${calls.join(" | ")}`,
+    );
+    assert.notEqual(denied, -1, "the denial must be entered before the suite");
+    assert.ok(compile < denied, "the compile must run before the denial");
+    assert.ok(
+      calls.some((call) => /^inside mix .* test /u.test(call)),
+      "the suite test call must run inside bwrap",
+    );
+    assert.ok(
+      compile < firstInside,
+      "the compile must run before the first call inside bwrap",
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("integration suite: the denied runner runs no mix call when bwrap is missing", () => {
+  const directory = fakeMixAndBwrap(false);
+  try {
+    const { result, calls } = runDeniedSuite(directory);
+    assert.notEqual(result.status, 0, result.stdout);
+    assert.match(result.stderr, /DENIAL-UNAVAILABLE/u);
+    assert.deepEqual(calls, [], "no mix call may run without denial");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 // The unit gate writes coverage under apps/bnest-app/assets. The release
@@ -4067,4 +4206,110 @@ test("release source: the unit coverage output is git-ignored", () => {
     { cwd: worktreeRoot, encoding: "utf8" },
   );
   assert.equal(result.status, 0, "vitest coverage output must be git-ignored");
+});
+
+// scripts/log-gate-output.sh is repository-wide: the pull-request workflow wraps the integration entry with it. It has
+// no project home, so its test lives in this file with the other wrapper tests.
+const gateOutputScript = join(worktreeRoot, "scripts/log-gate-output.sh");
+
+// A child that writes one line to each stream and exits with the given status.
+const printingChild = (status) => [
+  process.execPath,
+  "-e",
+  `console.log("to stdout"); console.error("to stderr"); process.exit(${status});`,
+];
+
+// GATE_OUTPUT_LOG is set only when a log path is given, so a stray value in the caller's environment cannot leak in.
+function runGateOutput(command, logPath) {
+  const env = { ...process.env };
+  delete env.GATE_OUTPUT_LOG;
+  if (logPath !== undefined) {
+    env.GATE_OUTPUT_LOG = logPath;
+  }
+  return spawnSync("bash", [gateOutputScript, ...command], {
+    encoding: "utf8",
+    env,
+    timeout: 30_000,
+  });
+}
+
+test("gate output log: an unset GATE_OUTPUT_LOG passes output and exit status through unchanged", () => {
+  const result = runGateOutput(printingChild(3));
+  assert.equal(result.status, 3, result.stderr);
+  assert.equal(result.stdout, "to stdout\n");
+  assert.equal(result.stderr, "to stderr\n");
+});
+
+test("gate output log: an empty GATE_OUTPUT_LOG behaves as unset", () => {
+  const result = runGateOutput(printingChild(0), "");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, "to stdout\n");
+  assert.equal(result.stderr, "to stderr\n");
+});
+
+test("gate output log: writes both streams to the file, still prints them, and creates a missing directory", () => {
+  const directory = mkdtempSync(join(tmpdir(), "gate-output-"));
+  try {
+    const log = join(
+      directory,
+      "missing",
+      "gate-output",
+      "test-integration.log",
+    );
+    const result = runGateOutput(printingChild(0), log);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readFileSync(log, "utf8"), "to stdout\nto stderr\n");
+    assert.equal(result.stdout, "to stdout\nto stderr\n");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("gate output log: appends on a second run instead of replacing the first", () => {
+  const directory = mkdtempSync(join(tmpdir(), "gate-output-"));
+  try {
+    const log = join(directory, "test-integration.log");
+    runGateOutput(printingChild(0), log);
+    runGateOutput(printingChild(0), log);
+    assert.equal(
+      readFileSync(log, "utf8"),
+      "to stdout\nto stderr\nto stdout\nto stderr\n",
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("gate output log: returns the child's nonzero exit status and keeps its output", () => {
+  const directory = mkdtempSync(join(tmpdir(), "gate-output-"));
+  try {
+    const log = join(directory, "test-integration.log");
+    const result = runGateOutput(printingChild(3), log);
+    assert.equal(result.status, 3, result.stderr);
+    assert.equal(readFileSync(log, "utf8"), "to stdout\nto stderr\n");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("gate output log: no command exits 2 with a usage message and writes no log", () => {
+  const directory = mkdtempSync(join(tmpdir(), "gate-output-"));
+  try {
+    const log = join(directory, "gate-output", "test-integration.log");
+    const result = runGateOutput([], log);
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /no command given/u);
+    assert.match(
+      result.stderr,
+      /Usage: scripts\/log-gate-output\.sh <command>/u,
+    );
+    assert.equal(
+      existsSync(log),
+      false,
+      "no log may be created without a command",
+    );
+    assert.equal(runGateOutput([]).status, 2);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

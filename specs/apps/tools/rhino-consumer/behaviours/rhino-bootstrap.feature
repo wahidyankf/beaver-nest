@@ -3,6 +3,7 @@ Feature: Safe RHINO consumer bootstrap
   ownership records block installation forever or disrupt a live installer, and must share a machine
   with the HIPPO consumer without either wrapper reaching the other's state.
 
+  # Behaviour: BN-BOOT-01
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario: A cold cache installs once and a warm cache needs no transport
@@ -10,6 +11,7 @@ Feature: Safe RHINO consumer bootstrap
     When the RHINO consumer bootstrap runs, and then runs again with transport unavailable
     Then the release is downloaded exactly once and both runs execute it
 
+  # Behaviour: BN-BOOT-02
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario: The caller's argument vector reaches the release unchanged
@@ -17,6 +19,7 @@ Feature: Safe RHINO consumer bootstrap
     When the bootstrap executes the pinned release
     Then the release receives exactly those arguments in order, with none added or removed
 
+  # Behaviour: BN-BOOT-04
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario: Tampered warm-cache payload never executes
@@ -24,6 +27,7 @@ Feature: Safe RHINO consumer bootstrap
     When the RHINO consumer bootstrap runs while release transport is unavailable
     Then it rejects the cached payload before that payload executes
 
+  # Behaviour: BN-BOOT-04
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario Outline: A downloaded release that fails verification is refused
@@ -36,6 +40,7 @@ Feature: Safe RHINO consumer bootstrap
       | its archive digest misses the checksum the consumer lock pins |
       | its reported identity has a duplicated or additional field    |
 
+  # Behaviour: BN-BOOT-06
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario: Non-exact stable release version is rejected
@@ -43,6 +48,7 @@ Feature: Safe RHINO consumer bootstrap
     When the RHINO consumer bootstrap validates the lock
     Then it exits as invalid configuration before transport or cache escape
 
+  # Behaviour: BN-BOOT-05
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario: A pinned release candidate installs and runs
@@ -51,6 +57,7 @@ Feature: Safe RHINO consumer bootstrap
     Then it verifies the stable identity, retains the exact candidate cache path, and the release runs, and a second run
       needs no download
 
+  # Behaviour: BN-BOOT-07
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario: Unsupported platform is refused before any transport
@@ -58,6 +65,7 @@ Feature: Safe RHINO consumer bootstrap
     When the RHINO consumer bootstrap resolves its platform
     Then it exits as invalid configuration without reading a checksum or contacting transport
 
+  # Behaviour: BN-BOOT-08
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario Outline: A caller waits while another caller is installing
@@ -70,6 +78,7 @@ Feature: Safe RHINO consumer bootstrap
       | its process is still running and its identity is intact    |
       | its process is still running and its identity is malformed |
 
+  # Behaviour: BN-BOOT-09
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario Outline: A caller takes over an install whose owner is gone
@@ -86,6 +95,7 @@ Feature: Safe RHINO consumer bootstrap
       | an incomplete legacy lock left by an earlier consumer                    |
       | an orphan prepared owner record left by an earlier consumer              |
 
+  # Behaviour: BN-BOOT-10
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario Outline: Two callers starting together download once and both run the release
@@ -99,6 +109,7 @@ Feature: Safe RHINO consumer bootstrap
       | a cache holding no copy of the pinned release           |
       | a cache left by an earlier install whose process ended  |
 
+  # Behaviour: BN-BOOT-08
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario: A consumer never removes an install lock it did not publish
@@ -106,6 +117,7 @@ Feature: Safe RHINO consumer bootstrap
     When that consumer finishes installing and releases its lock
     Then it leaves the replacement in place rather than admitting a third installer
 
+  # Behaviour: BN-BOOT-11
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario: Install guard storage stays bounded across release versions
@@ -113,6 +125,7 @@ Feature: Safe RHINO consumer bootstrap
     When release-directory retention prunes superseded versions
     Then the cache retains exactly one install guard for the whole cache root
 
+  # Behaviour: BN-BOOT-12
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario: Retention never deletes a release another consumer is using
@@ -120,6 +133,7 @@ Feature: Safe RHINO consumer bootstrap
     When another consumer with a different pinned version prunes superseded releases
     Then the claimed release survives and both consumers keep verified executables
 
+  # Behaviour: BN-BOOT-12
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario: Retention never evicts a release another repository still uses
@@ -127,6 +141,7 @@ Feature: Safe RHINO consumer bootstrap
     When every repository installs and prunes against its own distinct pinned version
     Then each repository keeps its release and none of them downloads a second time
 
+  # Behaviour: BN-BOOT-12
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario Outline: Retention reclaims releases left idle beyond its window
@@ -141,6 +156,7 @@ Feature: Safe RHINO consumer bootstrap
       | BSD     |
       | GNU     |
 
+  # Behaviour: BN-BOOT-13
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario: Installing both tools on one machine keeps their caches apart
@@ -149,6 +165,7 @@ Feature: Safe RHINO consumer bootstrap
     Then neither consumer touches a path the other touched, neither cache root lies inside the other,
       and each requests only its own pinned release
 
+  # Behaviour: BN-BOOT-18
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario: Each tool honours only its own cache-root setting
@@ -157,7 +174,7 @@ Feature: Safe RHINO consumer bootstrap
     Then it installs only under its own setting, and with only the other tool's setting it keeps to its
       default cache root
 
-  # Carries BN-BOOT-15: pin refusals exit 125 before any transport.
+  # Behaviour: BN-BOOT-15
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario Outline: A missing, duplicated, or malformed pin exits 125 before any transport
@@ -173,7 +190,8 @@ Feature: Safe RHINO consumer bootstrap
       | an invalid commit            | rhino lock has an invalid commit                             |
       | an invalid platform checksum | rhino lock has an invalid checksum                           |
 
-  # Carries BN-BOOT-16 and BN-DOC-03: bounded waits exit 124.
+  # Behaviour: BN-BOOT-16
+  # Behaviour: BN-DOC-03
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario Outline: A bounded wait for the install guard or lock that runs out exits 124
@@ -186,7 +204,7 @@ Feature: Safe RHINO consumer bootstrap
       | the shared install guard that is never granted | rhino bootstrap timed out waiting for its install guard |
       | the install lock held by a live owner          | rhino bootstrap timed out waiting for its install lock  |
 
-  # Carries BN-BOOT-17: missing lock tool exits 125 before the guard opens.
+  # Behaviour: BN-BOOT-17
   # Exemption(e2e): shell wrappers have no application boundary; alternative-proof: .github/scripts/test-rhino-bootstrap.sh
   @e2e-exempt
   Scenario Outline: A host without flock or lockf exits 125

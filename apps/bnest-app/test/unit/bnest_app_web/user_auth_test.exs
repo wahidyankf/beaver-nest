@@ -117,6 +117,27 @@ defmodule BnestAppWeb.UserAuthTest do
   end
 
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+  # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A protected route flashes a prompt to log in
+  test "a protected route flashes a prompt to log in" do
+    previous = Application.fetch_env!(:bnest_app, :identity_cutover_enabled)
+    Application.put_env(:bnest_app, :identity_cutover_enabled, true)
+
+    try do
+      conn =
+        conn(:get, "/chat")
+        |> init_test_session(%{})
+        |> Phoenix.Controller.fetch_flash([])
+        |> UserAuth.fetch_current_user([])
+        |> UserAuth.require_authenticated_user([])
+
+      assert conn.halted
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) == "Please log in to continue."
+    after
+      Application.put_env(:bnest_app, :identity_cutover_enabled, previous)
+    end
+  end
+
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: With identity cutover off an unsigned browser acts as the local user
   test "with identity cutover off an unsigned browser acts as the local user" do
     for enabled <- [false, true] do

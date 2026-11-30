@@ -253,8 +253,10 @@ defmodule BnestApp.BackupRestoreDrillTaskTest do
              ]) == []
     end
 
+    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+    # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A restore drill with no messages or no deliveries still exits 0
     test "reports a restore of no messages without claiming an order", context do
-      context = replace_artifact(context, [0, 1, ["pending"]])
+      context = replace_artifact(context, [0, 2, []])
 
       result = execute(["--artifact", Path.basename(context.drill.artifact_path)])
 
@@ -264,15 +266,17 @@ defmodule BnestApp.BackupRestoreDrillTaskTest do
                @restored,
                "Rooms readable: 1",
                "Messages readable: 0",
-               "Push subscriptions: 1",
-               "Delivery states: pending",
+               "Push subscriptions: 2",
+               "Delivery states: none",
                "Photos: none in this backup",
                "Restore root: removed"
              ]
     end
 
+    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+    # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A restore drill with no messages or no deliveries still exits 0
     test "reports a restore that holds no delivery state", context do
-      context = replace_artifact(context, [2, 1, []])
+      context = replace_artifact(context, [2, 2, []])
 
       result = execute(["--artifact", Path.basename(context.drill.artifact_path)])
 
@@ -282,7 +286,7 @@ defmodule BnestApp.BackupRestoreDrillTaskTest do
                @restored,
                "Rooms readable: 1",
                "Messages readable: 2, in ascending order",
-               "Push subscriptions: 1",
+               "Push subscriptions: 2",
                "Delivery states: none",
                "Photos: none in this backup",
                "Restore root: removed"

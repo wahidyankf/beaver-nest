@@ -129,4 +129,19 @@ defmodule BnestApp.Behaviour.RuntimeConfigurationSteps do
     context = runtime(context)
     adapter(context).assert_boolean(context, outcome)
   end
+
+  step("BNEST_BACKUP_TIMEOUT_MS is {string}", %{args: [raw]} = context) do
+    context = runtime(context)
+    adapter(context).backup_env(context, raw)
+  end
+
+  step("the backup timeout is derived", context) do
+    context = runtime(context)
+    adapter(context).derive_backup_timeout(context)
+  end
+
+  step("the backup timeout outcome is {string}", %{args: [outcome]} = context) do
+    context = runtime(context)
+    adapter(context).assert_backup_timeout(context, outcome)
+  end
 end

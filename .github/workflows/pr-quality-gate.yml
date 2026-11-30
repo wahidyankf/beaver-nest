@@ -187,6 +187,21 @@ jobs:
           restore-keys: |
             plt-bnest-app-otp29.1.2-ex1.20.4-
 
+      # The fe-e2e unit target launches Chromium under the denial wrapper, as the
+      # integration job does (see that job for the reason).
+      - name: Prepare network denial
+        if: matrix.project == 'bnest-app-fe-e2e'
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install --yes bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --unshare-net --bind / / --proc /proc --dev /dev true
+
+      - name: Install Chromium and system dependencies
+        if: matrix.project == 'bnest-app-fe-e2e'
+        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- npm exec -- playwright install --with-deps chromium
+
       - name: Run the project's quick suite
         run: |
           set -eu
@@ -221,11 +236,51 @@ jobs:
       - name: Install Chromium and system dependencies
         run: ./hippo run --class transactional --resource-tier standard --disk-path . -- npm exec -- playwright install --with-deps chromium
 
+      # Ubuntu 24.04 blocks unprivileged user namespaces by default, so bwrap cannot
+      # unshare the network there. The probe fails this step, so the suite never runs
+      # without the denial. See actions/runner-images issue 10443.
+      - name: Prepare network denial
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install --yes bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --unshare-net --bind / / --proc /proc --dev /dev true
+
+      # RHINO hides child output, so the entry writes its output to a file that the next step prints on failure.
       - name: Run the integration suites
+        env:
+          GATE_OUTPUT_LOG: ${{ runner.temp }}/gate-output/test-integration.log
         run: |
           set -eu
           ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
             ./rhino gate run --surface pull-request --entry test-integration
+
+      # RHINO hides child output, so a failure leaves only "[gate] <id> failed" in the job log. This step prints the
+      # output the wrapper kept, with the runner facts that explain resource or sandbox failures.
+      - name: Show the integration output
+        if: failure()
+        env:
+          GATE_OUTPUT_LOG: ${{ runner.temp }}/gate-output/test-integration.log
+        run: |
+          echo "::group::Runner facts"
+          nproc
+          free -m
+          df -h .
+          if command -v ip >/dev/null 2>&1; then ip -brief link; fi
+          bwrap --version || true
+          echo "::endgroup::"
+          echo "::group::Last 400 lines of the integration output"
+          if [ -f "${GATE_OUTPUT_LOG}" ]; then
+            tail -n 400 "${GATE_OUTPUT_LOG}"
+          else
+            echo "No integration output was captured at ${GATE_OUTPUT_LOG}."
+          fi
+          echo "::endgroup::"
+          # The failure markers stay outside the group, so they show without expanding it.
+          if [ -f "${GATE_OUTPUT_LOG}" ]; then
+            grep -nEi -m 60 '^[[:space:]]+[0-9]+\) test|\*\* \(|failed tasks|denial-unavailable|failed' "${GATE_OUTPUT_LOG}" || true
+          fi
 
   # The formatters replayed over the range, and the Elixir format check. Each
   # verifies that the change is already formatted rather than rewriting it.

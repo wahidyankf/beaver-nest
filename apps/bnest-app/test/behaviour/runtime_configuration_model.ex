@@ -71,4 +71,15 @@ defmodule BnestApp.Behaviour.RuntimeConfigurationModel do
   def boolean_for(_name, "false"), do: {:ok, false}
 
   def boolean_for(name, _invalid), do: {:error, name <> " must be true or false"}
+  @backup_timeout_message "BNEST_BACKUP_TIMEOUT_MS must be an integer between 60000 and 7200000"
+
+  def backup_timeout_message, do: @backup_timeout_message
+
+  # The expected outcome of a BNEST_BACKUP_TIMEOUT_MS value: the bounded integer, or the refusal.
+  def backup_timeout_for(raw) do
+    case Integer.parse(raw) do
+      {ms, ""} when ms >= 60_000 and ms <= 7_200_000 -> {:ok, ms}
+      _refused -> {:error, @backup_timeout_message}
+    end
+  end
 end

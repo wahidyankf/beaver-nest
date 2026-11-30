@@ -253,6 +253,12 @@ but the home page does not link to it. A logged-out request to `/` redirects to 
 never render without a session. One-time `/setup` creates every initial account and permanently closes; `/login` then
 protects family data. There is no public registration or password-recovery flow.
 
+**Integration denial.** `test:integration` runs under `bwrap --unshare-net` through
+[`tools/test-integration-denied.sh`](tools/test-integration-denied.sh). Without bwrap, or when the host refuses to
+unshare the network, the script fails closed: it prints `DENIAL-UNAVAILABLE` and runs nothing. It compiles first,
+outside the denial, so precompiled NIFs can download. The shared details are in the
+[bnest-app-fe-e2e README](../bnest-app-fe-e2e/README.md).
+
 ## Test instances and fresh databases
 
 Every integration test that touches the database runs on a fresh SQLite database, called a test instance. The design and
