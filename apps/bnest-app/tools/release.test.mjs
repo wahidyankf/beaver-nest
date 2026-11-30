@@ -4207,3 +4207,109 @@ test("release source: the unit coverage output is git-ignored", () => {
   );
   assert.equal(result.status, 0, "vitest coverage output must be git-ignored");
 });
+
+// scripts/log-gate-output.sh is repository-wide: the pull-request workflow wraps the integration entry with it. It has
+// no project home, so its test lives in this file with the other wrapper tests.
+const gateOutputScript = join(worktreeRoot, "scripts/log-gate-output.sh");
+
+// A child that writes one line to each stream and exits with the given status.
+const printingChild = (status) => [
+  process.execPath,
+  "-e",
+  `console.log("to stdout"); console.error("to stderr"); process.exit(${status});`,
+];
+
+// GATE_OUTPUT_LOG is set only when a log path is given, so a stray value in the caller's environment cannot leak in.
+function runGateOutput(command, logPath) {
+  const env = { ...process.env };
+  delete env.GATE_OUTPUT_LOG;
+  if (logPath !== undefined) {
+    env.GATE_OUTPUT_LOG = logPath;
+  }
+  return spawnSync("bash", [gateOutputScript, ...command], {
+    encoding: "utf8",
+    env,
+    timeout: 30_000,
+  });
+}
+
+test("gate output log: an unset GATE_OUTPUT_LOG passes output and exit status through unchanged", () => {
+  const result = runGateOutput(printingChild(3));
+  assert.equal(result.status, 3, result.stderr);
+  assert.equal(result.stdout, "to stdout\n");
+  assert.equal(result.stderr, "to stderr\n");
+});
+
+test("gate output log: an empty GATE_OUTPUT_LOG behaves as unset", () => {
+  const result = runGateOutput(printingChild(0), "");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, "to stdout\n");
+  assert.equal(result.stderr, "to stderr\n");
+});
+
+test("gate output log: writes both streams to the file, still prints them, and creates a missing directory", () => {
+  const directory = mkdtempSync(join(tmpdir(), "gate-output-"));
+  try {
+    const log = join(
+      directory,
+      "missing",
+      "gate-output",
+      "test-integration.log",
+    );
+    const result = runGateOutput(printingChild(0), log);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readFileSync(log, "utf8"), "to stdout\nto stderr\n");
+    assert.equal(result.stdout, "to stdout\nto stderr\n");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("gate output log: appends on a second run instead of replacing the first", () => {
+  const directory = mkdtempSync(join(tmpdir(), "gate-output-"));
+  try {
+    const log = join(directory, "test-integration.log");
+    runGateOutput(printingChild(0), log);
+    runGateOutput(printingChild(0), log);
+    assert.equal(
+      readFileSync(log, "utf8"),
+      "to stdout\nto stderr\nto stdout\nto stderr\n",
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("gate output log: returns the child's nonzero exit status and keeps its output", () => {
+  const directory = mkdtempSync(join(tmpdir(), "gate-output-"));
+  try {
+    const log = join(directory, "test-integration.log");
+    const result = runGateOutput(printingChild(3), log);
+    assert.equal(result.status, 3, result.stderr);
+    assert.equal(readFileSync(log, "utf8"), "to stdout\nto stderr\n");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("gate output log: no command exits 2 with a usage message and writes no log", () => {
+  const directory = mkdtempSync(join(tmpdir(), "gate-output-"));
+  try {
+    const log = join(directory, "gate-output", "test-integration.log");
+    const result = runGateOutput([], log);
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /no command given/u);
+    assert.match(
+      result.stderr,
+      /Usage: scripts\/log-gate-output\.sh <command>/u,
+    );
+    assert.equal(
+      existsSync(log),
+      false,
+      "no log may be created without a command",
+    );
+    assert.equal(runGateOutput([]).status, 2);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
