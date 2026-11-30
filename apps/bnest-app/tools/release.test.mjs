@@ -4099,6 +4099,99 @@ test("integration suite: the denied runner refuses to run when the bwrap probe i
   }
 });
 
+// A cold checkout must compile before the denial, because a precompiled NIF download needs the network. The fake
+// bwrap logs "denied" and marks its child as inside the denial; the fake mix logs each call with where it ran.
+function fakeMixAndBwrap(withBwrap) {
+  const directory = mkdtempSync(join(tmpdir(), "bnest-denial-order-"));
+  writeFileSync(
+    join(directory, "mix"),
+    [
+      "#!/bin/sh",
+      'printf \'%s mix %s MIX_ENV=%s BNEST_TEST_LAYER=%s\\n\' "${FAKE_WHERE:-outside}" "$*" "$MIX_ENV" "$BNEST_TEST_LAYER" >> "$FAKE_LOG"',
+      "",
+    ].join("\n"),
+    { mode: 0o755 },
+  );
+  if (withBwrap) {
+    writeFileSync(
+      join(directory, "bwrap"),
+      [
+        "#!/bin/sh",
+        "shift 8",
+        'if [ "$#" -eq 1 ] && [ "$1" = true ]; then exit 0; fi',
+        "printf 'denied\\n' >> \"$FAKE_LOG\"",
+        "FAKE_WHERE=inside",
+        "export FAKE_WHERE",
+        'exec "$@"',
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+  }
+  return directory;
+}
+
+function runDeniedSuite(directory) {
+  const log = join(directory, "calls.log");
+  const result = spawnSync(
+    "/bin/bash",
+    [join(worktreeRoot, "apps/bnest-app/tools/test-integration-denied.sh")],
+    {
+      encoding: "utf8",
+      env: { PATH: directory, FAKE_LOG: log },
+      timeout: 30_000,
+    },
+  );
+  const calls = existsSync(log)
+    ? readFileSync(log, "utf8").split("\n").filter(Boolean)
+    : [];
+  return { result, calls };
+}
+
+test("integration suite: the denied runner compiles outside the denial, then runs the suite inside it", () => {
+  const directory = fakeMixAndBwrap(true);
+  try {
+    const { result, calls } = runDeniedSuite(directory);
+    assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
+    const compile = calls.findIndex((call) =>
+      /^outside mix compile --warnings-as-errors MIX_ENV=test BNEST_TEST_LAYER=integration$/u.test(
+        call,
+      ),
+    );
+    const denied = calls.indexOf("denied");
+    const firstInside = calls.findIndex((call) => call.startsWith("inside "));
+    assert.notEqual(
+      compile,
+      -1,
+      `mix compile must run outside bwrap with the test env, got: ${calls.join(" | ")}`,
+    );
+    assert.notEqual(denied, -1, "the denial must be entered before the suite");
+    assert.ok(compile < denied, "the compile must run before the denial");
+    assert.ok(
+      calls.some((call) => /^inside mix .* test /u.test(call)),
+      "the suite test call must run inside bwrap",
+    );
+    assert.ok(
+      compile < firstInside,
+      "the compile must run before the first call inside bwrap",
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("integration suite: the denied runner runs no mix call when bwrap is missing", () => {
+  const directory = fakeMixAndBwrap(false);
+  try {
+    const { result, calls } = runDeniedSuite(directory);
+    assert.notEqual(result.status, 0, result.stdout);
+    assert.match(result.stderr, /DENIAL-UNAVAILABLE/u);
+    assert.deepEqual(calls, [], "no mix call may run without denial");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 // The unit gate writes coverage under apps/bnest-app/assets. The release
 // preflight and post-gate checks require an empty `git status --porcelain`,
 // so that generated output must stay git-ignored.
