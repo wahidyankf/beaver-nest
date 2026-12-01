@@ -44,7 +44,8 @@ tool, and agent that reads or writes that directory.
   database-touching test then uses its own instance below that run, and removes it when the test ends.
 - Never let a test fall back to production. Abort before mutation when its root, marker, or run identity cannot be
   proven.
-- A development schema audit may inspect `data/prod/` read-only under the
+- An agent never reads `data/prod/` or any other production store; see
+  [production data access](production-data-access.md). A human-run schema audit follows the
   [test-identity standard](../development/test-identities.md); it is not a test root and cannot supply fixtures or
   expose values.
 - Keep each activity in its own subdirectory, for example `<runtime-root>/users/<user-id>/sifat-allah/progress.json`.

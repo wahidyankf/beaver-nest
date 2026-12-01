@@ -46,8 +46,8 @@ Prefer one canonical convention over repeating a rule.
   contrast, and non-color cues.
 - [Git safety](no-destructive-git-operations.md) requires approval outside task sync.
 - [Task sync](no-destructive-git-operations/README.md) bounds owned delivery.
-- [Plan lifecycle](plan-lifecycle.md) carries what this repository adds to the plans convention: idea quadrants,
-  active-service clauses, and local delivery rules.
+- [Plan lifecycle](plan-lifecycle.md) adds idea quadrants, active-service clauses, and local delivery rules to the
+  plans convention.
 - [Plan migrations](plan-migrations.md) preserves sources, maps compatibility, proves recovery.
 - [Plan migration numbers](plan-migrations/README.md).
 - [Plan specification changes](plan-specification-changes.md) makes behaviour, C4, test-binding, and file-impact work
@@ -62,11 +62,12 @@ Prefer one canonical convention over repeating a rule.
 - [Plans modules](plans/README.md) hold the ordered modules that carry the complete plans rule.
 - [PR review agent procedures](pr-review-agent-procedures/README.md) hold the procedure of the `pr-review-checker`
   agent.
+- [Production data access](production-data-access.md) bars agents from connecting to production data.
 - [Project READMEs](project-readmes.md) make every application and library independently understandable and operable.
 - [Public repository data safety](public-repository-data-safety.md) prevents secrets and machine-local identifiers from
   entering public history.
-- [Pull request body](pull-request-body.md) states what every description must carry and requires it to be rewritten
-  whenever a push moves the head.
+- [Pull request body](pull-request-body.md) states what every description carries; rewrite it whenever a push
+  moves the head.
 - [Pull request boundaries](pull-request-boundaries.md) map one branch to one pull request to one independently
   shippable delivery unit, split at natural seams.
 - [Pull request merge](pull-request-merge.md) states the five preconditions and the draft lifecycle every merge into
@@ -76,10 +77,9 @@ Prefer one canonical convention over repeating a rule.
 - [Push-hook verification modules](push-hook-verification/README.md) — capacity-held hook exception.
 - [Release authorization](release-authorization.md) defines when a production release may run and what one authorization
   for a revision covers.
-- [Rule definition](rules.md) establishes what counts as a repository rule and how its strength, scope, and authority
-  are interpreted.
-- [Runtime flat-file data](runtime-flat-file-data.md) defines the private `data/` layout and safe flat-file persistence
-  boundaries.
+- [Rule definition](rules.md) defines what a repository rule is and how its strength, scope, and authority are
+  read.
+- [Runtime flat-file data](runtime-flat-file-data.md) defines the private `data/` layout and safe persistence.
 - [Structure](structure/README.md) holds the adopted stack-packs convention that places stack standards and skills.
 - [SWE agent procedures](swe-agent-procedures/README.md) hold procedure sections moved out of four `swe-*` agents.
 - [SWE delegation](swe-delegation.md) sends code and declarative configuration to the fitting `swe-*` agent, with
