@@ -281,26 +281,31 @@ never a bypass.
 
 ## Phase 6 — Continuity-safe production transition
 
-- [ ] `[AI] [AC-12]` Input: clean authorized `main`, a healthy route, and the verified build. Action: prepare an
-      independent inactive-slot candidate while the current revision keeps serving; prove candidate revision, readiness,
-      schema compatibility, and a connected LiveView journey directly against the candidate. Outcome: the candidate is
-      safe to promote. Proof: direct health headers, revision, and an exact-origin connected journey. acceptance:
-      `grep -c 'candidate' plans/backlog/family-learning-engine/learnings.md` prints at least 1.
-- [ ] `[AI] [AC-01] [AC-12]` Input: the promoted-ready candidate. Action: run `mix bnest.learning.sync` against
-      production so content exists before any learner can reach the route, and confirm the outcome is `applied` followed
-      by `unchanged` on an immediate re-run. Outcome: the read model is populated and stable. Proof: sync outcome and
-      structural counts only.
-- [ ] `[AI] [AC-11] [AC-12]` Input: the healthy dual-capable route. Action: take the migration lock, run the progress
-      migration, verify per-learner set equality and the fresh-process journey, and leave sources untouched. Outcome:
-      production progress is on the engine with the previous reader retained. Proof: migration identifiers and generic
-      outcome categories only. acceptance: `grep -c 'migration lock' plans/backlog/family-learning-engine/learnings.md`
-      prints at least 1.
-- [ ] `[AI] [AC-12]` Input: the verified candidate and migrated data. Action: promote through Caddy, prove local and
-      routed revision at the exact origin, exercise LiveView and WebSocket reconnect without a refresh while a learner
-      is mid-mission, sample responsiveness continuously, monitor the five-minute drain, retire the previous slot, and
-      remove every temporary resource. Outcome: only the intended revision serves and only the active route remains.
-      Proof: proxy state, routed revision, reconnect evidence with the mission preserved, the sampling summary, and
-      confirmation that no inactive listener, candidate, or temporary worktree survives. acceptance:
+Every action in this phase acts on production, so under
+[production data access](../../../repo-governance/conventions/production-data-access.md#production-release) the
+executor never runs it. It prepares everything short of production, hands the human each command with one line saying
+what it does and what result to paste back, and records the pasted result as the proof. The human runs the commands.
+
+- [ ] `[AI] [AC-12]` Input: clean authorized `main`, a healthy route, and the verified build. Action: have the human
+      prepare an independent inactive-slot candidate while the current revision keeps serving; prove candidate revision,
+      readiness, schema compatibility, and a connected LiveView journey directly against the candidate. Outcome: the
+      candidate is safe to promote. Proof: direct health headers, revision, and an exact-origin connected journey.
+      acceptance: `grep -c 'candidate' plans/backlog/family-learning-engine/learnings.md` prints at least 1.
+- [ ] `[AI] [AC-01] [AC-12]` Input: the promoted-ready candidate. Action: have the human run `mix bnest.learning.sync`
+      against production so content exists before any learner can reach the route, and confirm the outcome is `applied`
+      followed by `unchanged` on an immediate re-run. Outcome: the read model is populated and stable. Proof: sync
+      outcome and structural counts only.
+- [ ] `[AI] [AC-11] [AC-12]` Input: the healthy dual-capable route. Action: have the human take the migration lock, run
+      the progress migration, verify per-learner set equality and the fresh-process journey, and leave sources
+      untouched. Outcome: production progress is on the engine with the previous reader retained. Proof: migration
+      identifiers and generic outcome categories only. acceptance:
+      `grep -c 'migration lock' plans/backlog/family-learning-engine/learnings.md` prints at least 1.
+- [ ] `[AI] [AC-12]` Input: the verified candidate and migrated data. Action: have the human promote through Caddy,
+      prove local and routed revision at the exact origin, exercise LiveView and WebSocket reconnect without a refresh
+      while a learner is mid-mission, sample responsiveness continuously, monitor the five-minute drain, retire the
+      previous slot, and remove every temporary resource. Outcome: only the intended revision serves and only the active
+      route remains. Proof: proxy state, routed revision, reconnect evidence with the mission preserved, the sampling
+      summary, and confirmation that no inactive listener, candidate, or temporary worktree survives. acceptance:
       `grep -c 'drain' plans/backlog/family-learning-engine/learnings.md` prints at least 1.
 - [ ] `[AI] [AC-09] [AC-12]` Input: the routed engine. Action: run the
       [exploratory pass](../../../repo-governance/workflows/quality/exploratory-usability-review.md) with Playwright MCP

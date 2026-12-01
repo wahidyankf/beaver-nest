@@ -69,7 +69,7 @@ Run project tasks from the repository root:
   - Command: `npm exec -- nx run -p bnest-app -t release:build`
 - **Test the release transaction**
   - Command: `npm exec -- nx run -p bnest-app -t release:test`
-- **Run one deterministic release**
+- **Run one deterministic release** (a human runs it; an agent only hands over the command)
   - Command: `npm exec -- nx run -p bnest-app -t release:run -- --revision <sha>`
 - **Start an inactive release slot**
   - Command: `npm exec -- nx run -p bnest-app -t deploy:prepare -- --slot green --revision <sha>`

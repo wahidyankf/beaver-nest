@@ -18,7 +18,8 @@ or development context.
   below 2 seconds; a looser budget requires an explicit governance change rather than an implementation-time exception.
 - A commit or push changes repository history only; it does not update a running backend or prove which revision it
   serves. Before reporting an active-service change complete, verify the routed backend serves the intended revision or
-  observable behaviour. If it does not, complete a no-downtime candidate cutover first.
+  observable behaviour. If it does not, report the change as awaiting release, not complete, and hand the human the
+  no-downtime cutover commands under [release authorization](../conventions/release-authorization.md).
 - Preserve the last usable reader and writer until the replacement passes its normal read-back and critical user
   journey.
 - Never edit dependency, configuration, runtime, or supervision inputs beneath the only active code-reloading server.
@@ -46,8 +47,9 @@ the numeric p95 and maximum-latency budget before execution. If it can affect th
 healthy backend exists, establish one before editing. A single-process stop/start is not a zero-downtime deployment.
 
 If any active check fails or the routed responsiveness budget is exceeded, stop unrelated implementation immediately.
-Restore or route back to the last healthy backend, verify the user journey and budget, capture a safe learning, and only
-then resume. Never continue a plan while the live surface remains degraded.
+Restore or route back to the last healthy backend (on production, hand the human the command), verify the user journey
+and budget, capture a safe learning, and only then resume. Never continue a plan while the live surface remains
+degraded.
 
 Use the [server restart](../workflows/maintenance/development-server-restart.md) and
 [tailnet proxy](../workflows/maintenance/development-tailnet-proxy.md) workflows for the concrete lifecycle, and the

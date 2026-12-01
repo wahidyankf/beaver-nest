@@ -1,7 +1,8 @@
 # Development Caddy Deployment
 
-Use this workflow to promote a verified Bnest Phoenix release without requiring a browser refresh. It composes the
-[continuity](../../development/live-service-continuity.md) and [Tailnet proxy](development-tailnet-proxy.md) workflows.
+Use this workflow to promote a verified Bnest Phoenix release without a browser refresh; a human runs its production
+steps. It composes the [continuity](../../development/live-service-continuity.md) and
+[Tailnet proxy](development-tailnet-proxy.md) workflows.
 
 ## Preconditions
 

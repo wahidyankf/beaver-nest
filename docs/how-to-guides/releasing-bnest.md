@@ -9,6 +9,13 @@ artifact from a temporary worktree, proves the migration set, prepares the inact
 revision and a connected LiveView, then drains and retires the previous slot. Do not decompose it into `release:build`,
 `deploy:prepare`, and `deploy:promote` for a routine release.
 
+A human runs this release, never an agent, because it writes to the production store; see
+[production data access](../../repo-governance/conventions/production-data-access.md#production-release). An agent runs
+only section 1 and prepares the rest. For a revision the user approved under
+[release authorization](../../repo-governance/conventions/release-authorization.md), it hands the human the commands of
+sections 2 to 5, each with one line saying what it does and what result to paste back. The human runs them on the
+production host.
+
 ## 1. Confirm the source is releasable
 
 `release:run` re-asserts that the branch is `main`, that the working tree is clean, and that `HEAD` equals `origin/main`
@@ -265,5 +272,5 @@ slot starts, not when the artifact is built. Changing the served origin therefor
 ## Recovery
 
 Never stop Caddy to change its configuration. If candidate health, routing, or LiveView verification fails, leave the
-previous backend running and use `deploy:rollback` before diagnosis. Do not retry a failed candidate until its health
-failure is understood.
+previous backend running and have the human use `deploy:rollback` before diagnosis. Do not retry a failed candidate
+until its health failure is understood.

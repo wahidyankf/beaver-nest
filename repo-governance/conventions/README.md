@@ -75,8 +75,8 @@ Prefer one canonical convention over repeating a rule.
 - [Push-hook verification](push-hook-verification.md) requires root-cause repair and prevents unauthorized bypass of
   push-time safeguards.
 - [Push-hook verification modules](push-hook-verification/README.md) — capacity-held hook exception.
-- [Release authorization](release-authorization.md) defines when a production release may run and what one authorization
-  for a revision covers.
+- [Release authorization](release-authorization.md) defines the revision approval an agent needs before it hands the
+  human the production release commands.
 - [Rule definition](rules.md) defines what a repository rule is and how its strength, scope, and authority are
   read.
 - [Runtime flat-file data](runtime-flat-file-data.md) defines the private `data/` layout and safe persistence.
