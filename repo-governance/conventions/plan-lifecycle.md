@@ -42,7 +42,9 @@ The technical document set and `delivery.md` apply [continuity](../development/l
 deployment workflow. Bnest plans name Caddy, candidate and revision health, continuous exact-origin responsiveness with
 numeric p95 and per-sample maximum acceptance criteria from preflight through drain, LiveView and WebSocket reconnect,
 drain and cleanup, mixed-version safety, routed proof, and the responsiveness rollback trigger. Never stop the sole
-backend, repoint Tailscale, require a refresh, or accept a 2xx status alone as responsiveness proof.
+backend, repoint Tailscale, require a refresh, or accept a 2xx status alone as responsiveness proof. Every production
+request in these clauses is a [production probe](production-data-access.md#production-probes): the plan has the human
+run it.
 
 ## Local Delivery Rules
 

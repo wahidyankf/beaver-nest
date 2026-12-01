@@ -718,7 +718,9 @@ through `home_page_driver.ex` in the unit and integration layers, and in the bro
 
 Code that runs inside the live Bnest service (the post-run reconciliation, the new Scheduler read) is an active-service
 change under [live-service continuity](../../../repo-governance/development/live-service-continuity.md). Phase 12
-carries these clauses; none is optional.
+carries these clauses; none is optional. Every request to the production origin or its loopback ports in them is a
+[production probe](../../../repo-governance/conventions/production-data-access.md#production-probes): the executor
+hands the human the request, and the human runs it.
 
 - **Routing.** A candidate backend starts on a separate loopback port from a clean checkout of the release revision. The
   active backend is never stopped, and Tailscale is never repointed. Caddy's upstream is switched with a graceful reload

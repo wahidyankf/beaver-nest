@@ -124,7 +124,10 @@ of the shell that sources the file; the loop above uses `required` instead.
 
 ## 3. Record the pre-release baseline
 
-Capture the routed slot and revision so the cutover can be shown to have changed them:
+Capture the routed slot and revision so the cutover can be shown to have changed them. These requests reach the
+production service, so they are
+[production probes](../../repo-governance/conventions/production-data-access.md#production-probes): the agent hands
+them over and the human runs them.
 
 ```sh
 . <machine-local>/deploy-env.sh
@@ -168,7 +171,8 @@ Rollout and rollback floor, per [ADR 008](../explanation/decisions/008-single-st
 
 ## 5. Verify the routed cutover
 
-The routed backend, not only the candidate, must serve the intended revision:
+The routed backend, not only the candidate, must serve the intended revision. The human runs these production probes
+and pastes the results back:
 
 ```sh
 npm exec -- nx run -p bnest-app -t proxy:status
