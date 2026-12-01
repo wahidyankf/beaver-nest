@@ -44,7 +44,7 @@ Each entry reads **Decision** (Source): Choice — Reason.
   slots, through `proxy:status` and health and revision probes — no credential; it never deploys, promotes, or restarts
 - **Deploy targets** (`swe-releaser`): `bnest-app` to the routed household service by [Development Caddy
   Deployment](../../../workflows/maintenance/development-caddy-deployment.md), verified by its routed revision — the
-  only deployed surface
+  only deployed surface; production commands are handed over, never run
 - **coverage floor** (Meaningful Coverage): 99% line coverage in `test:unit`, as [Quality Gates](../../quality-gates.md)
   sets — stronger local rule, kept; adoption never lowers it
 - **end-to-end and shell** (Meaningful Coverage): no numeric coverage — agrees with Quality Gates and the Shell standard

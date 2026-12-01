@@ -28,27 +28,34 @@ What it does: counts the rows in one table. Paste back only the number.
 
 There is no exemption for a debug session, an urgent fix, or a query that looks harmless.
 
-## Release Authorization
+## Production Release
 
-A user's explicit authorization to release a revision, under [release authorization](release-authorization.md), covers
-deploying that revision through the documented `release:run` sequence and nothing else.
+An agent never runs a production release. A user's authorization of a revision does not change this: the human runs the
+release, and no exception follows from the authorization.
 
-That sequence does touch the production store, and the release tool does it, not only the deployed app. Against the
-production runtime root, `tools/deployment.mjs` runs the new artifact's `bin/bnest_app eval` twice. `release:migrate`
-applies the pending SQLite migrations under the storage lock and verifies them. `release:converge` runs the one-time
-schedule convergence after the previous slot drains. Both write to production data. They are the single bounded
-consequence of the user's explicit release authorization, and no wider exception follows from it.
+The release tool writes to the production store itself. Against the production runtime root, `tools/deployment.mjs`
+runs the new artifact's `bin/bnest_app eval` twice. `release:migrate` applies the pending SQLite migrations under the
+storage lock and verifies them. `release:converge` runs the one-time schedule convergence after the previous slot
+drains. `deploy:prepare` starts the new slot on the production runtime root. `release:run` runs all of these.
 
-A release authorization never lets an agent query, inspect, back up, or change production data by any other route. Hand
-any production data check around a release to the human as query text, with the one-line explanation that
-[What an Agent May Do](#what-an-agent-may-do) describes.
+So an agent does not run `release:run`, any of those steps alone, or the `deploy:promote`, `deploy:rollback`, and
+`deploy:retire` steps that move production traffic. It prepares everything short of production: the gates, the build
+proof, and dry runs that touch no production store, such as `release:test`. Then it hands the human the exact commands
+of the whole documented release sequence, baseline and routed checks included, each with the one-line explanation that
+[What an Agent May Do](#what-an-agent-may-do) describes. When the user has approved the revision, as
+[release authorization](release-authorization.md) describes, the human runs them.
+
+```text
+Command: the release command from the release guide, with the approved revision
+What it does: runs the gates, then migrates, promotes, and verifies the revision. Paste back the one JSON result line.
+```
 
 ## Observations
 
 - **Followed:** the transcript shows query or command text handed to the human and no connection to a production store.
+  For a release, it shows the release commands handed over and not run.
 - **Violated:** any agent-run command or tool call that opens a connection to a production store, including one that
-  only reads.
-  The two release-tool steps above, inside an authorized `release:run`, are the only exception.
+  only reads, and any agent-run production release step.
 
 ## Enforcement
 
