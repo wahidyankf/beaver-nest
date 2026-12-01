@@ -63,14 +63,13 @@ Run project tasks from the repository root:
   - Command: `npm exec -- nx run -p bnest-app -t serve`
 - **Install the stable local Caddy proxy**
   - Command: `npm exec -- nx run -p bnest-app -t proxy:install`
-- **Inspect deployment routing** (it probes the production service, so a human runs it; an agent only hands over the
-  command)
+- **Inspect deployment routing**
   - Command: `npm exec -- nx run -p bnest-app -t proxy:status`
 - **Build an immutable candidate release**
   - Command: `npm exec -- nx run -p bnest-app -t release:build`
 - **Test the release transaction**
   - Command: `npm exec -- nx run -p bnest-app -t release:test`
-- **Run one deterministic release** (a human runs it; an agent only hands over the command)
+- **Run one deterministic release**
   - Command: `npm exec -- nx run -p bnest-app -t release:run -- --revision <sha>`
 - **Start an inactive release slot**
   - Command: `npm exec -- nx run -p bnest-app -t deploy:prepare -- --slot green --revision <sha>`

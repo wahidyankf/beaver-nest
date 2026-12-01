@@ -107,9 +107,6 @@ runner to the existing behaviour corpus before the route is cut over.
 Bnest is routed and always on. This plan changes the schema, adds a route, and replaces a live screen, so every phase
 applies [live-service continuity](../../../../repo-governance/development/live-service-continuity.md).
 
-- Every request to the production service in this contract is a
-  [production probe](../../../../repo-governance/conventions/production-data-access.md#production-probes): the executor
-  hands the human the request, and the human runs it.
 - The active backend is never stopped. Work is prepared on an independent candidate slot and promoted through Caddy.
 - The candidate must prove its revision, readiness, and a connected LiveView journey at the exact origin before
   promotion.

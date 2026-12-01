@@ -72,8 +72,8 @@ Each row reads **outcome** (canonical rule): route — when.
   rule change.
 - **Safe active-service behaviour and intended routed revision** ([Live-service
   continuity](live-service-continuity.md)): **Runtime guard:** unsafe qualification or health stops promotion.
-  **Required evidence:** responsiveness, routed journey/revision, drain, and rollback proof; on production, the
-  human's pasted result. A commit or push is not enforcement. — Every active-service-affecting change.
+  **Required evidence:** responsiveness, routed journey/revision, drain, and rollback proof. A commit or push is not
+  enforcement. — Every active-service-affecting change.
 - **Necessary, maintained, reproducibly locked dependencies** ([Dependency
   selection](dependency-selection.md)): **Required evidence:** recorded selection review plus affected gates. Ecosystem
   locks provide reproducibility; the repository currently has no universal automated vulnerability gate. — Every

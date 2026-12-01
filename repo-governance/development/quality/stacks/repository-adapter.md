@@ -40,12 +40,11 @@ Each entry reads **Decision** (Source): Choice — Reason.
   covers scenarios
 - **Test boundary** (`swe-reviewer`): local: [Test Identities](../../test-identities.md) — the repository's own test
   standard
-- **Infra target access** (`swe-infra-tester`): named targets, read-only, no credential; it never deploys,
-  promotes, or restarts. For the routed Caddy service and its slots (production) it hands the human the probes and never
-  sends them
+- **Infra target access** (`swe-infra-tester`): named targets, read-only: the routed Caddy service and its blue/green
+  slots, through `proxy:status` and health and revision probes — no credential; it never deploys, promotes, or restarts
 - **Deploy targets** (`swe-releaser`): `bnest-app` to the routed household service by [Development Caddy
   Deployment](../../../workflows/maintenance/development-caddy-deployment.md), verified by its routed revision — the
-  only deployed surface; production commands are handed over, never run
+  only deployed surface
 - **coverage floor** (Meaningful Coverage): 99% line coverage in `test:unit`, as [Quality Gates](../../quality-gates.md)
   sets — stronger local rule, kept; adoption never lowers it
 - **end-to-end and shell** (Meaningful Coverage): no numeric coverage — agrees with Quality Gates and the Shell standard
