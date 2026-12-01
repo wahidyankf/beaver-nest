@@ -64,16 +64,15 @@ Use clear, simple, natural English that non-native speakers can understand, incl
 ## Development
 
 - Prefix shell commands with `rtk`; preserve required forms and safety rules.
-- Dispatch every create, modify, update, or delete of code or declarative configuration to the fitting `swe-*` agent,
+- Dispatch every code or declarative-configuration change to the fitting `swe-*` agent,
   except as [SWE delegation](repo-governance/conventions/swe-delegation.md) allows.
 - Follow [minimal sufficiency](repo-governance/principles/minimal-sufficiency.md) and
   [dependency selection](repo-governance/development/dependency-selection.md).
 - Comment non-obvious shell safety invariants and lifecycle boundaries; avoid line-by-line narration.
 - New tables need [audit columns](repo-governance/conventions/database-audit-columns.md); event logs and projections are
   exempt.
-- Bnest is 24/7; obey [continuity](repo-governance/development/live-service-continuity.md); failed health stops work.
-- Commit/push is not deployment; before reporting active-service completion, follow
-  [live-service continuity](repo-governance/development/live-service-continuity.md).
+- Bnest is 24/7; obey [live-service continuity](repo-governance/development/live-service-continuity.md); failed health
+  stops work. Commit/push is not deployment: follow it before reporting active-service completion.
 - Stop unused non-production servers, watchers, candidates, and proxies before completion; retain the active route and
   bounded drain.
 - Separate server/proxy lifecycles; follow
@@ -92,8 +91,9 @@ Use clear, simple, natural English that non-native speakers can understand, incl
   substitute. Add exploratory and spec-blind usability
   [passes](repo-governance/workflows/quality/exploratory-usability-review.md).
 - **Test-data iron rule:** tests use isolated roots and synthetic `test-user-`
-  [identities](repo-governance/development/test-identities.md), never production users/data. Inspect production schemas
-  read-only.
+  [identities](repo-governance/development/test-identities.md), never production users/data.
+  [Never connect to production data](repo-governance/conventions/production-data-access.md), even read-only; hand the
+  human the query.
 - **Project rule**: follow [specifications](repo-governance/development/specification-maintenance.md): Gherkin →
   bindings → Nx red → code → smoke. Reject placeholders/no-ops/outcome tables; unit mandatory. Exempt either/both layers
   for documented boundary mismatches. Changed Gherkin/adapters need the
