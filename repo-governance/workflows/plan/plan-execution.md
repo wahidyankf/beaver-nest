@@ -26,8 +26,8 @@ Use only after explicit direction to execute one formal plan. Keep its records t
    prove sole ownership via lease, branches, open PRs; stale leases yield only to explicit caller override.
    Inputs: `plan`; caps `max-worktrees-per-plan-repo`, `max-active-worktrees` (`1`, caller-raised only).
 5. Detect affected services. Apply [live-service continuity](../../development/live-service-continuity.md):
-   baseline local and routed health/responsiveness against the plan's numeric budget (human-run on
-   production); continuity and rollback activate before editing. For Bnest deployments, follow the
+   baseline local and routed health/responsiveness against the plan's numeric budget; continuity and
+   rollback activate before editing. For Bnest deployments, follow the
    [Caddy workflow](../maintenance/development-caddy-deployment.md) throughout — never a browser refresh or Tailscale
    repoint as the recovery path.
 

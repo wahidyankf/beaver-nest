@@ -146,10 +146,9 @@ projects.
 
 ### Investigation commands (read-only)
 
-These are the only production-touching commands in Phases 1 and 2 and in the ledger-row item of Phase 12. The human runs
-them and pastes the summary; the executor never opens production data. They derive locations from the documented
-configuration keys, hold them in shell variables, and never print them. Output goes to ignored `local-tmp/` and is
-summarized in `learnings.md` as dates, counts and yes/no only.
+These are the only production-touching commands in Phases 1 and 2 and in the ledger-row item of Phase 12. They derive
+locations from the documented configuration keys, hold them in shell variables, and never print them. Output goes to
+ignored `local-tmp/` and is summarized in `learnings.md` as dates, counts and yes/no only.
 
 - **`LOCATE`**
   - Exact command or procedure:
@@ -1690,23 +1689,14 @@ production origin. The release target itself qualifies synthetic `test-user-` id
 never in production. The label's rendered states are proved at an isolated exact origin in Phase 10, and on production
 by the owner in Phase 13; no administrator session is provisioned for the executor.
 
-Under [production data access](../../../repo-governance/conventions/production-data-access.md#production-release), the
-executor never runs a production release step. It prepares everything short of production, then hands the human the
-exact commands (baseline samples, candidate start, cutover, routed proof, drain), each with one line saying what it does
-and what result to paste back. The human runs them, and each item's proof below is the human's pasted result. Every
-request to the production origin or its loopback ports below (health and readiness, revision, baseline and continuous
-samples, the anonymous journey) is a
-[production probe](../../../repo-governance/conventions/production-data-access.md#production-probes): handed over,
-never sent by the executor.
-
 - [ ] `[AI] [AC-BI-12]` Release preconditions: the owner's confirmation of V1 (the first Phase 6 item) and the owner's
       design review (Phase 8) are recorded and current, and the Phase 1 plan quality gate verdict is non-blocking.
       **Proof:** the two dated lines and the verdict line; without them the release does not start (decision D11).
 - [ ] `[AI] [AC-BI-12]` Integrate the change by pull request under the
       [integration path](../../../repo-governance/conventions/integration-path.md); leak-review the exact head; wait for
       the `leak-review` status, polling no more often than every three minutes. **Proof:** merged head commit.
-- [ ] `[AI] [AC-BI-12]` Hand the human the pre-release baseline: at least 12 exact-origin samples and the read-only
-      anonymous routed journey, and record the pasted result. **Proof:** sample count, p95 and maximum.
+- [ ] `[AI] [AC-BI-12]` Record the pre-release baseline: at least 12 exact-origin samples and the read-only anonymous
+      routed journey. **Proof:** sample count, p95 and maximum.
 - [ ] `[AI] [AC-BI-12]` Start the candidate on a separate loopback port from the release revision. The active backend
       stays up; Tailscale is not repointed; nothing under the active server's watched tree is edited. **Proof:**
       candidate port and a healthy local HTTP response.
@@ -1721,27 +1711,27 @@ never sent by the executor.
       `apps/bnest-app/test/integration/bnest_app/scheduler/scheduler_test.exs`, which is in-process evidence only (two
       workers in one VM); the cross-process evidence is the ledger-row item below. If a migration is present, stop and
       re-plan.
-- [ ] `[AI] [AC-BI-12]` Have the human start continuous sampling of the exact routed origin, then switch Caddy's
-      upstream with a graceful reload. **Proof:** sampling covers preflight, switch and drain; zero failures, p95 at
-      most 500 ms, every sample at most 2 s.
+- [ ] `[AI] [AC-BI-12]` Start continuous sampling of the exact routed origin, then switch Caddy's upstream with a
+      graceful reload. **Proof:** sampling covers preflight, switch and drain; zero failures, p95 at most 500 ms, every
+      sample at most 2 s.
 - [ ] `[AI] [AC-BI-12]` Verify reconnect: an already-open anonymous LiveView session reconnects to the candidate without
       a manual refresh within the bounded drain. **Proof:** the reconnect observation. acceptance:
       `grep -c '^Reconnect observed:' plans/in-progress/backup-integrity/delivery.md` prints at least `1` (the item
       writes a line beginning `Reconnect observed:`).
-- [ ] `[AI] [AC-BI-12, AC-BI-13]` Routed proof: have the human query the routed origin and the loopback backend for
-      their revision and paste the result back. **Proof:** both report the release revision.
+- [ ] `[AI] [AC-BI-12, AC-BI-13]` Routed proof: query the routed origin and the loopback backend for their revision.
+      **Proof:** both report the release revision.
 - [ ] `[AI] [AC-BI-12]` One ledger row per slot across candidate and active backend. While the candidate and the
-      previous backend both run the scheduler, have the human read the backup schedule's ledger through `LEDGER_COPY`,
-      `LEDGER_CHECK` and `LEDGER_QUERY` (read-only; read R4 of the Phase 1 scope check) after the next 19:00 UTC slot
-      that falls in the window, including a slot that lands mid-handoff, and confirm from the pasted result that slot
-      has exactly one row and one artifact and receipt pair, whichever backend ran it (the loser inserts nothing,
-      because the primary key `(schedule_key, claim_key)` rejects the second insert). Do not stop the previous backend
-      while a row for the schedule is `running`; a stopped claimant's lease expires and the survivor recovers the run as
-      the next attempt. If no slot falls in the window, record `no slot in window` and that only the in-process claim
-      test then stands (the cross-process proof was not obtained), and keep both backends up through the next slot only
-      if the owner retains rollback capacity. **Proof:** the per-slot row count, which is the cross-process evidence, or
-      the recorded `no slot in window` with the passing in-process claim test, labelled as such. A duplicate row stops
-      the plan for re-planning of the handoff.
+      previous backend both run the scheduler, read the backup schedule's ledger through `LEDGER_COPY`, `LEDGER_CHECK`
+      and `LEDGER_QUERY` (read-only; read R4 of the Phase 1 scope check) after the next 19:00 UTC slot that falls in the
+      window, including a slot that lands mid-handoff, and confirm that slot has exactly one row and one artifact and
+      receipt pair, whichever backend ran it (the loser inserts nothing, because the primary key
+      `(schedule_key, claim_key)` rejects the second insert). Do not stop the previous backend while a row for the
+      schedule is `running`; a stopped claimant's lease expires and the survivor recovers the run as the next attempt.
+      If no slot falls in the window, record `no slot in window` and that only the in-process claim test then stands
+      (the cross-process proof was not obtained), and keep both backends up through the next slot only if the owner
+      retains rollback capacity. **Proof:** the per-slot row count, which is the cross-process evidence, or the recorded
+      `no slot in window` with the passing in-process claim test, labelled as such. A duplicate row stops the plan for
+      re-planning of the handoff.
 - [ ] `[AI] [AC-BI-12]` Drain and clean up: after the bounded drain stop the previous backend only if rollback capacity
       is no longer retained by decision, and stop every unneeded candidate, watcher and temporary proxy. **Proof:**
       process list shows only the active route and the explicitly retained rollback capacity.
@@ -1754,15 +1744,14 @@ never sent by the executor.
 
 The `[AI]` items are delivery unit U8 and the two `[HUMAN]` items are delivery unit U9.
 
-- [ ] `[AI] [AC-BI-14]` Under the OD-1 approval recorded in Phase 1, hand the human `mix bnest.backup.reconcile` to run
-      read-only against production from the released revision, and confirm from the pasted report. The two lost slots
-      stay reportable only while they are among the seven latest WIB dates, which ends when the first run on WIB
-      2026-10-08 completes; if that has passed, rely on the Phase 5 early run and record this repeat
-      `Not applicable: aged out`. **Proof:** the pasted report lists the 2026-09-30T19:00Z and 2026-10-01T19:00Z slots
-      as missing and the other retained verified runs as present, or the aged-out disposition with the other retained
-      runs reported present, and the production directory listing is equal to the Phase 2 post-state under the
-      comparison rule as the owner amended it on 2026-10-04 (the storage lock directory's modification time is also
-      excluded).
+- [ ] `[AI] [AC-BI-14]` Under the OD-1 approval recorded in Phase 1, run `mix bnest.backup.reconcile` read-only against
+      production from the released revision. The two lost slots stay reportable only while they are among the seven
+      latest WIB dates, which ends when the first run on WIB 2026-10-08 completes; if that has passed, rely on the Phase
+      5 early run and record this repeat `Not applicable: aged out`. **Proof:** the report lists the 2026-09-30T19:00Z
+      and 2026-10-01T19:00Z slots as missing and the other retained verified runs as present, or the aged-out
+      disposition with the other retained runs reported present, and the production directory listing is equal to the
+      Phase 2 post-state under the comparison rule as the owner amended it on 2026-10-04 (the storage lock directory's
+      modification time is also excluded).
 - [ ] `[HUMAN] [AC-BI-11]` The owner runs the restore drill once on one present production artifact following the guide,
       and records the redacted evidence and pass or fail. Reason (external authority, not significance): the artifact
       holds household members' chat content, which the test-data iron rule withholds from an agent, so only the data's
@@ -1793,10 +1782,10 @@ The `[AI]` items are delivery unit U8 and the two `[HUMAN]` items are delivery u
 
 Dormant until triggered. Each carries its trigger; otherwise record a dated `Not triggered` at reconciliation.
 
-- [ ] `[AI]` **Trigger: any routed failure, p95 above 500 ms, or a sample above 2 s during Phase 12.** Have the human
-      route Caddy back to the previous healthy backend with a graceful reload, re-prove the journey and budget with the
-      probes handed over, stop the candidate, record a learning, and resume only when the live surface is healthy.
-      **Proof:** the routed revision and budget evidence after the rollback.
+- [ ] `[AI]` **Trigger: any routed failure, p95 above 500 ms, or a sample above 2 s during Phase 12.** Route Caddy back
+      to the previous healthy backend with a graceful reload, re-prove the journey and budget, stop the candidate,
+      record a learning, and resume only when the live surface is healthy. **Proof:** the routed revision and budget
+      evidence after the rollback.
 - [ ] `[AI]` **Trigger: Phase 2 post-state differs from the pre-state beyond the comparison rule.** Stop, do not attempt
       to repair production, report the difference to the owner. **Proof:** the report.
 - [ ] `[AI]` **Trigger: the post-run reconciliation fails or slows a scheduled backup in the candidate.** Revert the

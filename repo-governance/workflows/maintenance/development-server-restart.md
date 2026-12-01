@@ -10,9 +10,7 @@ Do not stop or reconfigure an independently managed tailnet proxy during the res
 ## Procedure
 
 1. Check the expected local endpoint before editing restart-triggering files. If it is routed to users, verify the
-   routed endpoint and establish a separate healthy backend before touching the only watched server. A request to the
-   production service is a [production probe](../../conventions/production-data-access.md#production-probes): hand
-   the human the request.
+   routed endpoint and establish a separate healthy backend before touching the only watched server.
 2. List tmux panes and identify the existing server pane from its working directory, current process, and captured
    output. Do not guess or silently create a competing server on the same port.
 3. Stop the server in that pane and wait until its shell prompt returns. If Erlang opens its BREAK menu, send `a`

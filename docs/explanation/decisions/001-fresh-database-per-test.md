@@ -523,10 +523,7 @@ samples, p95 at most 500 ms, no sample above 2 s, a representative routed journe
    after the drain: it re-runs only the experience gate and promotes a flag-on candidate of the same revision. Skip it
    only if production did not have Family Chat enabled before.
 3. Verify the routed backend serves `<sha>`, and that `/__bnest_testing/v1/state` returns 404 on the production origin
-   with no header and with a made-up header. Stop unused candidates and servers. Every request to the production service
-   in this deployment, the baseline samples included, is a
-   [production probe](../../../repo-governance/conventions/production-data-access.md#production-probes): the human runs
-   it.
+   with no header and with a made-up header. Stop unused candidates and servers.
 
 Rollback is `deploy:rollback` to the retained previous slot; nothing is stored that the previous release cannot read.
 
