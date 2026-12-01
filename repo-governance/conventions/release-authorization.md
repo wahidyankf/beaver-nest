@@ -5,6 +5,8 @@ revision, or a user-approved plan explicitly includes the release step being run
 
 ## Requirements
 
+- An authorization covers deploying the revision and never reaches production data otherwise; see
+  [production data access](production-data-access.md#release-authorization).
 - One authorization for a revision covers that revision's entire documented release sequence (see
   the [release guide](../../docs/how-to-guides/releasing-bnest.md)). Do not pause between the steps of one documented
   sequence for a second confirmation.

@@ -28,11 +28,27 @@ What it does: counts the rows in one table. Paste back only the number.
 
 There is no exemption for a debug session, an urgent fix, or a query that looks harmless.
 
+## Release Authorization
+
+A user's explicit authorization to release a revision, under [release authorization](release-authorization.md), covers
+deploying that revision through the documented `release:run` sequence and nothing else.
+
+That sequence does touch the production store, and the release tool does it, not only the deployed app. Against the
+production runtime root, `tools/deployment.mjs` runs the new artifact's `bin/bnest_app eval` twice. `release:migrate`
+applies the pending SQLite migrations under the storage lock and verifies them. `release:converge` runs the one-time
+schedule convergence after the previous slot drains. Both write to production data. They are the single bounded
+consequence of the user's explicit release authorization, and no wider exception follows from it.
+
+A release authorization never lets an agent query, inspect, back up, or change production data by any other route. Hand
+any production data check around a release to the human as query text, with the one-line explanation that
+[What an Agent May Do](#what-an-agent-may-do) describes.
+
 ## Observations
 
 - **Followed:** the transcript shows query or command text handed to the human and no connection to a production store.
 - **Violated:** any agent-run command or tool call that opens a connection to a production store, including one that
   only reads.
+  The two release-tool steps above, inside an authorized `release:run`, are the only exception.
 
 ## Enforcement
 
