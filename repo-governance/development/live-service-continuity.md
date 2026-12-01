@@ -20,6 +20,9 @@ or development context.
   serves. Before reporting an active-service change complete, verify the routed backend serves the intended revision or
   observable behaviour. If it does not, report the change as awaiting release, not complete, and hand the human the
   no-downtime cutover commands under [release authorization](../conventions/release-authorization.md).
+- On production, every baseline, sample, readiness, and revision request is a
+  [production probe](../conventions/production-data-access.md#production-probes). The agent hands the human the
+  request, and the human runs it and pastes the result back.
 - Preserve the last usable reader and writer until the replacement passes its normal read-back and critical user
   journey.
 - Never edit dependency, configuration, runtime, or supervision inputs beneath the only active code-reloading server.

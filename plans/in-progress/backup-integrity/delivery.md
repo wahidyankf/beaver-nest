@@ -1693,7 +1693,11 @@ by the owner in Phase 13; no administrator session is provisioned for the execut
 Under [production data access](../../../repo-governance/conventions/production-data-access.md#production-release), the
 executor never runs a production release step. It prepares everything short of production, then hands the human the
 exact commands (baseline samples, candidate start, cutover, routed proof, drain), each with one line saying what it does
-and what result to paste back. The human runs them, and each item's proof below is the human's pasted result.
+and what result to paste back. The human runs them, and each item's proof below is the human's pasted result. Every
+request to the production origin or its loopback ports below (health and readiness, revision, baseline and continuous
+samples, the anonymous journey) is a
+[production probe](../../../repo-governance/conventions/production-data-access.md#production-probes): handed over,
+never sent by the executor.
 
 - [ ] `[AI] [AC-BI-12]` Release preconditions: the owner's confirmation of V1 (the first Phase 6 item) and the owner's
       design review (Phase 8) are recorded and current, and the Phase 1 plan quality gate verdict is non-blocking.
@@ -1701,8 +1705,8 @@ and what result to paste back. The human runs them, and each item's proof below 
 - [ ] `[AI] [AC-BI-12]` Integrate the change by pull request under the
       [integration path](../../../repo-governance/conventions/integration-path.md); leak-review the exact head; wait for
       the `leak-review` status, polling no more often than every three minutes. **Proof:** merged head commit.
-- [ ] `[AI] [AC-BI-12]` Record the pre-release baseline: at least 12 exact-origin samples and the read-only anonymous
-      routed journey. **Proof:** sample count, p95 and maximum.
+- [ ] `[AI] [AC-BI-12]` Hand the human the pre-release baseline: at least 12 exact-origin samples and the read-only
+      anonymous routed journey, and record the pasted result. **Proof:** sample count, p95 and maximum.
 - [ ] `[AI] [AC-BI-12]` Start the candidate on a separate loopback port from the release revision. The active backend
       stays up; Tailscale is not repointed; nothing under the active server's watched tree is edited. **Proof:**
       candidate port and a healthy local HTTP response.
@@ -1717,15 +1721,15 @@ and what result to paste back. The human runs them, and each item's proof below 
       `apps/bnest-app/test/integration/bnest_app/scheduler/scheduler_test.exs`, which is in-process evidence only (two
       workers in one VM); the cross-process evidence is the ledger-row item below. If a migration is present, stop and
       re-plan.
-- [ ] `[AI] [AC-BI-12]` Start continuous sampling of the exact routed origin, then switch Caddy's upstream with a
-      graceful reload. **Proof:** sampling covers preflight, switch and drain; zero failures, p95 at most 500 ms, every
-      sample at most 2 s.
+- [ ] `[AI] [AC-BI-12]` Have the human start continuous sampling of the exact routed origin, then switch Caddy's
+      upstream with a graceful reload. **Proof:** sampling covers preflight, switch and drain; zero failures, p95 at
+      most 500 ms, every sample at most 2 s.
 - [ ] `[AI] [AC-BI-12]` Verify reconnect: an already-open anonymous LiveView session reconnects to the candidate without
       a manual refresh within the bounded drain. **Proof:** the reconnect observation. acceptance:
       `grep -c '^Reconnect observed:' plans/in-progress/backup-integrity/delivery.md` prints at least `1` (the item
       writes a line beginning `Reconnect observed:`).
-- [ ] `[AI] [AC-BI-12, AC-BI-13]` Routed proof: query the routed origin and the loopback backend for their revision.
-      **Proof:** both report the release revision.
+- [ ] `[AI] [AC-BI-12, AC-BI-13]` Routed proof: have the human query the routed origin and the loopback backend for
+      their revision and paste the result back. **Proof:** both report the release revision.
 - [ ] `[AI] [AC-BI-12]` One ledger row per slot across candidate and active backend. While the candidate and the
       previous backend both run the scheduler, have the human read the backup schedule's ledger through `LEDGER_COPY`,
       `LEDGER_CHECK` and `LEDGER_QUERY` (read-only; read R4 of the Phase 1 scope check) after the next 19:00 UTC slot
@@ -1790,9 +1794,9 @@ The `[AI]` items are delivery unit U8 and the two `[HUMAN]` items are delivery u
 Dormant until triggered. Each carries its trigger; otherwise record a dated `Not triggered` at reconciliation.
 
 - [ ] `[AI]` **Trigger: any routed failure, p95 above 500 ms, or a sample above 2 s during Phase 12.** Have the human
-      route Caddy back to the previous healthy backend with a graceful reload, re-prove the journey and budget, stop the
-      candidate, record a learning, and resume only when the live surface is healthy. **Proof:** the routed revision and
-      budget evidence after the rollback.
+      route Caddy back to the previous healthy backend with a graceful reload, re-prove the journey and budget with the
+      probes handed over, stop the candidate, record a learning, and resume only when the live surface is healthy.
+      **Proof:** the routed revision and budget evidence after the rollback.
 - [ ] `[AI]` **Trigger: Phase 2 post-state differs from the pre-state beyond the comparison rule.** Stop, do not attempt
       to repair production, report the difference to the owner. **Proof:** the report.
 - [ ] `[AI]` **Trigger: the post-run reconciliation fails or slows a scheduled backup in the candidate.** Revert the
