@@ -1,8 +1,8 @@
 # Production Data Access
 
 An agent never connects to, queries, inspects, or changes a production database or other production data store
-directly. This holds for a direct connection, a client CLI, an ORM, a migration tool, a script, a pipeline step, and an
-MCP or database tool. It holds for a read-only query too.
+directly. This holds for a direct connection, a client CLI, an ORM, a script, and an MCP or database tool. It holds
+for a read-only query too.
 
 The reason: a production change cannot be undone, and even a read can expose private household data. A human who reviews
 the text first is the only safeguard that does not depend on the agent being right.
