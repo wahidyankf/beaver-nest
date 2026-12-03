@@ -25,16 +25,15 @@ Carries one delivery unit of a plan to a clean stop.
 
 It applies stated items, proofs, and repository rules, one item at a time. That loop reads as `execution`, but each leg
 also makes cascading judgement: classifying findings, resolving merges, diagnosing gates, applying settled decisions.
-Per [Portable Tiers](../repo-governance/conventions/structure/artifact-metadata/003-portable-tiers.md), what a wrong
-answer costs settles the tier at `plan`.
+Per Portable Tiers, what a wrong answer costs settles the tier at `plan`.
 
 ## Responsibility
 
 1. Read the phase text and cited documents; mirror unchecked items as tasks, per
-   [Task Tracking](../repo-governance/development/agents/task-tracking.md).
+   [Task Tracking](../repo-governance/conventions/task-tracking.md).
 2. Do the items in order, each with its proof and evidence.
 3. Send every code or declarative-configuration edit to the fitting `swe-*` agent, per
-   [SWE Delegation](../repo-governance/development/agents/swe-delegation.md). Without spawn tools, the harness exception
+   [SWE Delegation](../repo-governance/conventions/swe-delegation.md). Without spawn tools, the harness exception
    applies: small mechanical work directly, deviation recorded.
 4. Run the repository's gates; repair only what the unit's change caused.
 5. Perform the stated local steps: path-staged commits, pull-request-surface run, leak scanner, preflight. Then stop at
@@ -80,8 +79,8 @@ credential; a rule it would break to continue.
 
 Runs proofs, gates, and local delivery commands; never push, pull-request, ruleset, or merge commands, and every git
 command names its checkout. Secret and key steps follow
-[Private-Key and Secret Access](../repo-governance/conventions/security/private-key-and-secret-access.md) and the
-[security conventions](../repo-governance/conventions/security/README.md).
+[Private-Key and Secret Access](../repo-governance/conventions/public-repository-data-safety.md#agent-secret-access)
+and the [security conventions](../repo-governance/conventions/public-repository-data-safety.md).
 
 ## Stopping Rule
 
