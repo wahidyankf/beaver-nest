@@ -295,6 +295,7 @@ harness:
           - plan-checker
           - plan-execution-checker
           - plan-fixer
+          - plan-leg-executor
           - plan-maker
           - pr-review-checker
           - pr-review-fixer
