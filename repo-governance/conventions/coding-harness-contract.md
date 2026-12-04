@@ -100,10 +100,11 @@ evidence-backed audit without changing the contract.
 
 ## Repository Policy
 
-Bindings invoke [`scripts/agent-policy-hook.sh`](../../scripts/agent-policy-hook.sh) for this checkout. Pi does so
-through its [extension](coding-harness-contract/002-machine-local-adapters.md#pi). Claude Code,
-OpenCode, and Command Code cross-repository operations use neutral destination routing. OpenCode Serena registration is
-deferred; Claude Code and Command Code retain semantic integration. Codex retains its existing guards; new routing and
-Serena are deferred. Protected paths: [`.agents/agent-policy.json`](../../.agents/agent-policy.json); semantic indexing
-exclusions use the tracked [Serena project config](../../.serena/project.yml). Shared MCP and capture integrations
-remain user-global.
+The Claude Code, Command Code, and Muse hooks and the OpenCode plugin invoke
+[`scripts/agent-policy-hook.sh`](../../scripts/agent-policy-hook.sh) for this checkout. Pi does so through its
+[extension](coding-harness-contract/002-machine-local-adapters.md#pi). A binding is named here only where a tracked
+hook, plugin, or extension invokes the endpoint. Claude Code, OpenCode, and Command Code cross-repository operations
+use neutral destination routing. OpenCode Serena registration is deferred; Claude Code and Command Code retain semantic
+integration. Serena and new routing are deferred for Codex. Protected paths:
+[`.agents/agent-policy.json`](../../.agents/agent-policy.json); semantic indexing exclusions use the tracked
+[Serena project config](../../.serena/project.yml). Shared MCP and capture integrations remain user-global.
