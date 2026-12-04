@@ -44,7 +44,8 @@ during changes; do not add a repository-wide topology validator unless a demonst
   - Contract: Run `typecheck` → `lint` → `test:unit` → `test:behaviour:coverage`. Dedicated E2E harnesses use
     `typecheck` → `lint` → `test:behaviour:coverage`. Never run integration or E2E scenarios.
 - **`pre-commit`**
-  - Contract: Run staged-file formatters that rewrite and restage; never a check, test, or scan (C6).
+  - Contract: Run staged-file formatters that rewrite and restage, plus the staged-path guard; never another check,
+    test, or scan (C6).
 - **`pre-push`**
   - Contract: Run the deterministic leak scan over the pushed range; never tests, lint, or document checks (C6).
     `test:quick` and repository validation run at pull-request.

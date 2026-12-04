@@ -25,7 +25,8 @@ Preserve applicable rows, results, and outstanding evidence through compaction o
 Each row reads **outcome** (canonical rule): route — when.
 
 - **Compilable, typed, lint-clean source** ([Quality gates](quality-gates.md)): **Commit gate:**
-  [pre-commit](../../.husky/pre-commit) runs configured staged checks. **Required gate:** project `test:quick` composes
+  [pre-commit](../../.husky/pre-commit) formats staged files
+  and refuses forbidden paths. **Required gate:** project `test:quick` composes
   `typecheck` and `lint`. **Push gate:** [pre-push](../conventions/push-hook-verification.md) runs the leak scan; quick
   runs at pull-request (C6). — Affected development, commit, and push.
 - **Test-first application and library delivery** ([TDD](test-driven-development.md) and

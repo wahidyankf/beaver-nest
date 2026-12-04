@@ -40,7 +40,11 @@ Use clear, simple, natural English that non-native speakers can understand, incl
 
 ## Governance
 
-- Align harnesses under [contract](repo-governance/conventions/coding-harness-contract.md).
+- Align harnesses under [contract](repo-governance/conventions/coding-harness-contract.md). Agent adapters are
+  [generated per machine](repo-governance/conventions/coding-harness-contract/002-machine-local-adapters.md); never
+  commit them or `*.local.yml`.
+- Read `./rhino context list` before using
+  [another place or machine](repo-governance/conventions/local-agent-context.md).
 - [Propagate rules](repo-governance/workflows/quality/rules-propagation.md) and
   [docs](repo-governance/workflows/quality/docs-propagation.md); gates start only as their Entry lists.
 - Apply [Diátaxis](repo-governance/conventions/documentation-architecture.md).

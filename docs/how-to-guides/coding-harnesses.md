@@ -1,20 +1,40 @@
 # Use a Supported Coding Harness
 
-Choose Codex, Claude Code, OpenCode, Command Code, or Muse for repository work. The committed harness contract declares
-the first four against the same repository-owned rules, skills, and Nx task routes. Muse enforces the same repository
-policy through its `PreToolUse` hook and pins no model; it ships no portable settings, so the install steps below do not
-cover it. Command Code has 27 generated native leaf adapters with static parity verified; native runtime discovery and
-enforcement remain unverified. The other three bindings provide custom agents; Claude Code and OpenCode also get their
-safety boundaries and a verified `nx-mcp` capability, while Codex, which has no per-agent permissions, gets each agent's
-limits only through its definition. Vendor models, built-in tools, credentials, local memory, plugins, and approval
-interfaces can still differ.
+Choose Codex, Claude Code, OpenCode, Command Code, Muse, or Pi for repository work. The committed harness contract
+declares each of them against the same repository-owned rules, skills, and Nx task routes. Muse enforces the same
+repository policy through its `PreToolUse` hook; it ships no portable settings, so the install steps below do not cover
+it. Command Code's generated native leaf adapters have static parity verified; native runtime discovery and enforcement
+remain unverified. The Claude Code, Codex, and OpenCode bindings provide custom agents; Claude Code and OpenCode also
+get their safety boundaries and a verified `nx-mcp` capability, while Codex and Pi, which have no per-agent
+permissions, get each agent's limits only through its definition. Vendor models, built-in tools, credentials, local
+memory, plugins, and approval interfaces can still differ.
 
-Command Code reads root `AGENTS.md` and `.agents/skills/` natively, without a shim or skill copies. It pins no model or
-effort: the model follows the active session, and Command Code 1.77.0's native caller/resolver passes supported session
-reasoning effort to inherited-model leaves; absent or unsupported effort supplies no override. Pure-function checks
-verify this behavior; provider calls remain unverified. Roles declaring `subagent` or nonempty `dispatches` run from
+Command Code reads root `AGENTS.md` and `.agents/skills/` natively, without a shim or skill copies. Committed
+configuration pins no model or effort: the model follows the active session, and Command Code 1.77.0's native
+caller/resolver passes supported session reasoning effort to inherited-model leaves; absent or unsupported effort
+supplies no override. Pure-function checks verify this behavior; provider calls remain unverified. A person's local
+override may bind a model or effort in their own adapters. Roles declaring `subagent` or nonempty `dispatches` run from
 their complete canonical definition in the main session, following the role's dispatch allowlist. Native leaves cannot
 dispatch nested agents.
+
+## Generate Your Agent Adapters
+
+Agent adapters are generated on each machine and ignored by Git; instruction and skill adapters stay committed. Run once
+after cloning, and again after a canonical agent or profile changes:
+
+```sh
+rtk ./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rhino harness adapters generate
+```
+
+The first pull past the change that untracked them deletes the old adapters from your checkout, so generate again. A
+linked worktree has none until you generate in it.
+
+To pick your own models, copy `repo-config.local.example.yml` to `repo-config.local.yml`, edit it, and generate. To tell
+agents about other places and machines, copy `agent-context.local.example.yml` to `agent-context.local.yml` and check it
+with `./rhino context list`. Both files are ignored; never commit them. Keep them writable by you only
+(`chmod go-w`). See
+[Machine-Local Adapters](../../repo-governance/conventions/coding-harness-contract/002-machine-local-adapters.md) and
+[Local Agent Context](../../repo-governance/conventions/local-agent-context.md).
 
 ## Prepare the Workspace
 

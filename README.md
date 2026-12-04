@@ -4,7 +4,7 @@ Beaver Nest is a private, always-available family application and a focused cons
 [Open Sharia Enterprise (OSE Public)](https://github.com/wahidyankf/ose-public), the broader initiative for trustworthy,
 Sharia-compliant products. This separate repository gives Beaver Nest a focused development boundary while keeping its
 purpose and direction connected to OSE Public. The application uses Phoenix LiveView and Nx for rapid, safe iteration
-with Codex, Claude Code, OpenCode, or Command Code under one
+with Codex, Claude Code, OpenCode, Command Code, Muse, or Pi under one
 [repository coding-harness contract](docs/how-to-guides/coding-harnesses.md).
 
 <p align="center">
@@ -102,6 +102,13 @@ Install dependencies and start the development server:
 npm install
 npm start
 ```
+
+Coding-harness agent adapters are generated on each machine and ignored by Git. Generate them after cloning, or after a
+pull that changes an agent, with
+`./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rhino harness adapters generate`. To choose
+your own models or declare machine facts, copy [repo-config.local.example.yml](repo-config.local.example.yml) or
+[agent-context.local.example.yml](agent-context.local.example.yml) to its `*.local.yml` name; see
+[the harness guide](docs/how-to-guides/coding-harnesses.md).
 
 Open [http://localhost:4020](http://localhost:4020). Development leases `4020`–`4029`; production remains on
 `4000`/`4001`, browser E2E on `4010`–`4019`, and Caddy on `4100`.
@@ -212,8 +219,8 @@ C4 model. Proposed future changes belong in the [plans lifecycle](plans/README.m
 
 ## Development checks
 
-Husky runs `format-staged` before each commit. Prettier rewrites supported staged files. Commitlint requires
-Conventional Commit messages, for example:
+Husky runs `format-staged` and the `tracked-paths` guard before each commit. Prettier rewrites supported staged files.
+Commitlint requires Conventional Commit messages, for example:
 
 ```text
 feat(app): add household dashboard

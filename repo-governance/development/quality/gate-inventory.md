@@ -12,12 +12,15 @@ because it includes the static behaviour check.
 | ----------------------------- | -------------- | ------------- | -------------------------------- | ---------------- |
 | `format-staged`               | `pre-commit`   | changed files | `prettier --write` [1]           | none             |
 | `format-staged`               | `pull-request` | changed files | `prettier --write` [2]           | none             |
+| `tracked-paths`               | `pre-commit`   | global        | `check-tracked-paths.sh` [8]     | none             |
+| `tracked-paths`               | `pull-request` | global        | `check-tracked-paths.sh` [8]     | none             |
 | `commit-message`              | `commit-msg`   | changed files | `check-commit-message.sh`        | none             |
 | `commit-message`              | `pull-request` | changed files | `check-commit-message.sh` [3]    | none             |
 | `public-safety-range`         | `pre-push`     | global        | `check.sh` over the pushed range | none             |
 | `public-safety-range`         | `pull-request` | global        | `check.sh` over the review range | none             |
 | `public-safety-tree`          | `pull-request` | global        | `check.sh` over the tree         | none             |
 | `public-safety-tests`         | `pull-request` | global        | `public-safety/tests/run.sh`     | unit             |
+| `tracked-paths-tests`         | `pull-request` | global        | `check-tracked-paths.test.sh`    | integration      |
 | `remote-dispatch-refusal`     | `pull-request` | global        | check-remote-dispatch-refusal.sh | none             |
 | `ui-class-coverage`           | `pull-request` | global        | check-ui-class-coverage.mjs      | none, static     |
 | `ui-class-coverage-tests`     | `pull-request` | global        | `node --test` [7]                | unit             |
@@ -55,6 +58,7 @@ because it includes the static behaviour check.
    runs `nx run-many -t <target>` in every project. Each `test-e2e-fe-*` row adds `-- --workers=1 --project=<name>`; it
    runs as its own job in the scheduled workflow, and together the three cover every browser project.
 7. Runs `node --test` on the gate's `scripts/*.test.mjs` file.
+8. Refuses protected paths, local files, and agent adapters anywhere in the Git index.
 
 Each `./rhino <command>` in the registry is shown here without its prefix. The registry holds the full argv.
 
