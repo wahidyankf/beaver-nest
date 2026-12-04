@@ -24,6 +24,7 @@ because it includes the static behaviour check.
 | `local-adapters-tests`        | `pull-request` | global        | generate-local-adapters.test.sh  | integration      |
 | `pi-agent-policy-tests`       | `pull-request` | global        | `pi-agent-policy.test.sh`        | integration      |
 | `remote-dispatch-refusal`     | `pull-request` | global        | check-remote-dispatch-refusal.sh | none             |
+| `remote-dispatch-tests`       | `pull-request` | global        | that check's test [9]            | unit             |
 | `ui-class-coverage`           | `pull-request` | global        | check-ui-class-coverage.mjs      | none, static     |
 | `ui-class-coverage-tests`     | `pull-request` | global        | `node --test` [7]                | unit             |
 | `e2e-failure-summary-tests`   | `pull-request` | global        | `node --test` [7]                | unit             |
@@ -61,6 +62,7 @@ because it includes the static behaviour check.
    runs as its own job in the scheduled workflow, and together the three cover every browser project.
 7. Runs `node --test` on the gate's `scripts/*.test.mjs` file.
 8. Refuses protected paths, local files, and agent adapters anywhere in the Git index.
+9. Runs `scripts/check-remote-dispatch-refusal.test.sh`, which edits copies of the rule.
 
 Each `./rhino <command>` in the registry is shown here without its prefix. The registry holds the full argv.
 

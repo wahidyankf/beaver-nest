@@ -849,6 +849,15 @@ gates:
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+    - id: remote-dispatch-tests
+      type: check
+      command:
+        executable: bash
+        args:
+          - { literal: scripts/check-remote-dispatch-refusal.test.sh }
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
     - id: remote-dispatch-refusal
       type: check
       command:
