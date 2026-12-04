@@ -19,15 +19,23 @@ dispatch nested agents.
 
 ## Generate Your Agent Adapters
 
-Agent adapters are generated on each machine and ignored by Git; instruction and skill adapters stay committed. Run once
-after cloning, and again after a canonical agent or profile changes:
+Agent adapters are generated on each machine and ignored by Git; instruction and skill adapters stay committed.
+`npm install`, a merge, a branch checkout, and a harness session start generate them for you. Each of these only warns
+when it cannot, and a plain clone runs none of them. To generate by hand:
 
 ```sh
 rtk ./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rhino harness adapters generate
 ```
 
 The first pull past the change that untracked them deletes the old adapters from your checkout, so generate again. A
-linked worktree has none until you generate in it.
+linked worktree has none until its first `npm install`. After `git pull --rebase` with local commits, generate by hand:
+the hook runs before those commits are replayed.
+
+Codex, Claude Code, Command Code, and Muse register the generator in their session-start hook settings; Pi and OpenCode
+use a plugin. A harness may ask you to trust the project hooks first. No live session has proven that any of these fire.
+
+For Pi, start it at the repository root and trust the project: it loads `.pi/` extensions only from the directory it
+starts in. Without the policy extension, Pi applies no repository guard.
 
 To pick your own models, copy `repo-config.local.example.yml` to `repo-config.local.yml`, edit it, and generate. To tell
 agents about other places and machines, copy `agent-context.local.example.yml` to `agent-context.local.yml` and check it

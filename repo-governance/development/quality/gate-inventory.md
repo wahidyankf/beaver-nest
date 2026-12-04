@@ -21,6 +21,8 @@ because it includes the static behaviour check.
 | `public-safety-tree`          | `pull-request` | global        | `check.sh` over the tree         | none             |
 | `public-safety-tests`         | `pull-request` | global        | `public-safety/tests/run.sh`     | unit             |
 | `tracked-paths-tests`         | `pull-request` | global        | `check-tracked-paths.test.sh`    | integration      |
+| `local-adapters-tests`        | `pull-request` | global        | generate-local-adapters.test.sh  | integration      |
+| `pi-agent-policy-tests`       | `pull-request` | global        | `pi-agent-policy.test.sh`        | integration      |
 | `remote-dispatch-refusal`     | `pull-request` | global        | check-remote-dispatch-refusal.sh | none             |
 | `ui-class-coverage`           | `pull-request` | global        | check-ui-class-coverage.mjs      | none, static     |
 | `ui-class-coverage-tests`     | `pull-request` | global        | `node --test` [7]                | unit             |

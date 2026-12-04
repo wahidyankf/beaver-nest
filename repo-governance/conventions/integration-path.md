@@ -13,8 +13,9 @@ pushes, and branch deletion for every actor, including the repository owner.
   That directory is ignored apart from its placeholder, so a worktree never enters history.
 - Initialize a new worktree from its own root, before any Git mutation or Nx target runs in it, with
   `./hippo run --class transactional --resource-tier standard --disk-path . -- npm install`. That installs the
-  checkout's dependencies and activates its Husky hooks; a worktree whose hooks were never activated pushes unverified
-  work.
+  checkout's dependencies, activates its Husky hooks, and
+  [generates its agent adapters](coding-harness-contract/002-machine-local-adapters.md#generation-hooks); a worktree
+  whose hooks were never activated pushes unverified work.
 - Sync with the latest `origin/main` before implementation and resumed work. Run `git fetch origin`, then
   `git rebase origin/main`; `git merge-base --is-ancestor origin/main HEAD` must succeed. Never auto-stash, discard, or
   blindly auto-resolve. An unclean tree stops work. Resolve only owned, settled conflicts under

@@ -1,0 +1,2 @@
+# Agent adapters are generated on each machine, so refresh them after a merge. The script never fails the merge.
+bash scripts/generate-local-adapters.sh

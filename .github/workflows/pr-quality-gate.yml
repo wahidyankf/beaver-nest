@@ -103,6 +103,7 @@ jobs:
               --entry public-safety-tree --entry public-safety-range \
               --entry public-safety-tests --entry remote-dispatch-refusal \
               --entry tracked-paths --entry tracked-paths-tests \
+              --entry local-adapters-tests --entry pi-agent-policy-tests \
               --entry repo-config --entry word-budget --entry directory-map \
               --entry quality-gates --entry harness-adapters --entry internal-links \
               --entry mermaid --entry markdownlint --entry behaviour-coverage \

@@ -103,8 +103,8 @@ npm install
 npm start
 ```
 
-Coding-harness agent adapters are generated on each machine and ignored by Git. Generate them after cloning, or after a
-pull that changes an agent, with
+Coding-harness agent adapters are generated on each machine and ignored by Git. `npm install`, a merge, a branch
+checkout, and a harness session start generate them, and only warn when they cannot. By hand:
 `./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rhino harness adapters generate`. To choose
 your own models or declare machine facts, copy [repo-config.local.example.yml](repo-config.local.example.yml) or
 [agent-context.local.example.yml](agent-context.local.example.yml) to its `*.local.yml` name; see
