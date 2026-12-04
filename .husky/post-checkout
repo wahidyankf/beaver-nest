@@ -1,5 +1,6 @@
 # Agent adapters are generated on each machine, so refresh them after a branch change. Git passes 1 as the third
-# argument then, and 0 for a file checkout. The script never fails the checkout.
-if [ "${3:-0}" = "1" ]; then
+# argument then, and 0 for a file checkout. A new worktree runs this checkout's hook on its own revision, which may
+# predate the script. The hook never fails the checkout.
+if [ "${3:-0}" = "1" ] && [ -f scripts/generate-local-adapters.sh ]; then
 	bash scripts/generate-local-adapters.sh
 fi

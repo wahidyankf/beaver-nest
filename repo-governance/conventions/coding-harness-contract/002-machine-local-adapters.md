@@ -26,8 +26,8 @@ An existing checkout loses its formerly tracked adapters on the first pull past 
 
 [`scripts/generate-local-adapters.sh`](../../../scripts/generate-local-adapters.sh) runs
 `./rhino harness adapters generate --local` under one ephemeral HIPPO boundary. It never fails its caller: after a
-refusal, an error, or 60 seconds it prints one warning that gives the manual command, and exits 0. It does nothing in CI
-or in a release build. These call it:
+refusal, an error, or 60 seconds it prints one warning that gives the manual command, and exits 0. It does nothing in
+CI, or in a release: the release marks both the step that adds its build worktree and the build itself. These call it:
 
 | Trigger            | Binding                                                                           |
 | ------------------ | --------------------------------------------------------------------------------- |
@@ -37,9 +37,13 @@ or in a release build. These call it:
 | session start      | Claude Code, Codex, Command Code, and Muse hook settings; Pi and OpenCode plugins |
 
 The Git hooks are not gate surfaces and judge nothing. `git pull --rebase` runs `post-merge` when it fast-forwards and
-`post-checkout` before it replays local commits, so a pull that adds adapters can still leave them one commit behind. A
-new worktree has no Husky hooks until its dependency install, which generates. A fixture proves what each binding runs;
-no live session has proven that a harness fires its session-start binding.
+`post-checkout` before it replays local commits, so a pull that adds adapters can still leave them one commit behind.
+
+`core.hooksPath` is relative, yet `git worktree add` from a checkout with active hooks still runs that checkout's
+`post-checkout` inside the new worktree, against the new worktree's revision. The hooks therefore do nothing when the
+revision has no script. A worktree added any other way generates at its dependency install.
+
+A fixture proves what each binding runs; no live session has proven that a harness fires its session-start binding.
 
 ## Local Override
 

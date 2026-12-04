@@ -28,8 +28,9 @@ rtk ./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rh
 ```
 
 The first pull past the change that untracked them deletes the old adapters from your checkout, so generate again. A
-linked worktree has none until its first `npm install`. After `git pull --rebase` with local commits, generate by hand:
-the hook runs before those commits are replayed.
+new linked worktree gets them from the `post-checkout` hook when the checkout that adds it has hooks installed, and
+otherwise at its first `npm install`. After `git pull --rebase` with local commits, generate by hand: the hook runs
+before those commits are replayed.
 
 Codex, Claude Code, Command Code, and Muse register the generator in their session-start hook settings; Pi and OpenCode
 use a plugin. A harness may ask you to trust the project hooks first. No live session has proven that any of these fire.
