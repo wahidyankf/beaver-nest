@@ -38,10 +38,11 @@ declares.
 Do not copy the skill body into the route. A description change regenerates the route; a rename or removal regenerates
 the family and leaves no stale adapter.
 
-For an agent, keep exactly one adapter in each of `.claude/agents/` and `.opencode/agents/`. Each adapter contains only
-native identity, mode, tool/permission metadata, and the agent route that `repo-config.yml` declares.
+For an agent, `./rhino harness adapters generate` writes one adapter per declared profile that can render it. These are
+[machine-local](../../../conventions/coding-harness-contract/002-machine-local-adapters.md) and never committed. Each
+contains only native identity, mode, tool/permission metadata, and the agent route that `repo-config.yml` declares.
 
-Use an existing adapter from the same harness as the schema example. Translate canonical capabilities and denies into
+Use a generated adapter from the same harness as the schema example. Translate canonical capabilities and denies into
 that harness's strongest native controls; do not copy the canonical prompt, pin a provider model, append instructions,
 or omit a restriction. If a new semantic capability has no validated mapping, extend the convention and grouped
 `harness` declaration in `repo-config.yml` before claiming parity. A mapping Rhino cannot express is an upstream change.

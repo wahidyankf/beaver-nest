@@ -40,7 +40,7 @@ conform to lower levels. When documents conflict, the higher level takes precede
 change. Documents should link to higher-level rules rather than duplicate them.
 
 Root instruction files such as `AGENTS.md` should remain concise and link to the relevant documents here. The
-[750-word governance budget](conventions/directory-maps.md#word-budget) sets the hard limit; progressive disclosure,
+[1000-word governance budget](conventions/directory-maps.md#word-budget) sets the hard limit; progressive disclosure,
 clear ownership, and reader tasks determine when to split content earlier.
 
 The `rhino-consumer` gate enforces this limit for root `AGENTS.md` and every Markdown file in this directory, along with

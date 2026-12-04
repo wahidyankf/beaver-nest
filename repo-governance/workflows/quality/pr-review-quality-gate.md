@@ -29,7 +29,7 @@ The checker reports none of these properties. The pipeline on the exact head run
 | Formatting                     | the formatter             | `prettier --check`                      |
 | Internal links                 | the link validator        | `rhino md internal-link validate`       |
 | Word budgets                   | the word-budget validator | `rhino governance word-budget validate` |
-| Adapters match their source    | the adapter validator     | `rhino harness adapters validate`       |
+| Committed adapters match       | the adapter validator     | `rhino harness adapters validate`       |
 | Secrets and private references | the outbound leak screen  | `scripts/public-safety/check.sh`        |
 | Affected projects' quick tests | each project's test suite | `nx affected -t test:quick`             |
 

@@ -32,12 +32,16 @@ Confirm the intended sources and adapters before interpreting the gate:
 
 - root `AGENTS.md` and the exact root `CLAUDE.md` import;
 - every `.agents/skills/<name>/` bundle and its single Claude command wrapper;
-- every `agents/<name>.md`, its selected native adapters, and canonical main-session routes; and
+- every `agents/<name>.md`, its selected native adapters (generated on each machine, so generate before reading them),
+  and canonical main-session routes; and
 - shared `.mcp.json` (also read natively by Command Code) and `opencode.json` declarations for the credential-free
   `npx nx mcp` capability; the `.codex/config.toml` entry is outside the reconciled roster.
 
 Do not infer parity from matching names or counts. Content digests, canonical routes, native permissions, denies,
 constraints, and executable behaviour remain authoritative.
+
+The adapter validator checks the committed adapter families and the tracked examples, and refuses a tracked agent
+adapter or local file; it does not report a missing or stale generated agent adapter.
 
 ### 3. Run the deterministic repository proof
 

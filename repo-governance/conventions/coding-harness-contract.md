@@ -1,9 +1,10 @@
 # Coding-Harness Contract
 
 Every declared harness receives the same repository-owned rules, skills, deterministic Nx routes, custom-agent intent,
-safety constraints, and required MCP capabilities. Native enforcement follows the exceptions under [Codex](#codex) and
-[Session Coordination](coding-harness-contract/001-session-coordination.md). Vendor system prompts, built-in tools,
-models, credentials, local memory, plugins, and approval interfaces remain outside this equality claim.
+safety constraints, and required MCP capabilities. Native enforcement follows the exceptions under
+[Codex](#codex), [Pi](#pi), and [Session Coordination](coding-harness-contract/001-session-coordination.md). Vendor
+system prompts, built-in tools, models, credentials, local memory, plugins, and approval interfaces remain outside this
+equality claim.
 
 Matching file names, paths, or counts is not sufficient. Parity means that each harness reaches the same effective
 canonical content and that every native adapter preserves the canonical semantics without adding instructions or
@@ -33,6 +34,12 @@ fixtures in the same change.
 Follow the [harness propagation](../workflows/quality/harness-propagation.md) workflow for the canonical edit, adapter
 reconciliation, enforcement impact, verification, and recovery procedure.
 
+## Committed and Machine-Local
+
+Agent adapters are generated on each machine and never committed; instruction and skill adapters stay committed. A
+person may bind models and efforts in an ignored local override. The rules, the Pi profile, and the guard are in
+[Machine-Local Adapters](coding-harness-contract/002-machine-local-adapters.md).
+
 ## Canonical Sources
 
 - `AGENTS.md` is the only project-rule body. Root `CLAUDE.md` must contain only `@AGENTS.md` apart from a UTF-8 BOM,
@@ -52,6 +59,11 @@ Codex reads `AGENTS.md` and `.agents/skills/` natively. Its agent adapter carrie
 route, and tier-mapped model, but Codex has no per-agent tool permission or dispatch allowlist, so capabilities,
 constraints, and dispatch limits bind only through canonical text. `.codex/config.toml` enables multi-agent work; its
 `nx-mcp` entry stays but is not reconciled.
+
+## Pi
+
+Pi has no web tool, so no agent that states the `network` grant is rendered for it, and it has no per-agent permissions,
+as under [Codex](#codex). This repository declares no `.pi/mcp.json`, so Pi has no `nx-mcp` binding.
 
 ## Muse
 
@@ -88,7 +100,8 @@ evidence-backed audit without changing the contract.
 
 ## Repository Policy
 
-Bindings invoke [`scripts/agent-policy-hook.sh`](../../scripts/agent-policy-hook.sh) for this checkout. Claude Code,
+Bindings invoke [`scripts/agent-policy-hook.sh`](../../scripts/agent-policy-hook.sh) for this checkout. Pi does so
+through its [extension](coding-harness-contract/002-machine-local-adapters.md#pi). Claude Code,
 OpenCode, and Command Code cross-repository operations use neutral destination routing. OpenCode Serena registration is
 deferred; Claude Code and Command Code retain semantic integration. Codex retains its existing guards; new routing and
 Serena are deferred. Protected paths: [`.agents/agent-policy.json`](../../.agents/agent-policy.json); semantic indexing

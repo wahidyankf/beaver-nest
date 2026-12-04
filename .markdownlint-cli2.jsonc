@@ -26,6 +26,13 @@
     "**/blob-report/**",
     "**/.features-gen/**",
     ".claude/**",
+    // Agent adapters generated on each machine.
+    ".agents/agents/**",
+    ".codex/agents/**",
+    ".opencode/agents/**",
+    ".commandcode/agents/**",
+    ".pi/agents/**",
+    ".rhino-adapter-transaction-*/**",
     ".serena/**",
     "data/**",
     "local-tmp/**",

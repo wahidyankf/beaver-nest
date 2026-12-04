@@ -526,9 +526,12 @@ export class MachineHost {
     let worktreeAdded = false;
 
     try {
+      // A checkout with active hooks runs post-checkout inside the new worktree.
+      // The marker keeps the local adapter generator out of the release.
       this.run("git", ["worktree", "add", "--detach", worktree, revision], {
         cwd: repositoryRoot,
         category: "artifact",
+        env: { ...this.environment, BNEST_DEPLOY_WORKTREE: worktree },
       });
       worktreeAdded = true;
       const build = this.deployment("release:build", [], {

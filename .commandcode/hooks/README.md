@@ -19,6 +19,11 @@ tools. That selector forwards original JSON to the maintained router with `--sco
 registration uses `failClosed` and a 30-second timeout. FERRET capture belongs to global configuration. The
 [selector regression](agent-policy-selector.test.sh) runs from the policy transport driver.
 
+## Session Start
+
+Settings also register the [adapter generator](../../scripts/generate-local-adapters.sh) on `SessionStart`. It is not a
+policy hook: it never blocks, and no live Command Code session has proven it.
+
 ## Legacy Transport Helpers
 
 Settings match native display IDs such as `SHELL`, `READ`, `WRITE`, and `EDIT`. Payload `tool_name` identifiers such as

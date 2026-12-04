@@ -54,7 +54,8 @@ agent, required capability, or adapter enters it automatically, with no ledger, 
 ### Exit
 
 Outputs: `status` (`enum`: `no-change`, `landed`, `partial`, `input-changed`) and the ledger, each row with its status
-and evidence. The caller commits the repairs with the regenerated adapters. A rerun on unchanged inputs changes nothing.
+and evidence. The caller commits the repairs with any regenerated committed adapter; agent adapters stay local. A rerun
+on unchanged inputs changes nothing.
 
 ## Example Usage
 

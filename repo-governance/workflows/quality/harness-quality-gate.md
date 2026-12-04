@@ -18,9 +18,9 @@ supported harness.
 | `mode`       | enum    | `lax`, `normal`, `strict`, `all`         | `normal` |
 | `max-cycles` | integer | 1, 2, or 3                               | 3        |
 
-The frozen subject records the revision and, per harness, the committed files that bind it: adapters, harness
-configuration, and any reference record kept of that harness's conventions. Any other `max-cycles` value, or a missing
-subject, refuses to start.
+The frozen subject records the revision and, per harness, the committed files that bind it: profile declarations,
+committed adapters, harness configuration, and any reference record kept of that harness's conventions. Any other
+`max-cycles` value, or a missing subject, refuses to start.
 
 ## Deterministic Boundary
 
@@ -28,7 +28,7 @@ The checker reports none of these properties. The entry and exit checks run thei
 
 | Property                                   | Owned by                    | This repository runs              |
 | ------------------------------------------ | --------------------------- | --------------------------------- |
-| Adapters match their canonical definitions | the adapter validator       | `rhino harness adapters validate` |
+| Committed adapters match their definitions | the adapter validator       | `rhino harness adapters validate` |
 | The harness declarations are well formed   | the configuration validator | `rhino repo-config validate`      |
 | Markdown formatting                        | the formatter               | `prettier --check`                |
 

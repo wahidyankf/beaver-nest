@@ -23,7 +23,7 @@ own README, regardless of file type.
 Use relative links, concise descriptions, and the same empty-map statement and same-change maintenance requirements
 defined above. A directory link may target the child directory's required `README.md`.
 
-Markdown files under `specs/` have no word limit. The [750-word governance budget](#word-budget) applies only to root
+Markdown files under `specs/` have no word limit. The [1000-word governance budget](#word-budget) applies only to root
 `AGENTS.md` and Markdown under `repo-governance/`.
 
 ## Planning Trees
@@ -40,12 +40,12 @@ Markdown files under `plans/` have no word limit. Organize and split plan conten
 
 ## Word Budget
 
-Root `AGENTS.md` and every Markdown file under `repo-governance/` must contain no more than 750 words. The budget keeps
-high-visibility rules scannable; it is a maximum, not a target. Markdown under `docs/`, `specs/`, and `plans/` is
+Root `AGENTS.md` and every Markdown file under `repo-governance/` must contain no more than 1000 words. The budget
+keeps high-visibility rules scannable; it is a maximum, not a target. Markdown under `docs/`, `specs/`, and `plans/` is
 exempt.
 
 Split or redistribute governance content when one document has distinct reader tasks, ownership, or navigation needs; do
-not split merely to use or avoid the budget. If a complete governance README would exceed 750 words, divide it into
+not split merely to use or avoid the budget. If a complete governance README would exceed 1000 words, divide it into
 coherent subdirectories until every governed Markdown file complies. Every new subdirectory must follow this convention.
 Never omit a sibling to make a map fit.
 
@@ -61,7 +61,7 @@ let the existing link reach it rather than compressing a neighbouring rule to ma
 
 The `rhino-consumer` check enforces README presence and directory-map completeness under the mapped trees, plus
 applicable word limits. Which trees are mapped, which surfaces are governed, and the enforced limit are declared in
-`repo-config.yml`; the 750-word rule above is the rule, and that file is where the enforced value is written down:
+`repo-config.yml`; the 1000-word rule above is the rule, and that file is where the enforced value is written down:
 
 ```sh
 ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \

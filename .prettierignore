@@ -13,19 +13,17 @@ apps/bnest-app/_build/
 # Verified against the catalog digest, never edited. See specs/fixtures/README.md.
 specs/fixtures/
 
-# Rhino verifies generated adapter bytes against canonical `agents/` sources.
-# Format the canonical sources, never their generated mirrors.
+# Rhino owns the generated skill and agent adapter bytes. Format the canonical
+# sources, never their generated mirrors. The agent adapter folders are generated
+# on each machine and ignored by Git.
 .claude/agents/
 .claude/skills/
 .codex/agents/
 .opencode/agents/
 .commandcode/agents/
-
-# Rhino owns these generated adapter bytes; formatting them would diverge from
-# the canonical `agents/` source.
-.agents/agents/*/AGENT.md
-.agents/agents/catalog.json
-.agents/agents/provenance.json
+.agents/agents/
+.pi/agents/
+.rhino-adapter-transaction-*
 
 # Generated build output fails prettier and is never hand-edited.
 # `cover/` and `tmp/` match at any level; the slashed paths need `**/` to

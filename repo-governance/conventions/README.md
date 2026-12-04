@@ -41,6 +41,7 @@ Prefer one canonical convention over repeating a rule.
   checkout and a pull request into `main`, the only persistent branch.
 - [Last-resort questions](last-resort-questions.md) require exhausting safe ways to proceed before asking the user.
 - [Language](language.md) guides English in artifacts and replies.
+- [Local agent context](local-agent-context.md) keeps one machine's facts in an ignored file read through a listing.
 - [Markdown links](markdown-links.md) keep internal links resolvable across repository-owned Markdown.
 - [Markdown visualizations](markdown-visualizations.md) prefer useful Mermaid diagrams and require accessible color,
   contrast, and non-color cues.

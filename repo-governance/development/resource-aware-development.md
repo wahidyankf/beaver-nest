@@ -76,5 +76,5 @@ It checks presence, not class judgment, and matches compute verbs only in comman
 ## Modules
 
 - [Nx cache eviction](resource-aware-development/001-external-nx-cache-eviction.md)
-- [Remote dispatch](resource-aware-development/003-remote-dispatch.md) — when a dispatch may leave this machine, and the
-  lifecycle it follows.
+- [Remote dispatch](resource-aware-development/003-remote-dispatch.md) — when a dispatch may leave this machine, which
+  listed machines it may reach, and the lifecycle it follows.

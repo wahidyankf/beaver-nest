@@ -31,7 +31,7 @@ The checker reports none of these properties. The entry and exit checks run thei
 | Internal links                      | the link validator        | `rhino md internal-link validate`         |
 | Word budgets                        | the word-budget validator | `rhino governance word-budget validate`   |
 | Directory maps                      | the map validator         | `rhino governance directory-map validate` |
-| Harness adapters match their source | the adapter validator     | `rhino harness adapters validate`         |
+| Committed adapters match their text | the adapter validator     | `rhino harness adapters validate`         |
 
 No validator checks front matter here, so it is judgeable. A property no tool of its own owns leaves the table and
 becomes judgeable.

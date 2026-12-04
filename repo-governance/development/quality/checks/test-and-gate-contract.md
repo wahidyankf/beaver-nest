@@ -25,7 +25,7 @@ to [Surface Placement](test-and-gate-contract/002-surface-placement.md).
 
 | Surface            | Holds                                                                              |
 | ------------------ | ---------------------------------------------------------------------------------- |
-| `pre-commit`       | staged-file formatting only                                                        |
+| `pre-commit`       | staged-file formatting, plus a staged-path guard where one is declared             |
 | `commit-msg`       | the commit-message format lint                                                     |
 | `pre-push`         | the deterministic leak scan over the pushed range, plus the leak review for agents |
 | `pull-request`     | one aggregate `quality-gate` check over parallel per-project and per-level jobs    |
