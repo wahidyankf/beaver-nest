@@ -571,7 +571,20 @@ environment:
       - ".commandcode/agents/**"
       - ".agents/agents/**"
       - ".pi/agents/**"
-    allowed: [".env.example"]
+      # Machine-local tool files and state. The two tracked Serena files are named in `allowed`.
+      - "hippo.local.json"
+      - "**/hippo.local.json"
+      - ".claude/settings.local.json"
+      - "**/.claude/settings.local.json"
+      - ".commandcode/settings.local.json"
+      - "**/.commandcode/settings.local.json"
+      - ".commandcode/taste/**"
+      - "**/.commandcode/taste/**"
+      - ".serena/**"
+      - "**/.serena/**"
+      - ".rhino-adapter-transaction-*/**"
+      - "**/.rhino-adapter-transaction-*/**"
+    allowed: [".env.example", ".serena/project.yml", ".serena/README.md"]
 policies:
   markdown:
     metadata:

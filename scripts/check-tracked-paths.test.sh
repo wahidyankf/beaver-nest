@@ -76,8 +76,12 @@ reset_fixture
 allows 'a clean tree'
 
 reset_fixture
-commit_paths .env.example apps/web/.env.example repo-config.local.example.yml
+commit_paths .env.example apps/web/.env.example repo-config.local.example.yml hippo.local.json.example
 allows 'tracked example templates, at the root and beside a consumer'
+
+reset_fixture
+commit_paths .serena/project.yml .serena/README.md .commandcode/settings.json .claude/settings.json
+allows 'tracked tool configuration beside machine-local tool files'
 
 reset_fixture
 commit_paths docs/secrets.md src/credentials.go
@@ -88,7 +92,12 @@ for path in .env apps/web/.env.production apps/web/.env.example.local apps/.env.
 	.agents/agents/a/AGENT.md secrets/token apps/web/secrets/key credentials/key apps/web/credentials/deep/key \
 	secrets/.env.example apps/web/credentials/.env.example \
 	Secrets/.env.example apps/web/CREDENTIALS/.env.example SECRETS/token apps/web/Credentials/key .ENV apps/web/.Env.local \
-	Repo-Config.LOCAL.yml .Claude/Agents/a.md .PI/agents/a.md; do
+	Repo-Config.LOCAL.yml .Claude/Agents/a.md .PI/agents/a.md \
+	hippo.local.json tools/hippo.local.json .claude/settings.local.json apps/web/.claude/settings.local.json \
+	.commandcode/taste/taste.md .serena/memories/note.md .serena/cache/index .serena/project.local.yml \
+	.rhino-adapter-transaction-1/a.md nested/.rhino-adapter-transaction-1/a.md \
+	.commandcode/settings.local.json apps/web/.commandcode/settings.local.json apps/web/.commandcode/taste/taste.md \
+	apps/web/.serena/memories/note.md; do
 	reset_fixture
 	commit_paths "$path"
 	refuses "$path committed, nothing staged" "$path"
@@ -97,6 +106,10 @@ done
 reset_fixture
 stage .env
 refuses 'a forced add before its commit' .env
+
+reset_fixture
+stage hippo.local.json
+refuses 'a forced add of the local resource policy before its commit' hippo.local.json
 
 reset_fixture
 commit_paths .env

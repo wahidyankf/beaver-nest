@@ -72,6 +72,16 @@ The ignore entries do not stop a forced add. `scripts/check-tracked-paths.sh` re
 and agent adapter in the Git index, before a commit and in the pull-request gate (gate `tracked-paths`). The adapter
 validator also reports a tracked adapter or local file.
 
+The local files the guard refuses include these, each at the root and nested:
+
+- `hippo.local.json`
+- `.claude/settings.local.json` and `.commandcode/settings.local.json`
+- `.commandcode/taste/**`
+- `.serena/**`, except the tracked `.serena/project.yml` and `.serena/README.md`
+- `.rhino-adapter-transaction-*/**`
+
+A new ignored local file gets a root entry and a nested entry in `environment.staged` in `repo-config.yml`.
+
 ## Enforcement
 
 The `tracked-paths` and `harness-adapters` gates refuse a tracked adapter or local file, and the validator checks the
