@@ -67,7 +67,8 @@ Beaver Nest is in its first implementation stage.
   centralized chat/learning/theme records, and recoverable browser import.
 - Centralized records move from flat files into a private local SQLite database through a headless, checksum-verified
   migration
-  (`./hippo run --class transactional --resource-tier standard --disk-path . -- npm exec -- nx run -p bnest-app -t storage:migrate -- --activate`).
+  (`./hippo run --class transactional --resource-tier standard --disk-path . -- npm exec -- nx run -p bnest-app -t
+storage:migrate -- --activate`).
   The stable pointer remains configuration at `~/.config/bnest/storage.json`, production data defaults to
   `~/bnest/data/prod/bnest.sqlite3`, and verified legacy flat files are retired only after the routed service proves the
   relocated database generation.
