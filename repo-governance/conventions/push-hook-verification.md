@@ -49,8 +49,7 @@ above. A hook that reported a violation is still fixed at cause.
   operation.
 - The branch does not merge until the hosted gate passes on the exact pushed head; a later push owes a fresh pass.
 
-Direct pushes to `main` stay outside this exception: explicit per-instance authorization still applies, strongly
-discouraged except for manual override.
+A direct push to `main` is never permitted: no authorization and no exception allows one.
 
 This convention keeps repository safeguards effective through root-cause correction rather than bypasses or cosmetic
 fixes, while preserving the user's authority to approve a deliberate exception. It supplements the
