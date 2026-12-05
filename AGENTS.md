@@ -53,7 +53,7 @@ Use clear, simple, natural English that non-native speakers can understand, incl
   `repo-governance/`.
 - Use ignored `local-tmp/` for scratch and `generated-reports/` for requested pre-plan reports; neither is
   authoritative.
-- Write under `plans/` only on explicit user request or for HIPPO, RHINO, or FERRET
+- Write under `plans/` only on explicit user request or for HIPPO or RHINO
   [defects](repo-governance/development/upstream-tool-defects.md); Plan mode alone does not authorize it. Follow the
   [plans convention](repo-governance/conventions/plans.md) (six documents, no estimates),
   [lifecycle](repo-governance/conventions/plan-lifecycle.md), and
@@ -68,8 +68,8 @@ Use clear, simple, natural English that non-native speakers can understand, incl
 ## Development
 
 - Prefix shell commands with `rtk`; preserve required forms and safety rules.
-- Dispatch every code or declarative-configuration change to the fitting `swe-*` agent,
-  except as [SWE delegation](repo-governance/conventions/swe-delegation.md) allows.
+- Dispatch every code or declarative-configuration change to the fitting `swe-*` agent, except as
+  [SWE delegation](repo-governance/conventions/swe-delegation.md) allows.
 - Follow [minimal sufficiency](repo-governance/principles/minimal-sufficiency.md) and
   [dependency selection](repo-governance/development/dependency-selection.md).
 - Comment non-obvious shell safety invariants and lifecycle boundaries; avoid line-by-line narration.

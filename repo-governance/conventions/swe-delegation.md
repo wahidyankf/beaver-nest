@@ -40,8 +40,7 @@ make the change. The fixer then confirms the change landed.
 The main thread may do coding work itself only:
 
 1. **A harness with no subagent support,** where no agent can be dispatched.
-2. **A tool repin** of a pinned upstream tool, such as HIPPO, RHINO, or FERRET, in a repository that holds no
-   `swe-releaser`.
+2. **A tool repin** of a pinned upstream tool, such as HIPPO or RHINO, in a repository that holds no `swe-releaser`.
 
 A session that uses an exception says so in its report. The harness exception gives its reason. The repin exception
 needs no reason, because this convention names it.
@@ -53,8 +52,8 @@ This repository holds `swe-releaser`, so the repin exception does not apply here
 
 Name an agent whose declared `tier` matches the workload when dispatching a plan unit or other work, never an agent that
 inherits the caller's model by default. A unit mixing execution with judgement runs under
-[`plan-leg-executor`](../../agents/plan-leg-executor.md); each judgement step — review, leak review, quality gate —
-goes to a separate agent of the fitting tier.
+[`plan-leg-executor`](../../agents/plan-leg-executor.md); each judgement step — review, leak review, quality gate — goes
+to a separate agent of the fitting tier.
 
 Reason: a general-purpose agent runs on the caller's model, so cost and quality follow the session, not the work. A
 named agent carries a tier the repository maps to a model and review compares with the work, per Portable Tiers.
@@ -77,8 +76,8 @@ reasoning that follows clear, as [Agent Workflow Orchestration][catalog-agent-wo
 ## Enforcement
 
 Unenforced by decision: whether a session delegated is visible only in its transcript, which no repository check reads,
-and a check of changed paths cannot tell which agent wrote them. Review and the session's own report carry it. The
-agent policy at `.agents/agent-policy.json` protects secret paths only, so it does not judge who wrote a change.
+and a check of changed paths cannot tell which agent wrote them. Review and the session's own report carry it. The agent
+policy at `.agents/agent-policy.json` protects secret paths only, so it does not judge who wrote a change.
 
 ## Adoption
 
