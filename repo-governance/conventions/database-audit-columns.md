@@ -63,9 +63,10 @@ is next materially changed; the convention does not require unrelated migration 
 Review every new or changed migration against this convention. Verification passes when each new table defines all six
 columns or names its exemption and the reason, actor values follow the vocabulary above, paired deletion columns are
 constrained together, every soft-deletable unique value uses a partial index, and reads exclude deleted rows. Run the
-affected project's tests and the repository documentation gate:
+affected project's tests and the repository documentation checks:
 
 ```sh
 ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p rhino-consumer -t test:repo
+  ./rhino gate run --surface pull-request --entry internal-links --entry mermaid \
+  --entry markdownlint --entry word-budget --entry directory-map
 ```

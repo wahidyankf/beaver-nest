@@ -48,8 +48,9 @@ with `./rhino context list`. Both files are ignored; never commit them. Keep the
 ## Prepare the Workspace
 
 Installation, authentication, RTK setup, MCP startup, harness discovery, and the validation command below were not
-exercised in the earlier documentation pass. Repository adapter generation and static parity have since passed with
-RHINO v0.12.0; native runtime discovery and enforcement remain unverified.
+exercised in the earlier documentation pass. Adapter generation and static parity last passed under RHINO v0.12.0,
+before machine-local adapters. The pinned release is v0.20.0, so check static parity with
+`./rhino harness adapters validate` ; native runtime discovery and enforcement remain unverified.
 
 1. Install repository prerequisites and run `npm install` from the repository root.
 2. Install and authenticate only the harness you intend to use. Keep credentials and user-global configuration outside
@@ -67,8 +68,8 @@ RHINO v0.12.0; native runtime discovery and enforcement remain unverified.
 From the repository root, use the harness's native discovery or context view to confirm:
 
 - root repository rules resolve through `AGENTS.md`; Claude's `CLAUDE.md` imports that file without an overlay;
-- every canonical skill under `.agents/skills/` is available, with Claude exposing an equivalent command wrapper for
-  each;
+- every canonical skill under `.agents/skills/` is available, with Claude exposing an equivalent skill route under
+  `.claude/skills/` for each;
 - in Claude Code and OpenCode, every canonical agent under `agents/`, such as `web-researcher` and `swe-developer`, is
   available as a project subagent;
 - `nx-mcp` resolves to the local executable vector `npx nx mcp` in the existing root `.mcp.json`; and
@@ -87,15 +88,14 @@ permission-request event, so permission prompts have no notification integration
 [Command Code agents](https://commandcode.ai/docs/agents), [settings](https://commandcode.ai/docs/settings), and
 [hooks](https://commandcode.ai/docs/hooks).
 
-Run the deterministic repository gate:
+Run the harness adapter check:
 
 ```sh
-rtk ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run rhino-consumer:test:repo --skipNxCache
+rtk ./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rhino harness adapters validate
 ```
 
-The harness-contract leaf reads committed project files only. It does not start a harness, access the network, mutate
-adapters, or validate user-global RTK installation.
+The `harness adapters validate` check reads committed project files only. It does not start a harness, access the
+network, mutate adapters, or validate user-global RTK installation.
 
 If discovery fails, keep the contract strict. Check project trust, the harness version, local authentication, MCP
 approval, and RTK status. Treat an unavailable required capability as a blocker; do not add copied instructions,

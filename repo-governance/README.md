@@ -43,13 +43,13 @@ Root instruction files such as `AGENTS.md` should remain concise and link to the
 [1000-word governance budget](conventions/directory-maps.md#word-budget) sets the hard limit; progressive disclosure,
 clear ownership, and reader tasks determine when to split content earlier.
 
-The `rhino-consumer` gate enforces this limit for root `AGENTS.md` and every Markdown file in this directory, along with
-the governance navigation requirements. Which surfaces carry the limit is declared in `repo-config.yml`. Run it manually
-with:
+The pull-request `word-budget` and `directory-map` entries enforce this limit for root `AGENTS.md` and every Markdown
+file in this directory, along with the governance navigation requirements. Which surfaces carry the limit is declared in
+`repo-config.yml`. Run them manually with:
 
 ```sh
-./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p rhino-consumer -t test:repo
+./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rhino governance word-budget validate
+./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rhino governance directory-map validate
 ```
 
 The repository's pre-push hook follows the [push-hook verification convention](conventions/push-hook-verification.md).

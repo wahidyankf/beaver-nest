@@ -6,8 +6,8 @@ HIPPO consumer wrapper. The production-backed
 once, reject missing or unknown scenarios, and invoke the real wrapper for each install-lock case.
 The [consumer smoke workflow](../../../../../.github/workflows/hippo-consumer-smoke.yml) runs that
 adapter on both supported operating systems, on every push that touches the consumer boundary and
-twice daily. The pre-push hook runs it locally for the same paths, which catches a corpus that no
-longer matches its implementations before the push rather than after it.
+twice daily. The pull-request gate's `hippo-bootstrap-test` entry runs it too, which catches a corpus that no longer
+matches its implementations before the merge rather than after it.
 
 ## Directory Map
 

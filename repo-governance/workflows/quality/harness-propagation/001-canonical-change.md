@@ -72,11 +72,10 @@ declarations change:
 
 ### 4. Verify
 
-Always run the deterministic repository gate uncached:
+Always run the harness adapter check:
 
 ```sh
-./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p rhino-consumer -t test:repo --skipNxCache
+./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rhino harness adapters validate
 ```
 
 If `repo-config.yml`, `rhino.lock`, the consumer project, or the push hook changed, also run the affected `test:quick`
@@ -87,7 +86,7 @@ matching counts alone are not proof.
 
 Never weaken the validator or adapter restrictions merely to make the gate pass. Restore the missing canonical route or
 adapter, correct the native semantic mapping, and rerun verification. If a harness cannot express or provide a required
-capability, stop and document the capability gap; do not claim three-harness parity until the contract or
+capability, stop and document the capability gap; do not claim harness parity until the contract or
 supported-harness set is explicitly changed.
 
 ## Outcome

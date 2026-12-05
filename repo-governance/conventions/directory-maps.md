@@ -59,11 +59,11 @@ Budget the headroom, not just the file. Several governed documents sit within a 
 point-of-use line added to a full one pushes it over. When that happens, state the rule in its canonical document and
 let the existing link reach it rather than compressing a neighbouring rule to make room.
 
-The `rhino-consumer` check enforces README presence and directory-map completeness under the mapped trees, plus
-applicable word limits. Which trees are mapped, which surfaces are governed, and the enforced limit are declared in
-`repo-config.yml`; the 1000-word rule above is the rule, and that file is where the enforced value is written down:
+The pull-request `directory-map` and `word-budget` entries enforce README presence and directory-map completeness under
+the mapped trees, plus applicable word limits. Which trees are mapped, which surfaces are governed, and the enforced
+limit are declared in `repo-config.yml`; the 1000-word rule above is the rule, and that file is where the enforced value
+is written down:
 
 ```sh
-./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p rhino-consumer -t test:repo
+./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rhino governance directory-map validate
 ```
