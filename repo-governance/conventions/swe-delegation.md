@@ -85,7 +85,5 @@ Adopted from the shared catalog's [SWE Delegation][catalog-swe-delegation] at ca
 `95604a8b0742cabc2c8ba29bfea447b88acc9ec3`. Adaptations: the `swe-releaser` note under Exceptions, the root `AGENTS.md`
 link under Why, and the policy note under Enforcement.
 
-[catalog-agent-workflow-orchestration]:
-  https://github.com/wahidyankf/ose-rules/blob/18760a44f7ae4d88e89c0aa79349297f55bb9d9c/repo-governance/development/agents/agent-workflow-orchestration.md
-[catalog-swe-delegation]:
-  https://github.com/wahidyankf/ose-rules/blob/95604a8b0742cabc2c8ba29bfea447b88acc9ec3/repo-governance/development/agents/swe-delegation.md
+[catalog-agent-workflow-orchestration]: https://github.com/wahidyankf/ose-rules/blob/18760a44f7ae4d88e89c0aa79349297f55bb9d9c/repo-governance/development/agents/agent-workflow-orchestration.md
+[catalog-swe-delegation]: https://github.com/wahidyankf/ose-rules/blob/95604a8b0742cabc2c8ba29bfea447b88acc9ec3/repo-governance/development/agents/swe-delegation.md
