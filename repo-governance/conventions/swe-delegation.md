@@ -40,8 +40,7 @@ make the change. The fixer then confirms the change landed.
 The main thread may do coding work itself only:
 
 1. **A harness with no subagent support,** where no agent can be dispatched.
-2. **A tool repin** of a pinned upstream tool, such as HIPPO, RHINO, or FERRET, in a repository that holds no
-   `swe-releaser`.
+2. **A tool repin** of a pinned upstream tool, such as HIPPO or RHINO, in a repository that holds no `swe-releaser`.
 
 A session that uses an exception says so in its report. The harness exception gives its reason. The repin exception
 needs no reason, because this convention names it.
@@ -53,8 +52,8 @@ This repository holds `swe-releaser`, so the repin exception does not apply here
 
 Name an agent whose declared `tier` matches the workload when dispatching a plan unit or other work, never an agent that
 inherits the caller's model by default. A unit mixing execution with judgement runs under
-[`plan-leg-executor`](../../agents/plan-leg-executor.md); each judgement step — review, leak review, quality gate —
-goes to a separate agent of the fitting tier.
+[`plan-leg-executor`](../../agents/plan-leg-executor.md); each judgement step — review, leak review, quality gate — goes
+to a separate agent of the fitting tier.
 
 Reason: a general-purpose agent runs on the caller's model, so cost and quality follow the session, not the work. A
 named agent carries a tier the repository maps to a model and review compares with the work, per Portable Tiers.
@@ -77,8 +76,8 @@ reasoning that follows clear, as [Agent Workflow Orchestration][catalog-agent-wo
 ## Enforcement
 
 Unenforced by decision: whether a session delegated is visible only in its transcript, which no repository check reads,
-and a check of changed paths cannot tell which agent wrote them. Review and the session's own report carry it. The
-agent policy at `.agents/agent-policy.json` protects secret paths only, so it does not judge who wrote a change.
+and a check of changed paths cannot tell which agent wrote them. Review and the session's own report carry it. The agent
+policy at `.agents/agent-policy.json` protects secret paths only, so it does not judge who wrote a change.
 
 ## Adoption
 
@@ -86,5 +85,7 @@ Adopted from the shared catalog's [SWE Delegation][catalog-swe-delegation] at ca
 `95604a8b0742cabc2c8ba29bfea447b88acc9ec3`. Adaptations: the `swe-releaser` note under Exceptions, the root `AGENTS.md`
 link under Why, and the policy note under Enforcement.
 
-[catalog-agent-workflow-orchestration]: https://github.com/wahidyankf/ose-rules/blob/18760a44f7ae4d88e89c0aa79349297f55bb9d9c/repo-governance/development/agents/agent-workflow-orchestration.md
-[catalog-swe-delegation]: https://github.com/wahidyankf/ose-rules/blob/95604a8b0742cabc2c8ba29bfea447b88acc9ec3/repo-governance/development/agents/swe-delegation.md
+[catalog-agent-workflow-orchestration]:
+  https://github.com/wahidyankf/ose-rules/blob/18760a44f7ae4d88e89c0aa79349297f55bb9d9c/repo-governance/development/agents/agent-workflow-orchestration.md
+[catalog-swe-delegation]:
+  https://github.com/wahidyankf/ose-rules/blob/95604a8b0742cabc2c8ba29bfea447b88acc9ec3/repo-governance/development/agents/swe-delegation.md
