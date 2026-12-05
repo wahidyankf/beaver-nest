@@ -6,7 +6,7 @@ See the [Diátaxis how-to guidance](https://diataxis.fr/how-to-guides/) for the 
 
 ## Directory Map
 
-- [Coding harnesses](coding-harnesses.md) configures Codex, Claude Code, OpenCode, Command Code, or Muse against the
+- [Coding harnesses](coding-harnesses.md) configures Codex, Claude Code, OpenCode, Command Code, Muse, or Pi against the
   shared repository contract.
 - [Releasing Bnest](releasing-bnest.md) runs the managed no-downtime release on a provisioned host.
 - [Restoring a Bnest backup](restoring-a-bnest-backup.md) proves one nightly backup restores into an isolated root and

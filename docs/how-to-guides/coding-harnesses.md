@@ -4,10 +4,10 @@ Choose Codex, Claude Code, OpenCode, Command Code, Muse, or Pi for repository wo
 declares each of them against the same repository-owned rules, skills, and Nx task routes. Muse enforces the same
 repository policy through its `PreToolUse` hook; it ships no portable settings, so the install steps below do not cover
 it. Command Code's generated native leaf adapters have static parity verified; native runtime discovery and enforcement
-remain unverified. The Claude Code, Codex, and OpenCode bindings provide custom agents; Claude Code and OpenCode also
-get their safety boundaries and a verified `nx-mcp` capability, while Codex and Pi, which have no per-agent
-permissions, get each agent's limits only through its definition. Vendor models, built-in tools, credentials, local
-memory, plugins, and approval interfaces can still differ.
+remain unverified. The Claude Code, Codex, OpenCode, Command Code, Muse, and Pi bindings generate agent adapters, and
+Pi's discovery of them is unproven. Claude Code and OpenCode also get their safety boundaries and a verified `nx-mcp`
+capability, while Codex and Pi, which have no per-agent permissions, get each agent's limits only through its
+definition. Vendor models, built-in tools, credentials, local memory, plugins, and approval interfaces can still differ.
 
 Command Code reads root `AGENTS.md` and `.agents/skills/` natively, without a shim or skill copies. Committed
 configuration pins no model or effort: the model follows the active session, and Command Code 1.77.0's native
@@ -48,9 +48,9 @@ with `./rhino context list`. Both files are ignored; never commit them. Keep the
 ## Prepare the Workspace
 
 Installation, authentication, RTK setup, MCP startup, harness discovery, and the validation command below were not
-exercised in the earlier documentation pass. Adapter generation and static parity last passed under RHINO v0.12.0,
-before machine-local adapters. The pinned release is v0.20.0, so check static parity with
-`./rhino harness adapters validate` ; native runtime discovery and enforcement remain unverified.
+exercised in the earlier documentation pass. Adapter generation and static parity are recorded as passing under RHINO
+v0.12.0, before machine-local adapters. The pinned release is v0.20.0, so check static parity with `./rhino harness
+adapters validate`; native runtime discovery and enforcement remain unverified.
 
 1. Install repository prerequisites and run `npm install` from the repository root.
 2. Install and authenticate only the harness you intend to use. Keep credentials and user-global configuration outside

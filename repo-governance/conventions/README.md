@@ -25,7 +25,7 @@ Prefer one canonical convention over repeating a rule.
   carries.
 - [Harness contract](coding-harness-contract.md) keeps rules, skills, custom agents, and required capabilities
   equivalent across supported harnesses.
-- [Details](coding-harness-contract/README.md): coordination.
+- [Details](coding-harness-contract/README.md): coordination and machine-local adapters.
 - [Command-line interface](command-line-interface.md) fixes the two-layer contract a command-line tool presents to its
   callers: one closed exit vocabulary, and a body that says what happened.
 - [Command-line interface modules](command-line-interface/README.md) hold the ordered modules of that convention.
