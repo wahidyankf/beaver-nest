@@ -21,8 +21,8 @@ Beaver Nest is one of the eight repositories Open Sharia Enterprise is built and
   - Relationship to Beaver Nest: Upstream consumption: pinned through `./hippo`
 - **[`ose-public`](https://github.com/wahidyankf/ose-public)**
   - Visibility, license: Public, MIT
-  - What it does: The OSE product platform and its research; publishes FERRET
-  - Relationship to Beaver Nest: Upstream consumption of FERRET through `./ferret`; knowledge sharing
+  - What it does: The OSE product platform and its research
+  - Relationship to Beaver Nest: Knowledge sharing
 - **[`ose-private`](https://github.com/wahidyankf/ose-private)**
   - Visibility, license: Private
   - What it does: Authorized operations
@@ -50,9 +50,9 @@ Beaver Nest is one of the eight repositories Open Sharia Enterprise is built and
 
 That name is navigation, not coupling: it is not an organization, a parent repository, a parity group, or a shared
 release. The eight are developed, versioned, and released independently — no shared version number, no shared release
-cadence, and no monorepo. Beaver Nest consumes HIPPO, RHINO, and FERRET as checksum-pinned tools through the tracked
-`./hippo`, `./rhino`, and `./ferret` bootstraps, and copies selected ose-rules artifacts only on explicit request;
-beyond that, nothing propagates in either direction. Start in the repository that owns the work. See the
+cadence, and no monorepo. Beaver Nest consumes HIPPO and RHINO as checksum-pinned tools through the tracked `./hippo`
+and `./rhino` bootstraps, and copies selected ose-rules artifacts only on explicit request; beyond that, nothing
+propagates in either direction. Start in the repository that owns the work. See the
 [vision](repo-governance/vision/README.md#ose-public-relationship) for what membership does and does not oblige.
 
 ## Status
@@ -67,8 +67,7 @@ Beaver Nest is in its first implementation stage.
   centralized chat/learning/theme records, and recoverable browser import.
 - Centralized records move from flat files into a private local SQLite database through a headless, checksum-verified
   migration
-  (`./hippo run --class transactional --resource-tier standard --disk-path . --
-npm exec -- nx run -p bnest-app -t storage:migrate -- --activate`).
+  (`./hippo run --class transactional --resource-tier standard --disk-path . -- npm exec -- nx run -p bnest-app -t storage:migrate -- --activate`).
   The stable pointer remains configuration at `~/.config/bnest/storage.json`, production data defaults to
   `~/bnest/data/prod/bnest.sqlite3`, and verified legacy flat files are retired only after the routed service proves the
   relocated database generation.
@@ -80,9 +79,9 @@ npm exec -- nx run -p bnest-app -t storage:migrate -- --activate`).
   GraphQL-driven room route (not a LiveView), an IndexedDB send outbox with reconnect/backoff, and Web Push delivery
   with a retry/retention job on a second scheduler handler. Inside that room a member can answer one earlier message by
   quoting it: the reply carries a bounded preview of the message it answers and renders a quote card that returns the
-  reader to the original. Earlier releases gated the room and its replies behind two flags so a slot could ship the
-  room reply-aware and stay reply-free; both flags are removed, and every release serves the room and its replies live
-  from its first promotion.
+  reader to the original. Earlier releases gated the room and its replies behind two flags so a slot could ship the room
+  reply-aware and stay reply-free; both flags are removed, and every release serves the room and its replies live from
+  its first promotion.
 
 ## Run locally
 
