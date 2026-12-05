@@ -10,8 +10,7 @@ current documents may still link to them.
 RHINO enforces the rule across repository-owned Markdown through:
 
 ```sh
-./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p rhino-consumer -t test:repo
+./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rhino md internal-link validate
 ```
 
 Update affected links in the same change as a move, rename, or deletion.

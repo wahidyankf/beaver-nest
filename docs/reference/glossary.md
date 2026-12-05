@@ -32,8 +32,8 @@ to the canonical document that owns the detail; this page never restates a rule.
 - **Exit 78** — invalid configuration or a strict-profile mismatch. Replan rather than retry.
 - **`rtk`** — the token-optimized CLI proxy that repository agents prefix onto shell commands.
 - **RHINO** — the repository's documentation validator, an external tool pinned by `rhino.lock` and resolved by the
-  `./rhino` bootstrap. `rhino-consumer:test:repo` checks the declared policy in `repo-config.yml`, directory maps,
-  Markdown links, word budgets, Mermaid accessibility, and coding-harness parity.
+  `./rhino` bootstrap. The pull-request gate checks the declared policy in `repo-config.yml`, directory maps, Markdown
+  links, word budgets, Mermaid accessibility, and coding-harness parity.
 
 ## Testing
 

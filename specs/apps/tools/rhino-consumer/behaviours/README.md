@@ -4,8 +4,9 @@ The `.feature` files in this directory form the canonical executable behaviour c
 RHINO consumer wrapper. The production-backed
 [shell adapter](../../../../../.github/scripts/test-rhino-bootstrap.sh) must bind every scenario exactly
 once, reject missing or unknown scenarios, and invoke the real wrapper for each install-lock case.
-The pre-push hook runs it locally for the paths that touch the consumer boundary, which catches a
-corpus that no longer matches its implementation before the push rather than after it.
+No local hook runs it; the pull-request gate's `test-integration` entry runs it through
+`rhino-consumer:test:integration` , which catches a corpus that no longer matches its implementation before the merge
+rather than after it.
 
 ## Directory Map
 

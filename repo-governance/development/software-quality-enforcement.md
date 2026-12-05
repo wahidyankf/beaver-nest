@@ -61,16 +61,18 @@ Each row reads **outcome** (canonical rule): route — when.
 - **Synchronized specifications, architecture, and documentation** ([Specification
   maintenance](specification-maintenance.md), [architecture](architecture-specifications.md), [project
   READMEs](../conventions/project-readmes.md), and [docs](../workflows/quality/docs-propagation.md)): **Required
-  evidence:** impact review and semantic reconciliation. **Required gate:** `rhino-consumer:test:repo` at pull-request.
-  **Push gate:** none (C6). — Every stated artifact scope.
+  evidence:** impact review and semantic reconciliation. **Required gate:** the pull-request document checks
+  (`internal-links`, `mermaid`, `markdownlint`, `word-budget`, `directory-map`, `quality-gates`), and
+  `behaviour-coverage` for specifications. **Push gate:** none (C6). — Every stated artifact scope.
 - **Executable, provable formal plans** ([Plan lifecycle](../conventions/plan-lifecycle.md) and [plan quality
   gate](../workflows/quality/plan-quality-gate.md)): **Required evidence:** a requested gate's advisory verdict; never
-  infer authorization. **Required gate:** `rhino-consumer:test:repo` owns machine checks. No hook. — Required
+  infer authorization. **Required gate:** none, because no validator checks plan structure, so plans are verified by
+  rereading. No hook. — Required
   checkpoints.
 - **Sufficient, consistent repository rules** ([Rules quality gate](../workflows/quality/rules-quality-gate.md) and
   [propagation](../workflows/quality/rules-propagation.md)): **Required evidence:** automatic propagation; requested
-  audits are advisory. **Required gate:** `rhino-consumer:test:repo` at pull-request. **Push gate:** none (C6). — Every
-  rule change.
+  audits are advisory. **Required gate:** the pull-request `quality-gates` and `word-budget` entries.
+  **Push gate:** none (C6). — Every rule change.
 - **Safe active-service behaviour and intended routed revision** ([Live-service
   continuity](live-service-continuity.md)): **Runtime guard:** unsafe qualification or health stops promotion.
   **Required evidence:** responsiveness, routed journey/revision, drain, and rollback proof. A commit or push is not

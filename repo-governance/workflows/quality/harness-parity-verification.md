@@ -31,7 +31,7 @@ invalidating results from this baseline.
 Confirm the intended sources and adapters before interpreting the gate:
 
 - root `AGENTS.md` and the exact root `CLAUDE.md` import;
-- every `.agents/skills/<name>/` bundle and its single Claude command wrapper;
+- every `.agents/skills/<name>/` bundle and its single Claude skill route under `.claude/skills/`;
 - every `agents/<name>.md`, its selected native adapters (generated on each machine, so generate before reading them),
   and canonical main-session routes; and
 - shared `.mcp.json` (also read natively by Command Code) and `opencode.json` declarations for the credential-free
@@ -45,15 +45,13 @@ adapter or local file; it does not report a missing or stale generated agent ada
 
 ### 3. Run the deterministic repository proof
 
-Run the required gate without accepting cached results:
+Run the harness adapter check:
 
 ```sh
-./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p rhino-consumer -t test:repo --skipNxCache
+./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rhino harness adapters validate
 ```
 
-Record the exit status, contract digest, harness count, skill count, agent count, and capability count. On failure,
-review every finding by kind, field, harness, and path rather than stopping at the summary count.
+Record the exit status and every finding. On failure, review each finding by kind, field, harness, and path.
 
 ### 4. Evaluate the enforcement when needed
 
@@ -79,12 +77,12 @@ separately verified, not assessed, unavailable, or failed.
 
 Report repository parity as:
 
-- **pass** only when the uncached deterministic gate succeeds at the recorded baseline;
+- **pass** only when the harness adapter check exits `0` at the recorded baseline;
 - **fail** when any contract finding exists;
 - **blocked** when the gate cannot execute or required evidence is unreadable; or
 - **not assessed** when verification was not run.
 
-Include the commands run, digest and reconciled counts, worktree state, optional behaviour-test results,
+Include the commands run, worktree state, optional behaviour-test results,
 runtime-discovery scope, and unresolved risks. Do not broaden a repository-parity pass into a claim about excluded
 vendor or local state.
 

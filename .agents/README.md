@@ -5,7 +5,8 @@ when_to_use: Use when locating canonical definitions or the repository-owned too
 
 # Canonical Agent Directory
 
-- `agents/` contains canonical agent definitions, each declaring only a portable `tier`.
+- The root [`agents/`](../agents/) directory contains canonical agent definitions, each declaring only a portable
+  `tier`.
 - `skills/` contains canonical skill definitions, read directly by Muse, Codex, OpenCode, and
   Command Code. Claude Code reads only its generated `.claude/skills/` routes.
 - The `agents/<id>/AGENT.md` adapters under this directory are generated on each machine, ignored by Git, and read as

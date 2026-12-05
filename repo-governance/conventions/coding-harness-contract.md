@@ -28,8 +28,8 @@ weakening restrictions.
 
 An adapter fails parity when it is missing, stale, extra, malformed, routes to the wrong canonical source, copies or
 extends canonical instructions, changes effective content, or weakens a required capability or deny. Adding, renaming,
-changing, or removing a canonical skill or agent therefore requires all affected harness adapters and deterministic
-fixtures in the same change.
+changing, or removing a canonical skill or agent therefore requires all affected committed harness adapters and
+deterministic fixtures in the same change. Generated agent adapters are regenerated locally and never committed.
 
 Follow the [harness propagation](../workflows/quality/harness-propagation.md) workflow for the canonical edit, adapter
 reconciliation, enforcement impact, verification, and recovery procedure.
@@ -49,9 +49,10 @@ person may bind models and efforts in an ignored local override. The rules, the 
 - `agents/<name>.md` is the only full custom-agent prompt and semantic capability source.
 - The required committed MCP capability is the credential-free `npx nx mcp` executable vector rooted at the workspace.
 
-Adapters must route to these sources without copying, extending, or weakening them. Claude command wrappers mirror each
-canonical skill description and contain only the fixed canonical route. Native agent coverage follows each declared
-profile and the [session-coordination exception](coding-harness-contract/001-session-coordination.md).
+Adapters must route to these sources without copying, extending, or weakening them. Claude skill routes under
+`.claude/skills/` mirror each canonical skill description and contain only the fixed canonical route. Native agent
+coverage follows each declared profile and the [session-coordination
+exception](coding-harness-contract/001-session-coordination.md).
 
 ## Codex
 
@@ -84,14 +85,14 @@ data are local concerns and do not enter parity inspection.
 Reconcile effective content with:
 
 ```sh
-./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p rhino-consumer -t test:repo --skipNxCache
+./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rhino harness adapters validate
 ```
 
 `repo-config.yml` declares the harness roster, adapter contracts, and capability mappings; this convention states only
 the parity requirement. The parity validator is read-only, network-free, process-free,
 path-contained, and deterministic. It normalizes only a UTF-8 BOM and CRLF/LF, sorts records ordinally, hashes canonical
-content with SHA-256, and fails on missing, extra, stale, malformed, content-divergent, or semantically weaker adapters.
+content with SHA-256, and fails on missing, extra, stale, malformed, content-divergent, or semantically weaker committed
+adapters. It does not report a missing or stale generated agent adapter.
 
 Runtime discovery smoke checks remain separate.
 

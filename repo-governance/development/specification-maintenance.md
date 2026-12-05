@@ -23,11 +23,10 @@ Follow each artifact's more specific ordering and verification requirements. In 
 follows Gherkin and red bindings before implementation, while architectural changes keep every affected C4 view and
 constraint synchronized with the final as-built state.
 
-Run applicable project tests and the repository specification-map gate:
+Run applicable project tests and the repository directory-map check:
 
 ```sh
-./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p rhino-consumer -t test:repo
+./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rhino governance directory-map validate
 ```
 
 The delivery report must identify the specification files updated or state that the impact check found no required
