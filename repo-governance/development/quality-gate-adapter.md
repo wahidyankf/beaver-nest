@@ -41,11 +41,11 @@ Delegation, Deterministic and Judgement Validation, Preexisting Error Resolution
   calls any other gate: there is no release cut, and rules grooming never invokes the rules gate.
 - **Entry and exit check.** The `pre-push` surface in `repo-config.yml` runs the leak scan (`public-safety-range`);
   `rhino-consumer:test:repo` runs at pull-request.
-- **Structure.** `rhino governance quality-gates validate`, on the pre-push and pull-request surfaces, checks every gate
-  and propagation for its headings, verdicts, retired inputs, and cycle bound against `repo-config.yml`.
+- **Structure.** `rhino governance quality-gates validate`, on the pull-request surface, checks every gate and
+  propagation for its headings, verdicts, retired inputs, and cycle bound against `repo-config.yml`.
 - **Deterministic Boundary.** Each gate's last column names the tools this repository runs. No validator checks front
-  matter or plan structure here, so both are judgeable, and plan and specs rows verify by rereading plus the pre-push
-  surface.
+  matter or plan structure here, so both are judgeable, and plan and specs rows verify by rereading plus the
+  pull-request surface.
 - **Review surface.** A hosted pull request, under the [merge preconditions](../conventions/pull-request-merge.md).
 - **Review route.** No scout or lens checker is adopted, so every pass takes the trivial tier: `pr-review-checker`
   reviews the whole change alone and is read-only.
