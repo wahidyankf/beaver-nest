@@ -44,6 +44,7 @@ export interface ServerMessage {
    * rendering for it, which the room must show as plain text (the fallback the field's absence exercises).
    */
   bodyHtml?: string | null;
+  attachmentIds?: string[];
   committedAt: string;
   replyTo: Quote | null;
 }
@@ -60,6 +61,7 @@ export interface SendAttempt {
   memberId: string;
   clientMessageId: string;
   body: string;
+  attachmentIds: string[];
   replyToMessageId: string | undefined;
   outcome: string;
 }
@@ -81,6 +83,7 @@ export interface PostOptions {
   body: string;
   sender?: Member;
   senderKind?: string;
+  attachmentIds?: string[];
   replyToMessageId?: string | undefined;
 }
 
@@ -124,6 +127,7 @@ const OBJECT_FIELDS: Record<string, FieldSet> = {
     senderDisplayName: null,
     body: null,
     bodyHtml: null,
+    attachmentIds: null,
     committedAt: null,
     replyTo: "FamilyChatMessageQuote",
   },
@@ -159,6 +163,7 @@ export const REVISION_SCHEMA: Record<string, RootField> = {
       clientMessageId: "ID!",
       body: "String!",
       replyToMessageId: "ID",
+      attachmentIds: "[ID!]",
     },
   },
   familyChatMessageCommitted: {
@@ -253,7 +258,7 @@ export function parseDocument(document: string): ParsedDocument {
     selection = "",
   ] = header;
   const variables = Object.fromEntries(
-    [...declared.matchAll(/\$(\w+)\s*:\s*([\w!]+)/gu)].map((part) => [
+    [...declared.matchAll(/\$(\w+)\s*:\s*([\w![\]]+)/gu)].map((part) => [
       part[1] ?? "",
       part[2] ?? "",
     ]),
@@ -589,9 +594,22 @@ type PageResult =
       errors?: never;
     };
 
+function serverPreviewFor(message: ServerMessage): string {
+  // A photo-only message has no text to preview; its quote reads "Photo".
+  if (message.body.trim() === "" && (message.attachmentIds?.length ?? 0) > 0)
+    return "Photo";
+  return serverPreview(message.body);
+}
+
 function post(server: ServerState, postOptions: PostOptions): ServerMessage {
   const { messages, roomSlug, renderBodyHtml, sockets } = server;
-  const { body, sender, senderKind = "user", replyToMessageId } = postOptions;
+  const {
+    body,
+    sender,
+    senderKind = "user",
+    replyToMessageId,
+    attachmentIds,
+  } = postOptions;
   server.nextId += 1;
   const quoted =
     replyToMessageId === undefined
@@ -606,6 +624,7 @@ function post(server: ServerState, postOptions: PostOptions): ServerMessage {
       senderKind === "system" ? "System" : (sender?.displayName ?? ""),
     body,
     bodyHtml: renderBodyHtml(body),
+    ...(attachmentIds === undefined ? {} : { attachmentIds }),
     committedAt: new Date(
       Date.UTC(2026, 0, 1, 0, 0, server.nextId),
     ).toISOString(),
@@ -614,7 +633,7 @@ function post(server: ServerState, postOptions: PostOptions): ServerMessage {
           id: quoted.id,
           senderKind: quoted.senderKind,
           senderDisplayName: quoted.senderDisplayName,
-          bodyPreview: serverPreview(quoted.body),
+          bodyPreview: serverPreviewFor(quoted),
         }
       : null,
   };
@@ -771,7 +790,7 @@ async function send(
   document: string,
   variables: Record<string, unknown>,
 ): Promise<unknown> {
-  const { outcomes, held, committedByClientId } = server;
+  const { outcomes, held } = server;
   const clientMessageId = String(variables["clientMessageId"]);
   const outcome = outcomes.get(member.id) ?? "commit";
   const attempt: SendAttempt = {
@@ -779,6 +798,9 @@ async function send(
     memberId: member.id,
     clientMessageId,
     body: String(variables["body"]),
+    attachmentIds: Array.isArray(variables["attachmentIds"])
+      ? variables["attachmentIds"].map(String)
+      : [],
     replyToMessageId:
       variables["replyToMessageId"] === undefined
         ? undefined
@@ -800,18 +822,29 @@ async function send(
     });
   }
 
-  const key = `${member.id}:${clientMessageId}`;
+  const committed = commitAttempt(server, member, attempt);
+  return {
+    data: { sendFamilyChatMessage: projectMessage(committed, document) },
+  };
+}
+
+function commitAttempt(
+  server: ServerState,
+  member: Member,
+  attempt: SendAttempt,
+): ServerMessage {
+  const { committedByClientId } = server;
+  const key = `${member.id}:${attempt.clientMessageId}`;
   const committed =
     committedByClientId.get(key) ??
     post(server, {
       body: attempt.body,
       sender: member,
+      attachmentIds: attempt.attachmentIds,
       replyToMessageId: attempt.replyToMessageId,
     });
   committedByClientId.set(key, committed);
-  return {
-    data: { sendFamilyChatMessage: projectMessage(committed, document) },
-  };
+  return committed;
 }
 
 type ClientForResult = {

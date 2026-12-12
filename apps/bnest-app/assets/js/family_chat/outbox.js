@@ -12,6 +12,7 @@ import {
   getOrCreateNamespace,
   buildQueuedMessage,
   hydrateNamespace,
+  pendingRows,
 } from "./outbox_namespace.js";
 import {
   createOutboxState,
@@ -22,7 +23,7 @@ import {
   retryFailed,
 } from "./outbox_send.js";
 export { STATUS, namespaceKey, hydrateNamespace };
-export const QUEUE_SCHEMA_VERSION = 1;
+export const QUEUE_SCHEMA_VERSION = 2;
 export const MAX_QUEUED_PER_ROOM = 100;
 
 /** @typedef {import("./outbox_send.js").TransportResult} TransportResult */
@@ -98,16 +99,10 @@ function createReadMethods(state) {
      * draining on construction -- a message left over from a closed tab
      * (real IndexedDB) or an already-paused one from this same session --
      * so a resumed send is visible on screen, not just resumed internally.
-     * @returns {{clientMessageId: string, body: string, status: string}[]}
+     * @returns {{clientMessageId: string, body: string, status: string, attachmentIds?: string[], attachmentBlobs?: Blob[]}[]}
      */
     pendingMessages() {
-      return Array.from(state.namespace.messages.values())
-        .filter((message) => message.status !== STATUS.SENT)
-        .map((message) => ({
-          clientMessageId: message.clientMessageId,
-          body: message.body,
-          status: message.status,
-        }));
+      return pendingRows(state.namespace.messages);
     },
 
     /** @param {string} clientMessageId */
@@ -254,7 +249,7 @@ function createLifecycleMethods(state) {
  * IndexedDB (via `persistence_indexeddb.js`) unless its caller handed it
  * another. Omitting it keeps the outbox in memory only.
  *
- * @param {{userId: string, roomSlug: string, transport: (message: {clientMessageId: string, body: string, replyToMessageId?: string}) => Promise<TransportResult>, clock?: import("./clock.js").Clock, persistence?: import("./outbox_send.js").Persistence | undefined, onQueueFull?: () => void, onAuthExpired?: () => void}} options
+ * @param {{userId: string, roomSlug: string, transport: (message: {clientMessageId: string, body: string, replyToMessageId?: string, attachmentIds?: string[]}) => Promise<TransportResult>, clock?: import("./clock.js").Clock, persistence?: import("./outbox_send.js").Persistence | undefined, onQueueFull?: () => void, onAuthExpired?: () => void}} options
  */
 export function createOutbox({
   userId,

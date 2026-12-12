@@ -303,7 +303,7 @@ describe("createOutbox: seams and eligibility", () => {
 
 describe("createOutbox: the persisted schema", () => {
   it("exports a schema version for the persisted queue format", () => {
-    expect(QUEUE_SCHEMA_VERSION).toBe(1);
+    expect(QUEUE_SCHEMA_VERSION).toBe(2);
   });
 });
 

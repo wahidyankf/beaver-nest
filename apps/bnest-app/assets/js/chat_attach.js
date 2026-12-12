@@ -21,21 +21,41 @@ function byRole(root, role) {
   return root.querySelector(`[data-role='${role}']`);
 }
 
-/** @param {Document} document */
-function menuIsOpen(document) {
-  const menu = byRole(document, "attach-menu");
+/** @param {ParentNode} root */
+function menuIsOpen(root) {
+  const menu = byRole(root, "attach-menu");
   return isElement(menu) && !menu.hidden;
 }
 
 /**
- * Opens or closes the menu and writes the Attach button's aria-expanded.
+ * The root a press belongs to: its composer form when it has one, else the
+ * document. Both rooms install this hook (the Codex page on the document,
+ * Family Chat on its form), and the handled flag below keeps a press that
+ * bubbles through both installs from toggling the menu twice.
+ * @param {EventTarget | null} target
  * @param {Document} document
+ * @returns {ParentNode}
+ */
+function rootOf(target, document) {
+  if (isElement(target)) {
+    const form = target.closest("form");
+    if (form) return form;
+  }
+  return document;
+}
+
+/** @type {WeakSet<Event>} */
+const handledPresses = new WeakSet();
+
+/**
+ * Opens or closes the menu and writes the Attach button's aria-expanded.
+ * @param {ParentNode} root
  * @param {boolean} open
  * @param {boolean} [focusFirstChoice] moves focus to the first choice when the menu opens
  */
-function setMenu(document, open, focusFirstChoice = false) {
-  const menu = byRole(document, "attach-menu");
-  const toggle = byRole(document, "attach-toggle");
+function setMenu(root, open, focusFirstChoice = false) {
+  const menu = byRole(root, "attach-menu");
+  const toggle = byRole(root, "attach-toggle");
   if (!isElement(menu) || !isElement(toggle)) return;
   menu.hidden = !open;
   toggle.setAttribute("aria-expanded", String(open));
@@ -49,50 +69,53 @@ function setMenu(document, open, focusFirstChoice = false) {
  * Opens the composer's photo input for one source. The camera choice sets the capture attribute the browser reads; the
  * library choice removes it. Focus goes back to the Attach button first, because the menu's focused choice is hidden
  * once the menu closes, and focus would otherwise fall to the page body.
- * @param {Document} document
+ * @param {ParentNode} root
  * @param {"library" | "camera"} source
  */
-function chooseSource(document, source) {
-  const input = byRole(document, "attach-input");
-  const toggle = byRole(document, "attach-toggle");
+function chooseSource(root, source) {
+  const input = byRole(root, "attach-input");
+  const toggle = byRole(root, "attach-toggle");
   if (!isElement(input)) return;
   if (source === "camera") {
     input.setAttribute("capture", "environment");
   } else {
     input.removeAttribute("capture");
   }
-  setMenu(document, false);
+  setMenu(root, false);
   if (isElement(toggle)) toggle.focus();
   input.click();
 }
 
 /**
- * @param {MouseEvent} event
+ * @param {Event} event
  * @param {Document} document
  */
 function handleClick(event, document) {
+  if (handledPresses.has(event)) return;
+  handledPresses.add(event);
   const target = event.target;
   if (!isElement(target)) return;
+  const root = rootOf(target, document);
 
   if (isElement(target.closest("[data-role='attach-toggle']"))) {
-    setMenu(document, !menuIsOpen(document), true);
+    setMenu(root, !menuIsOpen(root), true);
     return;
   }
   if (isElement(target.closest("[data-role='attach-library']"))) {
-    chooseSource(document, "library");
+    chooseSource(root, "library");
     return;
   }
   if (isElement(target.closest("[data-role='attach-camera']"))) {
-    chooseSource(document, "camera");
+    chooseSource(root, "camera");
     return;
   }
 
   // A tap outside the open menu closes it. The tap still reaches its own target.
   if (
-    menuIsOpen(document) &&
+    menuIsOpen(root) &&
     !isElement(target.closest("[data-role='attach-menu']"))
   ) {
-    setMenu(document, false);
+    setMenu(root, false);
   }
 }
 
@@ -122,26 +145,32 @@ function choiceAfterKey(key, index, count) {
 /**
  * While the menu is open, Escape closes it (and returns focus to the Attach button when focus was in the menu), Tab
  * closes it, and the arrow, Home and End keys move between its choices.
- * @param {KeyboardEvent} event
+ * @param {Event} event
  * @param {Document} document
  */
 function handleKeydown(event, document) {
-  if (!menuIsOpen(document)) return;
+  if (handledPresses.has(event)) return;
   const target = event.target;
-  const menu = byRole(document, "attach-menu");
-  const toggle = byRole(document, "attach-toggle");
+  const root = rootOf(target, document);
+  if (!menuIsOpen(root)) return;
+  handledPresses.add(event);
+  const menu = byRole(root, "attach-menu");
+  const toggle = byRole(root, "attach-toggle");
   if (!isElement(menu) || !isElement(toggle)) return;
   const inMenu = isElement(target) && menu.contains(target);
 
-  if (event.key === "Tab") {
+  /** @type {any} */
+  const keyEvent = event;
+
+  if (keyEvent.key === "Tab") {
     // Not prevented: the browser moves focus on from the menu's position.
-    setMenu(document, false);
+    setMenu(root, false);
     return;
   }
 
-  if (event.key === "Escape") {
-    event.preventDefault();
-    setMenu(document, false);
+  if (keyEvent.key === "Escape") {
+    keyEvent.preventDefault();
+    setMenu(root, false);
     if (inMenu) toggle.focus();
     return;
   }
@@ -149,22 +178,27 @@ function handleKeydown(event, document) {
   if (!inMenu) return;
   const choices = [...menu.querySelectorAll("[role='menuitem']")];
   const index = choices.indexOf(target);
-  const next = choiceAfterKey(event.key, index, choices.length);
+  const next = choiceAfterKey(keyEvent.key, index, choices.length);
   if (index < 0 || next === null) return;
-  event.preventDefault();
+  keyEvent.preventDefault();
   const choice = choices[next];
   if (isElement(choice)) choice.focus();
 }
 
 /**
- * Installs the Attach menu on a document. Safe to call once per page load.
- * @param {Document} document
+ * Installs the Attach menu on a root: the document (the Codex page) or one
+ * composer form (Family Chat). A press bubbling through both installs is
+ * handled once, by the innermost root.
+ * @param {Document | HTMLElement} root
  */
-export function installChatAttach(document) {
-  document.addEventListener("click", (event) => handleClick(event, document));
-  document.addEventListener("keydown", (event) =>
-    handleKeydown(event, document),
-  );
+export function installChatAttach(root) {
+  const document =
+    "documentElement" in root
+      ? root
+      : (root.ownerDocument ?? globalThis.document);
+
+  root.addEventListener("click", (event) => handleClick(event, document));
+  root.addEventListener("keydown", (event) => handleKeydown(event, document));
 }
 
 /**
@@ -184,3 +218,12 @@ export function keepAttachState(from, to) {
     if (expanded !== null) to.setAttribute("aria-expanded", expanded);
   }
 }
+
+// The pending photo draft itself lives in chat_attach_draft.js; re-exported
+// here so attach consumers keep one import site.
+export {
+  ATTACH_MAX_BYTES,
+  ATTACH_MAX_COUNT,
+  ATTACH_REFUSAL_MESSAGES,
+  createAttachDraft,
+} from "./chat_attach_draft.js";

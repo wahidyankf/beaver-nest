@@ -1709,3 +1709,64 @@ Feature: Family chat room
       | tablet 768x1024   |
       | desktop 1024x768  |
       | desktop 1440x900  |
+
+  Rule: Family Chat image attachments
+
+  @fe-vitest-unit
+  Scenario: A member sends a photo with a caption and sees the photo on the sent message
+    Given a visitor opens "/family-chat/ruang-keluarga"
+    When the visitor attaches a photo to the draft
+    And the visitor types "Look at this" and sends the draft
+    Then the message reaches status "Sent"
+    And the sent message shows 1 photo
+
+  @fe-vitest-unit
+  Scenario: A member sends a photo with no caption
+    Given a visitor opens "/family-chat/ruang-keluarga"
+    When the visitor attaches a photo to the draft
+    And the visitor sends the draft with its photo
+    Then the message reaches status "Sent"
+    And the sent message shows 1 photo
+
+  @fe-vitest-unit
+  Scenario: Removing the pending photo sends only the text
+    Given a visitor opens "/family-chat/ruang-keluarga"
+    When the visitor attaches a photo to the draft
+    And the visitor removes the attached photo
+    And the visitor types "Text only" and sends the draft
+    Then the message reaches status "Sent"
+    And the sent message shows 0 photos
+
+  @fe-vitest-unit
+  Scenario: A fifth photo is refused
+    Given a visitor opens "/family-chat/ruang-keluarga"
+    When the visitor attaches 5 photos to the draft
+    Then the composer shows 4 photo previews
+    And the composer explains "You can attach up to 4 photos."
+
+  @fe-vitest-unit
+  Scenario: A non-photo file is refused and the draft text remains
+    Given a visitor opens "/family-chat/ruang-keluarga"
+    When the visitor types "Keep this text" in the draft
+    And the visitor attaches a text file to the draft
+    Then the composer shows 0 photo previews
+    And the composer explains "Only PNG, JPEG, GIF or WebP photos can be attached."
+    And the message input still holds "Keep this text"
+
+  @fe-vitest-unit
+  Scenario: A failed photo upload keeps the draft and can be retried
+    Given a visitor opens "/family-chat/ruang-keluarga"
+    And photo uploads are failing
+    When the visitor attaches a photo to the draft
+    Then the composer shows a failed photo with a retry control
+    When the visitor retries the photo upload
+    And the visitor types "Retried photo" and sends the draft
+    Then the message reaches status "Sent"
+    And the sent message shows 1 photo
+
+  @fe-vitest-unit
+  Scenario: A received photo message shows the photo at a fixed size
+    Given another member has sent a photo message
+    When a visitor opens "/family-chat/ruang-keluarga"
+    Then the received message shows 1 photo
+    And the photo keeps a fixed 160 by 160 size

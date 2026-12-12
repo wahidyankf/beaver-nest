@@ -6,5 +6,7 @@ defmodule BnestAppWeb.FamilyChatHTML do
   """
   use BnestAppWeb, :html
 
+  alias BnestAppWeb.ChatComponents
+
   embed_templates "family_chat_html/*"
 end

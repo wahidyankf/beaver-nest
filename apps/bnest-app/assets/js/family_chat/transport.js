@@ -21,27 +21,39 @@ export function createRealTransport(
   roomSlug,
   { request = graphqlRequest } = {},
 ) {
-  const document = sendFamilyChatMessageMutation();
+  // A slot rolled back to before photos existed refuses any document that
+  // names attachmentIds. The first such refusal switches this transport to
+  // the attachment-free document for good; a photo message against such a
+  // slot then fails terminally rather than going out text-only.
+  let includeAttachments = true;
 
   /**
-   * @param {{clientMessageId: string, body: string, replyToMessageId?: string}} message
+   * @param {{clientMessageId: string, body: string, replyToMessageId?: string, attachmentIds?: string[]}} message
    * @returns {Promise<import("./outbox.js").TransportResult>}
    */
-  return async function realTransport({
-    clientMessageId,
-    body,
-    replyToMessageId,
-  }) {
+  return async function realTransport(message) {
+    const wantsPhotos = (message.attachmentIds?.length ?? 0) > 0;
     let response;
     try {
-      response = await request(document, {
-        roomSlug,
-        clientMessageId,
-        body,
-        ...(replyToMessageId === undefined ? {} : { replyToMessageId }),
-      });
+      response = await request(
+        sendFamilyChatMessageMutation(includeAttachments),
+        transportVariables(roomSlug, message, includeAttachments),
+      );
     } catch {
       return { ok: false, retryable: true };
+    }
+
+    if (response.errors?.length && mentionsAttachments(response.errors)) {
+      includeAttachments = false;
+      if (wantsPhotos) return { ok: false, retryable: false };
+      try {
+        response = await request(
+          sendFamilyChatMessageMutation(false),
+          transportVariables(roomSlug, message, false),
+        );
+      } catch {
+        return { ok: false, retryable: true };
+      }
     }
 
     if (response.errors?.length) {
@@ -50,7 +62,34 @@ export function createRealTransport(
       return { ok: false, retryable: !NON_RETRYABLE_CODES.has(code) };
     }
 
-    const message = response.data?.sendFamilyChatMessage;
-    return message ? { ok: true, message } : { ok: false, retryable: true };
+    const committed = response.data?.sendFamilyChatMessage;
+    return committed
+      ? { ok: true, message: committed }
+      : { ok: false, retryable: true };
   };
+}
+
+/**
+ * @param {string} roomSlug
+ * @param {{clientMessageId: string, body: string, replyToMessageId?: string, attachmentIds?: string[]}} message
+ * @param {boolean} includeAttachments
+ */
+function transportVariables(roomSlug, message, includeAttachments) {
+  const { clientMessageId, body, replyToMessageId, attachmentIds } = message;
+  return {
+    roomSlug,
+    clientMessageId,
+    body,
+    ...(replyToMessageId === undefined ? {} : { replyToMessageId }),
+    ...(includeAttachments && attachmentIds !== undefined
+      ? { attachmentIds }
+      : {}),
+  };
+}
+
+/** @param {{message?: string}[]} errors */
+function mentionsAttachments(errors) {
+  return errors.some((error) =>
+    (error.message ?? "").includes("attachmentIds"),
+  );
 }

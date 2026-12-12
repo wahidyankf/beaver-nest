@@ -1654,6 +1654,16 @@ Feature: Beaver Nest chat
     When the visitor chooses "Camera" in the attach menu
     Then the photo input captures from the camera
 
+  @fe-vitest-unit
+  Scenario Outline: Both composers offer the same attach choices
+    When the visitor opens the attach menu of the <composer> composer
+    Then its attach menu offers "Photo library" and "Camera"
+
+    Examples:
+      | composer    |
+      | family chat |
+      | codex chat  |
+
   # Behaviour: BN-CHAT-53
   @fe-vitest-unit
   # Exemption(integration): the attach menu's keyboard handling is client-side browser state that Phoenix.LiveViewTest never runs; alternative-proof: bnest-app-fe-e2e:test:e2e / The attach menu moves between its choices from the keyboard

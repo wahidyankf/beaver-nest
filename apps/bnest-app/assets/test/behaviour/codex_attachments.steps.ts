@@ -6,6 +6,13 @@
 import { asDom, asDouble, must } from "../support/boundary";
 import { Window } from "happy-dom";
 import type { StepDefinition, StepHandler } from "./family_chat.steps";
+import {
+  closeWorld,
+  openRoomPage,
+  requireWorld,
+  settle,
+  startWorld,
+} from "./support/browser_room";
 
 const registry: StepDefinition[] = [];
 
@@ -25,10 +32,14 @@ export function codexAttachmentSteps(): readonly StepDefinition[] {
 }
 
 /** Forgets the page a scenario built; `verify.ts` calls this after every scenario. */
-export function resetCodexAttachments(): void {
+export async function resetCodexAttachments(): Promise<void> {
   page?.window.close();
   page = null;
   hookInstalled = false;
+  lastComposerKind = null;
+  // The family chat parity example opens a real room; its world comes down
+  // with the scenario so the next one starts clean.
+  await closeWorld();
 }
 
 /** Fails the step when the condition does not hold. Vitest's `expect` without a matcher asserts nothing. */
@@ -43,6 +54,7 @@ interface AttachPage {
 
 let page: AttachPage | null = null;
 let hookInstalled = false;
+let lastComposerKind: string | null = null;
 
 function attachPage(): AttachPage {
   if (page !== null) return page;
@@ -179,5 +191,52 @@ step("the photo input captures from the camera", () => {
   check(
     input?.getAttribute("capture") === "environment",
     "the photo input does not capture from the camera",
+  );
+});
+
+// Shared composer parity (chat.feature): the family chat room and the Codex
+// chat offer the same attach choices, through the same shipped hook. The
+// family example opens the real room; the codex example drives the mirrored
+// attach control above. Both read what their menu renders.
+step("the visitor opens the attach menu of the {} composer", async (kind) => {
+  lastComposerKind = kind;
+  if (kind === "family chat") {
+    try {
+      requireWorld();
+    } catch {
+      startWorld();
+    }
+    const roomPage = await openRoomPage();
+    const toggle = must(
+      roomPage.document.querySelector<HTMLElement>("[data-role=attach-toggle]"),
+      "the family chat attach toggle",
+    );
+    toggle.click();
+    await settle(roomPage);
+    return;
+  }
+  const { document } = await attachPageWithHook();
+  must(
+    document.querySelector<HTMLElement>("[data-role=attach-toggle]"),
+    "toggle",
+  ).click();
+});
+
+step("its attach menu offers {string} and {string}", (library, camera) => {
+  const document =
+    lastComposerKind === "family chat"
+      ? (requireWorld().active?.document ?? attachPage().document)
+      : attachPage().document;
+  const items = [
+    ...document.querySelectorAll("[data-role=attach-menu] [role=menuitem]"),
+  ].map((item) => item.textContent?.trim());
+  check(
+    items[0] === library && items[1] === camera,
+    `the ${lastComposerKind} attach menu offers ${JSON.stringify(items)}`,
+  );
+  const menu = document.querySelector<HTMLElement>("[data-role=attach-menu]");
+  check(
+    menu !== null && !menu.hidden,
+    `the ${lastComposerKind} attach menu is not open`,
   );
 });

@@ -445,9 +445,47 @@ function renderHeex(
   return html;
 }
 
+/**
+ * What `ChatComponents.composer/1` renders for the family chat call in
+ * `room.html.heex`, expanded by hand because this harness renders HEEx by
+ * substitution. The Elixir component tests keep the two in step: they assert
+ * the same roles, ids, and disabled start state this markup carries.
+ */
+const FAMILY_COMPOSER_HTML = `
+  <form id="family-chat-composer-form" class="family-chat-composer" data-attach="true" data-composer="true" data-role="family-chat-composer">
+    <div data-role="attach-row">
+      <ul data-role="attachment-previews" hidden></ul>
+      <div data-role="attachment-errors" hidden></div>
+      <button type="button" data-role="attach-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="family-chat-attach-menu">Attach</button>
+      <div id="family-chat-attach-menu" data-role="attach-menu" role="menu" hidden>
+        <button type="button" role="menuitem" data-role="attach-library">Photo library</button>
+        <button type="button" role="menuitem" data-role="attach-camera">Camera</button>
+      </div>
+      <input type="file" id="family-chat-attach-input" name="photo" accept="image/png,image/jpeg,image/gif,image/webp" multiple data-role="attach-input" hidden />
+    </div>
+    <div class="family-chat-reply-strip" data-role="family-chat-reply-strip" hidden>
+      <span class="family-chat-reply-strip-name" data-role="family-chat-reply-strip-name"></span>
+      <span class="family-chat-reply-strip-preview" data-role="family-chat-reply-strip-preview"></span>
+      <button type="button" class="family-chat-reply-strip-cancel" data-role="family-chat-reply-strip-cancel">Cancel reply</button>
+    </div>
+    <label for="family-chat-message-input">Message the family</label>
+    <textarea id="family-chat-message-input" class="family-chat-message-input" name="body" rows="1" data-role="family-chat-message-input" data-has-attachments="false" placeholder="Write a message" enterkeyhint="enter" aria-describedby="family-chat-composer-hint" disabled></textarea>
+    <button type="submit" class="composer-send family-chat-send" data-role="family-chat-send" disabled>Send</button>
+    <p id="family-chat-composer-hint" class="composer-hint family-chat-composer-hint" data-role="family-chat-composer-hint">
+      <span class="hint-keyboard">Enter to send, Shift+Enter for a new line</span>
+      <span class="hint-touch">Shift+Enter to send</span>
+    </p>
+    <p class="family-chat-remediation" role="alert" data-role="family-chat-remediation" hidden></p>
+    <p class="family-chat-outbox-status" data-role="family-chat-outbox-status"></p>
+  </form>`;
+
 function renderRoom(member: Member): string {
+  const template = readFileSync(ROOM_TEMPLATE, "utf8").replace(
+    /<ChatComponents\.composer[\s\S]*?<\/ChatComponents\.composer>/u,
+    FAMILY_COMPOSER_HTML,
+  );
   const html = renderHeex(
-    readFileSync(ROOM_TEMPLATE, "utf8"),
+    template,
     [
       ["<Layouts.flash_group flash={@flash} />", ""],
       [
@@ -736,8 +774,66 @@ export function setDiagramEngineAvailable(available: boolean): void {
   diagramEngineAvailable = available;
 }
 
+/**
+ * The photo-upload collaborator a scenario drives: uploads succeed with a
+ * fresh server-shaped id unless the scenario turns failure on, and every
+ * upload and discard is recorded by member.
+ */
+export const uploadControl: {
+  fail: boolean;
+  uploads: { memberId: string; name: string; id: string }[];
+  discards: { memberId: string; id: string }[];
+  sequence: number;
+} = { fail: false, uploads: [], discards: [], sequence: 0 };
+
+export function resetUploadControl(): void {
+  uploadControl.fail = false;
+  uploadControl.uploads = [];
+  uploadControl.discards = [];
+}
+
+function fakeUploadFor(member: Member): {
+  uploadAttachment: (file: File) => Promise<{ id: string }>;
+  discardAttachment: (id: string) => Promise<void>;
+} {
+  return {
+    uploadAttachment(file: File): Promise<{ id: string }> {
+      if (uploadControl.fail)
+        return Promise.reject(new TypeError("photo upload failed"));
+      uploadControl.sequence += 1;
+      const id = uploadControl.sequence.toString(16).padStart(32, "0");
+      uploadControl.uploads.push({ memberId: member.id, name: file.name, id });
+      return Promise.resolve({ id });
+    },
+    discardAttachment(id: string): Promise<void> {
+      uploadControl.discards.push({ memberId: member.id, id });
+      return Promise.resolve();
+    },
+  };
+}
+
+/** Puts files on the page's photo input and fires its change, as a browser picker does. */
+export async function attachFilesToDraft(
+  page: Page,
+  files: File[],
+): Promise<void> {
+  const input = page.document.querySelector<HTMLInputElement>(
+    '[data-role="attach-input"]',
+  );
+  if (!input) throw new Error("the composer has no photo input");
+  Object.defineProperty(input, "files", {
+    configurable: true,
+    value: files,
+  });
+  input.dispatchEvent(
+    asDouble<Event>(new page.window.Event("change", { bubbles: true })),
+  );
+  await settle(page);
+}
+
 export function startWorld(): World {
   if (world) throw new Error("a previous scenario's world is still open");
+  resetUploadControl();
   worldSequence += 1;
   diagramEngineAvailable = true;
   // A hold an earlier scenario left open would keep this scenario's engine waiting: the new world starts with it released.
@@ -1373,6 +1469,7 @@ export async function openRoomPage(
     readStorage: storageOf(clientDevice.readStorage),
     request: requestFor(page),
     connectSocket: socketFor(page),
+    ...fakeUploadFor(member),
   });
   if (!page.room)
     throw new Error("the rendered room shell did not boot a room");

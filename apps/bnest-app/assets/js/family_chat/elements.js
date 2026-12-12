@@ -31,6 +31,9 @@
  * @property {HTMLElement} replyStripName
  * @property {HTMLElement} replyStripPreview
  * @property {HTMLButtonElement} replyStripCancel
+ * @property {HTMLInputElement} attachInput
+ * @property {HTMLElement} attachmentPreviews
+ * @property {HTMLElement} attachmentErrors
  */
 
 /**
@@ -47,7 +50,7 @@
  * The shell: header, history, and the surfaces that sit beside them.
  * Split from the composer's own handles only to stay inside this project's
  * max-lines-per-function budget; both halves come from the same template.
- * @returns {Omit<FamilyChatElements, "composer" | "input" | "send" | "remediation" | "outboxStatus" | "replyStrip" | "replyStripName" | "replyStripPreview" | "replyStripCancel">}
+ * @returns {Omit<FamilyChatElements, "composer" | "input" | "send" | "remediation" | "outboxStatus" | "replyStrip" | "replyStripName" | "replyStripPreview" | "replyStripCancel" | "attachInput" | "attachmentPreviews" | "attachmentErrors">}
  */
 function findShellElements() {
   return {
@@ -90,7 +93,7 @@ function findShellElements() {
 
 /**
  * The composer form, including the reply strip that lives inside it.
- * @returns {Pick<FamilyChatElements, "composer" | "input" | "send" | "remediation" | "outboxStatus" | "replyStrip" | "replyStripName" | "replyStripPreview" | "replyStripCancel">}
+ * @returns {Pick<FamilyChatElements, "composer" | "input" | "send" | "remediation" | "outboxStatus" | "replyStrip" | "replyStripName" | "replyStripPreview" | "replyStripCancel" | "attachInput" | "attachmentPreviews" | "attachmentErrors">}
  */
 function findComposerElements() {
   return {
@@ -121,6 +124,15 @@ function findComposerElements() {
     replyStripCancel:
       /** @type {HTMLButtonElement} */
       (document.querySelector('[data-role="family-chat-reply-strip-cancel"]')),
+    attachInput:
+      /** @type {HTMLInputElement} */
+      (document.querySelector('[data-role="attach-input"]')),
+    attachmentPreviews:
+      /** @type {HTMLElement} */
+      (document.querySelector('[data-role="attachment-previews"]')),
+    attachmentErrors:
+      /** @type {HTMLElement} */
+      (document.querySelector('[data-role="attachment-errors"]')),
   };
 }
 

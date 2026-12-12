@@ -712,7 +712,16 @@ function messageBoxCapPx(env: Environment): number {
 // conversation takes the room the header and the composer leave, neither of those grows, the panel is fixed to the
 // window, and the composer follows the conversation. No height in pixels is asserted here.
 
-const CODEX_ROOM_TEMPLATE = readFileSync(CODEX_TEMPLATE, "utf8");
+const CODEX_ROOM_TEMPLATE = [
+  readFileSync(CODEX_TEMPLATE, "utf8"),
+  // The shared composer renders the Send button after the textarea slot;
+  // its source follows the call site, so fragment order still reads as
+  // render order.
+  readFileSync(
+    path.join(path.dirname(CODEX_TEMPLATE), "../components/chat_components.ex"),
+    "utf8",
+  ),
+].join("\n");
 
 /** Whether a declared flex value lets a box grow: the `flex-grow` of `flex`, or the `flex-grow` when it is declared. */
 function growsIn(declared: Record<string, string>): boolean {
@@ -895,7 +904,7 @@ step("the Send button is beside the message box", () => {
   ).toBe("minmax(0, 1fr) auto");
   const composerAt = codexTemplateIndex('class="composer"');
   const box = codexTemplateIndex('data-role="chat-composer"');
-  const send = codexTemplateIndex('class="send-button"');
+  const send = codexTemplateIndex('"composer-send"');
   expect(
     composerAt < box && box < send,
     "the Send button is not in the composer after the message box",

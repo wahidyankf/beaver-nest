@@ -189,6 +189,142 @@ defmodule BnestAppWeb.ChatComponents do
   end
 
   @doc """
+  The one composer markup both chat rooms share: the attach row (pending
+  previews, refusals, the Attach menu, and the photo input), the leading
+  slot, the caller's message box, the Send button, and the pointer hint.
+
+  The two rooms differ only where they already did: the Codex chat renders
+  its pending previews and refusals on the server and passes a LiveView
+  upload input; Family Chat renders previews and errors in the browser and
+  passes a plain file input. Both pass their own message box markup through
+  the `textarea` slot, so the box keeps each room's styling hooks.
+  """
+  attr :id, :string, required: true, doc: "the form id"
+  attr :class, :any, default: nil, doc: "the form classes"
+  attr :rest, :global, doc: "other HTML attributes for the form element"
+  attr :attach_offered, :boolean, default: false, doc: "true to render the attach row"
+
+  attr :client_previews, :boolean,
+    default: false,
+    doc: "true when the browser renders the previews into an empty list"
+
+  attr :pending_attachments, :list,
+    default: [],
+    doc: "server-rendered pending photos, each `%{id}` with an optional `:src`"
+
+  attr :attachment_src_prefix, :string,
+    default: "/chat/attachments/",
+    doc: "where a pending photo's bytes are served from"
+
+  attr :remove_event, :string,
+    default: nil,
+    doc: "the `phx-click` event removing a pending photo, or nil for no remove control"
+
+  attr :refusals, :list,
+    default: [],
+    doc: "refused uploads to show, each `%{message, dismiss}` for `inline_notice/1`"
+
+  attr :menu_id, :string, default: "attach-menu", doc: "the attach menu element id"
+  attr :send_label, :string, default: "Send", doc: "the Send button's label"
+  attr :send_disabled, :boolean, default: false, doc: "whether Send starts disabled"
+  attr :send_class, :any, default: nil, doc: "classes added after `composer-send`"
+  attr :send_role, :string, default: nil, doc: "the Send button's data-role"
+  attr :hint_id, :string, default: "composer-hint", doc: "the hint paragraph id"
+  attr :hint_class, :any, default: nil, doc: "classes added after `composer-hint`"
+  attr :hint_role, :string, default: "composer-hint", doc: "the hint paragraph's data-role"
+  slot :leading, doc: "markup before the message box, inside the form"
+  slot :attach_input, doc: "the photo file input, inside the attach row"
+  slot :textarea, required: true, doc: "the message box markup"
+  slot :after_hint, doc: "markup after the hint, inside the form"
+
+  @spec composer(map()) :: Phoenix.LiveView.Rendered.t()
+  def composer(assigns) do
+    ~H"""
+    <form
+      id={@id}
+      class={@class}
+      data-attach={to_string(@attach_offered)}
+      data-composer="true"
+      {@rest}
+    >
+      <div :if={@attach_offered} data-role="attach-row">
+        <ul
+          :if={@pending_attachments != [] or @client_previews}
+          data-role="attachment-previews"
+          hidden={@pending_attachments == []}
+        >
+          <li
+            :for={{photo, position} <- Enum.with_index(@pending_attachments, 1)}
+            data-role="attachment-preview"
+          >
+            <img
+              src={Map.get(photo, :src) || @attachment_src_prefix <> photo.id}
+              alt="Photo to send"
+              width="112"
+              height="112"
+              data-role="attachment-image"
+            />
+            <button
+              :if={@remove_event}
+              type="button"
+              data-role="attachment-remove"
+              phx-click={@remove_event}
+              phx-value-id={photo.id}
+              aria-label={attachment_remove_label(position, length(@pending_attachments))}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </li>
+        </ul>
+        <div
+          :if={@refusals != [] or @client_previews}
+          data-role="attachment-errors"
+          hidden={@refusals == []}
+        >
+          <.inline_notice
+            :for={refusal <- @refusals}
+            message={refusal.message}
+            row_role="attachment-error-item"
+            text_role="attachment-error"
+            dismiss_role="attachment-dismiss"
+            dismiss={refusal.dismiss}
+          />
+        </div>
+        <button
+          type="button"
+          data-role="attach-toggle"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-controls={@menu_id}
+        >
+          Attach
+        </button>
+        <div id={@menu_id} data-role="attach-menu" role="menu" hidden>
+          <button type="button" role="menuitem" data-role="attach-library">Photo library</button>
+          <button type="button" role="menuitem" data-role="attach-camera">Camera</button>
+        </div>
+        {render_slot(@attach_input)}
+      </div>
+      {render_slot(@leading)}
+      {render_slot(@textarea)}
+      <button
+        type="submit"
+        class={["composer-send", @send_class]}
+        data-role={@send_role}
+        disabled={@send_disabled}
+      >
+        {@send_label}
+      </button>
+      <p id={@hint_id} class={["composer-hint", @hint_class]} data-role={@hint_role}>
+        <span class="hint-keyboard">Enter to send, Shift+Enter for a new line</span>
+        <span class="hint-touch">Shift+Enter to send</span>
+      </p>
+      {render_slot(@after_hint)}
+    </form>
+    """
+  end
+
+  @doc """
   A message row with an optional dismiss button: the one markup for a refusal or any other inline notice. The text comes
   first and the button after it. The button is 2.75 rem square (the shared touch target, `--touch-min`) and its face is
   1.5 rem, so the row stays as tall as its text. `dismiss` is nil for no button, or `{event, ref}` for a `phx-click`
