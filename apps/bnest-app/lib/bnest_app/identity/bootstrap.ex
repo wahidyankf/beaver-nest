@@ -228,10 +228,11 @@ defmodule BnestApp.Identity.Bootstrap do
   defp digest(record),
     do: :crypto.hash(:sha256, Jason.encode!(record)) |> Base.encode16(case: :lower)
 
-  defp timestamp, do: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+  defp timestamp,
+    do: BnestApp.Clock.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
   defp new_id(prefix) do
-    suffix = :crypto.strong_rand_bytes(18) |> Base.url_encode64(padding: false)
+    suffix = BnestApp.Entropy.url_token(18)
     "#{prefix}-#{suffix}"
   end
 

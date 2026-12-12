@@ -27,6 +27,7 @@ import {
   visitor,
   waitFor,
 } from "../../behaviour/support/browser_room";
+import { asDom } from "../../support/boundary";
 
 async function failedMessage(): Promise<string> {
   await openRoomPage();
@@ -75,7 +76,7 @@ afterEach(async () => {
   await closeWorld();
 });
 
-describe("a message that couldn't send", () => {
+describe("a message that couldn't send: its row", () => {
   it("shows Retry and Discard on its row, described by its status", async () => {
     const id = await failedMessage();
     const status = requireRow(id).querySelector(
@@ -96,7 +97,6 @@ describe("a message that couldn't send", () => {
       "Discard",
     );
   });
-
   it("keeps the history's single tab stop", async () => {
     const id = await failedMessage();
 
@@ -104,11 +104,10 @@ describe("a message that couldn't send", () => {
     expect(reachable).not.toContain(control(id, "family-chat-message-retry"));
     expect(reachable).not.toContain(control(id, "family-chat-message-discard"));
   });
-
   it("sends it again from the row's Retry, and drops the controls on the way", async () => {
     const id = await failedMessage();
 
-    await clickOn(control(id, "family-chat-message-retry") as Element);
+    await clickOn(asDom<Element>(control(id, "family-chat-message-retry")));
     await waitFor(() => committedFor(id) !== undefined, "the retry to commit");
     await settle();
 
@@ -116,25 +115,26 @@ describe("a message that couldn't send", () => {
     expect(rowFor(id)).toBeNull();
     expect(rowFor(committed?.id ?? "")).not.toBeNull();
   });
+});
 
+describe("a message that couldn't send: discarding it", () => {
   it("asks before Discard, and keeps the message when the member says no", async () => {
     const id = await failedMessage();
     const page = activePage();
     page.confirmAnswer = false;
 
-    await clickOn(control(id, "family-chat-message-discard") as Element);
+    await clickOn(asDom<Element>(control(id, "family-chat-message-discard")));
     await settle();
 
     expect(page.dialogs).toHaveLength(1);
     expect(rowFor(id)).not.toBeNull();
     expect(stored(id)).toBe(true);
   });
-
   it("removes it from the room and the device on a confirmed Discard", async () => {
     const id = await failedMessage();
     const attempts = server().sendAttempts.length;
 
-    await clickOn(control(id, "family-chat-message-discard") as Element);
+    await clickOn(asDom<Element>(control(id, "family-chat-message-discard")));
     await settle();
 
     expect(rowFor(id)).toBeNull();
@@ -145,14 +145,15 @@ describe("a message that couldn't send", () => {
       activePage().elements.input,
     );
   });
-
   it("offers Retry from the message's menu to a keyboard user", async () => {
     const id = await failedMessage();
 
     await chooseFromMenu(id, "Retry");
     await waitFor(() => committedFor(id) !== undefined, "the retry to commit");
   });
+});
 
+describe("a message that couldn't send: the message menu", () => {
   it("offers Discard from the message's menu to a keyboard user", async () => {
     const id = await failedMessage();
 
@@ -164,7 +165,6 @@ describe("a message that couldn't send", () => {
       activePage().elements.input,
     );
   });
-
   it("does not open the menu when Enter lands on its own Retry", async () => {
     const id = await failedMessage();
     control(id, "family-chat-message-retry")?.focus();

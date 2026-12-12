@@ -1,12 +1,17 @@
+import { fileURLToPath } from "node:url";
 // ADR 004, Decisions 1 and 3: every module in assets/js/diagrams/ writes DOM with createElement and
 // textContent only. These checks read the source text, because they are rules about how the code is
 // written, and they cover each file the directory holds, so a new module is checked as well.
 
 import { readFileSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
+import path, { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const DIAGRAMS_DIR = resolve(import.meta.dirname, "../../../js/diagrams");
+const DIAGRAMS_DIR = resolve(
+  // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../../js/diagrams",
+);
 
 const moduleFiles = readdirSync(DIAGRAMS_DIR).filter((name) =>
   name.endsWith(".js"),

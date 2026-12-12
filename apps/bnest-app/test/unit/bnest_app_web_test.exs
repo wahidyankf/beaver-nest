@@ -6,6 +6,7 @@ defmodule BnestAppWeb.EntrypointTest do
   defmodule SupportController do
     use BnestAppWeb, :controller
 
+    @spec used?() :: boolean()
     def used?, do: true
   end
 

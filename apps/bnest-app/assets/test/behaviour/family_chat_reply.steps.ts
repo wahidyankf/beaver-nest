@@ -8,6 +8,8 @@
 // production room booted from the shipped template, driven by the member's
 // own pointer and keys.
 
+/* oxlint-disable eslint/max-lines -- one suite covers family chat reply end to end, and its fixtures are shared across the cases; splitting it would scatter them */
+import { asDom, asDouble } from "../support/boundary";
 import { STATUS } from "../../js/family_chat/outbox.js";
 import { rovingInvariantHolds } from "../../js/family_chat/roving_focus.js";
 import type { StepDefinition, StepHandler } from "./family_chat.steps";
@@ -229,10 +231,12 @@ step(
 step("the visitor opens the browser context menu on that message", async () => {
   const page = activePage();
   requireTarget().dispatchEvent(
-    new page.window.MouseEvent("contextmenu", {
-      bubbles: true,
-      cancelable: true,
-    }) as unknown as Event,
+    asDouble<Event>(
+      new page.window.MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+      }),
+    ),
   );
   await settle();
 });
@@ -259,9 +263,7 @@ step(
     selection?.removeAllRanges();
     // The happy-dom selection takes its own Range class, which the DOM library's Range type does not match.
     selection?.addRange(
-      range as unknown as Parameters<
-        NonNullable<typeof selection>["addRange"]
-      >[0],
+      asDouble<Parameters<NonNullable<typeof selection>["addRange"]>[0]>(range),
     );
     page.clock.advance(Number(duration));
     await settle();
@@ -760,7 +762,9 @@ step(
       pageLoad < 5 && rowFor(replyId) === null;
       pageLoad += 1
     ) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each step settles before the next one starts, so the page state is read in order
       await clickOn(page.elements.loadOlder);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each step settles before the next one starts, so the page state is read in order
       await settle();
     }
   },
@@ -1007,7 +1011,7 @@ step("the message is marked without an animated pulse", () => {
 
 /** Every element focus visited in a keyboard journey, in order. */
 function recordFocus(trail: HTMLElement[]): void {
-  const active = activePage().document.activeElement as HTMLElement | null;
+  const active = asDom<HTMLElement | null>(activePage().document.activeElement);
   if (active) trail.push(active);
 }
 
@@ -1024,38 +1028,48 @@ step("a visitor opens {string} using only a keyboard", async () => {
   await open([{ body: ORIGINAL }]);
 });
 
+/** Presses `key` until `done` holds or `limit` presses have gone, one press at a time. */
+async function pressUntil(
+  trail: HTMLElement[],
+  key: string,
+  limit: number,
+  done: () => boolean,
+): Promise<void> {
+  for (let press = 0; press < limit && !done(); press += 1) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
+    await pressAndRecord(trail, key);
+  }
+}
+
 step(
   "the visitor moves focus into the history, selects a message, opens the menu, chooses {string}, types, and sends",
   async (label) => {
     const page = activePage();
     const trail: HTMLElement[] = [];
     remember("focusTrail", trail);
-    const isMessage = () =>
-      (page.document.activeElement as HTMLElement | null)?.dataset?.["role"] ===
-      "family-chat-message";
-    for (let press = 0; press < 20 && !isMessage(); press += 1) {
-      await pressAndRecord(trail, "Tab");
-    }
+    const isMessage = (): boolean =>
+      asDom<HTMLElement | null>(page.document.activeElement)?.dataset?.[
+        "role"
+      ] === "family-chat-message";
+    await pressUntil(trail, "Tab", 20, isMessage);
     expect(isMessage(), "Tab never reached the history");
-    for (
-      let press = 0;
-      press < 5 && page.document.activeElement !== requireTarget();
-      press += 1
-    ) {
-      await pressAndRecord(trail, "ArrowUp");
-    }
+    await pressUntil(
+      trail,
+      "ArrowUp",
+      5,
+      () => page.document.activeElement === requireTarget(),
+    );
     expect(
       page.document.activeElement === requireTarget(),
       "the arrows never reached the message",
     );
     await pressAndRecord(trail, "Enter");
-    for (
-      let press = 0;
-      press < 5 && page.document.activeElement?.textContent !== label;
-      press += 1
-    ) {
-      await pressAndRecord(trail, "Tab");
-    }
+    await pressUntil(
+      trail,
+      "Tab",
+      5,
+      () => page.document.activeElement?.textContent === label,
+    );
     expect(
       page.document.activeElement?.textContent === label,
       `keyboard focus never reached ${JSON.stringify(label)}`,
@@ -1099,11 +1113,11 @@ step("focus is never left on a control the visitor cannot operate", () => {
     // Each stop was operable when focus was on it; one that has since been
     // removed with its menu is fine, one that was never usable is not.
     expect(
-      !(focused as HTMLButtonElement).disabled,
+      !asDom<HTMLButtonElement>(focused).disabled,
       `focus landed on a disabled ${focused.dataset["role"] ?? focused.tagName}`,
     );
   }
-  const last = trail.at(-1) as HTMLElement;
+  const last = asDom<HTMLElement>(trail.at(-1));
   expect(
     last === page.elements.input && page.document.activeElement === last,
     `focus ended on ${String(last.dataset["role"] ?? last.tagName)}`,
@@ -1148,7 +1162,7 @@ step(
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Tab does not walk through every message in the room
 step("focus enters the history exactly once", async () => {
   const page = activePage();
-  const inHistory = () =>
+  const inHistory = (): boolean =>
     page.elements.list.contains(page.document.activeElement);
   expect(inHistory(), "Tab did not enter the history");
   expect(
@@ -1168,7 +1182,7 @@ step("the arrow keys move between messages", async () => {
     "Shift+Tab did not return to the history",
   );
   await pressKey("ArrowUp");
-  const after = page.document.activeElement as HTMLElement | null;
+  const after = asDom<HTMLElement | null>(page.document.activeElement);
   expect(after !== before, "ArrowUp did not move between messages");
   expect(
     after?.dataset["role"] === "family-chat-message",
@@ -1207,9 +1221,9 @@ step("the quote exposes an accessible name naming {string}", (sender) => {
 });
 
 step("the quote is exposed as an activatable control", () => {
-  const quote = quoteIn(
-    messageElement(recall<string>("replyId")),
-  ) as HTMLButtonElement;
+  const quote = asDom<HTMLButtonElement>(
+    quoteIn(messageElement(recall<string>("replyId"))),
+  );
   expect(quote.tagName === "BUTTON", `the quote is a ${quote.tagName}`);
   expect(quote.type === "button", `the quote's type is ${quote.type}`);
   // An explicit role replaces the button's own for assistive technology.

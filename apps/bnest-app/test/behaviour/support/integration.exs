@@ -55,6 +55,7 @@ defmodule BnestApp.Behaviour.IntegrationSupport do
   Drops the instance the scenario left current, then proves the shared run base holds no account, user or database.
   A scenario that wrote there fails by name, at the scenario that did it, whatever the order of the run.
   """
+  @spec release_instance!() :: term()
   def release_instance! do
     FreshDatabaseCase.drop_current()
 

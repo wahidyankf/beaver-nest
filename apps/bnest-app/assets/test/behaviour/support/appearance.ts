@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // Source-level checks shared by the chat rooms' bindings for the single light appearance (ADR 005, decision 3).
 //
 // Vitest cannot paint a page, so these read what the server ships: the room and home templates, the Codex chat
@@ -5,9 +6,10 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
+import { asDouble, must } from "../../support/boundary";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(here, "../../../..");
 
@@ -89,15 +91,20 @@ function relativeLuminance(hex: string): number {
       ? channel / 12.92
       : ((channel + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+  return (
+    0.2126 * must(red, "red") +
+    0.7152 * must(green, "green") +
+    0.0722 * must(blue, "blue")
+  );
 }
 
 /** WCAG contrast ratio of two six-digit hex colours, from 1 to 21. */
 export function contrastRatio(first: string, second: string): number {
-  const [light, dark] = [
-    relativeLuminance(first),
-    relativeLuminance(second),
-  ].sort((a, b) => b - a) as [number, number];
+  const [light, dark] = asDouble<[number, number]>(
+    [relativeLuminance(first), relativeLuminance(second)].toSorted(
+      (a, b) => b - a,
+    ),
+  );
   return (light + 0.05) / (dark + 0.05);
 }
 

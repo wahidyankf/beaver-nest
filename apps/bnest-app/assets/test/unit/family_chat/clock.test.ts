@@ -8,14 +8,18 @@ import { createSystemClock } from "../../../js/family_chat/clock.js";
 
 describe("createSystemClock", () => {
   it("reads the wall clock and randomness from the runtime", () => {
-    const clock = createSystemClock();
-    const before = Date.now();
-    const now = clock.now();
-    expect(now).toBeGreaterThanOrEqual(before);
-    expect(now).toBeLessThanOrEqual(Date.now());
-    const r = clock.random();
-    expect(r).toBeGreaterThanOrEqual(0);
-    expect(r).toBeLessThan(1);
+    // A fixed system time (epoch milliseconds, 2026-11-10T00:00:00Z) stands in for the wall clock.
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(1_794_268_800_000);
+      const clock = createSystemClock();
+      expect(clock.now()).toBe(1_794_268_800_000);
+      const r = clock.random();
+      expect(r).toBeGreaterThanOrEqual(0);
+      expect(r).toBeLessThan(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("schedules and cancels timers", () => {

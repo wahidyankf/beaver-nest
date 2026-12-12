@@ -10,6 +10,7 @@ defmodule BnestApp.Storage.RecordsTest do
   defmodule LockSpy do
     @moduledoc false
 
+    @spec with_shared((-> term())) :: term()
     def with_shared(fun) do
       send(self(), :lease_acquired)
       result = fun.()
@@ -21,6 +22,7 @@ defmodule BnestApp.Storage.RecordsTest do
   defmodule CoordinatorSpy do
     @moduledoc false
 
+    @spec active_backend(term()) :: term()
     def active_backend(store) do
       send(self(), :backend_resolved)
       {InMemoryRecordBackend, store}

@@ -118,7 +118,7 @@ defmodule BnestApp.CodexChat.AttachmentFacadeTest do
     assert CodexChat.attachment(@owner, photo.id) == {:ok, "image/png", @png}
     assert CodexChat.attachment(@other, photo.id) == :error
     assert CodexChat.attachment(@owner, "not-an-id") == :error
-    assert CodexChat.attachment(@owner, Attachment.new_id()) == :error
+    assert CodexChat.attachment(@owner, BnestApp.Entropy.hex_id()) == :error
   end
 
   test "refuses a stored file whose bytes are no photo, or that is larger than a photo may be" do
@@ -135,7 +135,7 @@ defmodule BnestApp.CodexChat.AttachmentFacadeTest do
 
     assert {:ok, "/synthetic/attachments/" <> _name} = CodexChat.attachment_path(@owner, photo.id)
     assert CodexChat.attachment_available?(@owner, photo.id)
-    refute CodexChat.attachment_available?(@owner, Attachment.new_id())
+    refute CodexChat.attachment_available?(@owner, BnestApp.Entropy.hex_id())
     assert CodexChat.attachment_path(@owner, "not-an-id") == :error
 
     InMemoryAttachmentStore.remove_file(@owner, photo.id)
@@ -158,7 +158,7 @@ defmodule BnestApp.CodexChat.AttachmentFacadeTest do
 
   test "a failed delete or prune is reported to the caller" do
     {:ok, [photo]} = CodexChat.store_attachments(@owner, [@png])
-    conversations = Conversations.new(now: ~U[2026-09-01 00:00:00Z])
+    conversations = Conversations.new(id: "chat-1", now: ~U[2026-09-01 00:00:00Z])
 
     assert CodexChat.delete_attachments(@owner, [photo.id], attachment_store: FailingRemoval) ==
              {:error, :write_failed}
@@ -169,7 +169,7 @@ defmodule BnestApp.CodexChat.AttachmentFacadeTest do
 
   test "a sweep keeps an orphan photo younger than the grace period" do
     {:ok, [photo]} = CodexChat.store_attachments(@owner, [@png])
-    conversations = Conversations.new(now: ~U[2026-09-01 00:00:00Z])
+    conversations = Conversations.new(id: "chat-1", now: ~U[2026-09-01 00:00:00Z])
 
     assert CodexChat.prune_attachments(@owner, conversations) == {:ok, 0}
     assert InMemoryAttachmentStore.files(@owner) == [photo.id]
@@ -178,7 +178,9 @@ defmodule BnestApp.CodexChat.AttachmentFacadeTest do
   test "pruning keeps the photos a conversation references and the ids it is given" do
     {:ok, [kept, pending, orphan]} = CodexChat.store_attachments(@owner, [@png, @jpeg, @png])
     {:ok, chat} = Transcript.submit(Transcript.new(), "Describe", [kept])
-    conversations = Conversations.new(transcript: chat, now: ~U[2026-09-01 00:00:00Z])
+
+    conversations =
+      Conversations.new(id: "chat-1", transcript: chat, now: ~U[2026-09-01 00:00:00Z])
 
     assert CodexChat.prune_attachments(@owner, conversations,
              keep: [pending.id],
@@ -192,7 +194,7 @@ defmodule BnestApp.CodexChat.AttachmentFacadeTest do
 
   test "pruning with no composer photos to keep uses the configured store" do
     {:ok, [photo]} = CodexChat.store_attachments(@owner, [@png])
-    conversations = Conversations.new(now: ~U[2026-09-01 00:00:00Z])
+    conversations = Conversations.new(id: "chat-1", now: ~U[2026-09-01 00:00:00Z])
 
     assert CodexChat.prune_attachments(@owner, conversations, min_age_seconds: 0) == {:ok, 1}
     refute photo.id in InMemoryAttachmentStore.files(@owner)

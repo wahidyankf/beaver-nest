@@ -4,7 +4,9 @@
 // frame, and the next call starts a new one. In the frame it imports engine_core.js and gives it to the frame's host.
 // The frame and the core are fakes here; Chromium runs the real pair in the end-to-end suite.
 
+import type { Mock } from "vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { asDouble } from "../../support/boundary";
 
 const frame = vi.hoisted(() => ({
   loadEngineInFrame: vi.fn(),
@@ -28,7 +30,9 @@ const frameElementBefore = Object.getOwnPropertyDescriptor(
 );
 
 /** Imports a fresh engine.js while the global `frameElement` is the given value, as a script in that realm sees it. */
-async function importEngine(owner: unknown) {
+async function importEngine( // oxlint-disable-line eslint/require-await -- callers await the import, which is itself a Promise
+  owner: unknown,
+): Promise<typeof import("../../../js/diagrams/engine.js")> {
   Object.defineProperty(globalThis, "frameElement", {
     value: owner,
     configurable: true,
@@ -38,34 +42,35 @@ async function importEngine(owner: unknown) {
 }
 
 /** The API a frame hands over: an object with the engine's `renderDiagram`. */
-function frameApi(renderDiagram = vi.fn()) {
+type FrameApiResult = { renderDiagram: Mock };
+
+function frameApi(renderDiagram = vi.fn()): FrameApiResult {
   return { renderDiagram };
 }
 
-describe("engine.js in the page", () => {
+/** A placeholder resolver, replaced when the test starts an attempt. */
+function ignoreCall(): void {}
+
+describe("engine.js in the page: the module and the frame", () => {
   beforeEach(() => {
     frame.loadEngineInFrame.mockReset();
     core.renderDiagram.mockReset();
   });
-
   afterEach(() => {
     if (frameElementBefore)
       Object.defineProperty(globalThis, "frameElement", frameElementBefore);
     else Reflect.deleteProperty(globalThis, "frameElement");
   });
-
   it("exports ENGINE_API 1, which the browser module checks before use", async () => {
     const engine = await importEngine(null);
 
     expect(engine.ENGINE_API).toBe(1);
   });
-
   it("starts no frame when the module is imported, so a page without a diagram starts nothing", async () => {
     await importEngine(null);
 
     expect(frame.loadEngineInFrame).not.toHaveBeenCalled();
   });
-
   it("loads its own address in a frame, and resolves with the frame's engine", async () => {
     const api = frameApi();
     frame.loadEngineInFrame.mockResolvedValue(api);
@@ -74,11 +79,24 @@ describe("engine.js in the page", () => {
     await expect(engine.loadEngine()).resolves.toBe(api);
 
     expect(frame.loadEngineInFrame).toHaveBeenCalledTimes(1);
-    const [doc, address] = frame.loadEngineInFrame.mock.calls[0] ?? [];
+    const [doc, address] = asDouble<unknown[]>(
+      frame.loadEngineInFrame.mock.calls[0] ?? [],
+    );
     expect(doc).toBe(document);
     expect(address).toMatch(/\/engine\.js$/u);
   });
+});
 
+describe("engine.js in the page: drawing through the frame", () => {
+  beforeEach(() => {
+    frame.loadEngineInFrame.mockReset();
+    core.renderDiagram.mockReset();
+  });
+  afterEach(() => {
+    if (frameElementBefore)
+      Object.defineProperty(globalThis, "frameElement", frameElementBefore);
+    else Reflect.deleteProperty(globalThis, "frameElement");
+  });
   it("forwards each draw to the frame's engine and returns its result", async () => {
     const framed = vi.fn().mockResolvedValue({ svg: "<svg></svg>" });
     frame.loadEngineInFrame.mockResolvedValue(frameApi(framed));
@@ -94,7 +112,6 @@ describe("engine.js in the page", () => {
       background: "red",
     });
   });
-
   it("starts a second frame after a failed first start, so a later draw can succeed", async () => {
     const api = frameApi();
     frame.loadEngineInFrame
@@ -107,7 +124,18 @@ describe("engine.js in the page", () => {
 
     expect(frame.loadEngineInFrame).toHaveBeenCalledTimes(2);
   });
+});
 
+describe("engine.js in the page: retries and sharing", () => {
+  beforeEach(() => {
+    frame.loadEngineInFrame.mockReset();
+    core.renderDiagram.mockReset();
+  });
+  afterEach(() => {
+    if (frameElementBefore)
+      Object.defineProperty(globalThis, "frameElement", frameElementBefore);
+    else Reflect.deleteProperty(globalThis, "frameElement");
+  });
   it("keeps a successful engine, so a later call starts no frame", async () => {
     frame.loadEngineInFrame.mockResolvedValue(frameApi());
     const engine = await importEngine(null);
@@ -117,11 +145,12 @@ describe("engine.js in the page", () => {
 
     expect(frame.loadEngineInFrame).toHaveBeenCalledTimes(1);
   });
-
   it("shares one attempt among calls made while it is starting", async () => {
-    let finish: (api: unknown) => void = () => undefined;
+    let finish: (api: unknown) => void = ignoreCall;
     frame.loadEngineInFrame.mockReturnValue(
-      new Promise((resolve) => (finish = resolve)),
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
     );
     const engine = await importEngine(null);
 
@@ -132,20 +161,30 @@ describe("engine.js in the page", () => {
     await expect(Promise.all([first, second])).resolves.toHaveLength(2);
     expect(frame.loadEngineInFrame).toHaveBeenCalledTimes(1);
   });
+});
 
+describe("engine.js in the page: the check and the host", () => {
+  beforeEach(() => {
+    frame.loadEngineInFrame.mockReset();
+    core.renderDiagram.mockReset();
+  });
+  afterEach(() => {
+    if (frameElementBefore)
+      Object.defineProperty(globalThis, "frameElement", frameElementBefore);
+    else Reflect.deleteProperty(globalThis, "frameElement");
+  });
   it("hands the frame a check that accepts only an object with renderDiagram", async () => {
     frame.loadEngineInFrame.mockResolvedValue(frameApi());
     const engine = await importEngine(null);
     await engine.loadEngine();
 
-    const accept = frame.loadEngineInFrame.mock.calls[0]?.[3] as (
-      value: unknown,
-    ) => boolean;
+    const accept = asDouble<(value: unknown) => boolean>(
+      frame.loadEngineInFrame.mock.calls[0]?.[3],
+    );
     expect(accept(frameApi())).toBe(true);
     expect(accept({ renderDiagram: "not a function" })).toBe(false);
     expect(accept(null)).toBe(false);
   });
-
   it("treats a frame element of the embedding page without a host as the page", async () => {
     frame.loadEngineInFrame.mockResolvedValue(frameApi());
     const engine = await importEngine({});

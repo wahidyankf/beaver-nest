@@ -34,6 +34,7 @@ defmodule BnestApp.Test.InMemory.DatabaseSnapshot do
   Starts a fresh snapshot under the calling test's supervisor as the one `new/0` serves,
   replacing one this test installed before, and returns its handle.
   """
+  @spec install() :: term()
   def install do
     if GenServer.whereis(__MODULE__), do: ExUnit.Callbacks.stop_supervised!(__MODULE__)
 
@@ -59,12 +60,15 @@ defmodule BnestApp.Test.InMemory.DatabaseSnapshot do
   end
 
   @doc "How long a simulated copy takes, in milliseconds."
+  @spec copy_ms() :: term()
   def copy_ms, do: @copy_ms
 
   @doc "The schema versions every proof reports."
+  @spec schema_versions(term()) :: term()
   def schema_versions(_snapshot), do: @schema_versions
 
   @doc "Makes the next `operation` (`:vacuum_into` or `:prove`) fail with `reason`."
+  @spec fail_next(map(), term(), term()) :: term()
   def fail_next(%{pid: pid}, operation, reason),
     do: Agent.update(pid, &put_in(&1.failures[operation], reason))
 
@@ -72,26 +76,33 @@ defmodule BnestApp.Test.InMemory.DatabaseSnapshot do
   Holds the next copy open, once it started, until `hold` returns: a copy that takes as long
   as the test's own traffic needs. `hold` runs in the process that runs the backup.
   """
+  @spec hold_next_copy(map(), term()) :: term()
   def hold_next_copy(%{pid: pid}, hold) when is_function(hold, 0),
     do: Agent.update(pid, &%{&1 | hold: hold})
 
   @doc "What each hold returned once its copy went on, oldest first."
+  @spec holds(map()) :: term()
   def holds(%{pid: pid}), do: Agent.get(pid, &Enum.reverse(&1.holds))
 
   @doc "The partial path of every copy started, oldest first."
+  @spec snapshots(map()) :: term()
   def snapshots(%{pid: pid}), do: Agent.get(pid, &Enum.reverse(&1.snapshots))
 
   @doc "The path of every copy proved, oldest first."
+  @spec proofs(map()) :: term()
   def proofs(%{pid: pid}), do: Agent.get(pid, &Enum.reverse(&1.proofs))
 
   @doc "How many copies were cancelled past their timeout."
+  @spec cancellations(map()) :: term()
   def cancellations(%{pid: pid}), do: Agent.get(pid, & &1.cancellations)
 
   @doc "Makes `names` the restore roots the temporary directory holds."
+  @spec put_restore_roots(map(), term()) :: term()
   def put_restore_roots(%{pid: pid}, names) when is_list(names),
     do: Agent.update(pid, &%{&1 | roots: names})
 
   @doc "Makes the next restore leave the root it used in the temporary directory."
+  @spec leave_root_on_restore(map()) :: term()
   def leave_root_on_restore(%{pid: pid}), do: Agent.update(pid, &%{&1 | leave_root?: true})
 
   @impl true

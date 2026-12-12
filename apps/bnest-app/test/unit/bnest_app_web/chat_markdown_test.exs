@@ -834,7 +834,8 @@ defmodule BnestAppWeb.ChatMarkdownTest do
 
         refute html =~ "data-bnest-diagram", inspect(source)
 
-        assert html =~ "<p><em>Diagram not drawn: it uses settings that are not allowed.</em></p>",
+        assert html =~
+                 "<p><em>Diagram not drawn: it uses settings that are not allowed.</em></p>",
                inspect(source)
       end
     end
@@ -852,7 +853,8 @@ defmodule BnestAppWeb.ChatMarkdownTest do
 
         refute html =~ "data-bnest-diagram", inspect(source)
 
-        assert html =~ "<p><em>Diagram not drawn: it uses settings that are not allowed.</em></p>",
+        assert html =~
+                 "<p><em>Diagram not drawn: it uses settings that are not allowed.</em></p>",
                inspect(source)
       end
     end
@@ -885,7 +887,8 @@ defmodule BnestAppWeb.ChatMarkdownTest do
 
         refute html =~ "data-bnest-diagram", inspect(source)
 
-        assert html =~ "<p><em>Diagram not drawn: it uses settings that are not allowed.</em></p>",
+        assert html =~
+                 "<p><em>Diagram not drawn: it uses settings that are not allowed.</em></p>",
                inspect(source)
       end
     end

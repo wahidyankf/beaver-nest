@@ -232,9 +232,18 @@ snapshot copies the in-memory room store. `BnestApp.Operations` reads the releas
 liveness only through its release-environment port, so unit tests and scenarios never read the deployment's environment
 variables or dial a peer. The supervisor builds the flat store, so `BnestApp.Storage.Records` never opens a path itself.
 
+The layering scan in `test/integration/support/architecture_scan.ex` enforces six rules. Effects (files, processes,
+HTTP, random bytes, the environment) belong in adapters (L1). The domain reads no clock and draws no randomness (L2). A
+core module belongs to a context (L3). An inbound web module reaches no port, adapter or table (L4). An adapter reaches
+no web module (L5). A context facade reads no application environment or clock outside its `adapter/1` wiring (L6). The
+current time comes from `BnestApp.Clock` and random bytes from `BnestApp.Entropy`, two shared technical kernels whose
+effects sit only in their `Adapters` namespace. The Family Chat and Identity adapters take their web endpoint from their
+context's configuration. Four configuration reads stay waived in the scan, each with its reason in the scan source.
+
 Type checking treats Elixir compiler warnings as errors, runs Dialyzer through Dialyxir, and strictly checks browser
 JavaScript without emitting files. Linting checks formatting, runs Credo in strict mode, runs Oxlint on browser
-JavaScript, and rejects unused locked dependencies without changing the lockfile.
+JavaScript, rejects unused locked dependencies without changing the lockfile, and audits locked dependencies (see
+[Dependency audit](#dependency-audit)).
 
 The development server defaults to [http://localhost:4020](http://localhost:4020) and may lease `4020`–`4029` through
 `BNEST_DEV_PORT`; production alone owns `4000`/`4001`, E2E owns `4010`–`4019`, and Caddy owns `4100`. Normal Elixir,
@@ -258,6 +267,32 @@ protects family data. There is no public registration or password-recovery flow.
 unshare the network, the script fails closed: it prints `DENIAL-UNAVAILABLE` and runs nothing. It compiles first,
 outside the denial, so precompiled NIFs can download. The shared details are in the
 [bnest-app-fe-e2e README](../bnest-app-fe-e2e/README.md).
+
+## Dependency audit
+
+`mix hex.audit --check-unused-ignores` runs in `lint` on the CI toolchain (Elixir 1.20.4, Hex 2.7). It fails on a
+retired locked package, on a locked version with a Hex security advisory, and on a waiver ID that matches nothing.
+`mix deps.audit` (mix_audit) runs in the same target and reports no vulnerabilities.
+
+The audit waives 11 advisories by ID in `hex: [ignore_advisories: [...]]` in `apps/bnest-app/mix.exs`. The waiver is
+narrow: it names IDs, never packages or severities.
+
+| Locked package | Waived advisories | Fixed release                         |
+| -------------- | ----------------- | ------------------------------------- |
+| mdex 0.14.6    | 10                | 0.15.0 (next minor, breaking for 0.x) |
+| idna 7.1.0     | 1                 | 8.0.0 (next major)                    |
+
+**Reason.** Each waived advisory has a fixed release only in the next major version of its package (mdex 0.15.0, idna
+8.0.0). The app keeps the locked major, which the owner set as the rule for this change, so these IDs stay waived.
+
+**Follow-up.** The owner decides whether to move mdex to 0.15.x and idna to 8.x. Such a change reads the changelog
+between the locked and fixed versions first, then deletes the matching IDs. `--check-unused-ignores` fails on each stale
+ID, so the list cannot outlive its reason.
+
+**Proof.** [`tools/hex-audit-waivers.test.mjs`](tools/hex-audit-waivers.test.mjs) runs in `lint` right after the audit.
+It proves the list passes exactly, that removing a listed ID fails the audit, and that a non-matching ID fails it as
+stale. Hex 2.1.x on Elixir 1.18 reports only retirements and ignores the `hex` key, so run this audit on the CI
+toolchain.
 
 ## Test instances and fresh databases
 
@@ -755,6 +790,11 @@ belong in representative evals with outcome-based graders.
 - `test/behaviour/` contains the shared driver contract, bindings, adapter hooks, and static completeness check.
 - `test/unit/` contains unit tests and the system-resource-free unit driver.
 - `test/integration/` contains local-only integration tests and the in-process Phoenix driver.
+- `assets/test/unit/` holds the hermetic Vitest specs: they use no real timer, clock, or randomness, and they
+  read no repository file and spawn no process. The oxlint override in `.oxlintrc.json` enforces that. Six specs
+  whose scenarios assert on shipped source or a shipped command carry a per-file `no-restricted-imports` waiver,
+  with the reason on line 1. `assets/test/integration/` holds the Vitest specs that need repository files or child
+  processes; `test:integration` runs them.
 - `test/support/` contains marked runtime-root and synthetic-identity helpers, plus deterministic Codex runners. The
   canned Codex replies in `codex_fixture_replies.json` are shared by the fixture runner and
   `BnestApp.Test.CodexFixtureConversation`, and `BnestApp.Test.CodexReplyPage` reads a rendered reply for the unit and

@@ -660,7 +660,9 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
   defp refute_pushed_event, do: refute_receive({_reference, {:push_event, _event, _payload}}, 50)
 
   defp canonical_temporary_root do
+    # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
     {resolved, 0} = System.cmd("realpath", [System.tmp_dir!()])
+    # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
     String.trim(resolved)
   end
 end

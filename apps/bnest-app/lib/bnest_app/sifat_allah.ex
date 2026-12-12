@@ -13,7 +13,7 @@ defmodule BnestApp.SifatAllah do
   use Boundary,
     top_level?: true,
     type: :strict,
-    deps: [],
+    deps: [BnestApp.Clock],
     exports: [{Domain, []}, {Ports, []}]
 
   alias BnestApp.SifatAllah.Domain.ProgressRecord
@@ -45,7 +45,7 @@ defmodule BnestApp.SifatAllah do
   @spec save_progress(String.t(), map(), map() | nil, [option()]) ::
           {:ok, map()} | {:error, atom()}
   def save_progress(owner_id, snapshot, previous, options \\ []) do
-    now = Keyword.get_lazy(options, :now, &DateTime.utc_now/0)
+    now = Keyword.get_lazy(options, :now, &BnestApp.Clock.utc_now/0)
 
     ProgressStore.write(
       store(options),

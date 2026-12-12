@@ -14,7 +14,7 @@ defmodule BnestApp.MixProject do
       test_coverage: test_coverage(),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
-      dialyzer: [plt_add_apps: [:ex_unit, :mix]],
+      dialyzer: [plt_add_apps: [:ex_unit, :mix], flags: [:unmatched_returns, :error_handling]],
       deps: deps(),
       compilers: [:boundary, :phoenix_live_view] ++ Mix.compilers(),
       # Infrastructure applications behave as boundaries for every module, so only the
@@ -24,7 +24,28 @@ defmodule BnestApp.MixProject do
           check: [apps: [:ecto, :ecto_sql, :exqlite, :req, :web_push, :argon2_elixir, :mdex]]
         ]
       ],
-      listeners: [Phoenix.CodeReloader]
+      listeners: [Phoenix.CodeReloader],
+      # Hex audit waivers, by advisory ID only (see the README "Dependency audit" section). Each ID below has a
+      # fixed release only in the next major version of its package (mdex 0.15.0, idna 8.0.0), which the locked major
+      # does not reach. Moving to those majors is the owner's decision. `mix hex.audit --check-unused-ignores` fails
+      # while an ID no longer matches a finding. Any advisory not listed here still fails `mix hex.audit`.
+      hex: [
+        ignore_advisories: [
+          # idna 7.1.0
+          "EEF-CVE-2026-117678",
+          # mdex 0.14.6
+          "EEF-CVE-2026-131906",
+          "EEF-CVE-2026-134915",
+          "EEF-CVE-2026-134916",
+          "EEF-CVE-2026-135699",
+          "EEF-CVE-2026-136129",
+          "EEF-CVE-2026-136130",
+          "EEF-CVE-2026-136268",
+          "EEF-CVE-2026-137162",
+          "EEF-CVE-2026-129522",
+          "EEF-CVE-2026-135775"
+        ]
+      ]
     ]
   end
 
@@ -72,6 +93,7 @@ defmodule BnestApp.MixProject do
       {:lazy_html, ">= 0.1.0", only: :test},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
+      {:mix_audit, "== 2.1.5", only: [:dev, :test], runtime: false},
       {:phoenix_live_dashboard, "~> 0.8.3"},
       {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
       {:tailwind, "~> 0.5", runtime: Mix.env() == :dev},
@@ -106,7 +128,7 @@ defmodule BnestApp.MixProject do
       {:exqlite, "~> 0.42.0"},
       {:absinthe, "~> 1.12"},
       {:absinthe_plug, "~> 1.5.10"},
-      {:absinthe_phoenix, "~> 2.0.5"},
+      {:absinthe_phoenix, "~> 2.0.6"},
       # Safe GitHub-flavoured Markdown for Codex replies, with an AST gate and sanitizer
       # (docs/explanation/decisions/002-codex-chat-markdown-and-images.md, Decision 1). Only
       # `BnestAppWeb` may call it, through the boundary `deps` in `lib/bnest_app_web.ex`.

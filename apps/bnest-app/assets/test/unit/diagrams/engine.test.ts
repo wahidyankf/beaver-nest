@@ -19,6 +19,7 @@ const frame = vi.hoisted(() => {
     removed,
     HOST_PROPERTY: "__bnest_test_engine_host__",
     loadEngineInFrame: vi.fn(
+      // oxlint-disable-next-line eslint/require-await -- the loader double implements the Promise-returning frame contract
       async (
         _document: unknown,
         _url: string,
@@ -27,8 +28,10 @@ const frame = vi.hoisted(() => {
           clearTimer: (h: unknown) => void;
         },
         accept: (value: unknown) => boolean,
+        // eslint-disable-next-line @typescript-eslint/require-await -- the frame and engine doubles implement Promise-returning contracts
       ) => {
         calls.push({ clock });
+        // eslint-disable-next-line @typescript-eslint/require-await -- the frame and engine doubles implement Promise-returning contracts
         const engine = { renderDiagram: async () => ({ svg: "<svg></svg>" }) };
         if (!accept(engine)) throw new Error("frame refused the engine");
         return engine;
@@ -51,6 +54,7 @@ import {
   ENGINE_API,
   loadEngine,
 } from "../../../js/diagrams/engine.js";
+import { asDouble } from "../../support/boundary";
 
 describe("diagram engine loading", () => {
   it("exposes its API version", () => {
@@ -63,9 +67,9 @@ describe("diagram engine loading", () => {
     expect(first).toBe(second);
 
     const engine = await first;
-    expect(typeof (engine as { renderDiagram: unknown }).renderDiagram).toBe(
-      "function",
-    );
+    expect(
+      typeof asDouble<{ renderDiagram: unknown }>(engine).renderDiagram,
+    ).toBe("function");
     expect(frame.calls).toHaveLength(1);
 
     const again = await loadEngine();

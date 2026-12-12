@@ -1,10 +1,11 @@
+/* oxlint-disable no-restricted-imports -- reads shipped CSS: the scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof */
+import { fileURLToPath } from "node:url";
 // Unit coverage for the home page's header-to-hero separation: the header
 // grid item keeps a positive gap above the hero grid item, both stay in the
 // normal flow, and the decorative layers sit behind the content.
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   declarationsFor,
@@ -13,6 +14,7 @@ import {
   type Environment,
 } from "../support/shipped_css";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const HOME_TEMPLATE = path.resolve(
   here,
@@ -48,7 +50,6 @@ describe("home header and hero separation", () => {
       true,
     );
   });
-
   it.each(WIDTHS)(
     "keeps the header and the hero in the normal flow at %dx%d",
     (width, height, coarse) => {
@@ -68,7 +69,9 @@ describe("home header and hero separation", () => {
       }
     },
   );
+});
 
+describe("home header and hero separation: widths", () => {
   it.each(WIDTHS)(
     "keeps a positive gap between the header and the hero at %dx%d",
     (width, height, coarse) => {
@@ -82,7 +85,6 @@ describe("home header and hero separation", () => {
       expect(gap, "the header keeps no space below itself").toBeGreaterThan(0);
     },
   );
-
   it.each(WIDTHS)(
     "keeps the background decor behind the content",
     (width, height, coarse) => {

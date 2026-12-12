@@ -9,6 +9,8 @@
 // A message's body is the Markdown the feature's docstring holds, as the member typed it. Each body that a server
 // reply needs has a recorded production rendering in `support/family_chat_rendered_bodies.json`.
 
+/* oxlint-disable eslint/max-lines -- one suite covers family chat diagrams end to end, and its fixtures are shared across the cases; splitting it would scatter them */
+import { asDouble } from "../support/boundary";
 import { rovingInvariantHolds } from "../../js/family_chat/roving_focus.js";
 import {
   activePage,
@@ -102,6 +104,7 @@ step(
       height: viewport.height,
       coarse: false,
     };
+    // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat reads the number in a CSS length such as "12px"; Number would reject the unit
     const share = Number.parseFloat(
       resolveVars(
         declarationsFor(".family-chat-message:has(.bnest-diagram-canvas)", env)[
@@ -379,7 +382,7 @@ step("no script from the message runs", async () => {
       );
     }
   }
-  const page = activePage().window as unknown as Record<string, unknown>;
+  const page = asDouble<Record<string, unknown>>(activePage().window);
   expect(
     page["bnestDiagramCanary"] === undefined,
     "the diagram text ran script",
@@ -452,7 +455,7 @@ step("the reply quotes the typed message as plain text", async () => {
   );
   // The server's quote preview collapses every run of whitespace (`Message.body_preview/1`), so the typed Markdown
   // is compared in that form: its characters, shown as plain text, with no drawing in the quote.
-  const collapsed = typedBody().replace(/\s+/gu, " ").trim();
+  const collapsed = typedBody().replaceAll(/\s+/gu, " ").trim();
   expect(
     preview?.textContent === collapsed && preview.children.length === 0,
     `the quote reads ${JSON.stringify(preview?.textContent)}`,

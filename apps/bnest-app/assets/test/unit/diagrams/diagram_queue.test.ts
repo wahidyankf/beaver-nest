@@ -1,12 +1,13 @@
 // Plain Vitest unit coverage for `js/diagrams/diagram_queue.js`'s failure
 // path: a job whose draw rejects drops only itself and the queue drains on.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, afterEach, beforeEach, vi } from "vitest";
 import { createQueue, enqueue } from "../../../js/diagrams/diagram_queue.js";
 
-function failingQueue() {
+function failingQueue(): ReturnType<typeof createQueue> {
   return createQueue({
     drawer: {
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       draw: async () => {
         throw new Error("engine unavailable");
       },
@@ -14,6 +15,14 @@ function failingQueue() {
     yieldTurn: async () => {},
   });
 }
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("a failing draw job", () => {
   it("drops only itself and lets the queue drain", async () => {
@@ -25,7 +34,7 @@ describe("a failing draw job", () => {
       waiters: [],
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await vi.advanceTimersByTimeAsync(10);
 
     expect(queue.jobs.size).toBe(0);
     expect(queue.pending).toEqual([]);

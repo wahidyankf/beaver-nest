@@ -1,9 +1,9 @@
+import { fileURLToPath } from "node:url";
 // The send shortcut hint as a visitor sees it (ADR 005, decision 1). The two wordings come from the production template,
 // and the shipped stylesheet decides which one shows for the visitor's pointer. Nothing here is copied from the feature.
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 import {
   declarationsFor,
@@ -12,6 +12,7 @@ import {
   type Environment,
 } from "../../support/shipped_css";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(here, "../../../..");
 

@@ -19,6 +19,7 @@ defmodule BnestApp.Test.InMemory.ArtifactStore do
   Starts a fresh store under the calling test's supervisor as the store `new/0` serves,
   replacing one this test installed before, and returns its handle.
   """
+  @spec install() :: term()
   def install do
     if GenServer.whereis(__MODULE__), do: ExUnit.Callbacks.stop_supervised!(__MODULE__)
 
@@ -44,28 +45,35 @@ defmodule BnestApp.Test.InMemory.ArtifactStore do
   end
 
   @doc "Stores `content` at `path`, readable by anyone and not flushed, as an unknown file."
+  @spec put_file(map(), String.t(), binary() | :partial | map()) :: term()
   def put_file(%{pid: pid}, path, content) do
     Agent.update(pid, &put_in(&1.files[path], %{content: content, mode: 0o644, synced?: false}))
   end
 
   @doc "Makes `path` a symbolic link."
+  @spec put_symlink(map(), String.t()) :: term()
   def put_symlink(%{pid: pid}, path),
     do: Agent.update(pid, &%{&1 | symlinks: [path | &1.symlinks]})
 
   @doc "Makes `directory` one that cannot be created."
+  @spec put_unavailable(map(), String.t()) :: term()
   def put_unavailable(%{pid: pid}, directory),
     do: Agent.update(pid, &%{&1 | unavailable: [directory | &1.unavailable]})
 
   @doc "The file at `path` (`content`, `mode`, `synced?`), or nil."
+  @spec file(map(), String.t()) :: term()
   def file(%{pid: pid}, path), do: Agent.get(pid, & &1.files[path])
 
   @doc "The directory at `path` (its `mode`), or nil."
+  @spec directory(map(), String.t()) :: term()
   def directory(%{pid: pid}, path), do: Agent.get(pid, & &1.directories[path])
 
   @doc "Every directory created, in path order."
+  @spec directories(map()) :: term()
   def directories(%{pid: pid}), do: Agent.get(pid, &(&1.directories |> Map.keys() |> Enum.sort()))
 
   @doc "The path of every file under `directory`, in path order."
+  @spec paths(map(), String.t()) :: term()
   def paths(%{pid: pid}, directory) do
     Agent.get(pid, fn state ->
       state.files |> Map.keys() |> Enum.filter(&under?(&1, directory)) |> Enum.sort()

@@ -944,6 +944,7 @@ defmodule BnestApp.Backup.FacadeTest do
   end
 
   @doc false
+  @spec forward_telemetry(term(), map(), map(), term()) :: term()
   def forward_telemetry(event, measurements, metadata, test_pid),
     do: send(test_pid, {:telemetry, event, measurements, metadata})
 

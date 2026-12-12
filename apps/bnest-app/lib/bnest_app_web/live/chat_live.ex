@@ -345,6 +345,8 @@ defmodule BnestAppWeb.ChatLive do
 
   # A photo is checked and kept as soon as its upload finishes, so the composer can show it. A refused photo is
   # reported in the composer and kept nowhere. The entry is cancelled so it does not linger in the upload.
+  @spec handle_progress(atom(), Phoenix.LiveView.UploadEntry.t(), Phoenix.LiveView.Socket.t()) ::
+          {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_progress(:images, entry, socket) do
     cond do
       not entry.done? ->
@@ -1014,7 +1016,7 @@ defmodule BnestAppWeb.ChatLive do
   defp decode_browser_conversations(%{"chat" => encoded}, access) when is_binary(encoded) do
     with true <- byte_size(encoded) <= @max_snapshot_bytes,
          {:ok, snapshot} <- Jason.decode(encoded),
-         {:ok, conversations} <- Conversations.restore(snapshot, DateTime.utc_now()) do
+         {:ok, conversations} <- CodexChat.restore_conversations(snapshot, DateTime.utc_now()) do
       conversations
     else
       _invalid_or_missing -> fresh_conversations(access)
@@ -1158,7 +1160,7 @@ defmodule BnestAppWeb.ChatLive do
         Settings.preferred_reasoning_effort()
       )
 
-    Conversations.new(
+    CodexChat.new_conversations(
       transcript: Transcript.enforce_model(Transcript.new(), model.id, reasoning_effort),
       now: DateTime.utc_now()
     )

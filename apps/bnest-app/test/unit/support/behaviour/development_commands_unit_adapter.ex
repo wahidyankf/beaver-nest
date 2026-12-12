@@ -10,6 +10,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
   alias BnestApp.Behaviour.DevelopmentCommandsModel, as: Model
 
   @doc "Installs the model and this adapter in the scenario context."
+  @spec install(map()) :: map()
   def install(context) do
     context
     |> Map.put(:commands_adapter, __MODULE__)
@@ -17,6 +18,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
   end
 
   @doc "Nothing to release: the model is discarded with the scenario context."
+  @spec release(map()) :: term()
   def release(context), do: context
 
   defp put_commands(context, patch),
@@ -24,6 +26,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
 
   # Port ranges (BN-DOC-05).
 
+  @spec allocate_server(map(), term(), term(), term()) :: map()
   def allocate_server(context, server, first, last) do
     case Model.server_range(server) do
       %{first: ^first, last: ^last, bind: bind} ->
@@ -35,6 +38,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
     end
   end
 
+  @spec configured_port(map(), term(), term()) :: map()
   def configured_port(context, server, port) do
     if server != context.commands.server,
       do:
@@ -45,6 +49,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
     put_commands(context, %{port: port})
   end
 
+  @spec assert_port_binding(map()) :: map()
   def assert_port_binding(context) do
     %{server: server, port: port} = context.commands
     %{first: first, last: last, bind: bind} = Model.server_range(server)
@@ -58,13 +63,16 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
 
   # The start command (BN-CLI-01, BN-CFG-02).
 
+  @spec dev_port(map(), String.t()) :: map()
   def dev_port(context, "(unset)"), do: put_commands(context, %{dev_port: nil})
   def dev_port(context, value), do: put_commands(context, %{dev_port: value})
 
+  @spec render_start(map()) :: map()
   def render_start(context) do
     put_commands(context, %{start_command: Model.render_start(context.commands[:dev_port])})
   end
 
+  @spec assert_lease(map(), term(), term(), term()) :: map()
   def assert_lease(context, port, min, max) do
     {:ok, lease} = Model.parse_hippo_lease(context.commands.start_command)
 
@@ -80,6 +88,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
     context
   end
 
+  @spec assert_endpoint(map(), term(), term()) :: map()
   def assert_endpoint(context, port, bind) do
     # The unit layer cannot read the endpoint configuration; it proves the
     # contract the integration adapter reads back from the real config files.
@@ -89,15 +98,18 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
 
   # Test commands (BN-CLI-02, BN-CLI-03).
 
+  @spec test_chain(map(), term(), term()) :: map()
   def test_chain(context, script, chain) do
     put_commands(context, %{script: script, chain: chain})
   end
 
+  @spec run_chain_with(map(), term()) :: map()
   def run_chain_with(context, failing) do
     {ran, skipped} = Model.run_chain(context.commands.chain, failing)
     put_commands(context, %{ran: ran, skipped: skipped, failing: failing})
   end
 
+  @spec assert_chain(map()) :: term()
   def assert_chain(context) do
     # Re-derived from the chain string, not from the recorded run: the
     # targets after the failing one are the suffix that follows it.
@@ -116,6 +128,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
     context
   end
 
+  @spec assert_admission(map(), term(), term()) :: map()
   def assert_admission(context, _script, admission) do
     case Model.check_admission(admission) do
       :ok -> context
@@ -125,10 +138,12 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
 
   # Tailnet commands (BN-CLI-04).
 
+  @spec declare_tailnet(map(), String.t(), term()) :: map()
   def declare_tailnet(context, target, command) do
     put_commands(context, %{target: target, command: command})
   end
 
+  @spec run_tailnet(map()) :: map()
   def run_tailnet(context) do
     %{target: target, command: command} = context.commands
 
@@ -138,6 +153,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
     end
   end
 
+  @spec assert_tailnet(map(), term()) :: term()
   def assert_tailnet(context, expected) do
     %{command: command, recorded: recorded} = context.commands
 
@@ -158,6 +174,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
 
   # Nx targets (BN-CLI-27, BN-GATE-08).
 
+  @spec declare_target(map(), String.t(), term(), term(), term()) :: map()
   def declare_target(context, target, commands, depends, parallel) do
     put_commands(context, %{
       target: target,
@@ -167,6 +184,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
     })
   end
 
+  @spec read_target(map()) :: map()
   def read_target(context) do
     %{target: target, commands: commands, depends: depends, parallel: parallel} = context.commands
 
@@ -176,6 +194,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
     end
   end
 
+  @spec assert_order(map()) :: map()
   def assert_order(context) do
     %{commands: commands, read_commands: read} = context.commands
 

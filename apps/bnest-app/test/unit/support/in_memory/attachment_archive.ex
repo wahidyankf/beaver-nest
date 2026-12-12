@@ -18,6 +18,7 @@ defmodule BnestApp.Test.InMemory.AttachmentArchive do
   @live_root "/in-memory/codex-attachments"
 
   @doc "The live photo folder this double reads, as the file adapter reads the database's beside folder."
+  @spec live_root() :: term()
   def live_root, do: @live_root
 
   @doc """
@@ -25,6 +26,7 @@ defmodule BnestApp.Test.InMemory.AttachmentArchive do
   The fake clock is `:clock` (milliseconds, nil by default): a copy whose deadline the clock has passed times out, and
   with no clock no copy times out. The archive reads no real time.
   """
+  @spec install(keyword()) :: term()
   def install(opts \\ []) do
     clock = Keyword.get(opts, :clock)
     if GenServer.whereis(__MODULE__), do: ExUnit.Callbacks.stop_supervised!(__MODULE__)
@@ -51,6 +53,7 @@ defmodule BnestApp.Test.InMemory.AttachmentArchive do
 
   # --- test seams -------------------------------------------------------------------------------
 
+  @spec put_file(map(), String.t(), term(), term()) :: term()
   def put_file(%{pid: pid}, path, bytes, mode \\ 0o600) do
     Agent.update(pid, fn state ->
       {inode, state} = next_inode(state)
@@ -58,11 +61,14 @@ defmodule BnestApp.Test.InMemory.AttachmentArchive do
     end)
   end
 
+  @spec put_link(map(), String.t(), term()) :: term()
   def put_link(%{pid: pid}, path, _target),
     do: Agent.update(pid, &%{&1 | links: MapSet.put(&1.links, path)})
 
+  @spec put_dir(map(), String.t()) :: term()
   def put_dir(%{pid: pid}, path), do: Agent.update(pid, &put_in(&1.dirs[path], 0o700))
 
+  @spec chmod(map(), String.t(), term()) :: term()
   def chmod(%{pid: pid}, path, mode) do
     Agent.update(pid, fn state ->
       cond do
@@ -73,12 +79,15 @@ defmodule BnestApp.Test.InMemory.AttachmentArchive do
     end)
   end
 
+  @spec fail_read(map(), String.t()) :: term()
   def fail_read(%{pid: pid}, path),
     do: Agent.update(pid, &%{&1 | failing: MapSet.put(&1.failing, path)})
 
+  @spec vanish_on_copy(map(), String.t()) :: term()
   def vanish_on_copy(%{pid: pid}, path),
     do: Agent.update(pid, &%{&1 | vanishing: MapSet.put(&1.vanishing, path)})
 
+  @spec same_file?(map(), term(), term()) :: boolean()
   def same_file?(%{pid: pid}, a, b) do
     Agent.get(pid, fn state ->
       match?(%{inode: inode} when is_integer(inode), state.files[a]) and
@@ -86,6 +95,7 @@ defmodule BnestApp.Test.InMemory.AttachmentArchive do
     end)
   end
 
+  @spec mode_of(map(), String.t()) :: term()
   def mode_of(%{pid: pid}, path) do
     Agent.get(pid, fn state ->
       cond do
@@ -96,6 +106,7 @@ defmodule BnestApp.Test.InMemory.AttachmentArchive do
     end)
   end
 
+  @spec exists?(map(), String.t()) :: boolean()
   def exists?(%{pid: pid}, path) do
     Agent.get(pid, fn state ->
       Map.has_key?(state.files, path) or Map.has_key?(state.dirs, path) or
@@ -103,18 +114,26 @@ defmodule BnestApp.Test.InMemory.AttachmentArchive do
     end)
   end
 
+  @spec dir?(map(), String.t()) :: boolean()
   def dir?(%{pid: pid}, path), do: Agent.get(pid, &Map.has_key?(&1.dirs, path))
 
+  @spec remove(map(), String.t()) :: term()
   def remove(%{pid: pid}, path), do: Agent.update(pid, &delete_tree(&1, path))
 
+  @spec fail_links(map(), term()) :: term()
   def fail_links(%{pid: pid}, reason), do: Agent.update(pid, &%{&1 | link_error: reason})
+  @spec fail_sync(map()) :: term()
   def fail_sync(%{pid: pid}), do: Agent.update(pid, &%{&1 | sync_failing: true})
+  @spec fail_measure(map()) :: term()
   def fail_measure(%{pid: pid}), do: Agent.update(pid, &%{&1 | measure_failing: true})
+  @spec fail_stage(map(), term()) :: term()
   def fail_stage(%{pid: pid}, reason), do: Agent.update(pid, &%{&1 | stage_failure: reason})
 
+  @spec put_special(map(), String.t()) :: term()
   def put_special(%{pid: pid}, path),
     do: Agent.update(pid, &%{&1 | specials: MapSet.put(&1.specials, path)})
 
+  @spec events(map()) :: term()
   def events(%{pid: pid}), do: Agent.get(pid, &Enum.reverse(&1.events))
 
   # --- port ------------------------------------------------------------------------------------

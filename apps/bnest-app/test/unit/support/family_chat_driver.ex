@@ -72,6 +72,7 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
   # Commits the history through the facade, since every scenario starts from an empty room.
   # The known IDs are the middle three of five, so a page before the first and a page after
   # the last both have a committed message to return.
+  @spec prepare_behaviour(map(), atom(), term()) :: term()
   def prepare_behaviour(context, :room_has_known_history, _args) do
     ids =
       for n <- 1..5 do
@@ -600,6 +601,7 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
 
   # --- perform ---
 
+  @spec perform_behaviour(map(), atom(), term()) :: map()
   def perform_behaviour(context, :query_room_list, _args) do
     Map.put(context, :family_chat_result, FamilyChat.list_rooms_for(current_user(context)))
   end
@@ -1213,6 +1215,7 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
 
   # --- outcome ---
 
+  @spec behaviour_outcome?(map(), atom(), term()) :: boolean()
   def behaviour_outcome?(context, :room_list_lists_exactly, [name]) do
     match?({:ok, [%{name: ^name}]}, context.family_chat_result)
   end
@@ -1774,12 +1777,13 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
   # suppresses the second publish, not merely a re-assertion of a counter
   # the first outcome already consumed.
   def behaviour_outcome?(context, :no_duplicate_publish, _args) do
-    send_family_chat_message(
-      context,
-      context.family_chat_client_message_id,
-      "duplicate retry body",
-      sender: :other_member
-    )
+    _ =
+      send_family_chat_message(
+        context,
+        context.family_chat_client_message_id,
+        "duplicate retry body",
+        sender: :other_member
+      )
 
     topic = context.family_chat_subscription_topic
 
@@ -2110,7 +2114,10 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
   def behaviour_outcome?(context, :handler_delegates_to_service, [service_name]) do
     SchedulerDispatch.delegated_without_sql?(
       context.family_chat_dispatch,
+      # Test-only: the names come from this repository's own sources or fixtures, a closed set, so
+      # runtime input never creates atoms.
       Module.concat([service_name])
+      # credo:disable-for-previous-line Credo.Check.Warning.UnsafeToAtom
     )
   end
 
@@ -2389,8 +2396,9 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
   # run one of these under its own test. `GenServer.whereis/1` keeps this
   # lookup inside the unit layer's process-access boundary.
   defp start_once!(registered_name, child_spec) do
-    if is_nil(GenServer.whereis(registered_name)),
-      do: ExUnit.Callbacks.start_supervised!(child_spec)
+    _ =
+      if is_nil(GenServer.whereis(registered_name)),
+        do: ExUnit.Callbacks.start_supervised!(child_spec)
 
     :ok
   end
@@ -2579,11 +2587,12 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
   # lookup finds none and the type answers the name the resolver stamped on the commit.
   # Started once per scenario, an ExBdd retry included.
   defp start_identity_records! do
-    if is_nil(GenServer.whereis(Records)) do
-      previous = StoragePorts.install()
-      ExUnit.Callbacks.on_exit(fn -> StoragePorts.restore(previous) end)
-      ExUnit.Callbacks.start_supervised!({Records, store: InMemoryRecordBackend.start()})
-    end
+    _ =
+      if is_nil(GenServer.whereis(Records)) do
+        previous = StoragePorts.install()
+        ExUnit.Callbacks.on_exit(fn -> StoragePorts.restore(previous) end)
+        ExUnit.Callbacks.start_supervised!({Records, store: InMemoryRecordBackend.start()})
+      end
 
     :ok
   end

@@ -4,6 +4,7 @@
 // every measurement). A real frame needs a browser; the end-to-end suite proves the draw. Here the frame is a
 // stand-in whose document, load and script events are played by hand, to prove the steps the module takes.
 
+import type { Mock } from "vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FRAME_POLICY,
@@ -12,6 +13,7 @@ import {
   removeEngineFrame,
 } from "../../../js/diagrams/diagram_frame.js";
 import { LIMITS } from "../../../js/diagrams/diagram_limits.js";
+import { asDom, asDouble } from "../../support/boundary";
 
 const ADDRESS = "/assets/js/diagrams/engine.js";
 
@@ -21,10 +23,17 @@ type Host = {
 };
 
 /** The timers of a load, as fakes: the callback of the one timer set is kept so a test can fire it. */
-function fakeTimers() {
+type FakeTimersResult = {
+  callback: (() => void) | null;
+  cleared: number[];
+  setTimer: Mock<(callback: () => void, _ms: number) => number>;
+  clearTimer: Mock<(handle: number) => void>;
+};
+
+function fakeTimers(): FakeTimersResult {
   const timers = {
-    callback: null as (() => void) | null,
-    cleared: [] as number[],
+    callback: asDouble<(() => void) | null>(null),
+    cleared: asDouble<number[]>([]),
     setTimer: vi.fn((callback: () => void, _ms: number) => {
       timers.callback = callback;
       return 7;
@@ -37,10 +46,25 @@ function fakeTimers() {
 }
 
 /** A page whose frame the tests drive: happy-dom's own frame loading is replaced by a document made by hand. */
+type StartLoadResult = {
+  loaded: Promise<unknown>;
+  frame: HTMLIFrameElement;
+  frameDoc: {
+    createElement: (tag: string) => HTMLElement;
+    head: HTMLHeadElement;
+  };
+  timers: {
+    callback: (() => void) | null;
+    cleared: number[];
+    setTimer: Mock<(callback: () => void, _ms: number) => number>;
+    clearTimer: Mock<(handle: number) => void>;
+  };
+};
+
 function startLoad(
   timers = fakeTimers(),
   accept: (api: unknown) => boolean = () => true,
-) {
+): StartLoadResult {
   // The frame's document is a stand-in with a detached head, so happy-dom does not try to fetch the script.
   const frameDoc = {
     createElement: (tag: string) => document.createElement(tag),
@@ -49,7 +73,7 @@ function startLoad(
   const created = vi.spyOn(document, "createElement");
   const loaded = loadEngineInFrame(document, ADDRESS, timers, accept);
   const frame = created.mock.results
-    .map((result) => result.value as Element)
+    .map((result) => asDom<Element>(result.value))
     .find(
       (element): element is HTMLIFrameElement =>
         element instanceof HTMLIFrameElement,
@@ -64,7 +88,7 @@ function startLoad(
 }
 
 function hostOf(frame: HTMLIFrameElement): Host {
-  return Reflect.get(frame, HOST_PROPERTY) as Host;
+  return asDouble<Host>(Reflect.get(frame, HOST_PROPERTY));
 }
 
 describe("removeEngineFrame", () => {
@@ -74,7 +98,7 @@ describe("removeEngineFrame", () => {
 
   it("removes the frame of a started engine, so a draw in it can no longer run", async () => {
     const { loaded, frame } = startLoad();
-    const engine = { renderDiagram: () => undefined };
+    const engine = { renderDiagram: () => {} };
     hostOf(frame).resolve(engine);
     await loaded;
     expect(frame.isConnected).toBe(true);
@@ -89,15 +113,13 @@ describe("removeEngineFrame", () => {
   });
 });
 
-describe("loadEngineInFrame", () => {
+describe("loadEngineInFrame: the frame", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
   });
-
   afterEach(() => {
     document.body.innerHTML = "";
   });
-
   it("puts one hidden, inert frame in standards mode in the body and nothing else", () => {
     const { frame } = startLoad();
 
@@ -112,7 +134,6 @@ describe("loadEngineInFrame", () => {
     );
     expect(frame.hasAttribute("src")).toBe(false);
   });
-
   // ADR 004, Decision 3: a draw in the frame must not reach the network. The frame's own policy refuses every request
   // except the engine's script from this origin, and the picture's own data address, so a diagram that names an outside
   // picture or stylesheet cannot make the browser fetch it. The policy sits in the frame's first markup, before any script.
@@ -138,7 +159,15 @@ describe("loadEngineInFrame", () => {
       "img-src data:",
     ]);
   });
+});
 
+describe("loadEngineInFrame: the script and the hand-over", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "";
+  });
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
   it("starts the timer with the engine start timeout, which is longer than a draw's timeout", () => {
     const { timers } = startLoad();
 
@@ -149,7 +178,6 @@ describe("loadEngineInFrame", () => {
     // The first start also fetches the engine's chunks (about 1.4 MB), so it may take longer than one draw.
     expect(LIMITS.engineStartTimeoutMs).toBeGreaterThan(LIMITS.renderTimeoutMs);
   });
-
   it("adds the module as a script with an absolute address when the frame has loaded", () => {
     const { frame, frameDoc } = startLoad();
 
@@ -161,7 +189,6 @@ describe("loadEngineInFrame", () => {
       new URL(ADDRESS, document.baseURI).href,
     );
   });
-
   it("resolves to the API the module hands to the frame's host, and keeps the frame", async () => {
     const { loaded, frame, timers } = startLoad();
     frame.dispatchEvent(new Event("load"));
@@ -173,7 +200,15 @@ describe("loadEngineInFrame", () => {
     expect(timers.cleared).toEqual([7]);
     expect(document.body.contains(frame)).toBe(true);
   });
+});
 
+describe("loadEngineInFrame: failures of the frame", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "";
+  });
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
   it("rejects with the error the module hands to the frame's host, and removes the frame", async () => {
     const { loaded, frame } = startLoad();
     const error = new Error("the engine chunk failed");
@@ -183,7 +218,6 @@ describe("loadEngineInFrame", () => {
     await expect(loaded).rejects.toBe(error);
     expect(document.body.contains(frame)).toBe(false);
   });
-
   it("rejects and removes the frame when the script fails to load", async () => {
     const { loaded, frame, frameDoc, timers } = startLoad();
     frame.dispatchEvent(new Event("load"));
@@ -194,7 +228,6 @@ describe("loadEngineInFrame", () => {
     expect(document.body.contains(frame)).toBe(false);
     expect(timers.cleared).toEqual([7]);
   });
-
   it("rejects and removes the frame when the frame has no document", async () => {
     const { loaded, frame } = startLoad();
     Object.defineProperty(frame, "contentDocument", { value: null });
@@ -204,7 +237,15 @@ describe("loadEngineInFrame", () => {
     await expect(loaded).rejects.toThrow("no document");
     expect(document.body.contains(frame)).toBe(false);
   });
+});
 
+describe("loadEngineInFrame: failures of the hand-over", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "";
+  });
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
   it("rejects and removes the frame when the hand-over is not accepted, so a later start gets a new frame", async () => {
     const { loaded, frame, timers } = startLoad(fakeTimers(), () => false);
 
@@ -214,7 +255,6 @@ describe("loadEngineInFrame", () => {
     expect(document.body.contains(frame)).toBe(false);
     expect(timers.cleared).toEqual([7]);
   });
-
   it("rejects and removes the frame when the module does not start in time", async () => {
     const { loaded, frame, timers } = startLoad();
 

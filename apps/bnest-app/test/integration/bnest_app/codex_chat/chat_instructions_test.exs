@@ -241,8 +241,10 @@ defmodule BnestApp.CodexChat.ChatInstructionsTest do
     }));
     """
 
+    # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
     {output, status} =
       System.cmd(node!(), ["--input-type=module", "-e", script, @instructions_module],
+        # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
         stderr_to_stdout: true
       )
 

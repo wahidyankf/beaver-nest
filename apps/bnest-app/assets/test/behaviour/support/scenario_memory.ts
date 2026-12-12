@@ -1,3 +1,4 @@
+import { asDouble } from "../../support/boundary";
 // What one scenario's steps hand each other: the message a Given named, the
 // measurement a When took for a Then to compare against. Cleared after every
 // scenario (`verify.ts`), so nothing a scenario remembers reaches the next.
@@ -12,11 +13,11 @@ export function recall<T>(key: string): T {
   if (!memory.has(key)) {
     throw new Error(`no earlier step in this scenario recorded ${key}`);
   }
-  return memory.get(key) as T;
+  return asDouble<T>(memory.get(key));
 }
 
 export function recallOr<T>(key: string, fallback: T): T {
-  return memory.has(key) ? (memory.get(key) as T) : fallback;
+  return memory.has(key) ? asDouble<T>(memory.get(key)) : fallback;
 }
 
 export function forgetScenario(): void {

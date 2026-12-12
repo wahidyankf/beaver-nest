@@ -14,11 +14,19 @@ function numericId(message: RenderableMessage): number {
   return Number(message.id ?? 0);
 }
 
+type TestPageSource = {
+  fetchPage: FetchPage;
+  append(arrivals: RenderableMessage[]): void;
+  all(): RenderableMessage[];
+};
+
 /**
  * A growable in-memory room. `append` exists so a test can say "messages
  * arrived while the visitor was away" between two opens of the same room.
  */
-export function createTestPageSource(seed: RenderableMessage[] = []) {
+export function createTestPageSource(
+  seed: RenderableMessage[] = [],
+): TestPageSource {
   const messages: RenderableMessage[] = [...seed];
 
   const fetchPage: FetchPage = async ({ beforeId, afterId, limit }) => {

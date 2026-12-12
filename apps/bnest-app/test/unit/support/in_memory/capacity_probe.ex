@@ -18,6 +18,7 @@ defmodule BnestApp.Test.InMemory.CapacityProbe do
   Starts a fresh probe under the calling test's supervisor as the one `new/0` serves,
   replacing one this test installed before, and returns its handle.
   """
+  @spec install() :: term()
   def install do
     if GenServer.whereis(__MODULE__), do: ExUnit.Callbacks.stop_supervised!(__MODULE__)
 
@@ -43,16 +44,20 @@ defmodule BnestApp.Test.InMemory.CapacityProbe do
   end
 
   @doc "What the probe measures now, or nil when it cannot measure."
+  @spec measurement(map()) :: term()
   def measurement(%{pid: pid}), do: Agent.get(pid, & &1.measurement)
 
   @doc "Gives the destination `bytes` of free space."
+  @spec put_available_bytes(map(), term()) :: term()
   def put_available_bytes(%{pid: pid}, bytes),
     do: Agent.update(pid, &%{&1 | measurement: Map.put(@source, :available_bytes, bytes)})
 
   @doc "Makes the destination's free space unmeasurable."
+  @spec put_unmeasurable(map()) :: term()
   def put_unmeasurable(%{pid: pid}), do: Agent.update(pid, &%{&1 | measurement: nil})
 
   @doc "Every directory measured, oldest first."
+  @spec measured(map()) :: term()
   def measured(%{pid: pid}), do: Agent.get(pid, &Enum.reverse(&1.measured))
 
   @impl true

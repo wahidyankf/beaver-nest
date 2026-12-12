@@ -44,6 +44,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
   @now_ms DateTime.to_unix(~U[2026-08-29 12:00:00Z], :millisecond)
 
   @doc "Installs the operator state in the scenario context."
+  @spec install(map()) :: map()
   def install(context) do
     context
     |> Map.put(:operator_adapter, __MODULE__)
@@ -51,6 +52,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
   end
 
   @doc "Nothing to release: the scenario context is discarded with the test."
+  @spec release(map()) :: term()
   def release(context), do: context
 
   defp put_operator(context, patch),
@@ -59,6 +61,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
   # mix bnest.storage.purge_test_data (BN-CLI-21): bound, so the purge runs
   # against real SQLite in an isolated run base.
 
+  @spec seed_generation(map()) :: term()
   def seed_generation(context) do
     runtime = TestRuntimeRoot.create!("operator-purge")
     database_path = Path.join(runtime.sqlite_path, "bnest.sqlite3")
@@ -70,13 +73,14 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     _run = StorageMigration.run(runtime.path)
     :ok = StorageMigration.activate!()
 
-    FileConfigStore.restore!(
-      FileConfigStore.read()
-      |> elem(1)
-      |> Map.put("databaseGeneration", @generation)
-    )
+    _ =
+      FileConfigStore.restore!(
+        FileConfigStore.read()
+        |> elem(1)
+        |> Map.put("databaseGeneration", @generation)
+      )
 
-    insert_fixture_records!()
+    _ = insert_fixture_records!()
 
     on_exit(fn ->
       SqliteCoordinator.stop()
@@ -95,6 +99,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     })
   end
 
+  @spec run_purge(map(), term()) :: term()
   def run_purge(context, arguments) do
     argv = String.split(arguments, " ", trim: true)
 
@@ -126,6 +131,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     end
   end
 
+  @spec assert_report(map(), term()) :: term()
   def assert_report(context, expected) do
     case context.operator do
       # The benchmark timing is real at integration, so only its class is
@@ -177,6 +183,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     end
   end
 
+  @spec assert_legacy_state(map(), String.t()) :: term()
   def assert_legacy_state(context, "kept") do
     %{counts_before: before, counts_after: after_counts} = context.operator
 
@@ -208,6 +215,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
   # mix bnest.schema.audit (BN-CLI-22): bound, so the audit reads an
   # isolated root from disk.
 
+  @spec seed_audit_roots(map()) :: term()
   def seed_audit_roots(context) do
     default_runtime = TestRuntimeRoot.create!("operator-audit-default")
     other_runtime = TestRuntimeRoot.create!("operator-audit-other")
@@ -252,6 +260,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     put_operator(context, %{audit_roots: %{default: default_root, other: other_root}})
   end
 
+  @spec run_audit(map(), term()) :: map()
   def run_audit(context, arguments) do
     root =
       case arguments do
@@ -305,6 +314,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
   # The real Argon2id hasher always produces Argon2id, so the refusal row
   # swaps the credential hasher for a double that answers a non-Argon2id
   # hash: the task then takes the same refusal path it takes in production.
+  @spec seed_timing(map(), String.t()) :: term()
   def seed_timing(context, "not Argon2id") do
     cost = Application.fetch_env!(:bnest_app, :argon2)
     previous = Application.fetch_env!(:bnest_app, BnestApp.Identity)
@@ -323,6 +333,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     put_operator(context, %{cost: cost, refusing?: false})
   end
 
+  @spec run_benchmark(map()) :: term()
   def run_benchmark(context) do
     cost = context.operator.cost
 
@@ -359,6 +370,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
   # root. The option check raises before the application boots, so the root
   # stays untouched.
 
+  @spec seed_isolated_root(map()) :: term()
   def seed_isolated_root(context) do
     root = Path.join(System.tmp_dir!(), "bnest-operator-#{:erlang.unique_integer([:positive])}")
     File.mkdir_p!(root)
@@ -368,6 +380,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     put_operator(context, %{isolated_root: root, root_before: tree_state(root)})
   end
 
+  @spec run_storage_task(map(), term(), term()) :: term()
   def run_storage_task(context, task, arguments) do
     module =
       case task do
@@ -394,6 +407,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     })
   end
 
+  @spec assert_refusal(map(), term()) :: map()
   def assert_refusal(context, expected) do
     %{refusal: refusal, root_before: before, root_after: after_root} = context.operator
 
@@ -412,6 +426,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
   # inline module that passes temporary roots explicitly, exactly as the
   # script's `main` passes its own.
 
+  @spec seed_test_home(map(), term()) :: term()
   def seed_test_home(context, setup) do
     home =
       Path.join(System.tmp_dir!(), "bnest-cleanup-home-#{:erlang.unique_integer([:positive])}")
@@ -425,11 +440,14 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     put_operator(context, %{test_home: home, setup: setup, roots: roots})
   end
 
+  @spec run_cleanup(map()) :: term()
   def run_cleanup(context) do
     %{roots: roots, setup: setup} = context.operator
 
+    # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
     {output, status} =
       System.cmd("node", ["--input-type=module", "--eval", cleanup_eval(roots)],
+        # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
         stderr_to_stdout: true
       )
 
@@ -446,6 +464,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     put_operator(context, %{cleanup_line: line})
   end
 
+  @spec assert_cleanup_line(map(), term()) :: map()
   def assert_cleanup_line(context, expected) do
     line = context.operator.cleanup_line
 
@@ -459,6 +478,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
   # bound, so the real script runs as a child process with bad arguments. The
   # refusal raises before the sweep, so the temporary tree stays unchanged.
 
+  @spec run_cleanup_with(map(), term()) :: term()
   def run_cleanup_with(context, arguments) do
     home = context.operator.test_home
     before = tree_state(home)
@@ -483,6 +503,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     })
   end
 
+  @spec assert_cleanup_refusal(map(), term()) :: map()
   def assert_cleanup_refusal(context, expected) do
     %{cleanup_refusal: refusal, cleanup_status: status} = context.operator
 
@@ -510,23 +531,26 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
   end
 
   defp insert_fixture_records! do
-    insert_record!("account", "user-test-old", "user-test-old", %{
-      "recordType" => "account",
-      "userId" => "user-test-old"
-    })
+    _ =
+      insert_record!("account", "user-test-old", "user-test-old", %{
+        "recordType" => "account",
+        "userId" => "user-test-old"
+      })
 
-    insert_record!("username-index", "test-user-old", nil, %{
-      "recordType" => "username-index",
-      "normalizedUsername" => "test-user-old",
-      "userId" => "user-test-old"
-    })
+    _ =
+      insert_record!("username-index", "test-user-old", nil, %{
+        "recordType" => "username-index",
+        "normalizedUsername" => "test-user-old",
+        "userId" => "user-test-old"
+      })
 
-    insert_record!("chat", "user-family", "user-family", %{
-      "recordType" => "chat",
-      "ownerId" => "user-family"
-    })
+    _ =
+      insert_record!("chat", "user-family", "user-family", %{
+        "recordType" => "chat",
+        "ownerId" => "user-family"
+      })
 
-    insert_recovery_source!("user", "user-test-old", "import-old")
+    _ = insert_recovery_source!("user", "user-test-old", "import-old")
     insert_recovery_source!("user", "user-family", "import-family")
   end
 

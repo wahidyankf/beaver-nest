@@ -153,7 +153,10 @@ defmodule BnestApp.CodexChat.Adapters.RepositoryImageFilesTest do
 
     test "a named pipe is refused without being opened", %{repository: repository} do
       pipe = Path.join(repository, "pipe.png")
+
+      # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
       assert {_output, 0} = System.cmd("mkfifo", [pipe])
+      # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
 
       assert RepositoryImageFiles.read("pipe.png", RepositoryImage.max_bytes()) ==
                {:error, :not_found}

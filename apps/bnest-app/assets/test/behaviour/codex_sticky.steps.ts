@@ -1,3 +1,5 @@
+/* oxlint-disable eslint/max-lines -- one suite covers codex sticky end to end, and its fixtures are shared across the cases; splitting it would scatter them */
+import { fileURLToPath } from "node:url";
 // chat.feature and family_chat.feature, the Rules "Codex header and composer stay in place while the messages scroll"
 // and "Family Chat header and composer stay in place while the messages scroll". This layer checks the stylesheet's
 // declared layout contract that makes the geometry hold: a column room that clips, one flex scroller for the messages,
@@ -9,7 +11,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 import {
   declarationsFor,
@@ -20,6 +21,7 @@ import type { StepDefinition, StepHandler } from "./family_chat.steps";
 import { device } from "./support/browser_room";
 import { recall, recallOr, remember } from "./support/scenario_memory";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP_JS = path.resolve(here, "../../js/app.js");
 
@@ -168,7 +170,7 @@ function shellHeightWhenVisible(
 ): number {
   const env = { ...envOf(), width: screen.width, height: screen.height };
   const declared = expectDeclared(selector)["height"] ?? "";
-  const resolved = declared.replace(
+  const resolved = declared.replaceAll(
     /var\(--vvh,\s*100dvh\)/gu,
     `${screen.height}px`,
   );

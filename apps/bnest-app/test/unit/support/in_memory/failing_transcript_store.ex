@@ -13,6 +13,7 @@ defmodule BnestApp.Test.InMemory.FailingTranscriptStore do
   @behaviour BnestApp.CodexChat.Ports.TranscriptStore
 
   @doc "Starts a fresh store holding `records` under the calling test's supervisor."
+  @spec install(term()) :: term()
   def install(records \\ %{}) do
     if GenServer.whereis(__MODULE__), do: ExUnit.Callbacks.stop_supervised!(__MODULE__)
 
@@ -25,6 +26,7 @@ defmodule BnestApp.Test.InMemory.FailingTranscriptStore do
   end
 
   @doc "Every stored chat record, keyed by owner."
+  @spec snapshot() :: term()
   def snapshot, do: Agent.get(__MODULE__, & &1)
 
   @doc "A handle the `CodexChat` facade reads through the configured adapter."

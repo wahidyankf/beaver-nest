@@ -4,18 +4,23 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapModel do
   # Pure mirror of the rhino consumer wrapper.
 
   # Mirrors rhino:71-73 (stable or candidate tag, exit 125).
+  @spec version_valid?(term()) :: boolean()
   def version_valid?(version), do: version =~ ~r/^v\d+\.\d+\.\d+(-[0-9A-Za-z][0-9A-Za-z.]*)?$/
 
   # Mirrors rhino:75-83 (40 lowercase hex commit, exit 125).
+  @spec commit_valid?(term()) :: boolean()
   def commit_valid?(commit), do: commit =~ ~r/^[0-9a-f]{40}$/
 
   # Mirrors rhino:110-119 (per-target 64 hex checksum, exit 125).
+  @spec checksum_valid?(term()) :: boolean()
   def checksum_valid?(checksum), do: checksum =~ ~r/^[0-9a-f]{64}$/
 
   # Mirrors rhino:85 (candidate reports its stable product version).
+  @spec stable_of(term()) :: term()
   def stable_of(version), do: version |> String.split("-") |> hd()
 
   # Mirrors rhino:87-103 (Rust target triple matrix, exit 125 otherwise).
+  @spec platform_target(term(), term()) :: term()
   def platform_target(os, arch) do
     with {:ok, vendor} <- vendor(os),
          {:ok, cpu} <- cpu(arch) do
@@ -32,6 +37,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapModel do
   defp cpu(_), do: {:error, 125, "rhino does not support this architecture"}
 
   # Mirrors rhino:47 (no readable pin) and rhino:58,72,77,82,113,118.
+  @spec pin_result(atom()) :: term()
   def pin_result(:no_lock), do: {:error, 125, "rhino has no pin at rhino.lock"}
 
   def pin_result({:duplicate, key}),
@@ -44,21 +50,25 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapModel do
   def pin_result(:ok), do: :ok
 
   # Mirrors rhino:161-180 (warm cache must digest-match and report identity).
+  @spec cached_verdict(atom()) :: term()
   def cached_verdict(:tampered_digest), do: {:refuse, 99}
   def cached_verdict(:tampered_identity), do: {:refuse, 99}
   def cached_verdict(:valid), do: :run
 
   # Mirrors rhino:552-562 (archive inventory, digest, identity gates).
+  @spec download_verdict(atom()) :: term()
   def download_verdict(:digest_mismatch), do: {:refuse, 125}
   def download_verdict(:identity_mismatch), do: {:refuse, 125}
   def download_verdict(:ok), do: :install
 
   # Mirrors the download gate (rhino:460-478): only a verified payload runs.
+  @spec payload_executes?(term()) :: boolean()
   def payload_executes?(:install), do: true
   def payload_executes?({:refuse, _}), do: false
 
   # Mirrors the identity gate: the candidate tag must report its stable product
   # version, and any other identity is refused with exit 125.
+  @spec identity_verdict(term(), term()) :: term()
   def identity_verdict(candidate, reported) do
     if stable_of(candidate) == reported, do: :install, else: {:refuse, 125}
   end
@@ -66,6 +76,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapModel do
   # Mirrors reclaim_orphan_install_records and reclaim_legacy_install_lock: a record
   # is reclaimed only when its owner is positively stale, and an orphan also needs
   # the 300 s expiry.
+  @spec preparation_reclaim(map()) :: term()
   def preparation_reclaim(%{kind: :legacy_lock, owner_stale: stale}),
     do: if(stale, do: :reclaim, else: :keep)
 
@@ -76,6 +87,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapModel do
 
   # Mirrors the contention outcomes: one download, the live owner keeps the install,
   # and no owner record survives.
+  @spec contention_outcome(atom()) :: term()
   def contention_outcome(:cold_callers),
     do: %{downloads: 1, owner: :first_caller, owner_records: 0}
 
@@ -84,6 +96,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapModel do
 
   # Mirrors retention ranking: releases rank by real timestamp, newest first, and the
   # two most recent fallbacks are kept.
+  @spec retained_fallbacks(term()) :: term()
   def retained_fallbacks(releases) do
     releases
     |> Enum.sort_by(& &1.mtime, :desc)
@@ -91,14 +104,17 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapModel do
     |> Enum.map(& &1.name)
   end
 
+  @spec cache_plan(atom()) :: term()
   def cache_plan(:empty), do: {:download, 1}
   def cache_plan(:warm_valid), do: {:reuse, 0}
   def cache_plan(:tampered), do: {:refuse, 99}
 
   # Mirrors rhino:585-593 (the vector goes through untouched).
+  @spec passthrough(term()) :: term()
   def passthrough(caller), do: caller
 
   # Mirrors rhino:229-251,401-469 (live waits; dead, reused, crashed take over).
+  @spec wait_verdict(atom()) :: term()
   def wait_verdict(:live_intact), do: :wait
   def wait_verdict(:live_malformed), do: :wait
   def wait_verdict(:dead_pid), do: :takeover
@@ -106,38 +122,45 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapModel do
   def wait_verdict(:crashed), do: :takeover
 
   # Mirrors rhino:479 retention_idle_seconds=604800 and claimed/pinned gates.
+  @spec retention_keep?(term()) :: boolean()
   def retention_keep?(%{claimed: true}), do: true
   def retention_keep?(%{pinned: true}), do: true
   def retention_keep?(%{idle_seconds: s}) when is_integer(s) and s < 604_800, do: true
   def retention_keep?(_), do: false
 
   # Mirrors rhino:280-281 and rhino:468-469 (bounded waits exit 124).
+  @spec guard_wait_verdict(atom()) :: term()
   def guard_wait_verdict(:granted), do: :proceed
 
   def guard_wait_verdict(:timeout),
     do: {:error, 124, "rhino bootstrap timed out waiting for its install guard"}
 
+  @spec lock_wait_verdict(atom()) :: term()
   def lock_wait_verdict(:granted), do: :proceed
 
   def lock_wait_verdict(:timeout),
     do: {:error, 124, "rhino bootstrap timed out waiting for its install lock"}
 
   # Mirrors rhino:264 (Darwin needs lockf) and rhino:272 (Linux needs flock).
+  @spec lock_tool_error(String.t()) :: term()
   def lock_tool_error("Linux"), do: {:error, 125, "rhino bootstrap requires flock on Linux"}
   def lock_tool_error("Darwin"), do: {:error, 125, "rhino bootstrap requires lockf on Darwin"}
 
   # Mirrors the disjoint-state scenarios: each tool keeps its own cache root
   # and honours only its own setting, falling back to its own default.
+  @spec cache_root(atom(), atom()) :: term()
   def cache_root(:rhino, {:set, value}), do: value
   def cache_root(:rhino, :unset), do: :rhino_default
   def cache_root(:hippo, {:set, value}), do: value
   def cache_root(:hippo, :unset), do: :hippo_default
 
+  @spec caches_apart?(String.t(), String.t()) :: boolean()
   def caches_apart?(rhino_root, hippo_root), do: rhino_root != hippo_root
 
   # The install lock is one key in an in-memory store, holding the record its
   # owner published. Publication is create-if-absent, as the hard link at
   # rhino:454 is: a record already present means the caller must wait.
+  @spec acquire_install_lock(term(), String.t(), term()) :: term()
   def acquire_install_lock(store, path, record) do
     if Map.has_key?(store, path),
       do: {:busy, store},
@@ -146,10 +169,12 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapModel do
 
   # Stands for another consumer that reclaims a stale lock (rhino:401) and then
   # publishes its own record in the same create-if-absent step (rhino:454).
+  @spec replace_install_lock(term(), String.t(), term()) :: term()
   def replace_install_lock(store, path, record), do: Map.put(store, path, record)
 
   # Mirrors release_install_lock (rhino:291-304): the lock is removed only while
   # both its file identity and its record digest are still this consumer's own.
+  @spec release_install_lock(term(), String.t(), map()) :: term()
   def release_install_lock(store, path, %{identity: identity, digest: digest}) do
     case Map.fetch(store, path) do
       {:ok, %{identity: ^identity, digest: ^digest}} -> Map.delete(store, path)
@@ -159,10 +184,12 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapModel do
 
   # Mirrors acquire_install_guard (rhino:254-257): the guard file sits at the cache
   # root, so its path depends on the cache root alone and never on the release.
+  @spec install_guard_path(String.t(), term()) :: term()
   def install_guard_path(cache_root, _release), do: "#{cache_root}/.install-guard.lock"
 
   # One install takes the guard, then publishes the release directory. The guard
   # file outlives the install (release_install_guard, rhino:284-289).
+  @spec install_release(term(), String.t(), term()) :: term()
   def install_release(cache, cache_root, release) do
     cache
     |> Map.put_new(install_guard_path(cache_root, release), :guard)
@@ -171,6 +198,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapModel do
 
   # Stands for prune_cache (rhino:481-522) keeping only the current release. Release
   # directories are removed; the guard file is not a release directory and stays.
+  @spec prune_superseded(term(), String.t(), term()) :: term()
   def prune_superseded(cache, cache_root, current) do
     current_dir = "#{cache_root}/#{current}"
 

@@ -16,11 +16,13 @@ defmodule BnestApp.Storage.ImportTest do
 
     alias BnestApp.Test.InMemory.RecordBackend, as: InMemoryRecordBackend
 
+    @spec start() :: term()
     def start do
       {:ok, failing} = Agent.start_link(fn -> [] end)
       %{backend: __MODULE__, inner: InMemoryRecordBackend.start(), failing: failing}
     end
 
+    @spec fail(term(), term()) :: term()
     def fail(store, operations), do: Agent.update(store.failing, fn _ -> operations end)
 
     @impl true

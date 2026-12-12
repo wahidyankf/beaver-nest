@@ -1,9 +1,11 @@
+/* oxlint-disable no-restricted-imports -- reads shipped CSS: each scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof */
 // Plain Vitest unit coverage for the shipped CSS of the Codex photo attachments (chat.feature, Rule "Codex image
 // attachments") and the composer's touch targets: the thumbnail sizes and fit, the refusal's contrast and row, the
 // short-window spacing, and the shared touch token every composer control sizes itself from. The values come from the
 // shipped stylesheets through `support/shipped_css.ts`, so no value is copied here. The rendered boxes are checked in
 // Chromium by the end-to-end layout scenarios.
 
+/* oxlint-disable eslint/max-lines -- one suite covers chat attachment css end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
@@ -263,11 +265,10 @@ function controlSizeViolations(sheet: string): string[] {
   return violations;
 }
 
-describe("the shared touch target", () => {
+describe("the shared touch target: the size", () => {
   it("is 44 CSS pixels, declared once on the root", () => {
     expect(value(":root", "--touch-min", PHONE)).toBe("2.75rem");
   });
-
   it("sizes the Attach button's width, its menu items and the photo and refusal dismiss buttons from it", () => {
     for (const selector of [
       '[data-role="attach-menu"] [role="menuitem"]',
@@ -283,18 +284,18 @@ describe("the shared touch target", () => {
       "var(--touch-min)",
     );
   });
-
   it("keeps the Attach button's height at or above the 44 CSS pixel floor, sharing Send's height", () => {
     expect(
       px('[data-role="attach-toggle"]', "min-height", PHONE),
     ).toBeGreaterThanOrEqual(TOUCH_FLOOR_PX);
   });
+});
 
+describe("the shared touch target: the floor and failures", () => {
   it("holds every composer control rule in app.css to the touch token, or to the floor for Attach's height", () => {
     expect(APP_CSS).toMatch(/attach-toggle/u);
     expect(controlSizeViolations(APP_CSS)).toEqual([]);
   });
-
   it("fails a control declared below the 44 CSS pixel floor", () => {
     expect(
       controlSizeViolations(
@@ -307,7 +308,6 @@ describe("the shared touch target", () => {
       ),
     ).not.toEqual([]);
   });
-
   it("accepts an Attach button declared taller than the floor", () => {
     expect(
       controlSizeViolations(

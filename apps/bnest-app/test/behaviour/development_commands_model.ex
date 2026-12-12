@@ -27,18 +27,22 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsModel do
   }
 
   @doc "The reviewed loopback allocation for a server, or `:unknown`."
+  @spec server_range(term()) :: term()
   def server_range(server), do: Map.get(@servers, server, :unknown)
 
   @doc "The reviewed tailnet command for a target, or `:unknown`."
+  @spec tailnet_command(Path.t()) :: term()
   def tailnet_command(target), do: Map.get(@tailnet, target, :unknown)
 
   @doc "True when the port stays inside its allocated range."
+  @spec port_in_range?(term(), term(), term()) :: boolean()
   def port_in_range?(first, last, port),
     do:
       is_integer(first) and is_integer(last) and is_integer(port) and first <= port and
         port <= last
 
   @doc "True when the bind address is the loopback address every server keeps to."
+  @spec loopback?(String.t()) :: boolean()
   def loopback?("127.0.0.1"), do: true
   def loopback?(_), do: false
 
@@ -47,6 +51,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsModel do
   4020 and the HIPPO lease requests the same port for the development owner
   inside 4020 to 4029.
   """
+  @spec render_start(term()) :: term()
   def render_start(dev_port) do
     port = if dev_port in [nil, ""], do: "4020", else: dev_port
 
@@ -57,6 +62,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsModel do
   end
 
   @doc "Parses the HIPPO lease out of a rendered start command."
+  @spec parse_hippo_lease(term()) :: term()
   def parse_hippo_lease(command) do
     with [_, class] <- Regex.run(~r/--class (\S+)/, command),
          [_, lease_port] <- Regex.run(~r/--lease-port (\d+)/, command),
@@ -83,6 +89,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsModel do
   targets up to and including the failure execute, the targets after it never
   run. Mirrors the shell `&&` chaining of `npm run test:e2e`.
   """
+  @spec run_chain(term(), term()) :: term()
   def run_chain(chain, failing) do
     targets = chain |> String.split(~r/\s+then\s+/) |> Enum.map(&String.trim/1)
     {ran, rest} = Enum.split_while(targets, &(&1 != failing))
@@ -95,6 +102,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsModel do
   Checks the reviewed admission shape: either three space-separated parts
   (class, tier, disk marker) or a delegation to two other test scripts.
   """
+  @spec check_admission(String.t()) :: term()
   def check_admission("delegates to " <> rest) do
     if rest =~ ~r/^test:\S+ and test:\S+$/, do: :ok, else: {:error, "not a delegation"}
   end
@@ -111,6 +119,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsModel do
   end
 
   @doc "Checks the reviewed shape of a tailnet target command."
+  @spec check_tailnet_shape(String.t(), String.t()) :: term()
   def check_tailnet_shape("tailnet:up", "tailscale serve " <> rest) do
     if rest =~ ~r/^--bg --yes --https=443 --set-path=\/ 4100$/,
       do: :ok,
@@ -126,11 +135,13 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsModel do
   def check_tailnet_shape(_, _), do: {:error, "not a Tailscale Serve command"}
 
   @doc "Splits the `;;` command list a scenario declares for an Nx target."
+  @spec split_commands(term()) :: term()
   def split_commands(commands) do
     commands |> String.split(";;") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
   end
 
   @doc "Checks the reviewed shape of an Nx target declaration."
+  @spec check_target_shape(Path.t(), term(), term(), term()) :: term()
   def check_target_shape(target, commands, depends, parallel) do
     with [_ | _] <- split_commands(commands),
          :ok <- check_depends(depends),

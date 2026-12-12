@@ -3,6 +3,7 @@
 // a fake, because real layout needs a browser (Chromium e2e checks the drawn picture). Timers and the
 // viewport observer are injected, so every test runs without waiting.
 
+/* oxlint-disable eslint/max-lines -- one suite covers mermaid diagrams end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createDiagramRenderer,
@@ -57,24 +58,10 @@ interface Harness {
   intersection: FakeIntersection | null;
 }
 
-/** A fresh page root and a renderer whose engine, theme, clock and timers the test controls. */
-function harness({
-  intersection = false,
-}: { intersection?: boolean } = {}): Harness {
-  const root = document.createElement("div");
-  document.body.append(root);
-
-  const renderDiagram = vi.fn<
-    (source: string, theme: Record<string, string>) => Promise<{ svg: string }>
-  >(async () => ({ svg: OK_SVG }));
-  const discard = vi.fn<() => void>();
-  const engine = { ENGINE_API: 1, renderDiagram, discard };
-  const importEngine = vi.fn<() => Promise<unknown>>(async () => engine);
-  const yieldTurn = vi.fn<() => Promise<void>>(async () => undefined);
-  const clock = { now: 0 };
-  const theme = { current: THEME_A };
-  const timers: { callback: () => void; cleared: boolean }[] = [];
-
+function fakeIntersectionObserver(intersection: boolean): {
+  createIntersectionObserver: (callback: Callback) => FakeIntersection | null;
+  state: { intersection: FakeIntersection | null };
+} {
   const state: { intersection: FakeIntersection | null } = {
     intersection: null,
   };
@@ -97,15 +84,16 @@ function harness({
     state.intersection = fake;
     return fake;
   };
+  return { createIntersectionObserver, state };
+}
 
+function fakeTimerDeps(
+  timers: { callback: () => void; cleared: boolean }[],
+): Pick<RendererDeps, "setTimer" | "clearTimer"> & { fireTimers: () => void } {
   // Timer handles are numbers, as in the browser; each maps to its fake timer.
   let nextHandle = 1;
   const handles = new Map<number, { callback: () => void; cleared: boolean }>();
-
-  const deps: RendererDeps = {
-    importEngine,
-    readTheme: () => theme.current,
-    now: () => clock.now,
+  return {
     setTimer: (callback) => {
       const handle = nextHandle;
       nextHandle += 1;
@@ -118,6 +106,51 @@ function harness({
       const timer = handles.get(handle);
       if (timer !== undefined) timer.cleared = true;
     },
+    fireTimers() {
+      for (const timer of timers.splice(0)) {
+        if (!timer.cleared) timer.callback();
+      }
+    },
+  };
+}
+
+/** A new container inside the page, so the diagrams in it stay connected. */
+function sectionIn(root: HTMLElement): HTMLElement {
+  const div = document.createElement("div");
+  root.append(div);
+  return div;
+}
+
+/** A fresh page root and a renderer whose engine, theme, clock and timers the test controls. */
+function harness({
+  intersection = false,
+}: { intersection?: boolean } = {}): Harness {
+  const root = document.createElement("div");
+  document.body.append(root);
+
+  const renderDiagram = vi.fn<
+    (source: string, theme: Record<string, string>) => Promise<{ svg: string }>
+    // eslint-disable-next-line @typescript-eslint/require-await -- the renderer contract returns a Promise
+  >(async () => ({ svg: OK_SVG }));
+  const discard = vi.fn<() => void>();
+  const engine = { ENGINE_API: 1, renderDiagram, discard };
+  // eslint-disable-next-line @typescript-eslint/require-await -- the importer contract returns a Promise
+  const importEngine = vi.fn<() => Promise<unknown>>(async () => engine);
+  const yieldTurn = vi.fn<() => Promise<void>>(async () => {});
+  const clock = { now: 0 };
+  const theme = { current: THEME_A };
+  const timers: { callback: () => void; cleared: boolean }[] = [];
+
+  const { createIntersectionObserver, state } =
+    fakeIntersectionObserver(intersection);
+
+  const timerDeps = fakeTimerDeps(timers);
+  const deps: RendererDeps = {
+    importEngine,
+    readTheme: () => theme.current,
+    now: () => clock.now,
+    setTimer: timerDeps.setTimer,
+    clearTimer: timerDeps.clearTimer,
     yieldTurn,
     createIntersectionObserver,
   };
@@ -134,24 +167,15 @@ function harness({
     get intersection() {
       return state.intersection;
     },
-    fireTimers() {
-      for (const timer of timers.splice(0)) {
-        if (!timer.cleared) timer.callback();
-      }
-    },
-    /** A new container inside the page, so the diagrams in it stay connected. */
-    section() {
-      const div = document.createElement("div");
-      root.append(div);
-      return div;
-    },
+    fireTimers: timerDeps.fireTimers,
+    section: () => sectionIn(root),
   };
 }
 
 /** A marked diagram exactly as the server writes it: the source is text inside the code element. */
 function marked(source: string): HTMLPreElement {
   const pre = document.createElement("pre");
-  pre.setAttribute("data-bnest-diagram", "mermaid");
+  pre.dataset["bnestDiagram"] = "mermaid";
   const code = document.createElement("code");
   code.textContent = source;
   pre.append(code);
@@ -159,13 +183,15 @@ function marked(source: string): HTMLPreElement {
 }
 
 /** Lets every queued promise and mutation record run. */
-const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+const flush = async (): Promise<void> => {
+  await vi.advanceTimersByTimeAsync(0);
+};
 
-const drawnIn = (root: ParentNode) =>
+const drawnIn = (root: ParentNode): number =>
   root.querySelectorAll('figure[data-bnest-diagram-state="drawn"]').length;
 
-const reasonIn = (root: ParentNode) =>
-  root.querySelector("figure[data-reason]")?.getAttribute("data-reason") ??
+const reasonIn = (root: ParentNode): string | null =>
+  root.querySelector<HTMLElement>("figure[data-reason]")?.dataset["reason"] ??
   null;
 
 /** An engine error with the name and kind the engine module gives a parse failure. */
@@ -176,17 +202,22 @@ function engineError(
   return Object.assign(new Error(message), { name: "DiagramError", kind });
 }
 
-describe("drawing marked diagrams", () => {
-  let page: Harness;
+beforeEach(() => {
+  vi.useFakeTimers();
+});
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("drawing marked diagrams: replacing marked diagrams", () => {
+  let page: Harness;
   beforeEach(() => {
     page = harness();
   });
-
   afterEach(() => {
     page.root.remove();
   });
-
   it("replaces a marked diagram with a drawn figure and leaves unmarked code alone", async () => {
     const plain = document.createElement("pre");
     const plainCode = document.createElement("code");
@@ -206,7 +237,16 @@ describe("drawing marked diagrams", () => {
       ),
     ).not.toBeNull();
   });
+});
 
+describe("drawing marked diagrams: engine loading", () => {
+  let page: Harness;
+  beforeEach(() => {
+    page = harness();
+  });
+  afterEach(() => {
+    page.root.remove();
+  });
   it("does not load the engine when the page has no marked diagram", async () => {
     page.root.append(document.createElement("p"));
 
@@ -215,7 +255,6 @@ describe("drawing marked diagrams", () => {
 
     expect(page.importEngine).not.toHaveBeenCalled();
   });
-
   it("loads the engine once for many diagrams and draws with the exact source and theme", async () => {
     page.root.append(marked(SOURCE), marked("graph LR\n  C --> D"));
 
@@ -297,7 +336,7 @@ describe("the viewport gate", () => {
   });
 });
 
-describe("the cache", () => {
+describe("the cache: reusing drawn pictures", () => {
   it("places a repeat of a drawn source at once, without drawing it again", async () => {
     const page = harness();
     page.root.append(marked(SOURCE));
@@ -311,7 +350,6 @@ describe("the cache", () => {
     expect(drawnIn(second)).toBe(1);
     expect(page.renderDiagram).toHaveBeenCalledTimes(1);
   });
-
   it("draws a source again when the theme signature changes", async () => {
     const page = harness();
     page.root.append(marked(SOURCE));
@@ -325,7 +363,6 @@ describe("the cache", () => {
 
     expect(page.renderDiagram).toHaveBeenCalledTimes(2);
   });
-
   it("draws one picture for two diagrams with the same source in one batch, and clones the second", async () => {
     const page = harness();
     page.root.append(marked(SOURCE), marked(SOURCE));
@@ -338,7 +375,9 @@ describe("the cache", () => {
     expect(figures).toHaveLength(2);
     expect(figures[0]).not.toBe(figures[1]);
   });
+});
 
+describe("the cache: keeping failures and evicting", () => {
   it("keeps a syntax failure, so the same source is not sent to the engine again", async () => {
     const page = harness();
     page.renderDiagram.mockRejectedValueOnce(
@@ -355,7 +394,6 @@ describe("the cache", () => {
     expect(reasonIn(second)).toBe("syntax");
     expect(page.renderDiagram).toHaveBeenCalledTimes(1);
   });
-
   it("evicts the oldest of the 24 entries", async () => {
     const page = harness();
     const sources = Array.from(
@@ -402,7 +440,7 @@ describe("limits before the engine loads", () => {
   });
 });
 
-describe("engine failures", () => {
+describe("engine failures: parse, limits and render", () => {
   it("shows a parse error as syntax and keeps the source as text", async () => {
     const page = harness();
     page.renderDiagram.mockRejectedValueOnce(
@@ -418,7 +456,6 @@ describe("engine failures", () => {
       SOURCE,
     );
   });
-
   it("shows a size or edge error from the engine as limits", async () => {
     const page = harness();
     page.renderDiagram.mockRejectedValueOnce(
@@ -431,7 +468,6 @@ describe("engine failures", () => {
 
     expect(reasonIn(page.root)).toBe("limits");
   });
-
   it("shows a failure after a valid parse as render", async () => {
     const page = harness();
     page.renderDiagram.mockRejectedValueOnce(
@@ -444,7 +480,9 @@ describe("engine failures", () => {
 
     expect(reasonIn(page.root)).toBe("render");
   });
+});
 
+describe("engine failures: unsafe pictures and unavailable engines", () => {
   it("shows a picture that fails the SVG check as unsafe, and keeps it as a failure", async () => {
     const page = harness();
     page.renderDiagram.mockResolvedValueOnce({
@@ -458,7 +496,6 @@ describe("engine failures", () => {
     expect(reasonIn(page.root)).toBe("unsafe");
     expect(page.renderDiagram).toHaveBeenCalledTimes(1);
   });
-
   it("gives unavailable when the engine module does not load, and keeps the source", async () => {
     const page = harness();
     page.importEngine.mockRejectedValueOnce(new Error("chunk request aborted"));
@@ -472,7 +509,6 @@ describe("engine failures", () => {
       SOURCE,
     );
   });
-
   it("gives unavailable for an engine with another API version", async () => {
     const page = harness();
     page.importEngine.mockResolvedValueOnce({
@@ -486,7 +522,9 @@ describe("engine failures", () => {
 
     expect(reasonIn(page.root)).toBe("unavailable");
   });
+});
 
+describe("engine failures: caching failures", () => {
   it("remembers a failed load for 30 seconds, then tries again", async () => {
     const page = harness();
     page.importEngine.mockRejectedValueOnce(new Error("offline"));
@@ -512,7 +550,6 @@ describe("engine failures", () => {
     expect(page.importEngine).toHaveBeenCalledTimes(2);
     expect(drawnIn(afterWindow)).toBe(1);
   });
-
   it("does not keep an unavailable result, so the source draws after the window", async () => {
     const page = harness();
     page.importEngine.mockRejectedValueOnce(new Error("offline"));
@@ -530,11 +567,11 @@ describe("engine failures", () => {
   });
 });
 
-describe("the draw timeout", () => {
+describe("the draw timeout: reporting", () => {
   it("shows a diagram that takes longer than 8 seconds as timeout", async () => {
     const page = harness();
     page.renderDiagram.mockImplementationOnce(
-      () => new Promise<{ svg: string }>(() => undefined),
+      () => new Promise<{ svg: string }>(() => {}),
     );
     page.root.append(marked(SOURCE));
 
@@ -545,11 +582,13 @@ describe("the draw timeout", () => {
 
     expect(reasonIn(page.root)).toBe("timeout");
   });
+});
 
+describe("the draw timeout: retrying and late results", () => {
   it("does not keep a timeout, so the next draw of the same source tries the engine again", async () => {
     const page = harness();
     page.renderDiagram.mockImplementationOnce(
-      () => new Promise<{ svg: string }>(() => undefined),
+      () => new Promise<{ svg: string }>(() => {}),
     );
     page.root.append(marked(SOURCE));
     page.renderer.observeDiagrams(page.root);
@@ -565,12 +604,14 @@ describe("the draw timeout", () => {
     expect(drawnIn(again)).toBe(1);
     expect(page.renderDiagram).toHaveBeenCalledTimes(2);
   });
-
   it("ignores a late result after the timeout", async () => {
     const page = harness();
     let late: ((value: { svg: string }) => void) | undefined;
     page.renderDiagram.mockImplementationOnce(
-      () => new Promise((resolve) => (late = resolve)),
+      () =>
+        new Promise((resolve) => {
+          late = resolve;
+        }),
     );
     page.root.append(marked(SOURCE));
 
@@ -590,7 +631,7 @@ describe("a timed-out engine", () => {
   it("is discarded, so the next draw starts the engine again", async () => {
     const page = harness();
     page.renderDiagram.mockImplementationOnce(
-      () => new Promise<{ svg: string }>(() => undefined),
+      () => new Promise<{ svg: string }>(() => {}),
     );
     page.root.append(marked(SOURCE));
     page.renderer.observeDiagrams(page.root);
@@ -611,6 +652,7 @@ describe("a timed-out engine", () => {
 
   it("is kept when a draw fails for another reason", async () => {
     const page = harness();
+    // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
     page.renderDiagram.mockImplementationOnce(async () => {
       throw new Error("the render broke");
     });
@@ -647,7 +689,10 @@ describe("removal and disconnect", () => {
     const page = harness();
     let finish: ((value: { svg: string }) => void) | undefined;
     page.renderDiagram.mockImplementationOnce(
-      () => new Promise((resolve) => (finish = resolve)),
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
     );
     const pre = marked(SOURCE);
     page.root.append(pre);
@@ -707,7 +752,7 @@ describe("the observer", () => {
     await flush();
     expect(page.renderDiagram).not.toHaveBeenCalled();
 
-    pre.setAttribute("data-bnest-diagram", "mermaid");
+    pre.dataset["bnestDiagram"] = "mermaid";
     await flush();
 
     expect(drawnIn(page.root)).toBe(1);

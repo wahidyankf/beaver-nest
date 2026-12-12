@@ -6,6 +6,7 @@ defmodule BnestAppWeb.SessionController do
 
   @identity_cookie "_bnest_identity"
 
+  @spec create(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def create(conn, %{"login" => %{"username" => username, "password" => password}} = params) do
     case Identity.login(username, password) do
       {:ok, token} ->
@@ -28,6 +29,7 @@ defmodule BnestAppWeb.SessionController do
     |> redirect(to: "/login")
   end
 
+  @spec delete(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def delete(conn, _params) do
     conn = fetch_cookies(conn)
     :ok = Identity.logout(conn.cookies[@identity_cookie])

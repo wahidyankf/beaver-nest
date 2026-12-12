@@ -272,4 +272,34 @@ defmodule BnestApp.CodexChat.ConversationsFacadeTest do
     assert CodexChat.put_conversation_transcript(state, "missing", chat) ==
              {:error, :unknown_conversation}
   end
+
+  test "new_conversations draws a conversation id unless one is given" do
+    assert %{selected_id: drawn_id} = CodexChat.new_conversations(now: @now)
+    assert drawn_id =~ ~r/\A[0-9a-f]{32}\z/
+    assert %{selected_id: "chat-9"} = CodexChat.new_conversations(id: "chat-9", now: @now)
+  end
+
+  test "create_conversation draws a conversation id unless one is given" do
+    state = Conversations.new(id: "chat-1", now: @now)
+
+    assert {:ok, drawn_id, created} = CodexChat.create_conversation(state, now: @now)
+    assert drawn_id =~ ~r/\A[0-9a-f]{32}\z/
+    assert Map.has_key?(created.conversations, drawn_id)
+  end
+
+  test "restore_conversations restores a current snapshot as it is" do
+    state = Conversations.new(id: "chat-1", now: @second)
+    {:ok, snapshot} = Conversations.snapshot(state)
+
+    assert {:ok, restored} = CodexChat.restore_conversations(snapshot, @second)
+    assert Conversations.list(restored) == Conversations.list(state)
+  end
+
+  test "restore_conversations wraps a legacy transcript into one drawn conversation" do
+    {:ok, chat} = Transcript.submit(Transcript.new(), "Legacy topic")
+    {:ok, snapshot} = Transcript.snapshot(chat)
+
+    assert {:ok, restored} = CodexChat.restore_conversations(snapshot, @now)
+    assert {:ok, %{title: "Legacy topic", transcript: ^chat}} = Conversations.selected(restored)
+  end
 end

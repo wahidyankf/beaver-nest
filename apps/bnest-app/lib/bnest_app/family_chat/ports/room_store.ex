@@ -90,7 +90,14 @@ defmodule BnestApp.FamilyChat.Ports.RoomStore do
   @spec get_active_room(handle(), String.t()) :: room() | nil
   def get_active_room(store, slug), do: store.adapter.get_active_room(store, slug)
 
-  @spec list_messages(handle(), pos_integer(), term(), term(), pos_integer()) :: page()
+  @spec list_messages(
+          handle(),
+          pos_integer(),
+          pos_integer() | nil,
+          pos_integer() | nil,
+          pos_integer()
+        ) ::
+          page()
   def list_messages(store, room_id, before_id, after_id, limit),
     do: store.adapter.list_messages(store, room_id, before_id, after_id, limit)
 

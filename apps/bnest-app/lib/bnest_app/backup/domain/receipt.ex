@@ -64,7 +64,7 @@ defmodule BnestApp.Backup.Domain.Receipt do
   def attachment_counts?(receipt), do: Map.has_key?(receipt, "attachmentFiles")
 
   @doc "The receipt of `claim`'s run, verified at `now` into `artifact` at `location`."
-  @spec build(map(), map(), DateTime.t(), map()) :: map()
+  @spec build(map(), map(), DateTime.t(), map()) :: term()
   def build(claim, location, %DateTime{} = now, artifact) do
     %{
       "schemaVersion" => 1,

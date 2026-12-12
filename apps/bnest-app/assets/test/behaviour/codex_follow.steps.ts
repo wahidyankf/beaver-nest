@@ -7,6 +7,7 @@
 // rendered positions and the real scroll of a streamed reply are measured in Chromium by `bnest-app-fe-e2e`.
 
 import { expect } from "vitest";
+import { must } from "../support/boundary";
 import { syncScrollRegionNames } from "../../js/scroll_region_names.js";
 import {
   closeRegion,
@@ -169,8 +170,8 @@ function nameRegionsOfReply(): { table: HTMLElement; code: HTMLElement } {
   body.innerHTML =
     "<table><tr><td>Menu</td></tr></table><pre><code>wide code</code></pre>";
   current.region.append(body);
-  const table = body.querySelector("table") as HTMLElement;
-  const code = body.querySelector("pre") as HTMLElement;
+  const table = must(body.querySelector<HTMLElement>("table"), "table");
+  const code = must(body.querySelector<HTMLElement>("pre"), "code");
   for (const region of [table, code]) {
     Object.defineProperty(region, "scrollWidth", {
       configurable: true,

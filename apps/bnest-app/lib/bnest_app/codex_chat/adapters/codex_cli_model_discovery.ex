@@ -32,8 +32,11 @@ defmodule BnestApp.CodexChat.Adapters.CodexCliModelDiscovery do
     system_codex = SystemCodex.resolve(System.get_env("PATH", "")) || ""
 
     with executable when is_binary(executable) <- executable,
+         # The command inherits the operator environment on purpose (PATH and the tool config). It
+         # passes no secret as an argument or variable.
          {output, 0} <-
            System.cmd(executable, [runner, system_codex],
+             # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
              cd: working_directory,
              stderr_to_stdout: true
            ),

@@ -363,10 +363,16 @@ defmodule BnestApp.Test.Contracts.AttachmentArchiveContract do
     end
   end
 
+  @spec owner() :: String.t()
   def owner, do: @owner
+  @spec other() :: String.t()
   def other, do: @other
+  @spec photo() :: String.t()
   def photo, do: @photo
+  @spec photo_two() :: String.t()
   def photo_two, do: @photo_two
+  @spec partial_name() :: String.t()
   def partial_name, do: @partial_name
+  @spec final_name() :: String.t()
   def final_name, do: @final_name
 end

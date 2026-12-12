@@ -1,3 +1,4 @@
+import { asDouble } from "./boundary";
 // A stand-in for the lazily loaded diagram engine (`assets/js/diagrams/engine.js`) in the Vitest scenarios of Family
 // Chat and of Codex replies. It keeps the engine contract (`ENGINE_API` 1, `loadEngine`), so the shipped renderer
 // runs its real queue, cache, figure and placement code against it. Mermaid's own layout needs a real browser, so the
@@ -7,6 +8,7 @@
 export const ENGINE_API = 1;
 
 /** A flowchart line that ends in an arrow is a syntax error here, as a dangling edge is for Mermaid. */
+// eslint-disable-next-line @typescript-eslint/require-await -- the declared return type is a Promise
 export async function renderDiagram(source: string): Promise<{ svg: string }> {
   const lines = source.trimEnd().split("\n");
   if ((lines.at(-1) ?? "").trimEnd().endsWith("-->")) {
@@ -38,15 +40,20 @@ interface EngineHold {
 const HOLD_KEY = Symbol.for("bnest.test.diagramEngineHold");
 
 function engineHold(): { current: EngineHold | null } {
-  const host = globalThis as typeof globalThis & {
-    [HOLD_KEY]?: { current: EngineHold | null };
-  };
+  const host = asDouble<
+    typeof globalThis & {
+      [HOLD_KEY]?: { current: EngineHold | null };
+    }
+  >(globalThis);
   host[HOLD_KEY] ??= { current: null };
   return host[HOLD_KEY];
 }
 
+/** The placeholder open, replaced by the held start promise. */
+function ignoreOpen(): void {}
+
 export function holdDiagramEngine(): void {
-  let open: () => void = () => undefined;
+  let open: () => void = ignoreOpen;
   const start = new Promise<void>((resolve) => {
     open = resolve;
   });

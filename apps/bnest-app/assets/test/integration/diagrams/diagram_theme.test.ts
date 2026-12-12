@@ -1,22 +1,29 @@
+import { fileURLToPath } from "node:url";
 // @vitest-environment happy-dom
 // ADR 004, Decision 5: every colour Mermaid draws comes from a site token, resolved to rgb() before
 // drawing, and each text and fill pair reaches WCAG contrast. The hex values are read from app.css, so
 // a palette change that breaks contrast fails here.
 
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import path, { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   THEME_TOKENS,
   pageResolver,
   readThemeVariables,
 } from "../../../js/diagrams/diagram_theme.js";
+import { asDouble } from "../../support/boundary";
 
 // happy-dom replaces the global URL, so the path is built from the directory, not a URL object.
-const APP_CSS = resolve(import.meta.dirname, "../../../css/app.css");
+const APP_CSS = resolve(
+  // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../../css/app.css",
+);
 // The Bnest tokens live in the shared chat stylesheet, which app.css imports (ADR 004, Decision 6).
 const CHAT_SHARED_CSS = resolve(
-  import.meta.dirname,
+  // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
+  path.dirname(fileURLToPath(import.meta.url)),
   "../../../css/chat_shared.css",
 );
 
@@ -123,26 +130,30 @@ function rgbOf(token: string): string {
 }
 
 /** A resolver that answers from app.css, the way the browser answers from the page. */
-const cssResolver = (token: string, property: "color" | "font-family") =>
+const cssResolver = (
+  token: string,
+  property: "color" | "font-family",
+): string =>
   property === "font-family"
     ? "ui-sans-serif, system-ui, sans-serif"
     : rgbOf(token);
 
 function luminance(rgb: string): number {
-  const [r, g, b] = (rgb.match(/\d+/gu) ?? []).map(
-    (channel) => Number(channel) / 255,
-  ) as [number, number, number];
-  const [R, G, B] = [r, g, b].map((c) =>
-    c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
-  ) as [number, number, number];
+  const [r, g, b] = asDouble<[number, number, number]>(
+    (rgb.match(/\d+/gu) ?? []).map((channel) => Number(channel) / 255),
+  );
+  const [R, G, B] = asDouble<[number, number, number]>(
+    [r, g, b].map((c) =>
+      c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+    ),
+  );
   return 0.2126 * R + 0.7152 * G + 0.0722 * B;
 }
 
 function contrast(a: string, b: string): number {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [
-    number,
-    number,
-  ];
+  const [light, dark] = asDouble<[number, number]>(
+    [luminance(a), luminance(b)].toSorted((x, y) => y - x),
+  );
   return (light + 0.05) / (dark + 0.05);
 }
 
@@ -160,8 +171,8 @@ describe("readThemeVariables", () => {
   it("resolves every mapped key to the resolved token value", () => {
     const { themeVariables } = readThemeVariables(cssResolver);
 
-    expect(Object.keys(themeVariables).sort()).toEqual(
-      Object.keys(EXPECTED_TOKENS).sort(),
+    expect(Object.keys(themeVariables).toSorted()).toEqual(
+      Object.keys(EXPECTED_TOKENS).toSorted(),
     );
     expect(themeVariables["primaryColor"]).toBe(rgbOf("--bnest-canvas"));
     expect(themeVariables["fontFamily"]).toBe(

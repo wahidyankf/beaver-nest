@@ -37,8 +37,8 @@ defmodule BnestApp.Test.Contracts.AttachmentStoreContract do
 
         assert store.read(@other, id, byte_size(@png)) == {:error, :not_found}
         assert store.path(@other, id) == {:error, :not_found}
-        assert store.read(@owner, Attachment.new_id(), 100) == {:error, :not_found}
-        assert store.path(@owner, Attachment.new_id()) == {:error, :not_found}
+        assert store.read(@owner, BnestApp.Entropy.hex_id(), 100) == {:error, :not_found}
+        assert store.path(@owner, BnestApp.Entropy.hex_id()) == {:error, :not_found}
         assert store.read(@owner, "../" <> id, 100) == {:error, :not_found}
         assert store.path(@owner, "not-an-id") == {:error, :not_found}
       end

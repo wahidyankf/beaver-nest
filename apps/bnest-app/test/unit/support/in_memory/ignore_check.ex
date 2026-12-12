@@ -15,6 +15,7 @@ defmodule BnestApp.Test.InMemory.IgnoreCheck do
   Starts a fresh check under the calling test's supervisor as the one `new/0` serves,
   replacing one this test installed before, and returns its handle.
   """
+  @spec install() :: term()
   def install do
     if GenServer.whereis(__MODULE__), do: ExUnit.Callbacks.stop_supervised!(__MODULE__)
 
@@ -40,10 +41,12 @@ defmodule BnestApp.Test.InMemory.IgnoreCheck do
   end
 
   @doc "Makes the repository ignore (`true`) or track (`false`) every path."
+  @spec put_ignored(map(), term()) :: term()
   def put_ignored(%{pid: pid}, ignored?) when is_boolean(ignored?),
     do: Agent.update(pid, &%{&1 | ignored?: ignored?})
 
   @doc "Every `{repository_root, relative_path}` checked, oldest first."
+  @spec checks(map()) :: term()
   def checks(%{pid: pid}), do: Agent.get(pid, &Enum.reverse(&1.checks))
 
   @impl true

@@ -8,12 +8,14 @@ defmodule BnestApp.Test.InMemory.IdentityStore do
   @behaviour BnestApp.Identity.Ports.IdentityStore
 
   @doc "A fresh, empty store linked to the calling test."
+  @spec start() :: term()
   def start do
     {:ok, pid} = Agent.start_link(fn -> %{} end)
     %{adapter: __MODULE__, pid: pid}
   end
 
   @doc "Every stored record, keyed by `{kind, identity}`."
+  @spec snapshot(map()) :: term()
   def snapshot(%{pid: pid}), do: Agent.get(pid, & &1)
 
   # The in-memory store keeps its own records and cannot wrap Storage's record store, so it

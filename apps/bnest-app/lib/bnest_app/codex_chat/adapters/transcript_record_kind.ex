@@ -23,7 +23,7 @@ defmodule BnestApp.CodexChat.Adapters.TranscriptRecordKind do
     RecordSchema.exact?(record, ["state" | RecordSchema.envelope_fields()]) and
       match?(
         {:ok, _conversations},
-        Conversations.restore(record["state"], DateTime.utc_now())
+        Conversations.restore(record["state"], DateTime.utc_now(), id: BnestApp.Entropy.hex_id())
       )
   end
 
@@ -31,7 +31,8 @@ defmodule BnestApp.CodexChat.Adapters.TranscriptRecordKind do
   def normalize(source) do
     # A source written before conversations existed is a single transcript, which
     # restores into one conversation; anything newer round-trips as it is.
-    with {:ok, conversations} <- Conversations.restore(source, DateTime.utc_now()),
+    with {:ok, conversations} <-
+           Conversations.restore(source, DateTime.utc_now(), id: BnestApp.Entropy.hex_id()),
          {:ok, state} <- Conversations.snapshot(conversations) do
       {:ok, %{"state" => state}}
     else

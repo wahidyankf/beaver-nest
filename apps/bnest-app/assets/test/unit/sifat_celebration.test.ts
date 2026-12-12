@@ -4,6 +4,7 @@
 // answer bursts confetti unless the visitor prefers reduced motion or the
 // celebration shell is absent.
 
+import { asDouble } from "../support/boundary";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   celebrateSifatAnswer,
@@ -11,7 +12,7 @@ import {
 } from "../../js/sifat_celebration.js";
 
 function matchMedia(reduce: boolean): void {
-  window.matchMedia = ((query: string) => ({
+  window.matchMedia = asDouble<typeof window.matchMedia>((query: string) => ({
     matches: reduce && query === "(prefers-reduced-motion: reduce)",
     media: query,
     onchange: null,
@@ -20,7 +21,7 @@ function matchMedia(reduce: boolean): void {
     addListener: () => {},
     removeListener: () => {},
     dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
+  }));
 }
 
 function shell(): HTMLElement {
@@ -43,22 +44,24 @@ describe("randomItem", () => {
 });
 
 // @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A celebration plays on success and is skipped with reduced motion
-describe("celebrateSifatAnswer", () => {
+describe("celebrateSifatAnswer: the burst", () => {
   it("bursts fourteen confetti pieces when motion is allowed", () => {
     matchMedia(false);
     const container = shell();
     const raf: FrameRequestCallback[] = [];
-    window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+    window.requestAnimationFrame = asDouble<
+      typeof window.requestAnimationFrame
+    >((cb: FrameRequestCallback) => {
       raf.push(cb);
       return raf.length;
-    }) as unknown as typeof window.requestAnimationFrame;
+    });
 
     celebrateSifatAnswer();
 
     expect(container.childElementCount).toBe(14);
     for (const piece of container.children) {
       expect(piece.className).toMatch(
-        /sifat-confetti is-(star|dot|diamond|spark)/,
+        /sifat-confetti is-(star|dot|diamond|spark)/u,
       );
     }
     raf.forEach((cb) => cb(0));
@@ -66,7 +69,9 @@ describe("celebrateSifatAnswer", () => {
       expect(piece.classList.contains("is-flying")).toBe(true);
     }
   });
+});
 
+describe("celebrateSifatAnswer: when it does nothing, and removal", () => {
   it("does nothing when the visitor prefers reduced motion", () => {
     matchMedia(true);
     const container = shell();
@@ -75,7 +80,6 @@ describe("celebrateSifatAnswer", () => {
 
     expect(container.childElementCount).toBe(0);
   });
-
   it("does nothing when the celebration shell is absent", () => {
     matchMedia(false);
     document.body.innerHTML = `<main><p>No shell here</p></main>`;
@@ -83,14 +87,15 @@ describe("celebrateSifatAnswer", () => {
     expect(() => celebrateSifatAnswer()).not.toThrow();
     expect(document.querySelectorAll(".sifat-confetti")).toHaveLength(0);
   });
-
   it("a finished piece removes itself on animation end", () => {
     matchMedia(false);
     const container = shell();
-    window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+    window.requestAnimationFrame = asDouble<
+      typeof window.requestAnimationFrame
+    >((cb: FrameRequestCallback) => {
       cb(0);
       return 1;
-    }) as unknown as typeof window.requestAnimationFrame;
+    });
 
     celebrateSifatAnswer();
 

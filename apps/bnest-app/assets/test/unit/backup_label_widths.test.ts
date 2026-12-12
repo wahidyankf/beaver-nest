@@ -1,3 +1,5 @@
+/* oxlint-disable no-restricted-imports -- reads shipped CSS: the scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof */
+import { fileURLToPath } from "node:url";
 // Unit coverage for the Backup files label at every supported width: the
 // grid columns that carry the label can shrink instead of pushing the page
 // wider, long problem lines wrap instead of truncating, and every problem is
@@ -5,10 +7,10 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { declarationsFor, type Environment } from "../support/shipped_css";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SETTINGS_LIVE = path.resolve(
   here,
@@ -32,7 +34,7 @@ function tracksShrink(columns: string): boolean {
   const expanded = columns.replace(
     /repeat\((\d+),\s*(.*)\)/u,
     (_match, count: string, inner: string) =>
-      Array(Number(count)).fill(inner).join(" "),
+      Array.from({ length: Number(count) }, () => inner).join(" "),
   );
   const tracks = expanded.match(/(?:minmax\([^)]*\)|[^ ]+)/gu) ?? [];
   return (
@@ -40,8 +42,8 @@ function tracksShrink(columns: string): boolean {
     tracks.every(
       (track) =>
         track === "1fr" ||
-        /^\d/.test(track) ||
-        /^minmax\(0,/.test(track.replace(/\s+/gu, "")),
+        /^\d/u.test(track) ||
+        track.replaceAll(/\s+/gu, "").startsWith("minmax(0,"),
     )
   );
 }
@@ -77,7 +79,6 @@ describe("backup label at every supported width", () => {
       ).toMatch(/minmax\(0,\s*1fr\)/u);
     },
   );
-
   it.each(VIEWPORTS)(
     "wraps problem lines instead of truncating them at %dx%d",
     (width, height) => {
@@ -103,7 +104,9 @@ describe("backup label at every supported width", () => {
       }
     },
   );
+});
 
+describe("backup label at every supported width: text and visibility", () => {
   it("states every problem as text beside a shape marker", () => {
     const markup = readFileSync(SETTINGS_LIVE, "utf8");
     expect(
@@ -129,7 +132,6 @@ describe("backup label at every supported width", () => {
       ).toBe(true);
     }
   });
-
   it.each(VIEWPORTS)("never hides the label text at %dx%d", (width, height) => {
     const env = environment(width, height);
     for (const selector of [

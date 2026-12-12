@@ -1,3 +1,5 @@
+/* oxlint-disable eslint/max-lines -- one suite covers codex layout end to end, and its fixtures are shared across the cases; splitting it would scatter them */
+import { fileURLToPath } from "node:url";
 // Step bindings for the touch and short-screen layout scenarios of specs/apps/bnest/app-fe/behaviours/chat.feature
 // (tag `@fe-vitest-unit`): control sizes on a touch pointer, the composer text size, the scroll cues and height caps
 // of replies, and the focus rings.
@@ -9,7 +11,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 import { currentRegion, openRegion } from "./support/scroll_scene";
 import {
@@ -30,16 +31,17 @@ import {
 } from "./support/scenario_memory";
 import type { StepDefinition, StepHandler } from "./family_chat.steps";
 import { CODEX_TEMPLATE } from "./support/send_hint";
+import { fromJson } from "../support/boundary";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_PATH = path.resolve(
   here,
   "../../../test/support/codex_fixture_replies.json",
 );
-const FIXTURES = JSON.parse(readFileSync(FIXTURE_PATH, "utf8")) as Record<
-  string,
-  { text: string }
->;
+const FIXTURES = fromJson<Record<string, { text: string }>>(
+  readFileSync(FIXTURE_PATH, "utf8"),
+);
 
 const DEFAULT_VIEWPORT = { width: 1280, height: 800 };
 const TOUCH_TARGET_PX = 44;
@@ -773,8 +775,8 @@ function headerKeepsControlsOnRows(env: Environment): void {
 // The {int} values below are read here, from the shipped CSS and the window: the conversation's room is the panel less
 // the header and the composer, and the header and the composer take the pixels their declared rules give. Chromium
 // measures the rendered boxes in codex-phone-layout.steps.ts, which holds the same floors.
-function shareOfWindow(pixels: number, env: Environment): number {
-  return (pixels / env.height) * 100;
+function shareOfWindow(pixelCount: number, env: Environment): number {
+  return (pixelCount / env.height) * 100;
 }
 
 step(
@@ -1550,7 +1552,7 @@ step(
 
 step(
   "the conversation is at least {int} pixels tall with the pending photos",
-  (pixels) => {
+  (pixelCount) => {
     const env = laidOut();
     expect(
       composerModel().photos,
@@ -1561,6 +1563,6 @@ step(
     expect(
       parts.room,
       `the conversation is ${parts.room} px tall (panel ${parts.panel}, header ${parts.header}, composer ${parts.composer})`,
-    ).toBeGreaterThanOrEqual(Number(pixels));
+    ).toBeGreaterThanOrEqual(Number(pixelCount));
   },
 );

@@ -124,25 +124,26 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
       now = iso8601(DateTime.utc_now())
       actor = actor_for(sender_kind, sender_id)
 
-      SqliteRepo.query!(
-        """
-        INSERT INTO family_chat_messages (
-          room_id, sender_kind, sender_id, sender_display_name, idempotency_key, body,
-          committed_at, created_by, reply_to_message_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        [
-          room_id,
-          sender_kind,
-          sender_id,
-          sender_display_name,
-          idempotency_key,
-          body,
-          now,
-          actor,
-          reply_to_message_id
-        ]
-      )
+      _ =
+        SqliteRepo.query!(
+          """
+          INSERT INTO family_chat_messages (
+            room_id, sender_kind, sender_id, sender_display_name, idempotency_key, body,
+            committed_at, created_by, reply_to_message_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          """,
+          [
+            room_id,
+            sender_kind,
+            sender_id,
+            sender_display_name,
+            idempotency_key,
+            body,
+            now,
+            actor,
+            reply_to_message_id
+          ]
+        )
 
       %{rows: [[message_id]]} = SqliteRepo.query!("SELECT last_insert_rowid()")
 
@@ -240,7 +241,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
   @impl true
   def ensure_ready!(store) do
     ensure_started!(store)
-    Ecto.Migrator.run(SqliteRepo, migrations_path(), :up, all: true)
+    _ = Ecto.Migrator.run(SqliteRepo, migrations_path(), :up, all: true)
     seed_room!()
     seed_retention_schedule!()
     :ok
@@ -284,15 +285,16 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
     store
     |> active_subscription_ids(excluded)
     |> Enum.map(fn subscription_id ->
-      SqliteRepo.query!(
-        """
-        INSERT INTO family_chat_push_deliveries (
-          message_id, subscription_id, state, attempt_count, next_attempt_at, lease_expires_at,
-          failure_category, provider_accepted_at, created_at, created_by, updated_at, updated_by
-        ) VALUES (?, ?, 'pending', 0, NULL, NULL, NULL, NULL, ?, ?, ?, ?)
-        """,
-        [message_id, subscription_id, now, actor, now, actor]
-      )
+      _ =
+        SqliteRepo.query!(
+          """
+          INSERT INTO family_chat_push_deliveries (
+            message_id, subscription_id, state, attempt_count, next_attempt_at, lease_expires_at,
+            failure_category, provider_accepted_at, created_at, created_by, updated_at, updated_by
+          ) VALUES (?, ?, 'pending', 0, NULL, NULL, NULL, NULL, ?, ?, ?, ?)
+          """,
+          [message_id, subscription_id, now, actor, now, actor]
+        )
 
       %{subscription_id: subscription_id, state: "pending"}
     end)
@@ -301,25 +303,26 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
   defp seed_room! do
     now = iso8601(DateTime.utc_now())
 
-    SqliteRepo.query!(
-      """
-      INSERT OR IGNORE INTO family_chat_rooms (
-        id, slug, name, room_kind, member_posting_enabled, created_at, created_by, updated_at, updated_by
-      ) VALUES (?, ?, ?, ?, ?, ?, 'system:migration', ?, 'system:migration')
-      """,
-      [
-        @room_seed.id,
-        @room_seed.slug,
-        @room_seed.name,
-        @room_seed.room_kind,
-        # `@room_seed.member_posting_enabled` is a fixed compile-time seed
-        # constant (always `true`), so this is the literal SQLite boolean
-        # encoding (INTEGER 1), not a runtime bool->int helper.
-        1,
-        now,
-        now
-      ]
-    )
+    _ =
+      SqliteRepo.query!(
+        """
+        INSERT OR IGNORE INTO family_chat_rooms (
+          id, slug, name, room_kind, member_posting_enabled, created_at, created_by, updated_at, updated_by
+        ) VALUES (?, ?, ?, ?, ?, ?, 'system:migration', ?, 'system:migration')
+        """,
+        [
+          @room_seed.id,
+          @room_seed.slug,
+          @room_seed.name,
+          @room_seed.room_kind,
+          # `@room_seed.member_posting_enabled` is a fixed compile-time seed
+          # constant (always `true`), so this is the literal SQLite boolean
+          # encoding (INTEGER 1), not a runtime bool->int helper.
+          1,
+          now,
+          now
+        ]
+      )
 
     case fetch_active_room_by_slug(@room_seed.slug) do
       %{id: 1, slug: "ruang-keluarga", name: "Ruang Keluarga"} ->
@@ -334,17 +337,18 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
     now = iso8601(DateTime.utc_now())
     next_run_at = next_daily_slot_iso("17:15", DateTime.utc_now())
 
-    SqliteRepo.query!(
-      """
-      INSERT OR IGNORE INTO bnest_schedules (
-        schedule_key, handler_key, schedule_context, cadence, daily_at_utc, enabled,
-        expiration_kind, expires_at, max_occurrences, claimed_occurrences, expired_at,
-        next_run_at, revision, inserted_at, updated_at
-      ) VALUES (?, 'family_chat_push_retention', 'admin_system', 'daily', '17:15', 0,
-                'never', NULL, NULL, 0, NULL, ?, 1, ?, ?)
-      """,
-      [@retention_schedule_key, next_run_at, now, now]
-    )
+    _ =
+      SqliteRepo.query!(
+        """
+        INSERT OR IGNORE INTO bnest_schedules (
+          schedule_key, handler_key, schedule_context, cadence, daily_at_utc, enabled,
+          expiration_kind, expires_at, max_occurrences, claimed_occurrences, expired_at,
+          next_run_at, revision, inserted_at, updated_at
+        ) VALUES (?, 'family_chat_push_retention', 'admin_system', 'daily', '17:15', 0,
+                  'never', NULL, NULL, 0, NULL, ?, 1, ?, ?)
+        """,
+        [@retention_schedule_key, next_run_at, now, now]
+      )
 
     :ok
   end

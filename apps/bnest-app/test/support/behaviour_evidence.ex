@@ -20,6 +20,7 @@ defmodule BnestApp.Test.BehaviourEvidence do
   the real accounts twice, with a three-character and a 131-character password, and logs
   each one in. Returns `{rejections, first_result, second_result, logins}`.
   """
+  @spec submit_initial_accounts(term()) :: term()
   def submit_initial_accounts(store) do
     rejections =
       Enum.map(@missing_requirement_passwords, fn password ->
@@ -51,6 +52,7 @@ defmodule BnestApp.Test.BehaviourEvidence do
   end
 
   @doc "Both real accounts were created and each logs in with its short or long password."
+  @spec accepted_any_length?(map()) :: boolean()
   def accepted_any_length?(context) do
     match?({:ok, [_admin, _child]}, context.bootstrap_first_result) and
       length(context.bootstrap_logins) == 2 and
@@ -58,6 +60,7 @@ defmodule BnestApp.Test.BehaviourEvidence do
   end
 
   @doc "Every incomplete password was refused as invalid and left setup open."
+  @spec rejected_each_missing_requirement?([term()]) :: boolean()
   def rejected_each_missing_requirement?(rejections) do
     Enum.map(rejections, &elem(&1, 0)) == @missing_requirement_passwords and
       Enum.all?(rejections, fn {_password, result, status} ->
@@ -70,6 +73,7 @@ defmodule BnestApp.Test.BehaviourEvidence do
   level. A process level cannot be more verbose than the configured one, so the level is
   global while `fun` runs. Returns `{result, log}`.
   """
+  @spec with_debug_log((-> term())) :: term()
   def with_debug_log(fun) do
     previous = Logger.level()
     Logger.configure(level: :debug)
@@ -85,6 +89,7 @@ defmodule BnestApp.Test.BehaviourEvidence do
   The first user's theme read and write aimed at `owner_id`, each run only when the guard a
   request handler applies allows it. Returns `[read_theme: outcome, write_theme: outcome]`.
   """
+  @spec cross_user_theme_attempts(map(), String.t()) :: term()
   def cross_user_theme_attempts(user, owner_id) do
     [
       read_theme: guarded(user, :read_theme, owner_id, fn -> Preferences.theme(owner_id) end),
@@ -100,6 +105,7 @@ defmodule BnestApp.Test.BehaviourEvidence do
   until the test ends, so an action's effect on the count is observed rather than assumed.
   Returns the counter.
   """
+  @spec watch_storage_ui_visits() :: term()
   def watch_storage_ui_visits do
     # `mix test --no-start` leaves the handler table unstarted on the unit layer.
     {:ok, _apps} = Application.ensure_all_started(:telemetry)
@@ -121,6 +127,7 @@ defmodule BnestApp.Test.BehaviourEvidence do
   end
 
   @doc false
+  @spec count_storage_ui_visit(term(), term(), map(), map()) :: :ok
   def count_storage_ui_visit(_event, _measurements, metadata, visits) do
     if storage_ui_visit?(metadata), do: :counters.add(visits, 1, 1)
     :ok
@@ -132,7 +139,7 @@ defmodule BnestApp.Test.BehaviourEvidence do
 
   defp guarded(user, capability, owner_id, operation) do
     if Identity.authorize(user, capability, owner_id) do
-      operation.()
+      _ = operation.()
       :performed
     else
       :denied

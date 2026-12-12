@@ -4,6 +4,7 @@
 // reading the current binding, subscribing through the real Push API, and
 // disabling server-side first. Every browser API is a double.
 
+import type { Mock } from "vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   attemptPushDisable,
@@ -18,6 +19,7 @@ const CONFIG = {
 };
 
 function requestFor(responses: Record<string, unknown>) {
+  // eslint-disable-next-line @typescript-eslint/require-await -- the GraphQL request contract returns a Promise
   return async (query: string) => {
     if (query.includes("webPushConfiguration")) return CONFIG;
     if (query.includes("currentWebPushSubscription")) {
@@ -41,19 +43,45 @@ function requestFor(responses: Record<string, unknown>) {
   };
 }
 
+type DeviceWithResult = {
+  registration: {
+    pushManager: {
+      subscribe: Mock<
+        () => {
+          endpoint: string;
+          toJSON: () => { keys: Record<string, string> };
+          unsubscribe: Mock<() => boolean>;
+        }
+      >;
+      getSubscription: Mock<
+        () => {
+          endpoint: string;
+          toJSON: () => { keys: Record<string, string> };
+          unsubscribe: Mock<() => boolean>;
+        }
+      >;
+    };
+  };
+  subscription: {
+    endpoint: string;
+    toJSON: () => { keys: Record<string, string> };
+    unsubscribe: Mock<() => boolean>;
+  };
+};
+
 function deviceWith(subscribeResult: {
   endpoint: string;
   keys: Record<string, string>;
-}) {
+}): DeviceWithResult {
   const subscription = {
     endpoint: subscribeResult.endpoint,
     toJSON: () => ({ keys: subscribeResult.keys }),
-    unsubscribe: vi.fn(async () => true),
+    unsubscribe: vi.fn(() => true),
   };
   const registration = {
     pushManager: {
-      subscribe: vi.fn(async () => subscription),
-      getSubscription: vi.fn(async () => subscription),
+      subscribe: vi.fn(() => subscription),
+      getSubscription: vi.fn(() => subscription),
     },
   };
   Object.defineProperty(window.navigator, "serviceWorker", {
@@ -61,7 +89,7 @@ function deviceWith(subscribeResult: {
     value: { ready: Promise.resolve(registration) },
   });
   vi.stubGlobal("Notification", {
-    requestPermission: vi.fn(async () => "granted"),
+    requestPermission: vi.fn(() => "granted"),
   });
   return { registration, subscription };
 }
@@ -81,7 +109,7 @@ describe("fetchCurrentSubscriptionActive", () => {
   });
 
   it("reports false when the request fails", async () => {
-    const active = await fetchCurrentSubscriptionActive(async () => {
+    const active = await fetchCurrentSubscriptionActive(() => {
       throw new Error("down");
     });
     expect(active).toBe(false);
@@ -103,7 +131,9 @@ describe("attemptPushSubscribe", () => {
   });
 
   it("refuses when the server offers no configuration", async () => {
-    const enabled = await attemptPushSubscribe(async () => ({ data: {} }));
+    const enabled = await attemptPushSubscribe(() =>
+      Promise.resolve({ data: {} }),
+    );
     expect(enabled).toBe(false);
   });
 
@@ -113,7 +143,7 @@ describe("attemptPushSubscribe", () => {
       keys: { p256dh: "p", auth: "a" },
     });
     vi.stubGlobal("Notification", {
-      requestPermission: vi.fn(async () => "denied"),
+      requestPermission: vi.fn(() => "denied"),
     });
     const enabled = await attemptPushSubscribe(requestFor({}));
     expect(enabled).toBe(false);

@@ -212,11 +212,35 @@
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- oxlint -A all -D no-restricted-globals --deny-warnings assets/test/unit",
+            "command": "npm exec -- oxlint -A all -D no-restricted-globals -D no-restricted-imports -D no-restricted-properties --deny-warnings assets/test/unit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "npm exec -- oxlint --deny correctness --deny suspicious --deny pedantic --deny perf --deny-warnings assets/test",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "npm ci --prefix tools/lint --no-audit --no-fund",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "tools/lint/node_modules/.bin/eslint --config tools/lint/eslint.config.mjs assets/js assets/test",
             "forwardAllArgs": false
           },
           {
             "command": "mix deps.unlock --check-unused",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "mix hex.audit --check-unused-ignores",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "node --test tools/hex-audit-waivers.test.mjs",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "mix deps.audit",
             "forwardAllArgs": false
           }
         ],
@@ -271,16 +295,28 @@
       "cache": false
     },
     "test:integration": {
+      "executor": "nx:run-commands",
       "dependsOn": ["test-data:cleanup"],
-      "command": "tools/test-integration-denied.sh",
+      "options": {
+        "commands": [
+          {
+            "command": "tools/test-integration-denied.sh",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "npm exec -- vitest run --root assets --config vitest.integration.config.mts",
+            "forwardAllArgs": false
+          }
+        ],
+        "cwd": "apps/bnest-app",
+        "forwardAllArgs": false,
+        "parallel": false
+      },
       "inputs": [
         "default",
         "{workspaceRoot}/specs/apps/bnest/app-be/behaviours/**/*.feature",
         "{workspaceRoot}/specs/apps/bnest/app-fe/behaviours/**/*.feature"
-      ],
-      "options": {
-        "cwd": "apps/bnest-app"
-      }
+      ]
     },
     "test:live": {
       "dependsOn": ["test-data:cleanup"],
