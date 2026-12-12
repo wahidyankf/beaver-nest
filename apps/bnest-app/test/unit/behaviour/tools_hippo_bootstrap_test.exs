@@ -173,7 +173,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
   def policy(:primary, _checkout, primary, _caller), do: primary
   def policy(:default, _checkout, _primary, _caller), do: :default_path
 
-  @spec identity_path(Path.t()) :: term()
+  @spec identity_path(String.t()) :: term()
   def identity_path(tool_dir), do: tool_dir <> "/hippo.identity.json"
 
   # Mirrors the BN-CFG-24 tier hand-off (each tier nests in the ceiling).
@@ -211,12 +211,12 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
 
   # Mirrors acquire_install_guard (hippo:208-211): the guard file sits at the cache
   # root, so its path depends on the cache root alone and never on the release.
-  @spec install_guard_path(Path.t(), term()) :: term()
+  @spec install_guard_path(String.t(), term()) :: term()
   def install_guard_path(cache_root, _release), do: "#{cache_root}/.install-guard.lock"
 
   # One install takes the guard, then publishes the release directory. The guard
   # file outlives the install (release_install_guard, hippo:238-243).
-  @spec install_release(term(), Path.t(), term()) :: term()
+  @spec install_release(term(), String.t(), term()) :: term()
   def install_release(cache, cache_root, release) do
     cache
     |> Map.put_new(install_guard_path(cache_root, release), :guard)
@@ -225,7 +225,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
 
   # Stands for prune_cache (hippo:435-476) keeping only the current release. Release
   # directories are removed; the guard file is not a release directory and stays.
-  @spec prune_superseded(term(), Path.t(), term()) :: term()
+  @spec prune_superseded(term(), String.t(), term()) :: term()
   def prune_superseded(cache, cache_root, current) do
     current_dir = "#{cache_root}/#{current}"
 

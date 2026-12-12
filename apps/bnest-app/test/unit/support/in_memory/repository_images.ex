@@ -47,7 +47,7 @@ defmodule BnestApp.Test.InMemory.RepositoryImages do
   repository, so a read that followed the link would find real bytes. Every read of a link is
   refused.
   """
-  @spec put_symlink(String.t(), Path.t()) :: term()
+  @spec put_symlink(String.t(), String.t()) :: term()
   def put_symlink(path, target) when is_binary(path) and is_binary(target) do
     files = Agent.get(__MODULE__, & &1)
 

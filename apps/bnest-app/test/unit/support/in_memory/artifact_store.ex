@@ -56,7 +56,7 @@ defmodule BnestApp.Test.InMemory.ArtifactStore do
     do: Agent.update(pid, &%{&1 | symlinks: [path | &1.symlinks]})
 
   @doc "Makes `directory` one that cannot be created."
-  @spec put_unavailable(map(), Path.t()) :: term()
+  @spec put_unavailable(map(), String.t()) :: term()
   def put_unavailable(%{pid: pid}, directory),
     do: Agent.update(pid, &%{&1 | unavailable: [directory | &1.unavailable]})
 
@@ -73,7 +73,7 @@ defmodule BnestApp.Test.InMemory.ArtifactStore do
   def directories(%{pid: pid}), do: Agent.get(pid, &(&1.directories |> Map.keys() |> Enum.sort()))
 
   @doc "The path of every file under `directory`, in path order."
-  @spec paths(map(), Path.t()) :: term()
+  @spec paths(map(), String.t()) :: term()
   def paths(%{pid: pid}, directory) do
     Agent.get(pid, fn state ->
       state.files |> Map.keys() |> Enum.filter(&under?(&1, directory)) |> Enum.sort()

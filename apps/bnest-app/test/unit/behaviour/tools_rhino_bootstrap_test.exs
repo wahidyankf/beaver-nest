@@ -154,7 +154,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapModel do
   def cache_root(:hippo, {:set, value}), do: value
   def cache_root(:hippo, :unset), do: :hippo_default
 
-  @spec caches_apart?(Path.t(), Path.t()) :: boolean()
+  @spec caches_apart?(String.t(), String.t()) :: boolean()
   def caches_apart?(rhino_root, hippo_root), do: rhino_root != hippo_root
 
   # The install lock is one key in an in-memory store, holding the record its
@@ -184,12 +184,12 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapModel do
 
   # Mirrors acquire_install_guard (rhino:254-257): the guard file sits at the cache
   # root, so its path depends on the cache root alone and never on the release.
-  @spec install_guard_path(Path.t(), term()) :: term()
+  @spec install_guard_path(String.t(), term()) :: term()
   def install_guard_path(cache_root, _release), do: "#{cache_root}/.install-guard.lock"
 
   # One install takes the guard, then publishes the release directory. The guard
   # file outlives the install (release_install_guard, rhino:284-289).
-  @spec install_release(term(), Path.t(), term()) :: term()
+  @spec install_release(term(), String.t(), term()) :: term()
   def install_release(cache, cache_root, release) do
     cache
     |> Map.put_new(install_guard_path(cache_root, release), :guard)
@@ -198,7 +198,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapModel do
 
   # Stands for prune_cache (rhino:481-522) keeping only the current release. Release
   # directories are removed; the guard file is not a release directory and stays.
-  @spec prune_superseded(term(), Path.t(), term()) :: term()
+  @spec prune_superseded(term(), String.t(), term()) :: term()
   def prune_superseded(cache, cache_root, current) do
     current_dir = "#{cache_root}/#{current}"
 

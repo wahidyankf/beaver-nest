@@ -23,7 +23,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
   defp put_config(context, patch),
     do: %{context | operator_config: Map.merge(context.operator_config, patch)}
 
-  @spec push_env(map(), Path.t(), Path.t(), term()) :: term()
+  @spec push_env(map(), String.t(), String.t(), term()) :: term()
   def push_env(context, public_file, private_file, subject) do
     put_config(context, %{public_file: public_file, private_file: private_file, subject: subject})
   end
@@ -359,7 +359,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
     put_config(context, %{backup_config: config, backup_root: root})
   end
 
-  @spec assert_backup(map(), term(), Path.t()) :: term()
+  @spec assert_backup(map(), term(), String.t()) :: term()
   def assert_backup(context, config, root) do
     %{backup_config: actual_config, backup_root: actual_root} = context.operator_config
 

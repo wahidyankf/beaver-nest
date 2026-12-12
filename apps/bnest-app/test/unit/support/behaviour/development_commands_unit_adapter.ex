@@ -138,7 +138,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
 
   # Tailnet commands (BN-CLI-04).
 
-  @spec declare_tailnet(map(), Path.t(), term()) :: map()
+  @spec declare_tailnet(map(), String.t(), term()) :: map()
   def declare_tailnet(context, target, command) do
     put_commands(context, %{target: target, command: command})
   end
@@ -174,7 +174,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.UnitAdapter do
 
   # Nx targets (BN-CLI-27, BN-GATE-08).
 
-  @spec declare_target(map(), Path.t(), term(), term(), term()) :: map()
+  @spec declare_target(map(), String.t(), term(), term(), term()) :: map()
   def declare_target(context, target, commands, depends, parallel) do
     put_commands(context, %{
       target: target,

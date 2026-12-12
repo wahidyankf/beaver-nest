@@ -443,10 +443,10 @@ defmodule BnestApp.Test.InMemory.StoragePorts.FlatSource do
 
   alias BnestApp.Test.InMemory.StoragePorts
 
-  @spec put_files(Path.t(), term()) :: term()
+  @spec put_files(String.t(), term()) :: term()
   def put_files(flat_root, files), do: StoragePorts.put({:flat_files, flat_root}, files)
 
-  @spec files(Path.t()) :: term()
+  @spec files(String.t()) :: term()
   def files(flat_root), do: StoragePorts.get({:flat_files, flat_root}, [])
 
   @impl true

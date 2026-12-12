@@ -444,7 +444,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
 
   # Configuration refusals (BN-REL-12).
 
-  @spec config_values(map(), Path.t(), term()) :: map()
+  @spec config_values(map(), String.t(), term()) :: map()
   def config_values(context, "(missing)", origin),
     do: put_commands(context, %{deploy_root: :missing, origin: parse_origin(origin)})
 
