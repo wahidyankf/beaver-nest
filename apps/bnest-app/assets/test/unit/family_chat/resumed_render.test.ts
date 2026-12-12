@@ -16,7 +16,7 @@ function storeDouble() {
     store: {
       renderPending: (message: { clientMessageId: string }) =>
         calls.push({ kind: "pending", id: message.clientMessageId }),
-      updatePendingStatus: () => undefined,
+      updatePendingStatus: () => {},
       reconcile: (id: string, message: { id: string }) =>
         calls.push({ kind: "reconcile", id, message }),
     },
@@ -46,7 +46,7 @@ describe("rendering the sends a reopened room resumed", () => {
       {
         outbox,
         store,
-        history: { noteArrival: () => undefined },
+        history: { noteArrival: () => {} },
       } as never,
       { outboxStatus: { textContent: "" } } as never,
     );

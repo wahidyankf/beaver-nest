@@ -46,7 +46,7 @@ function engineHold(): { current: EngineHold | null } {
 }
 
 export function holdDiagramEngine(): void {
-  let open: () => void = () => undefined;
+  let open: () => void = () => {};
   const start = new Promise<void>((resolve) => {
     open = resolve;
   });

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // @vitest-environment happy-dom
 // ADR 004, Decision 5: every colour Mermaid draws comes from a site token, resolved to rgb() before
 // drawing, and each text and fill pair reaches WCAG contrast. The hex values are read from app.css, so
@@ -13,10 +14,13 @@ import {
 } from "../../../js/diagrams/diagram_theme.js";
 
 // happy-dom replaces the global URL, so the path is built from the directory, not a URL object.
-const APP_CSS = resolve(import.meta.dirname, "../../../css/app.css");
+const APP_CSS = resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../../css/app.css",
+);
 // The Bnest tokens live in the shared chat stylesheet, which app.css imports (ADR 004, Decision 6).
 const CHAT_SHARED_CSS = resolve(
-  import.meta.dirname,
+  path.dirname(fileURLToPath(import.meta.url)),
   "../../../css/chat_shared.css",
 );
 

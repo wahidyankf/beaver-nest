@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // Runs the shipped `priv/static/service-worker.js` -- the real file, read
 // from disk and evaluated as the classic worker script it is -- against an
 // in-memory worker global: a Cache Storage that keeps every response it is
@@ -10,7 +11,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WORKER_PATH = path.resolve(
@@ -143,7 +143,7 @@ function createCacheStorage(
         const hit = entries.get(pathnameOf(request));
         if (hit) return hit.clone();
       }
-      return undefined;
+      return;
     },
   };
 }
@@ -188,9 +188,9 @@ export function loadServiceWorker(
     addEventListener(type: string, listener: Listener) {
       listeners.set(type, [...(listeners.get(type) ?? []), listener]);
     },
-    skipWaiting: async () => undefined,
-    clients: { claim: async () => undefined },
-    registration: { showNotification: async () => undefined },
+    skipWaiting: async () => {},
+    clients: { claim: async () => {} },
+    registration: { showNotification: async () => {} },
     location: new URL(`${ORIGIN}/service-worker.js`),
   };
 

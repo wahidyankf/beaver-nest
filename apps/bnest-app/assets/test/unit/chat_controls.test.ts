@@ -108,8 +108,8 @@ describe("installChatControls", () => {
     it("Escape from the message box closes the panel and leaves focus in the message box", () => {
       click("[data-role='chat-options-toggle']");
       const box = document.createElement("textarea");
-      box.setAttribute("data-role", "chat-composer");
-      document.body.appendChild(box);
+      box.dataset["role"] = "chat-composer";
+      document.body.append(box);
       box.focus();
       pressKey("[data-role='chat-composer']", "Escape");
 
@@ -247,10 +247,10 @@ describe("installChatControls", () => {
   describe("state kept across a LiveView patch", () => {
     function patched(open: boolean, expanded: string) {
       const panel = document.createElement("div");
-      panel.setAttribute("data-role", "chat-options");
+      panel.dataset["role"] = "chat-options";
       panel.className = open ? "chat-actions is-open" : "chat-actions";
       const toggle = document.createElement("button");
-      toggle.setAttribute("data-role", "chat-options-toggle");
+      toggle.dataset["role"] = "chat-options-toggle";
       toggle.setAttribute("aria-expanded", expanded);
       return { panel, toggle };
     }
@@ -492,15 +492,15 @@ describe("the conversation drawer", () => {
 
   it("reaching the desktop width closes the drawer through its media query", () => {
     const toggle = document.createElement("button");
-    toggle.setAttribute("data-role", "conversations-toggle");
+    toggle.dataset["role"] = "conversations-toggle";
     toggle.setAttribute("aria-expanded", "false");
     const scrim = document.createElement("div");
-    scrim.setAttribute("data-role", "conversation-scrim");
+    scrim.dataset["role"] = "conversation-scrim";
     const close = document.createElement("button");
-    close.setAttribute("data-role", "conversation-close");
+    close.dataset["role"] = "conversation-close";
     const drawer = document.createElement("aside");
-    drawer.setAttribute("data-role", "conversation-rail");
-    drawer.appendChild(close);
+    drawer.dataset["role"] = "conversation-rail";
+    drawer.append(close);
     const listenerHost: { current: (() => void) | null } = { current: null };
     const query = {
       matches: false,

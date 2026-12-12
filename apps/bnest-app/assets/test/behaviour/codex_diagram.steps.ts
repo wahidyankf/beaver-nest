@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // Vitest bindings for the browser-only Codex reply diagram scenarios of chat.feature (tag `@fe-vitest-unit`, ADR 004).
 // They drive the shipped renderer (`createDiagramRenderer`) on a happy-dom page with a fake engine. The server
 // markup each reply carries is built here from the same fixture replies the server and Playwright use
@@ -6,7 +7,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { Window } from "happy-dom";
 import { expect } from "vitest";
 import {
@@ -143,7 +143,7 @@ function dependencies(state: Scene): RendererDeps {
     now: () => performance.now() + state.clockOffset,
     // No draw in these scenarios waits on the timeout, so the timer never needs to fire.
     setTimer: () => 0,
-    clearTimer: () => undefined,
+    clearTimer: () => {},
     yieldTurn: () => new Promise((resolve) => setTimeout(resolve, 0)),
     // No viewport observer: every marked diagram is drawn as soon as it is seen.
     createIntersectionObserver: () => null,
@@ -211,7 +211,7 @@ export function resetCodexDiagram(): void {
 
 function markedBlock(source: string): Element {
   const pre = document.createElement("pre");
-  pre.setAttribute("data-bnest-diagram", "mermaid");
+  pre.dataset["bnestDiagram"] = "mermaid";
   const code = document.createElement("code");
   code.textContent = source;
   pre.append(code);
@@ -227,7 +227,7 @@ function paragraph(text: string): Element {
 
 function addReply(state: Scene, children: Node[]): void {
   const article = document.createElement("article");
-  article.setAttribute("data-role", "assistant-message");
+  article.dataset["role"] = "assistant-message";
   article.id = `assistant-message-${state.nextReply}`;
   state.nextReply += 1;
   const body = document.createElement("div");
@@ -437,8 +437,8 @@ export function codexDiagramSteps(): StepDefinition[] {
       const figures = [...state.root.querySelectorAll("figure.bnest-diagram")];
       expect(figures.length).toBeGreaterThan(0);
       for (const figure of figures) {
-        const img = figure.querySelector("img");
-        if (figure.getAttribute("data-bnest-diagram-state") === "drawn") {
+        const img = figure.querySelector<HTMLElement>("img");
+        if ((figure as HTMLElement).dataset["bnestDiagramState"] === "drawn") {
           expect(img).not.toBeNull();
         }
         if (img === null) continue;

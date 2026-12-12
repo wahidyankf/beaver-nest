@@ -101,7 +101,7 @@ describe("drawnFigure", () => {
 
     expect(figure.tagName).toBe("FIGURE");
     expect(figure.className).toBe("bnest-diagram");
-    expect(figure.getAttribute("data-bnest-diagram-state")).toBe("drawn");
+    expect(figure.dataset["bnestDiagramState"]).toBe("drawn");
     expect(figure.getAttribute("aria-live")).toBe("off");
 
     const canvas = figure.querySelector(".bnest-diagram-canvas");
@@ -222,8 +222,8 @@ describe("fallbackFigure", () => {
     });
     const note = figure.querySelector("p.bnest-diagram-note");
 
-    expect(figure.getAttribute("data-bnest-diagram-state")).toBe("fallback");
-    expect(figure.getAttribute("data-reason")).toBe(reason);
+    expect(figure.dataset["bnestDiagramState"]).toBe("fallback");
+    expect(figure.dataset["reason"]).toBe(reason);
     expect(note?.getAttribute("role")).toBe("note");
     expect(note?.textContent).toBe(text);
     expect(figure.querySelector("pre > code")?.textContent).toBe(SOURCE);

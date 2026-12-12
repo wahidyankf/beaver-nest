@@ -375,7 +375,7 @@ step(
     // the room's own resume.
     await expectStatus(clientMessageId(), STATUS.SENT);
     expect(
-      attemptsFor(clientMessageId()).length >= 1,
+      attemptsFor(clientMessageId()).length > 0,
       "the left-over message never reached the server",
     );
   },

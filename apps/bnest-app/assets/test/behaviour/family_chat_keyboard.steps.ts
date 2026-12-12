@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // Step bindings for the Rules `Keyboard reach of message content` (FC-02) and `Keyboard reach of the message history`
 // of specs/apps/bnest/app-fe/behaviours/family_chat.feature (ADR 003, Decision 6).
 //
@@ -11,7 +12,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   activePage,
   declareScrollRegion,
@@ -124,7 +124,7 @@ function isNamed(element: Element, name: string): boolean {
 function describeFocus(element: Element | null): string {
   if (element === null) return "nothing";
   return (
-    element.getAttribute("data-role") ??
+    (element as HTMLElement).dataset["role"] ??
     element.tagName.toLowerCase() +
       " " +
       (element.textContent ?? "").trim().slice(0, 40)
@@ -404,7 +404,7 @@ step("the {string} shows a visible focus ring", (name) => {
 const CSS_TEXT = ["chat_shared.css", "diagrams.css", "app.css"]
   .map((file) => readFileSync(path.resolve(CSS_DIR, file), "utf8"))
   .join("\n")
-  .replace(/\/\*[\s\S]*?\*\//gu, "");
+  .replaceAll(/\/\*[\s\S]*?\*\//gu, "");
 
 /**
  * Whether a rule that ends in `suffix` (a `:focus-visible` selector) declares an outline other than `none`. A nested
@@ -495,7 +495,7 @@ step("the focused message is not the newest message", () => {
   // Proves the arrow presses moved focus away from the newest message, so a later End press is what brings it back.
   const page = activePage();
   const rows = messageRows(page);
-  const newest = rows[rows.length - 1];
+  const newest = rows.at(-1);
   const focused = focusedElement(page);
   expect(
     newest !== undefined &&

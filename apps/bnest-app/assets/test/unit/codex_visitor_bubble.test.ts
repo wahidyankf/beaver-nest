@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // Plain Vitest unit coverage for the text colour of a Codex visitor's own (dark) message bubble (ADR 005, decision 4).
 // The bubble fills with `--bnest-ink`, and its Markdown body reads `--chat-ink`, which is the light bubble's ink. The
 // bubble must redefine that token to the light paper colour, so the text reads light on dark. The colours come from the
@@ -5,7 +6,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -13,7 +13,7 @@ const CSS_DIR = path.resolve(here, "../../css");
 const stylesheet = ["chat_shared.css", "app.css"]
   .map((file) => readFileSync(path.resolve(CSS_DIR, file), "utf8"))
   .join("\n")
-  .replace(/\/\*[\s\S]*?\*\//gu, "");
+  .replaceAll(/\/\*[\s\S]*?\*\//gu, "");
 
 /** The hex colour a token declares in the shared token layer. */
 function tokenHex(name: string): string {
@@ -26,7 +26,7 @@ function tokenHex(name: string): string {
 
 /** The declarations a selector takes from every rule that names exactly it, later rules winning as the cascade does. */
 function declarationsOf(selector: string): Record<string, string> {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  const escaped = selector.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
   const pattern = new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`, "gu");
   const declarations: Record<string, string> = {};
   for (const match of stylesheet.matchAll(pattern)) {

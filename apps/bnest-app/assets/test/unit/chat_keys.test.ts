@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // @vitest-environment happy-dom
 //
 // Plain Vitest unit coverage for `js/chat_keys.js` (ADR 005, decision 1, revised 2026-11-13). The rule follows the
@@ -7,7 +8,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   afterEach,
   beforeAll,

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // @vitest-environment happy-dom
 //
 // Plain Vitest unit coverage for `js/family_chat/message_body.js`, the one module that writes server HTML into
@@ -262,7 +263,7 @@ describe("the tab stop with formatted content", () => {
 // behaviour: it fails the moment a second module parses or writes HTML, which the rendering tests cannot see.
 describe("the only insertion of server HTML", () => {
   const familyChatDir = path.resolve(
-    import.meta.dirname,
+    path.dirname(fileURLToPath(import.meta.url)),
     "../../../js/family_chat",
   );
   const sources = readdirSync(familyChatDir)

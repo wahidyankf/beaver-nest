@@ -252,7 +252,7 @@ step(
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Typed line breaks in a message are kept
 step("the message keeps its two lines on separate lines", async () => {
   const body = await renderedBody();
-  const text = (body.textContent ?? "").replace(/\s+/gu, " ").trim();
+  const text = (body.textContent ?? "").replaceAll(/\s+/gu, " ").trim();
   expect(body.querySelector("br") !== null, "no line break in the message");
   expect(
     text.includes("First line") && text.includes("Second line"),

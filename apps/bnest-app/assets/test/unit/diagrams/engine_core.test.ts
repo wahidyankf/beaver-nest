@@ -27,7 +27,7 @@ function rendersInBody(svg: string) {
     const holder = document.createElement("div");
     holder.id = `d${id}`;
     holder.innerHTML = svg;
-    document.body.appendChild(holder);
+    document.body.append(holder);
     return { svg };
   });
 }
@@ -156,11 +156,11 @@ describe("renderDiagram failures", () => {
     mermaid.render.mockImplementation(async (id: string) => {
       const holder = document.createElement("div");
       holder.id = `d${id}`;
-      document.body.appendChild(holder);
+      document.body.append(holder);
       throw new Error("layout exploded");
     });
 
-    await renderDiagram(SOURCE, THEME).catch(() => undefined);
+    await renderDiagram(SOURCE, THEME).catch(() => {});
 
     expect(document.body.children).toHaveLength(0);
   });

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // Step bindings for the touch and short-screen layout scenarios of specs/apps/bnest/app-fe/behaviours/chat.feature
 // (tag `@fe-vitest-unit`): control sizes on a touch pointer, the composer text size, the scroll cues and height caps
 // of replies, and the focus rings.
@@ -9,7 +10,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 import { currentRegion, openRegion } from "./support/scroll_scene";
 import {

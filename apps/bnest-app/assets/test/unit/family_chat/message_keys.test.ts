@@ -18,7 +18,7 @@ const clock = {
   now: () => 0,
   random: () => 0.5,
   setTimer: () => 0,
-  clearTimer: () => undefined,
+  clearTimer: () => {},
 };
 
 interface Harness {

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 // ADR 004, Decisions 1 and 3: the Mermaid configuration is strict, draws labels as text, and carries the
@@ -124,7 +125,10 @@ describe("mermaidConfig theme", () => {
 // checks before a draw. A second literal here could drift from it, so this reads the module's text.
 describe("the shared limits", () => {
   const source = readFileSync(
-    path.resolve(import.meta.dirname, "../../../js/diagrams/engine_config.js"),
+    path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "../../../js/diagrams/engine_config.js",
+    ),
     "utf8",
   );
 

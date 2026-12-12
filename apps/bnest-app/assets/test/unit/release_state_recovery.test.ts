@@ -48,7 +48,7 @@ const ACKNOWLEDGED_REPLY = "Fixture response complete.";
 const UNSENT_DRAFT = "Unsent draft before rollout";
 
 function reconnectParams(): Record<string, unknown> {
-  const last = doubles.constructed[doubles.constructed.length - 1] as unknown[];
+  const last = doubles.constructed.at(-1) as unknown[];
   const options = last?.[2] as { params?: () => Record<string, unknown> };
   if (typeof options?.params !== "function")
     throw new Error("the LiveSocket has no reconnect params");

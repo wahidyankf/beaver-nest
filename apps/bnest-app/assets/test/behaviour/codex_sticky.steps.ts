@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // chat.feature and family_chat.feature, the Rules "Codex header and composer stay in place while the messages scroll"
 // and "Family Chat header and composer stay in place while the messages scroll". This layer checks the stylesheet's
 // declared layout contract that makes the geometry hold: a column room that clips, one flex scroller for the messages,
@@ -9,7 +10,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 import {
   declarationsFor,
@@ -168,7 +168,7 @@ function shellHeightWhenVisible(
 ): number {
   const env = { ...envOf(), width: screen.width, height: screen.height };
   const declared = expectDeclared(selector)["height"] ?? "";
-  const resolved = declared.replace(
+  const resolved = declared.replaceAll(
     /var\(--vvh,\s*100dvh\)/gu,
     `${screen.height}px`,
   );

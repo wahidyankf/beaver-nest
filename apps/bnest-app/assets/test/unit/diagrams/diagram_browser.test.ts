@@ -53,7 +53,7 @@ describe("createEngineImporter", () => {
 
   it("refuses to draw when the engine address is missing", async () => {
     const importer = createEngineImporter({
-      readUrl: () => undefined,
+      readUrl: () => {},
       importModule: async () => {
         throw new Error("no import is expected without an address");
       },

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // Step bindings for the Codex chat rules of specs/apps/bnest/app-fe/behaviours/chat.feature (tag `@fe-vitest-unit`):
 // the message box keys (ADR 005, decision 1), the Clear chat confirmation (decision 2), the raw or rendered view of a
 // visitor's message (decision 4), the single light appearance (decision 3), and the phone layout budget (owner
@@ -9,7 +10,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { Window } from "happy-dom";
 import {
   installComposerKeys,
@@ -234,8 +234,8 @@ function click(selector: string): void {
 }
 
 function focusedRole(): string | null {
-  const active = currentPage().document.activeElement;
-  return active?.getAttribute("data-role") ?? null;
+  const active = currentPage().document.activeElement as HTMLElement | null;
+  return active?.dataset["role"] ?? null;
 }
 
 function requireMessage(): void {
@@ -425,7 +425,7 @@ step("the send shortcut hint takes no row", () => {
 
 step("the Codex conversation holds {string}", (text) => {
   const conversation =
-    currentPage().document.getElementById("chat-conversation");
+    currentPage().document.querySelector("#chat-conversation");
   if (!conversation) throw new Error("no conversation");
   conversation.innerHTML = `<p data-role="user-message">${text}</p>`;
 });
@@ -658,7 +658,7 @@ function ownMessageFixture(name: string): { input: string; markup: string } {
 function ownMessage(name: string): void {
   const fixture = ownMessageFixture(name);
   const built = currentPage();
-  const conversation = built.document.getElementById("chat-conversation");
+  const conversation = built.document.querySelector("#chat-conversation");
   if (!conversation) throw new Error("no conversation");
   conversation.innerHTML = `<article data-role="message">${fixture.markup}</article>`;
   // The Then compares the raw view with this recorded input, which comes from the server fixture.
@@ -686,9 +686,9 @@ step(
 );
 
 step("the visitor's message shows its Markdown rendered", () => {
-  const view = currentPage()
-    .document.querySelector("[data-role='own-message']")
-    ?.getAttribute("data-view");
+  const view = currentPage().document.querySelector<HTMLElement>(
+    "[data-role='own-message']",
+  )?.dataset["view"];
   check(view === "rendered", `the message shows its ${view} view`);
 });
 
@@ -725,9 +725,9 @@ step("the visitor chooses {string} on the visitor's message", (label) => {
     `no own-message view is named ${JSON.stringify(label)}`,
   );
   const shown = () =>
-    currentPage()
-      .document.querySelector("[data-role='own-message']")
-      ?.getAttribute("data-view");
+    currentPage().document.querySelector<HTMLElement>(
+      "[data-role='own-message']",
+    )?.dataset["view"];
   if (shown() !== wanted) click("[data-role='raw-toggle']");
   check(shown() === wanted, `the view is ${shown()} after choosing ${label}`);
 });
@@ -737,10 +737,10 @@ step("the visitor's message shows the exact typed text", () => {
   const built = currentPage();
   const message = built.document.querySelector("[data-role='own-message']");
   const raw =
-    built.document.querySelector("[data-role='user-message-raw']")
+    built.document.querySelector<HTMLElement>("[data-role='user-message-raw']")
       ?.textContent ?? "";
   check(
-    message?.getAttribute("data-view") === "raw",
+    (message as HTMLElement | null)?.dataset["view"] === "raw",
     "the raw view is not showing",
   );
   check(
@@ -752,9 +752,9 @@ step("the visitor's message shows the exact typed text", () => {
 step("the control reads {string}", (label) => {
   // The label is the span the shipped stylesheet leaves displayed for the message's current view, not a recomputed name.
   const env = laidOut();
-  const view = currentPage()
-    .document.querySelector("[data-role='own-message']")
-    ?.getAttribute("data-view");
+  const view = currentPage().document.querySelector<HTMLElement>(
+    "[data-role='own-message']",
+  )?.dataset["view"];
   const shownSpan = ["show", "hide"].find((name) => {
     const inView = declarationsFor(
       `.own-message[data-view="${view}"] .own-raw-${name}`,

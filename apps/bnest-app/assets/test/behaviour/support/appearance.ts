@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // Source-level checks shared by the chat rooms' bindings for the single light appearance (ADR 005, decision 3).
 //
 // Vitest cannot paint a page, so these read what the server ships: the room and home templates, the Codex chat
@@ -5,7 +6,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 
 const here = path.dirname(fileURLToPath(import.meta.url));

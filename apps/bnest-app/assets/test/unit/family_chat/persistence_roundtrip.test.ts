@@ -32,7 +32,7 @@ class FakeRequest {
     this.listeners.set(type, list);
   }
 
-  succeed(result: unknown): void {
+  succeed(result?: unknown): void {
     this.result = result;
     queueMicrotask(() => {
       for (const callback of this.listeners.get("success") ?? []) callback();
@@ -87,14 +87,14 @@ class FakeStore {
   put(row: Row): FakeRequest {
     const request = new FakeRequest();
     this.rows.set(row.key, row);
-    request.succeed(undefined);
+    request.succeed();
     return request;
   }
 
   delete(key: string): FakeRequest {
     const request = new FakeRequest();
     this.rows.delete(key);
-    request.succeed(undefined);
+    request.succeed();
     return request;
   }
 
@@ -294,11 +294,7 @@ describe("indexeddb persistence", () => {
 
   it("resolves the indexeddb persistence when none is injected", async () => {
     installIdb(new FakeDatabase());
-    const persistence = await resolvePersistence(
-      "u-me",
-      "ruang-keluarga",
-      undefined,
-    );
+    const persistence = await resolvePersistence("u-me", "ruang-keluarga");
     expect(await persistence.loadAll("u-me:ruang-keluarga")).toEqual([]);
     expect(toRow(NAMESPACE, { ...MESSAGE }).key).toBe(`${NAMESPACE}::c-1`);
   });

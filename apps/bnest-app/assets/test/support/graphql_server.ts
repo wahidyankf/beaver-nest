@@ -94,7 +94,7 @@ const MAX_LIMIT = 50;
 const DEFAULT_LIMIT = 50;
 
 function serverPreview(body: string): string {
-  const collapsed = body.replace(/\s+/gu, " ").trim();
+  const collapsed = body.replaceAll(/\s+/gu, " ").trim();
   const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
   const graphemes = [...segmenter.segment(collapsed)];
   if (graphemes.length <= PREVIEW_BUDGET) return collapsed;

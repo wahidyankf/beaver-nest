@@ -452,7 +452,7 @@ step("the reply quotes the typed message as plain text", async () => {
   );
   // The server's quote preview collapses every run of whitespace (`Message.body_preview/1`), so the typed Markdown
   // is compared in that form: its characters, shown as plain text, with no drawing in the quote.
-  const collapsed = typedBody().replace(/\s+/gu, " ").trim();
+  const collapsed = typedBody().replaceAll(/\s+/gu, " ").trim();
   expect(
     preview?.textContent === collapsed && preview.children.length === 0,
     `the quote reads ${JSON.stringify(preview?.textContent)}`,

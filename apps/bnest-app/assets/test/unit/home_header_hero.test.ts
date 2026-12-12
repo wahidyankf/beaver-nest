@@ -1,10 +1,10 @@
+import { fileURLToPath } from "node:url";
 // Unit coverage for the home page's header-to-hero separation: the header
 // grid item keeps a positive gap above the hero grid item, both stay in the
 // normal flow, and the decorative layers sit behind the content.
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   declarationsFor,

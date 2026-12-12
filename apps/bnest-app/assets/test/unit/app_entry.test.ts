@@ -41,7 +41,7 @@ vi.mock("phoenix-colocated/bnest_app", () => ({
 vi.mock("../../vendor/topbar", () => ({ default: doubles.topbar }));
 
 function liveParams(): () => Record<string, unknown> {
-  const last = doubles.constructed[doubles.constructed.length - 1] as unknown[];
+  const last = doubles.constructed.at(-1) as unknown[];
   const options = last?.[2] as { params?: () => Record<string, unknown> };
   if (typeof options?.params !== "function") throw new Error("no live params");
   return options.params;

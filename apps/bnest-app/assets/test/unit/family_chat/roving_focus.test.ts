@@ -334,9 +334,9 @@ describe("createRovingFocus raises only the stop's content", () => {
     );
     expect(reachable).toHaveLength(1);
     expect(
-      reachable[0]
-        ?.closest("[data-message-id]")
-        ?.getAttribute("data-message-id"),
+      reachable[0]?.closest<HTMLElement>("[data-message-id]")?.dataset[
+        "messageId"
+      ],
     ).toBe("1049");
     expect(rovingInvariantHolds(list)).toBe(true);
   });

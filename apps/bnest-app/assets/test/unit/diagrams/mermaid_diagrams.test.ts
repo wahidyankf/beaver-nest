@@ -70,7 +70,7 @@ function harness({
   const discard = vi.fn<() => void>();
   const engine = { ENGINE_API: 1, renderDiagram, discard };
   const importEngine = vi.fn<() => Promise<unknown>>(async () => engine);
-  const yieldTurn = vi.fn<() => Promise<void>>(async () => undefined);
+  const yieldTurn = vi.fn<() => Promise<void>>(async () => {});
   const clock = { now: 0 };
   const theme = { current: THEME_A };
   const timers: { callback: () => void; cleared: boolean }[] = [];
@@ -151,7 +151,7 @@ function harness({
 /** A marked diagram exactly as the server writes it: the source is text inside the code element. */
 function marked(source: string): HTMLPreElement {
   const pre = document.createElement("pre");
-  pre.setAttribute("data-bnest-diagram", "mermaid");
+  pre.dataset["bnestDiagram"] = "mermaid";
   const code = document.createElement("code");
   code.textContent = source;
   pre.append(code);
@@ -165,7 +165,7 @@ const drawnIn = (root: ParentNode) =>
   root.querySelectorAll('figure[data-bnest-diagram-state="drawn"]').length;
 
 const reasonIn = (root: ParentNode) =>
-  root.querySelector("figure[data-reason]")?.getAttribute("data-reason") ??
+  root.querySelector<HTMLElement>("figure[data-reason]")?.dataset["reason"] ??
   null;
 
 /** An engine error with the name and kind the engine module gives a parse failure. */
@@ -534,7 +534,7 @@ describe("the draw timeout", () => {
   it("shows a diagram that takes longer than 8 seconds as timeout", async () => {
     const page = harness();
     page.renderDiagram.mockImplementationOnce(
-      () => new Promise<{ svg: string }>(() => undefined),
+      () => new Promise<{ svg: string }>(() => {}),
     );
     page.root.append(marked(SOURCE));
 
@@ -549,7 +549,7 @@ describe("the draw timeout", () => {
   it("does not keep a timeout, so the next draw of the same source tries the engine again", async () => {
     const page = harness();
     page.renderDiagram.mockImplementationOnce(
-      () => new Promise<{ svg: string }>(() => undefined),
+      () => new Promise<{ svg: string }>(() => {}),
     );
     page.root.append(marked(SOURCE));
     page.renderer.observeDiagrams(page.root);
@@ -590,7 +590,7 @@ describe("a timed-out engine", () => {
   it("is discarded, so the next draw starts the engine again", async () => {
     const page = harness();
     page.renderDiagram.mockImplementationOnce(
-      () => new Promise<{ svg: string }>(() => undefined),
+      () => new Promise<{ svg: string }>(() => {}),
     );
     page.root.append(marked(SOURCE));
     page.renderer.observeDiagrams(page.root);
@@ -707,7 +707,7 @@ describe("the observer", () => {
     await flush();
     expect(page.renderDiagram).not.toHaveBeenCalled();
 
-    pre.setAttribute("data-bnest-diagram", "mermaid");
+    pre.dataset["bnestDiagram"] = "mermaid";
     await flush();
 
     expect(drawnIn(page.root)).toBe(1);

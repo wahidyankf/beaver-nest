@@ -74,7 +74,7 @@ describe("removeEngineFrame", () => {
 
   it("removes the frame of a started engine, so a draw in it can no longer run", async () => {
     const { loaded, frame } = startLoad();
-    const engine = { renderDiagram: () => undefined };
+    const engine = { renderDiagram: () => {} };
     hostOf(frame).resolve(engine);
     await loaded;
     expect(frame.isConnected).toBe(true);

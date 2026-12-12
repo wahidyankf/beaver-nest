@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // Unit coverage for the Backup files label at every supported width: the
 // grid columns that carry the label can shrink instead of pushing the page
 // wider, long problem lines wrap instead of truncating, and every problem is
@@ -5,7 +6,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { declarationsFor, type Environment } from "../support/shipped_css";
 
@@ -41,7 +41,7 @@ function tracksShrink(columns: string): boolean {
       (track) =>
         track === "1fr" ||
         /^\d/.test(track) ||
-        /^minmax\(0,/.test(track.replace(/\s+/gu, "")),
+        track.replace(/\s+/gu, "").startsWith("minmax(0,"),
     )
   );
 }

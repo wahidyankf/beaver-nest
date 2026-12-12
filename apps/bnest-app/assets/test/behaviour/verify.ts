@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // Frontend Gherkin binding-completeness check and scenario runner for the
 // `@fe-vitest-unit` scenarios of
 // specs/apps/bnest/app-fe/behaviours/family_chat.feature.
@@ -21,7 +22,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   AstBuilder,
   GherkinClassicTokenMatcher,
@@ -177,6 +177,7 @@ function verifyCorpus(corpus: Corpus): void {
             const docString = pickleStep.argument?.docString?.content;
             const expressionArgs = match.expression
               .match(pickleStep.text)!
+              // oxlint-disable-next-line unicorn/no-useless-undefined -- getValue requires its thisObj argument
               .map((argument) => String(argument.getValue(undefined)));
             const args =
               docString === undefined

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // @vitest-environment happy-dom
 // ADR 004, Decision 3 (lifecycle): the Codex conversation starts watching on mount and stops on destroy,
 // with the focusable option the Codex chat needs. app.js must register the hook under its name.
@@ -87,7 +88,7 @@ describe("ChatDiagrams hook, scroll region names", () => {
 
 describe("app.js registration", () => {
   const appJs = readFileSync(
-    resolve(import.meta.dirname, "../../../js/app.js"),
+    resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../js/app.js"),
     "utf8",
   );
 

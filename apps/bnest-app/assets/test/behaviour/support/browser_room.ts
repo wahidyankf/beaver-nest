@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // The browser the frontend Gherkin scenarios of
 // specs/apps/bnest/app-fe/behaviours/family_chat.feature run in.
 //
@@ -32,7 +33,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { Window } from "happy-dom";
 import { vi } from "vitest";
 import { findElements } from "../../../js/family_chat/elements.js";
@@ -1422,8 +1422,8 @@ function isDisabled(element: Element): boolean {
  * clears that cache.
  */
 export function computedStyleOf(element: Element): CSSStyleDeclaration {
-  element.setAttribute("data-harness-restyle", "");
-  element.removeAttribute("data-harness-restyle");
+  (element as HTMLElement).dataset["harnessRestyle"] = "";
+  delete (element as HTMLElement).dataset["harnessRestyle"];
   const win = element.ownerDocument.defaultView;
   if (!win) throw new Error("the element is not in a page");
   return win.getComputedStyle(element);

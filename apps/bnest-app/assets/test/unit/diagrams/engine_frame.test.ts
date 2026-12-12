@@ -119,7 +119,7 @@ describe("engine.js in the page", () => {
   });
 
   it("shares one attempt among calls made while it is starting", async () => {
-    let finish: (api: unknown) => void = () => undefined;
+    let finish: (api: unknown) => void = () => {};
     frame.loadEngineInFrame.mockReturnValue(
       new Promise((resolve) => (finish = resolve)),
     );
