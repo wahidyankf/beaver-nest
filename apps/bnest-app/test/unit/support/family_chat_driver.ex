@@ -73,6 +73,41 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
   # The known IDs are the middle three of five, so a page before the first and a page after
   # the last both have a committed message to return.
   @spec prepare_behaviour(map(), atom(), term()) :: term()
+  # A PNG by its signature bytes; the domain sniff decides, so the fixture
+  # only needs the magic number and padding.
+  defp photo_bytes, do: <<137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13>>
+
+  defp other_photo_user_id, do: "test-user-family-chat-other"
+
+  defp store_photo!(owner_id) do
+    {:ok, photo} = FamilyChat.store_attachment(owner_id, photo_bytes())
+    photo.id
+  end
+
+  def prepare_behaviour(context, :other_member_uploaded_photo, _args) do
+    photo_id = store_photo!(other_photo_user_id())
+    Map.put(context, :family_chat_other_photo_id, photo_id)
+  end
+
+  def prepare_behaviour(context, :other_member_photo_message_sent, _args) do
+    photo_id = store_photo!(other_photo_user_id())
+
+    {:ok, message} =
+      FamilyChat.send_message(
+        other_photo_user_id(),
+        FamilyChat.canonical_room_slug(),
+        unique_uuid(),
+        "",
+        synthetic_display_name(other_photo_user_id()),
+        nil,
+        [photo_id]
+      )
+
+    context
+    |> Map.put(:family_chat_other_photo_id, photo_id)
+    |> Map.put(:family_chat_photo_message_id, message.id)
+  end
+
   def prepare_behaviour(context, :room_has_known_history, _args) do
     ids =
       for n <- 1..5 do
@@ -682,6 +717,35 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
     if context[:family_chat_capability] == false,
       do: send_family_chat_message(context, unique_uuid(), body),
       else: send_through_schema(context, unique_uuid(), body)
+  end
+
+  def perform_behaviour(context, :send_photo_message_fresh_id, _args) do
+    photo_id = store_photo!(current_user(context))
+    send_photo_through_schema(context, unique_uuid(), "", [photo_id], nil)
+  end
+
+  def perform_behaviour(context, :send_empty_message_fresh_id, _args) do
+    send_photo_through_schema(context, unique_uuid(), "", [], nil)
+  end
+
+  def perform_behaviour(context, :send_message_naming_other_photo, _args) do
+    send_photo_through_schema(
+      context,
+      unique_uuid(),
+      "look at this",
+      [context.family_chat_other_photo_id],
+      nil
+    )
+  end
+
+  def perform_behaviour(context, :reply_to_photo_message_fresh_id, _args) do
+    send_photo_through_schema(
+      context,
+      unique_uuid(),
+      "nice photo",
+      [],
+      context.family_chat_photo_message_id
+    )
   end
 
   def perform_behaviour(context, :rename_sender_account, [new_name]) do
@@ -1399,6 +1463,20 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
 
   def behaviour_outcome?(context, :room_has_one_message_for_client_id, _args) do
     count_messages_for(context, context.family_chat_client_message_id) == 1
+  end
+
+  def behaviour_outcome?(context, :message_committed_with_attachments, [count]) do
+    case context.family_chat_result do
+      {:ok, %{attachment_ids: ids}} -> length(ids) == count
+      _other -> false
+    end
+  end
+
+  def behaviour_outcome?(context, :message_quoting_preview, [preview]) do
+    match?(
+      {:ok, %{reply_to: %{"bodyPreview" => ^preview}}},
+      context.family_chat_result
+    )
   end
 
   # The name the response carries is the session's display username, which differs from
@@ -2581,6 +2659,53 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
     })
   end
 
+  # The attachment variant of `send_through_schema/3`: same session, plus the
+  # `attachmentIds` and reply variables the photo scenarios name.
+  defp send_photo_through_schema(context, client_message_id, body, attachment_ids, reply_to) do
+    :ok = start_identity_records!()
+    user_id = current_user(context)
+
+    session_user = %{
+      "userId" => user_id,
+      "roles" => ["parents"],
+      "displayUsername" => synthetic_display_name(user_id)
+    }
+
+    variables =
+      %{
+        "roomSlug" => room_slug(context),
+        "clientMessageId" => client_message_id,
+        "body" => body,
+        "attachmentIds" => attachment_ids
+      }
+      |> then(fn vars ->
+        if reply_to,
+          do: Map.put(vars, "replyToMessageId", Integer.to_string(reply_to)),
+          else: vars
+      end)
+
+    {:ok, response} =
+      Absinthe.run(
+        """
+        mutation($roomSlug: String!, $clientMessageId: ID!, $body: String!, $replyToMessageId: ID, $attachmentIds: [ID!]) {
+          sendFamilyChatMessage(roomSlug: $roomSlug, clientMessageId: $clientMessageId, body: $body, replyToMessageId: $replyToMessageId, attachmentIds: $attachmentIds) {
+            id senderId senderDisplayName body bodyHtml attachmentIds committedAt
+            replyTo { id senderKind senderDisplayName bodyPreview }
+          }
+        }
+        """,
+        BnestAppWeb.Schema,
+        variables: variables,
+        context: %{current_user: session_user}
+      )
+
+    Map.merge(context, %{
+      family_chat_result: response_message(response),
+      family_chat_client_message_id: client_message_id,
+      family_chat_session_user: session_user
+    })
+  end
+
   # `Identity.display_name_for/1`, the lookup the message type resolves a sender's name
   # through, reads accounts over Storage's records, which `mix test --no-start` leaves
   # unstarted. In-memory Storage and record doubles stand in, holding no account, so the
@@ -2641,6 +2766,7 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
        sender_display_name: sent["senderDisplayName"],
        body: sent["body"],
        body_html: sent["bodyHtml"],
+       attachment_ids: sent["attachmentIds"] || [],
        committed_at: committed_at,
        reply_to: sent["replyTo"]
      }}

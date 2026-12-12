@@ -274,7 +274,8 @@
         ["body", "TEXT", 1, 0],
         ["committed_at", "TEXT", 1, 0],
         ["created_by", "TEXT", 1, 0],
-        ["reply_to_message_id", "INTEGER", 0, 0]
+        ["reply_to_message_id", "INTEGER", 0, 0],
+        ["attachment_ids", "TEXT", 0, 0]
       ],
       "name": "family_chat_messages"
     },
@@ -341,5 +342,8 @@
       "name": "web_push_subscriptions"
     }
   ],
-  "versions": [20260829000000, 20260830000000, 20260918000000, 20260922000000]
+  "versions": [
+    20260829000000, 20260830000000, 20260918000000, 20260922000000,
+    20261212000000
+  ]
 }

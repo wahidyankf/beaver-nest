@@ -42,12 +42,27 @@ defmodule BnestApp.FamilyChat.Domain.Policy do
   end
 
   @spec validate_body(term()) :: {:ok, String.t()} | safe_error()
-  def validate_body(body) do
+  def validate_body(body), do: validate_body_for(body, [])
+
+  @doc """
+  Validates a message body together with the photos it carries. An empty body
+  is a photo-only message, allowed only when at least one photo is attached;
+  an empty body with no photos is the ordinary blank refusal.
+  """
+  @spec validate_body_for(term(), [String.t()]) :: {:ok, String.t()} | safe_error()
+  def validate_body_for(body, attachment_ids) do
     case Message.normalize_body(body) do
-      {:ok, normalized} -> {:ok, normalized}
-      {:error, :too_long} -> {:error, %{code: "BODY_TOO_LONG", details: nil}}
-      {:error, :too_large} -> {:error, %{code: "BODY_TOO_LARGE", details: nil}}
-      {:error, _blank} -> validation_failed()
+      {:ok, normalized} ->
+        {:ok, normalized}
+
+      {:error, :too_long} ->
+        {:error, %{code: "BODY_TOO_LONG", details: nil}}
+
+      {:error, :too_large} ->
+        {:error, %{code: "BODY_TOO_LARGE", details: nil}}
+
+      {:error, _blank} ->
+        if attachment_ids == [], do: validation_failed(), else: {:ok, ""}
     end
   end
 

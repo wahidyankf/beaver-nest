@@ -49,6 +49,7 @@ defmodule BnestAppWeb.Schema do
       arg(:client_message_id, non_null(:id))
       arg(:body, non_null(:string))
       arg(:reply_to_message_id, :id)
+      arg(:attachment_ids, list_of(non_null(:id)))
       resolve(&FamilyChatResolver.send_family_chat_message/2)
     end
 

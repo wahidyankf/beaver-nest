@@ -7,6 +7,7 @@ defmodule BnestApp.FamilyChatTest do
   alias BnestApp.FamilyChat
   alias BnestApp.FamilyChat.Ports.RoomStore
   alias BnestApp.Scheduler
+  alias BnestApp.Test.InMemory.AttachmentStore
   alias BnestApp.Test.InMemory.MessagePublisher
   alias BnestApp.Test.InMemory.RoomStore, as: InMemoryRoomStore
   alias BnestApp.Test.InMemory.ScheduleStore, as: InMemoryScheduleStore
@@ -566,8 +567,11 @@ defmodule BnestApp.FamilyChatTest do
           sender,
           "Bunda",
           Ecto.UUID.generate(),
-          "answers across a room boundary",
-          foreign_id
+          %{
+            body: "answers across a room boundary",
+            reply_to_message_id: foreign_id,
+            attachment_ids: []
+          }
         )
 
       {:ok, page} = FamilyChat.list_messages(sender, FamilyChat.canonical_room_slug(), limit: 50)
@@ -638,6 +642,85 @@ defmodule BnestApp.FamilyChatTest do
       )
 
     foreign.id
+  end
+
+  describe "photo attachments" do
+    setup do
+      :ok = AttachmentStore.install()
+      :ok
+    end
+
+    test "a photo-only message commits with its attachment ids" do
+      user = "test-user-family-chat-photos"
+      slug = FamilyChat.canonical_room_slug()
+      {:ok, photo} = FamilyChat.store_attachment(user, <<137, 80, 78, 71, 13, 10, 26, 10>>)
+
+      assert {:ok, message} =
+               FamilyChat.send_message(
+                 user,
+                 slug,
+                 Ecto.UUID.generate(),
+                 "",
+                 "Ayah",
+                 nil,
+                 [photo.id]
+               )
+
+      assert message.body == ""
+      assert message.attachment_ids == [photo.id]
+      assert FamilyChat.committed_attachment_ids(user) == [photo.id]
+      assert FamilyChat.committed_attachment_owner(photo.id) == user
+    end
+
+    test "a message naming another member's pending photo is refused" do
+      {:ok, photo} =
+        FamilyChat.store_attachment(
+          "test-user-family-chat-other",
+          <<137, 80, 78, 71, 13, 10, 26, 10>>
+        )
+
+      assert {:error, %{code: "VALIDATION_FAILED", details: nil}} =
+               FamilyChat.send_message(
+                 "test-user-family-chat-photos",
+                 FamilyChat.canonical_room_slug(),
+                 Ecto.UUID.generate(),
+                 "look",
+                 "Ayah",
+                 nil,
+                 [photo.id]
+               )
+    end
+
+    test "malformed, repeated, or too many attachment ids are refused" do
+      user = "test-user-family-chat-photos"
+      slug = FamilyChat.canonical_room_slug()
+
+      send = fn ids ->
+        FamilyChat.send_message(user, slug, Ecto.UUID.generate(), "look", "Ayah", nil, ids)
+      end
+
+      assert {:error, %{code: "VALIDATION_FAILED", details: nil}} = send.(["not-an-id"])
+      repeated = String.duplicate("a", 32)
+      assert {:error, %{code: "VALIDATION_FAILED", details: nil}} = send.([repeated, repeated])
+
+      five = for n <- 1..5, do: String.pad_leading(Integer.to_string(n), 32, "0")
+      assert {:error, %{code: "VALIDATION_FAILED", details: nil}} = send.(five)
+    end
+
+    test "a pending photo can be deleted but a committed one cannot" do
+      user = "test-user-family-chat-photos"
+      slug = FamilyChat.canonical_room_slug()
+      {:ok, pending} = FamilyChat.store_attachment(user, <<137, 80, 78, 71, 13, 10, 26, 10>>)
+      {:ok, committed} = FamilyChat.store_attachment(user, <<137, 80, 78, 71, 13, 10, 26, 10>>)
+
+      {:ok, _message} =
+        FamilyChat.send_message(user, slug, Ecto.UUID.generate(), "", "Ayah", nil, [
+          committed.id
+        ])
+
+      assert FamilyChat.delete_attachment(user, pending.id) == :ok
+      assert FamilyChat.delete_attachment(user, committed.id) == {:error, :committed}
+    end
   end
 
   defp commit(sender, body) do

@@ -64,6 +64,7 @@ defmodule BnestAppWeb.Schema.Types.FamilyChatTypes do
     end
 
     field(:committed_at, non_null(:datetime))
+    field(:attachment_ids, non_null(list_of(non_null(:id))))
     field(:reply_to, :family_chat_message_quote)
   end
 

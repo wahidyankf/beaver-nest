@@ -29,7 +29,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
   @retention_schedule_key "family-chat-push-retention-daily"
 
   @room_columns ~w(id slug name room_kind member_posting_enabled created_at created_by updated_at updated_by)a
-  @message_columns ~w(id room_id sender_kind sender_id sender_display_name idempotency_key body committed_at reply_to_message_id)a
+  @message_columns ~w(id room_id sender_kind sender_id sender_display_name idempotency_key body committed_at reply_to_message_id attachment_ids)a
 
   @impl true
   def new, do: %{adapter: __MODULE__, database_path: nil}
@@ -115,8 +115,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
         sender_id,
         sender_display_name,
         idempotency_key,
-        body,
-        reply_to_message_id
+        %{body: body, reply_to_message_id: reply_to_message_id, attachment_ids: attachment_ids}
       ) do
     ensure_ready!(store)
 
@@ -129,8 +128,8 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
           """
           INSERT INTO family_chat_messages (
             room_id, sender_kind, sender_id, sender_display_name, idempotency_key, body,
-            committed_at, created_by, reply_to_message_id
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            committed_at, created_by, reply_to_message_id, attachment_ids
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           """,
           [
             room_id,
@@ -141,7 +140,8 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
             body,
             now,
             actor,
-            reply_to_message_id
+            reply_to_message_id,
+            encode_attachment_ids(attachment_ids)
           ]
         )
 
@@ -199,6 +199,37 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
           {quoted.id, quoted}
         end)
     end
+  end
+
+  @impl true
+  def message_holding_attachment(store, attachment_id) when is_binary(attachment_id) do
+    ensure_ready!(store)
+
+    %{rows: rows} =
+      SqliteRepo.query!("""
+      SELECT #{columns(@message_columns)} FROM family_chat_messages
+      WHERE attachment_ids IS NOT NULL
+      """)
+
+    rows
+    |> Enum.map(&message_row/1)
+    |> Enum.find(&(attachment_id in &1.attachment_ids))
+  end
+
+  @impl true
+  def committed_attachment_ids(store, sender_id) when is_binary(sender_id) do
+    ensure_ready!(store)
+
+    %{rows: rows} =
+      SqliteRepo.query!(
+        """
+        SELECT attachment_ids FROM family_chat_messages
+        WHERE sender_id = ? AND attachment_ids IS NOT NULL
+        """,
+        [sender_id]
+      )
+
+    Enum.flat_map(rows, fn [encoded] -> decode_attachment_ids(encoded) end)
   end
 
   @impl true
@@ -465,6 +496,29 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
     |> Enum.zip(row)
     |> Map.new()
     |> Map.update!(:committed_at, &parse_datetime/1)
+    |> Map.update!(:attachment_ids, &decode_attachment_ids/1)
+  end
+
+  # No photos is NULL in the column, so a row committed before attachments
+  # existed and an ordinary text message share one shape. The ids are
+  # lowercase hex by construction (the domain's id shape), so the array is
+  # written and read directly: no JSON library is a boundary dep here.
+  defp encode_attachment_ids([]), do: nil
+
+  defp encode_attachment_ids(ids),
+    do: "[" <> Enum.map_join(ids, ",", &~s("#{&1}")) <> "]"
+
+  defp decode_attachment_ids(nil), do: []
+
+  defp decode_attachment_ids(encoded) when is_binary(encoded) do
+    encoded
+    |> String.trim()
+    |> String.trim_leading("[")
+    |> String.trim_trailing("]")
+    |> String.split(",", trim: true)
+    |> Enum.map(&String.trim/1)
+    |> Enum.map(&String.trim(&1, "\""))
+    |> Enum.reject(&(&1 == ""))
   end
 
   defp columns(fields), do: Enum.map_join(fields, ", ", &to_string/1)

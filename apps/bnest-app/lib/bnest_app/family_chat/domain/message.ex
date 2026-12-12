@@ -22,7 +22,9 @@ defmodule BnestApp.FamilyChat.Domain.Message do
     :sender_display_name,
     :idempotency_key,
     :body,
-    :committed_at
+    :committed_at,
+    :reply_to_message_id,
+    attachment_ids: []
   ]
 
   @type t :: %__MODULE__{
@@ -33,7 +35,9 @@ defmodule BnestApp.FamilyChat.Domain.Message do
           sender_display_name: String.t(),
           idempotency_key: String.t(),
           body: String.t(),
-          committed_at: DateTime.t()
+          committed_at: DateTime.t(),
+          reply_to_message_id: pos_integer() | nil,
+          attachment_ids: [String.t()]
         }
 
   @max_graphemes 4_000
@@ -142,20 +146,26 @@ defmodule BnestApp.FamilyChat.Domain.Message do
       sender_id: quoted.sender_id,
       # Stamped name, and the fallback when no live account answers.
       sender_display_name: quoted.sender_display_name,
-      body_preview: body_preview(quoted.body)
+      body_preview: body_preview(quoted.body, Map.get(quoted, :attachment_ids, []))
     }
   end
 
   # The one place truncation happens. Not in CSS, which a screen reader would
   # read straight through, and not in the browser, which would have to receive
   # the whole body to shorten it.
-  defp body_preview(body) do
+  defp body_preview(body, attachment_ids) do
     collapsed = body |> String.replace(~r/\s+/u, " ") |> String.trim()
 
-    if String.length(collapsed) > @preview_graphemes do
-      String.slice(collapsed, 0, @preview_graphemes) <> "…"
-    else
-      collapsed
+    cond do
+      # A photo-only message has no text to quote; the card names the photo.
+      collapsed == "" and attachment_ids != [] ->
+        "Photo"
+
+      String.length(collapsed) > @preview_graphemes ->
+        String.slice(collapsed, 0, @preview_graphemes) <> "…"
+
+      true ->
+        collapsed
     end
   end
 

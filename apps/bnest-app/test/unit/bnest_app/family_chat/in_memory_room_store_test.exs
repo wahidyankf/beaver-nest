@@ -34,8 +34,7 @@ defmodule BnestApp.FamilyChat.InMemoryRoomStoreTest do
         "test-user-in-memory-sender",
         "System",
         "k",
-        "notice",
-        nil
+        %{body: "notice", reply_to_message_id: nil, attachment_ids: []}
       )
 
     assert from_user.deliveries == [%{subscription_id: other, state: "pending"}]
@@ -81,7 +80,15 @@ defmodule BnestApp.FamilyChat.InMemoryRoomStoreTest do
     assert RoomStore.get_active_room(store, "ruang-arsip") == nil
 
     {:ok, foreign} =
-      RoomStore.insert_message!(store, 900, "user", "test-user-archive", "Arsip", "k", "x", nil)
+      RoomStore.insert_message!(
+        store,
+        900,
+        "user",
+        "test-user-archive",
+        "Arsip",
+        "k",
+        %{body: "x", reply_to_message_id: nil, attachment_ids: []}
+      )
 
     assert RoomStore.message_by_id(store, 1, foreign.id) == nil
     assert RoomStore.message_by_id(store, 900, foreign.id) == stored(foreign)

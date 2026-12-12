@@ -21,9 +21,11 @@ defmodule BnestApp.FamilyChat do
   use Boundary,
     top_level?: true,
     type: :strict,
-    deps: [BnestApp.Scheduler, BnestApp.Clock],
+    deps: [BnestApp.Scheduler, BnestApp.Clock, BnestApp.CodexChat],
     exports: [{Domain, []}, {Ports, []}]
 
+  alias BnestApp.CodexChat.Domain.Attachment
+  alias BnestApp.CodexChat.Domain.RepositoryImage
   alias BnestApp.FamilyChat.Domain.{Cursor, Message, Policy}
   alias BnestApp.FamilyChat.Ports.RoomStore
   alias BnestApp.Scheduler
@@ -33,9 +35,110 @@ defmodule BnestApp.FamilyChat do
 
   @type safe_error :: Policy.safe_error()
 
-  @doc "The configured adapter for a Family Chat port: `:room_store` or `:message_publisher`."
+  @doc "The configured adapter for a Family Chat port: `:room_store`, `:message_publisher`, `:attachment_store`, or the `:orphan_grace_seconds` prune grace."
   @spec adapter(atom()) :: module()
   def adapter(port), do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(port)
+
+  @doc """
+  Stores one uploaded photo for `owner_id`, as `{:ok, %{id, content_type, bytes}}`
+  or `{:error, refusal}`. Shares the Codex chat photo rules and file store:
+  the bytes alone decide whether the upload is a photo.
+  """
+  @spec store_attachment(String.t(), binary()) ::
+          {:ok, Attachment.attachment()} | {:error, Attachment.refusal()}
+  def store_attachment(owner_id, bytes) when is_binary(owner_id) do
+    store = attachment_store()
+
+    with {:ok, [photo]} <- Attachment.validate([bytes]) do
+      case store.put(owner_id, photo.extension, photo.bytes) do
+        {:ok, id} ->
+          {:ok, %{id: id, content_type: photo.content_type, bytes: byte_size(photo.bytes)}}
+
+        {:error, reason} ->
+          {:error, reason}
+      end
+    end
+  end
+
+  @doc """
+  The photo `id` of `owner_id` as `{:ok, content_type, bytes}`, or `:error`
+  for every refusal. The bytes are sniffed again before they are returned.
+  """
+  @spec attachment(String.t(), String.t()) :: {:ok, String.t(), binary()} | :error
+  def attachment(owner_id, id) do
+    with true <- Attachment.valid_id?(id),
+         {:ok, bytes} <- attachment_store().read(owner_id, id, Attachment.max_bytes()),
+         {:ok, content_type} <- RepositoryImage.signature(bytes) do
+      {:ok, content_type, bytes}
+    else
+      _refused -> :error
+    end
+  end
+
+  @doc "Whether the photo `id` of `owner_id` is still kept."
+  @spec attachment_available?(String.t(), String.t()) :: boolean()
+  def attachment_available?(owner_id, id) do
+    Attachment.valid_id?(id) and
+      match?({:ok, _path}, attachment_store().path(owner_id, id))
+  end
+
+  @doc """
+  The sender who committed the message carrying photo `id`, or nil when no
+  committed message carries it. That sender is the photo's owner, which is
+  what lets another member read a committed photo while a pending one stays
+  the uploader's alone.
+  """
+  @spec committed_attachment_owner(String.t()) :: String.t() | nil
+  def committed_attachment_owner(id) when is_binary(id) do
+    case RoomStore.message_holding_attachment(store(), id) do
+      %{sender_id: sender_id} -> sender_id
+      nil -> nil
+    end
+  end
+
+  @doc "Whether a committed message already carries photo `id`."
+  @spec attachment_committed?(String.t()) :: boolean()
+  def attachment_committed?(id), do: committed_attachment_owner(id) != nil
+
+  @doc "The photo ids every message `sender_id` committed carries."
+  @spec committed_attachment_ids(String.t()) :: [String.t()]
+  def committed_attachment_ids(sender_id) when is_binary(sender_id),
+    do: RoomStore.committed_attachment_ids(store(), sender_id)
+
+  @doc """
+  Removes a pending (uncommitted) photo of `owner_id`. A photo a committed
+  message carries is refused with `{:error, :committed}`: deleting it would
+  leave the message pointing at a file that is gone.
+  """
+  @spec delete_attachment(String.t(), String.t()) ::
+          :ok | {:error, :committed | :write_failed}
+  def delete_attachment(owner_id, id) do
+    if attachment_committed?(id) do
+      {:error, :committed}
+    else
+      attachment_store().delete(owner_id, id)
+    end
+  end
+
+  @doc """
+  Removes every photo of `owner_id` that no committed message carries, that
+  the `keep_ids` do not name (a draft another tab still holds), and that is
+  at least the orphan grace period old.
+  """
+  @spec prune_attachments(String.t(), [String.t()]) ::
+          {:ok, non_neg_integer()} | {:error, :write_failed}
+  def prune_attachments(owner_id, keep_ids) do
+    kept = Enum.uniq(committed_attachment_ids(owner_id) ++ keep_ids)
+    attachment_store().prune(owner_id, kept, orphan_grace_seconds())
+  end
+
+  defp attachment_store, do: adapter(:attachment_store)
+
+  defp orphan_grace_seconds, do: adapter(:orphan_grace_seconds)
+
+  @doc "Reads one uploaded photo file from disk for storing, as the store port sees it."
+  @spec upload_bytes(Path.t()) :: {:ok, binary()} | {:error, term()}
+  def upload_bytes(path) when is_binary(path), do: attachment_store().read_upload(path)
 
   @doc "The v1 canonical room slug (tech-doc 005/008: only 'ruang-keluarga' exists)."
   @spec canonical_room_slug() :: String.t()
@@ -99,8 +202,7 @@ defmodule BnestApp.FamilyChat do
       sender_id,
       sender_display_name,
       idempotency_key,
-      body,
-      nil
+      %{body: body, reply_to_message_id: nil, attachment_ids: []}
     )
   end
 
@@ -148,6 +250,7 @@ defmodule BnestApp.FamilyChat do
           String.t(),
           String.t(),
           String.t() | nil,
+          term(),
           term()
         ) :: {:ok, map()} | safe_error()
   def send_message(
@@ -156,11 +259,20 @@ defmodule BnestApp.FamilyChat do
         client_message_id,
         body,
         sender_display_name \\ nil,
-        reply_to_message_id \\ nil
+        reply_to_message_id \\ nil,
+        attachment_ids \\ []
       )
 
-  def send_message(nil, _slug, _client_message_id, _body, _sender_display_name, _reply_to),
-    do: Policy.unauthenticated()
+  def send_message(
+        nil,
+        _slug,
+        _client_message_id,
+        _body,
+        _sender_display_name,
+        _reply_to,
+        _attachment_ids
+      ),
+      do: Policy.unauthenticated()
 
   def send_message(
         user_id,
@@ -168,7 +280,8 @@ defmodule BnestApp.FamilyChat do
         client_message_id,
         body,
         sender_display_name,
-        reply_to_message_id
+        reply_to_message_id,
+        attachment_ids
       )
       when is_binary(user_id) do
     store = store()
@@ -176,7 +289,9 @@ defmodule BnestApp.FamilyChat do
     with {:ok, room} <- room_for(store, slug),
          :ok <- Policy.validate_posting_enabled(room),
          :ok <- Policy.validate_client_message_id(client_message_id),
-         {:ok, normalized_body} <- Policy.validate_body(body),
+         {:ok, attachment_ids} <- validate_attachment_ids(attachment_ids),
+         :ok <- validate_attachment_ownership(user_id, attachment_ids),
+         {:ok, normalized_body} <- Policy.validate_body_for(body, attachment_ids),
          {:ok, reply_to} <- reply_target(store, room, reply_to_message_id) do
       commit_message(
         store,
@@ -185,9 +300,42 @@ defmodule BnestApp.FamilyChat do
         user_id,
         sender_display_name || user_id,
         client_message_id,
-        normalized_body,
-        reply_to
+        %{
+          body: normalized_body,
+          reply_to_message_id: reply_to,
+          attachment_ids: attachment_ids
+        }
       )
+    end
+  end
+
+  # The attachment ids a message names: only well-shaped photo ids, at most
+  # the attachment maximum, with no repeats (one id is one uploaded photo).
+  @spec validate_attachment_ids(term()) :: {:ok, [String.t()]} | safe_error()
+  defp validate_attachment_ids(nil), do: {:ok, []}
+
+  defp validate_attachment_ids(ids) when is_list(ids) do
+    if length(ids) <= Attachment.max_count() and
+         Enum.uniq(ids) == ids and
+         Enum.all?(ids, &Attachment.valid_id?/1) do
+      {:ok, ids}
+    else
+      Policy.validation_failed()
+    end
+  end
+
+  defp validate_attachment_ids(_invalid), do: Policy.validation_failed()
+
+  # A message may name only photos its sender uploaded: the ids are checked
+  # against the sender's own photo directory, so one member cannot attach
+  # another member's pending photo by guessing its id.
+  defp validate_attachment_ownership(_user_id, []), do: :ok
+
+  defp validate_attachment_ownership(user_id, attachment_ids) do
+    if Enum.all?(attachment_ids, &attachment_available?(user_id, &1)) do
+      :ok
+    else
+      Policy.validation_failed()
     end
   end
 
@@ -207,7 +355,11 @@ defmodule BnestApp.FamilyChat do
 
     with {:ok, room} <- resolve_room(store, slug),
          {:ok, normalized_body} <- Policy.validate_body(body) do
-      commit_message(store, room, "system", producer_key, "System", producer_key, normalized_body)
+      commit_message(store, room, "system", producer_key, "System", producer_key, %{
+        body: normalized_body,
+        reply_to_message_id: nil,
+        attachment_ids: []
+      })
     end
   end
 
@@ -270,8 +422,7 @@ defmodule BnestApp.FamilyChat do
          sender_id,
          sender_display_name,
          idempotency_key,
-         body,
-         reply_to_message_id \\ nil
+         content
        ) do
     case RoomStore.find_message(store, room.id, sender_kind, sender_id, idempotency_key) do
       nil ->
@@ -283,8 +434,7 @@ defmodule BnestApp.FamilyChat do
             sender_id,
             sender_display_name,
             idempotency_key,
-            body,
-            reply_to_message_id
+            content
           )
 
         {:ok, decorate_committed(store, message, room)}
@@ -300,6 +450,7 @@ defmodule BnestApp.FamilyChat do
 
   defp decorate_committed(store, message, room) do
     message
+    |> Map.put_new(:attachment_ids, [])
     |> Map.put(:room_slug, room.slug)
     |> Map.put(:broadcast_scope, :local)
     |> Message.attach_quote(RoomStore.quotes_for(store, room.id, [message]))

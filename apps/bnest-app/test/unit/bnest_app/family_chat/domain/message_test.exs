@@ -128,6 +128,16 @@ defmodule BnestApp.FamilyChat.Domain.MessageTest do
              }
     end
 
+    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+    # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A reply to a photo-only message previews as Photo
+    test "a photo-only target previews as Photo" do
+      target =
+        @target |> Map.put(:body, "") |> Map.put(:attachment_ids, [String.duplicate("a", 32)])
+
+      quoted = Message.attach_quote(%{reply_to_message_id: 7}, %{7 => target}).reply_to
+      assert quoted.body_preview == "Photo"
+    end
+
     test "a target the room resolves nothing for quotes nothing" do
       assert Message.attach_quote(%{reply_to_message_id: 8}, %{7 => @target}).reply_to == nil
     end

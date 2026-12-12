@@ -243,8 +243,7 @@ defmodule BnestApp.FamilyChatMigrationTest do
           "test-user-reply-migration",
           "Migration Probe",
           Ecto.UUID.generate(),
-          "the answer",
-          original.id
+          %{body: "the answer", reply_to_message_id: original.id, attachment_ids: []}
         )
 
       assert_raise RuntimeError, ~r/refuses to reverse/, fn ->
