@@ -1,0 +1,40 @@
+# Security and dependency-age waivers
+
+The owner's dependency rule (2026-12-12) requires every dependency that the repository adds or upgrades to be at least
+14 days old, published on or before 2026-11-28, and free of known advisories. Where no release meets both, the release
+that closes a known advisory is taken and listed here. Ages are counted on 2026-12-12.
+
+| Package               | Locked  | Released   | Age (days) | Reason                              |
+| --------------------- | ------- | ---------- | ---------- | ----------------------------------- |
+| phoenix               | 1.8.18  | 2026-12-10 | 2          | Closes 3 advisories of 1.8.11       |
+| phoenix_live_view     | 1.2.16  | 2026-12-09 | 3          | Closes 2 advisories of 1.2.9        |
+| hpax                  | 1.1.1   | 2026-12-11 | 1          | Closes 3 advisories of 1.0.4        |
+| yaml_elixir           | 2.13.0  | 2026-12-03 | 9          | Closes 1 advisory of 2.12.2         |
+| mdex                  | 0.15.1  | 2026-12-04 | 8          | Closes 10 advisories of 0.14.6      |
+| mdex_native           | 0.3.6   | 2026-12-04 | 8          | Required by mdex 0.15.1             |
+| minimatch (lint tool) | 11.0.12 | 2026-12-08 | 4          | Owner direction; no advisory closed |
+
+## Advisory IDs
+
+- phoenix 1.8.11: EEF-CVE-2026-121807, EEF-CVE-2026-128361, EEF-CVE-2026-129344.
+- phoenix_live_view 1.2.9: EEF-CVE-2026-126334, EEF-CVE-2026-144442.
+- hpax 1.0.4: EEF-CVE-2026-129527, EEF-CVE-2026-139970, EEF-CVE-2026-144493.
+- yaml_elixir 2.12.2: EEF-CVE-2026-140436.
+- mdex 0.14.6: the ten IDs that were the former mdex waiver list.
+
+## Notes
+
+- mdex 0.15.1 needs mdex_native 0.3.6. Its changelog says that mdex_native 0.3.6 (Comrak 1.3) fixes two Comrak
+  advisories, GHSA-4ph3-gfgp-5p93 and GHSA-3cq8-vvcj-gq29. OSV did not resolve those IDs, so that claim is unverified
+  here.
+- mdex 0.15.0 also closes the ten advisories, but it needs mdex_native 0.3.4 (Comrak 1.2). The pin takes 0.15.1.
+- minimatch 11.0.12 is kept on the owner's direction. The 10.x line has two advisories, and 11.0.11 is clean.
+- cross-spawn 7.1.1 was published on 2026-11-28 at 23:09 UTC. The owner's date rule accepts it, but by clock time it is
+  about 13.5 days old on 2026-12-12, which is the closest case. The owner can ask for 7.1.0 instead.
+- Packages that need no waiver: swoosh 1.30.0 (24 days, the oldest release that accepts idna 8.x), idna 8.0.0 (30 days),
+  websock 0.5.3 (2023), acorn 8.19.0, brace-expansion 5.1.0, eslint-scope 9.1.2, flatted 3.4.4.
+
+## Proof
+
+`mix hex.audit --check-unused-ignores` and `mix deps.audit` run in `lint` for the app. `npm audit` on the lint tool
+reports no vulnerabilities.
