@@ -212,7 +212,7 @@
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- oxlint -A all -D no-restricted-globals --deny-warnings assets/test/unit",
+            "command": "npm exec -- oxlint -A all -D no-restricted-globals -D no-restricted-imports -D no-restricted-properties --deny-warnings assets/test/unit",
             "forwardAllArgs": false
           },
           {
@@ -291,16 +291,28 @@
       "cache": false
     },
     "test:integration": {
+      "executor": "nx:run-commands",
       "dependsOn": ["test-data:cleanup"],
-      "command": "tools/test-integration-denied.sh",
+      "options": {
+        "commands": [
+          {
+            "command": "tools/test-integration-denied.sh",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "npm exec -- vitest run --root assets --config vitest.integration.config.mts",
+            "forwardAllArgs": false
+          }
+        ],
+        "cwd": "apps/bnest-app",
+        "forwardAllArgs": false,
+        "parallel": false
+      },
       "inputs": [
         "default",
         "{workspaceRoot}/specs/apps/bnest/app-be/behaviours/**/*.feature",
         "{workspaceRoot}/specs/apps/bnest/app-fe/behaviours/**/*.feature"
-      ],
-      "options": {
-        "cwd": "apps/bnest-app"
-      }
+      ]
     },
     "test:live": {
       "dependsOn": ["test-data:cleanup"],

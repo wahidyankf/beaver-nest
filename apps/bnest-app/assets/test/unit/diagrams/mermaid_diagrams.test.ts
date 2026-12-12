@@ -183,10 +183,9 @@ function marked(source: string): HTMLPreElement {
 }
 
 /** Lets every queued promise and mutation record run. */
-const flush = (): Promise<void> =>
-  new Promise<void>((resolve) => {
-    setTimeout(resolve, 0);
-  });
+const flush = async (): Promise<void> => {
+  await vi.advanceTimersByTimeAsync(0);
+};
 
 const drawnIn = (root: ParentNode): number =>
   root.querySelectorAll('figure[data-bnest-diagram-state="drawn"]').length;
@@ -202,6 +201,14 @@ function engineError(
 ): Error {
   return Object.assign(new Error(message), { name: "DiagramError", kind });
 }
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("drawing marked diagrams: replacing marked diagrams", () => {
   let page: Harness;

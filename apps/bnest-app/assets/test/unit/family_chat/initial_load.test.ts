@@ -3,7 +3,7 @@
 // Caddy cutover) is retried with bounded, jittered backoff on the room's
 // clock, rather than leaving the room at "booting" for good.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, afterEach, beforeEach, vi } from "vitest";
 import {
   INITIAL_LOAD_ATTEMPTS,
   loadInitialMessages,
@@ -58,14 +58,20 @@ async function runClockUntil(
   const started = clock.now();
   for (let turn = 0; turn < 200 && !isFinished(); turn += 1) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
-    await new Promise((resolve) => {
-      setTimeout(resolve, 0);
-    });
+    await vi.advanceTimersByTimeAsync(0);
     const due = clock.nextDueAt();
     if (due !== null) clock.advance(due - clock.now());
   }
   return clock.now() - started;
 }
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("the room's first history load", () => {
   it("retries a failed load and goes on with what the retry returned", async () => {

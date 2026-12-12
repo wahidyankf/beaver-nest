@@ -4,6 +4,69 @@
     {
       "files": ["assets/test/unit/**/*.ts"],
       "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "node:fs",
+                  "node:fs/*",
+                  "fs",
+                  "fs/*",
+                  "node:os",
+                  "os",
+                  "node:child_process",
+                  "child_process",
+                  "node:http",
+                  "http",
+                  "node:https",
+                  "https",
+                  "node:net",
+                  "net",
+                  "node:dgram",
+                  "dgram",
+                  "node:dns",
+                  "dns",
+                  "node:crypto",
+                  "crypto",
+                  "node:timers",
+                  "node:timers/*",
+                  "timers",
+                  "timers/*"
+                ],
+                "message": "Unit tests are hermetic: use a double for file system, process, network, OS, clock or randomness (decision D10)."
+              },
+              {
+                "group": ["node:process", "process"],
+                "message": "Unit tests read no process state through a module: pass the value in."
+              },
+              {
+                "group": ["node:perf_hooks", "perf_hooks"],
+                "message": "Unit tests use no real clock: inject a fixed clock."
+              },
+              {
+                "group": ["node:worker_threads", "worker_threads"],
+                "message": "Unit tests start no threads: use a double."
+              },
+              {
+                "group": ["node:module", "module"],
+                "message": "Unit tests load no code through node:module: use a double."
+              },
+              {
+                "group": [
+                  "**/support/shipped_css",
+                  "**/support/diagram_css",
+                  "**/support/service_worker",
+                  "**/support/graphql_server",
+                  "**/behaviour/support/send_hint",
+                  "**/behaviour/support/browser_room"
+                ],
+                "message": "Unit tests must not load repository files or real timers through this test helper: move the test to test/integration with the same assertions."
+              }
+            ]
+          }
+        ],
         "no-restricted-globals": [
           "error",
           {
@@ -13,6 +76,107 @@
           {
             "name": "process",
             "message": "Unit tests must not read the process environment. Inject a double (pass the config value as an argument) or move the test to the integration layer."
+          },
+          {
+            "name": "XMLHttpRequest",
+            "message": "Unit tests use no network: inject a double."
+          },
+          {
+            "name": "WebSocket",
+            "message": "Unit tests use no network: inject a double."
+          },
+          {
+            "name": "setTimeout",
+            "message": "Unit tests use no real clock: use fake timers or an injected clock."
+          },
+          {
+            "name": "setInterval",
+            "message": "Unit tests use no real clock: use fake timers or an injected clock."
+          },
+          {
+            "name": "setImmediate",
+            "message": "Unit tests use no real clock: use fake timers or an injected clock."
+          },
+          {
+            "name": "Date",
+            "message": "Unit tests use no real clock: inject a fixed clock."
+          },
+          {
+            "name": "performance",
+            "message": "Unit tests use no real clock: inject a fixed clock."
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "process",
+            "property": "env",
+            "message": "Unit tests read no environment: pass an env record in."
+          },
+          {
+            "object": "Math",
+            "property": "random",
+            "message": "Unit tests use no randomness: inject an id generator."
+          },
+          {
+            "object": "crypto",
+            "property": "randomUUID",
+            "message": "Unit tests use no randomness: inject an id generator."
+          },
+          {
+            "object": "crypto",
+            "property": "getRandomValues",
+            "message": "Unit tests use no randomness: inject an id generator."
+          },
+          {
+            "object": "globalThis",
+            "property": "process",
+            "message": "Unit tests read no environment or process state through globalThis: pass it in."
+          },
+          {
+            "object": "globalThis",
+            "property": "Math",
+            "message": "Unit tests use no randomness through globalThis: inject an id generator."
+          },
+          {
+            "object": "globalThis",
+            "property": "fetch",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "XMLHttpRequest",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "WebSocket",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "setTimeout",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "setInterval",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "setImmediate",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "Date",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "performance",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
           }
         ]
       }

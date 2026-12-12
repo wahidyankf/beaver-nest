@@ -11,7 +11,7 @@
 // when the browser applies these attributes is FE_E2E's.
 
 /* oxlint-disable eslint/max-lines -- one suite covers roving focus end to end, and its fixtures are shared across the cases; splitting it would scatter them */
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, afterEach, vi } from "vitest";
 import {
   createRovingFocus,
   rovingInvariantHolds,
@@ -50,6 +50,14 @@ function stopId(list: HTMLElement): string | undefined {
   );
   return stop?.dataset["messageId"];
 }
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("rovingInvariantHolds: passing shapes", () => {
   it("holds when exactly one item is the tab stop and the rest are skipped", () => {
@@ -285,10 +293,8 @@ function overflow(element: HTMLElement): void {
 }
 
 /** Lets the coalesced MutationObserver callback run. */
-function settle(): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
+async function settle(): Promise<void> {
+  await vi.advanceTimersByTimeAsync(0);
 }
 
 describe("rovingInvariantHolds for message content: the stop", () => {

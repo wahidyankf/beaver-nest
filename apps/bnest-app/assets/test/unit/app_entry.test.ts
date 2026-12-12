@@ -5,7 +5,7 @@
 // hooks, and topbar are doubles; the entry's own wiring runs for real.
 
 import { asDouble } from "../support/boundary";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 
 const doubles = vi.hoisted(() => {
   const constructed: unknown[] = [];
@@ -124,6 +124,14 @@ function dispatchPersistEvents(): void {
   );
 }
 
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("app bundle entry: wiring the bundle", () => {
   it("wires hooks, persistence, and the live socket", async () => {
     document.head.innerHTML = `<meta name="csrf-token" content="test-token">`;
@@ -153,9 +161,7 @@ describe("app bundle entry: wiring the bundle", () => {
       expect(doubles.topbar.hide).toHaveBeenCalled();
 
       window.dispatchEvent(new Event("load"));
-      await new Promise((resolve) => {
-        setTimeout(resolve, 10);
-      });
+      await vi.advanceTimersByTimeAsync(10);
 
       exerciseLiveReloader();
     } finally {

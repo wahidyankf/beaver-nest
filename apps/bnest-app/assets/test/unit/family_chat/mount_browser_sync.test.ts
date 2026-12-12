@@ -3,7 +3,7 @@
 // for in pages the server accepts, for as long as the server says there is
 // more.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, afterEach, beforeEach, vi } from "vitest";
 import {
   attemptInitialSubscribe,
   bindReconnectCallbacks,
@@ -101,6 +101,14 @@ function catchUp(request: unknown): FetchMissed {
   return fetchMissed;
 }
 
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("the reconnect catch-up query", () => {
   it("asks for no more than the server's page size", async () => {
     const { request, asked } = serverWith([11, 12]);
@@ -185,9 +193,7 @@ describe("the reconnect catch-up query meeting a failing server", () => {
     void missing.then(() => (done = true));
     for (let turn = 0; turn < 50 && !isDone(); turn += 1) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
-      await new Promise((resolve) => {
-        setTimeout(resolve, 0);
-      });
+      await vi.advanceTimersByTimeAsync(0);
       const due = clock.nextDueAt();
       if (due !== null) clock.advance(due - clock.now());
     }

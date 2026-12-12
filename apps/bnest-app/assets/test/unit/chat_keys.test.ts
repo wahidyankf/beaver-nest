@@ -1,6 +1,5 @@
 /* oxlint-disable eslint/max-lines -- one suite covers chat keys end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { asDom, asDouble, must } from "../support/boundary";
-import { fileURLToPath } from "node:url";
 // @vitest-environment happy-dom
 //
 // Plain Vitest unit coverage for `js/chat_keys.js` (ADR 005, decision 1, revised 2026-11-13). The rule follows the
@@ -8,8 +7,6 @@ import { fileURLToPath } from "node:url";
 // primary pointer (desktop or laptop) makes Enter a send and Shift+Enter a new line. The screen width never decides.
 // Each test states the pointer and the width it reports through a window stub, so the rule is checked without a browser.
 
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import {
   afterEach,
   beforeAll,
@@ -441,9 +438,6 @@ describe("installComposerKeys on a page: viewport widths", () => {
 
 // --- Input methods, held keys, and the width rule (round 3) -------------------------------------------------------
 
-// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
-const here = path.dirname(fileURLToPath(import.meta.url));
-
 describe("an input method's Enter (keyCode 229)", () => {
   it("is ignored on either pointer, with or without Shift, so Safari's composition Enter never sends", () => {
     for (const touch of [TOUCH, FINE]) {
@@ -548,18 +542,6 @@ describe("keepFocusOnSendPress on a page", () => {
     expect(pressDefaultCancelled(box, "pointerdown")).toBe(false);
     expect(pressDefaultCancelled(box, "mousedown")).toBe(false);
     expect(pressDefaultCancelled(options, "mousedown")).toBe(false);
-  });
-});
-
-describe("the key rule and the screen width", () => {
-  it("chat_keys.js reads no window width and no width media query", () => {
-    const source = readFileSync(
-      path.resolve(here, "../../js/chat_keys.js"),
-      "utf8",
-    );
-    expect(source).not.toMatch(
-      /innerWidth|outerWidth|clientWidth|max-width|min-width/u,
-    );
   });
 });
 

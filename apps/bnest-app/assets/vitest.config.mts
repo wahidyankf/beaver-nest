@@ -1,8 +1,5 @@
-import { fileURLToPath } from "node:url";
-import { dirname, resolve as resolvePath } from "node:path";
-import { defineConfig } from "vitest/config";
-
-const here = dirname(fileURLToPath(import.meta.url));
+import { configDefaults, defineConfig } from "vitest/config";
+import { sharedResolve, sharedTest } from "./vitest.shared.mts";
 
 // Frontend unit-test project for the family chat browser modules
 // (`js/family_chat.js` and `js/family_chat/*.js`). No browser and no
@@ -10,6 +7,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 // `test/unit/**/*.test.ts` specs both call the production modules directly
 // (see tech-doc 006's Proof Matrix and tech-doc 007's File Impact list
 // under "Application unit and integration adapters").
+//
+// The unit layer is hermetic (C21): its files may not read repository files,
+// spawn processes, or use real timers, clocks, or randomness. The oxlint
+// override in `.oxlintrc.json` enforces that. Specs that need those touch
+// move to `test/integration/**`, which `vitest.integration.config.mts` runs.
 //
 // `environment: "node"` is the default because most of what these modules
 // decide is not markup. Files that do need a DOM opt in per file with
@@ -21,43 +23,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 // `test:unit:fe` target always passes `--coverage`, and a run below the
 // threshold exits non-zero.
 export default defineConfig({
-  resolve: {
-    // Mirrors the esbuild bundle's `NODE_PATH` (`../deps`): the Phoenix
-    // JavaScript clients ship inside the Hex packages, not npm, so the unit
-    // run resolves the same files the bundle does. Behaviour doubles replace
-    // them through `vi.mock` wherever a test needs control.
-    alias: [
-      {
-        find: "phoenix_html",
-        replacement: resolvePath(
-          here,
-          "../deps/phoenix_html/priv/static/phoenix_html.js",
-        ),
-      },
-      {
-        find: "phoenix_live_view",
-        replacement: resolvePath(
-          here,
-          "../deps/phoenix_live_view/priv/static/phoenix_live_view.esm.js",
-        ),
-      },
-      {
-        find: "phoenix-colocated/bnest_app",
-        replacement: resolvePath(
-          here,
-          "../_build/test/phoenix-colocated/bnest_app/index.js",
-        ),
-      },
-    ],
-  },
+  resolve: sharedResolve,
   test: {
-    environment: "node",
-    // The Node binary that runs this suite. Unit tests read it with inject(),
-    // because the oxlint unit override bans the process global.
-    provide: { nodeBinary: process.execPath },
-    // 30s budget: suite growth plus coverage load contends the slowest pickle past the 5s default; isolated runs pass, so this is load, not a hang.
-    testTimeout: 30_000,
+    ...sharedTest,
     include: ["test/behaviour/verify.ts", "test/**/*.test.ts"],
+    exclude: [...configDefaults.exclude, "test/integration/**"],
     coverage: {
       provider: "v8",
       include: [

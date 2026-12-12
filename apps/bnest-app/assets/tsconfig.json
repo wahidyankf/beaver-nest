@@ -59,5 +59,11 @@
     "target": "ES2023",
     "types": ["node"]
   },
-  "include": ["js/**/*", "types/**/*.d.ts", "test/**/*", "vitest.config.mts"]
+  "include": [
+    "js/**/*",
+    "types/**/*.d.ts",
+    "test/**/*",
+    "vitest.config.mts",
+    "vitest.integration.config.mts"
+  ]
 }

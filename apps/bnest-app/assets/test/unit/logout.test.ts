@@ -4,7 +4,7 @@
 // member's queued family-chat messages from the device before the session
 // ends, and never blocks the log-out itself.
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, beforeEach, vi } from "vitest";
 import { wireLogoutQueueClearing } from "../../js/logout.js";
 
 const USER = "test-user-logout-1";
@@ -38,15 +38,21 @@ async function until(predicate: () => boolean): Promise<void> {
   for (let attempt = 0; attempt < 200; attempt += 1) {
     if (predicate()) return;
     // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
-    await new Promise((resolve) => {
-      setTimeout(resolve, 1);
-    });
+    await vi.advanceTimersByTimeAsync(1);
   }
   throw new Error("timed out");
 }
 
 afterEach(() => {
   document.body.innerHTML = "";
+});
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("wireLogoutQueueClearing: clearing before the request", () => {
@@ -110,9 +116,7 @@ describe("wireLogoutQueueClearing: a stuck clear and repeat presses", () => {
     wireLogoutQueueClearing({
       persistence: {
         clearUser: async () => {
-          await new Promise((resolve) => {
-            setTimeout(resolve, 5);
-          });
+          await vi.advanceTimersByTimeAsync(5);
         },
       },
     });
@@ -120,9 +124,7 @@ describe("wireLogoutQueueClearing: a stuck clear and repeat presses", () => {
     await submit(form);
     expect(await submit(form)).toBe(true);
     await until(() => events.includes("submitted"));
-    await new Promise((resolve) => {
-      setTimeout(resolve, 20);
-    });
+    await vi.advanceTimersByTimeAsync(20);
 
     expect(events).toEqual(["submitted"]);
   });

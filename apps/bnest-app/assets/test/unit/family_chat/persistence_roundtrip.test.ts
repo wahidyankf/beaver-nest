@@ -6,7 +6,7 @@
 // exercised: save, load, remove, namespace clear, user clear, and the
 // best-effort degradation when the store refuses.
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import {
   createIndexedDbPersistence,
   resolvePersistence,
@@ -50,15 +50,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("indexeddb persistence: round trips", () => {
   it("round-trips a saved message through load", async () => {
     installIdb(new FakeDatabase());
     const persistence = createIndexedDbPersistence();
 
     persistence.save(NAMESPACE, { ...MESSAGE });
-    await new Promise((resolve) => {
-      setTimeout(resolve, 10);
-    });
+    await vi.advanceTimersByTimeAsync(10);
     const loaded = await persistence.loadAll(NAMESPACE);
 
     expect(loaded).toHaveLength(1);
@@ -74,20 +80,14 @@ describe("indexeddb persistence: round trips", () => {
     persistence.save(NAMESPACE, { ...MESSAGE, clientMessageId: "c-1" });
     persistence.save(NAMESPACE, { ...MESSAGE, clientMessageId: "c-2" });
     persistence.save("u-me:other-room", { ...MESSAGE, clientMessageId: "c-3" });
-    await new Promise((resolve) => {
-      setTimeout(resolve, 10);
-    });
+    await vi.advanceTimersByTimeAsync(10);
 
     persistence.remove(NAMESPACE, "c-1");
-    await new Promise((resolve) => {
-      setTimeout(resolve, 10);
-    });
+    await vi.advanceTimersByTimeAsync(10);
     expect(await persistence.loadAll(NAMESPACE)).toHaveLength(1);
 
     persistence.clear(NAMESPACE);
-    await new Promise((resolve) => {
-      setTimeout(resolve, 10);
-    });
+    await vi.advanceTimersByTimeAsync(10);
     expect(await persistence.loadAll(NAMESPACE)).toHaveLength(0);
     expect(await persistence.loadAll("u-me:other-room")).toHaveLength(1);
   });
@@ -101,11 +101,11 @@ describe("indexeddb persistence: clearing and refusals", () => {
     persistence.save("u-me:room-a", { ...MESSAGE, clientMessageId: "c-1" });
     persistence.save("u-me:room-b", { ...MESSAGE, clientMessageId: "c-2" });
     persistence.save("u-you:room-a", { ...MESSAGE, clientMessageId: "c-3" });
-    await new Promise((resolve) => {
-      setTimeout(resolve, 10);
-    });
+    await vi.advanceTimersByTimeAsync(10);
 
-    await persistence.clearUser("u-me");
+    const cleared = persistence.clearUser("u-me");
+    await vi.advanceTimersByTimeAsync(10);
+    await cleared;
 
     expect(await persistence.loadAll("u-me:room-a")).toHaveLength(0);
     expect(await persistence.loadAll("u-me:room-b")).toHaveLength(0);
@@ -124,9 +124,7 @@ describe("indexeddb persistence: clearing and refusals", () => {
 
     expect(await persistence.loadAll(NAMESPACE)).toEqual([]);
     persistence.save(NAMESPACE, { ...MESSAGE });
-    await new Promise((resolve) => {
-      setTimeout(resolve, 10);
-    });
+    await vi.advanceTimersByTimeAsync(10);
   });
 });
 

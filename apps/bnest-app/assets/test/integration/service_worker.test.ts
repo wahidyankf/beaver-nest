@@ -4,7 +4,7 @@
 // (`test/support/service_worker.ts`).
 
 /* oxlint-disable eslint/max-lines -- one suite covers service worker end to end, and its fixtures are shared across the cases; splitting it would scatter them */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, afterEach, beforeEach, vi } from "vitest";
 import {
   AUTHENTICATED_MARKER,
   ORIGIN,
@@ -63,11 +63,17 @@ function diagramChunks(worker: WorkerHarness): string[] {
 }
 
 /** Lets the worker's background `put` and trim settle before asserting. */
-function settle(): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
+async function settle(): Promise<void> {
+  await vi.advanceTimersByTimeAsync(0);
 }
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("service worker install", () => {
   it("precaches only static files, never a page", async () => {

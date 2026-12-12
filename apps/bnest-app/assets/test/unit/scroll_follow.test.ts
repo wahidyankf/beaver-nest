@@ -5,7 +5,7 @@
 // Chat history share it). happy-dom has no layout, so the region's metrics are modelled here the way a browser clamps
 // them: a scroll position can never pass `scrollHeight - clientHeight`.
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { createBottomFollower } from "../../js/scroll_follow.js";
 
 interface Metrics {
@@ -50,16 +50,23 @@ function reply(el: HTMLElement, metrics: Metrics, pixels: number): void {
 }
 
 /** Lets the observers' queued callbacks run. */
-const settle = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
+const settle = async (): Promise<void> => {
+  await vi.advanceTimersByTimeAsync(0);
+};
 
 /** The reader scrolls to `top` and the browser reports it. */
 function scrollTo(el: HTMLElement, top: number): void {
   el.scrollTop = top;
   el.dispatchEvent(new Event("scroll"));
 }
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("createBottomFollower: a reader at the bottom", () => {
   it("opens at the newest content", () => {

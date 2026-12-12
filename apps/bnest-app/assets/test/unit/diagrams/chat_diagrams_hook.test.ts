@@ -1,12 +1,9 @@
 import { asDouble, must } from "../../support/boundary";
-import { fileURLToPath } from "node:url";
 // @vitest-environment happy-dom
 // ADR 004, Decision 3 (lifecycle): the Codex conversation starts watching on mount and stops on destroy,
 // with the focusable option the Codex chat needs. app.js must register the hook under its name.
 
-import { readFileSync } from "node:fs";
-import path, { resolve } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
 
 const observeDiagrams = vi.hoisted(() => vi.fn());
 
@@ -21,6 +18,14 @@ interface HookUnderTest {
   mounted(): void;
   destroyed(): void;
 }
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("ChatDiagrams hook", () => {
   it("starts watching the conversation on mount, with focusable true", () => {
@@ -80,29 +85,9 @@ describe("ChatDiagrams hook, scroll region names", () => {
 
     // A LiveView patch of the reply resets attributes the server does not render, with no child change.
     table.removeAttribute("aria-label");
-    await new Promise((done) => {
-      setTimeout(done, 0);
-    });
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(table.getAttribute("aria-label")).toBe("Table, scrollable");
     hook.destroyed();
-  });
-});
-
-describe("app.js registration", () => {
-  const appJs = readFileSync(
-    // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
-    resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../js/app.js"),
-    "utf8",
-  );
-
-  it("imports the hook from the diagrams module", () => {
-    expect(appJs).toMatch(
-      /import\s*\{\s*ChatDiagrams\s*\}\s*from\s*["']\.\/diagrams\/chat_diagrams_hook\.js["']/u,
-    );
-  });
-
-  it("registers the hook under the name the markup uses", () => {
-    expect(appJs).toMatch(/hooks:\s*\{[^}]*\bChatDiagrams\b[^}]*\}/u);
   });
 });

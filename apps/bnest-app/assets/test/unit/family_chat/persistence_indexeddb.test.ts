@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 import { toRow } from "../../../js/family_chat/persistence_indexeddb.js";
 
 const NAMESPACE = "u-me:ruang-keluarga";
-const CREATED_AT = Date.UTC(2026, 10, 10);
+// 2026-11-10T00:00:00Z as epoch milliseconds: a literal keeps the test off the real clock.
+const CREATED_AT = 1_794_268_800_000;
 
 describe("the row the outbox stores", () => {
   it("never carries bodyHtml, even when the message it is built from has one", () => {
