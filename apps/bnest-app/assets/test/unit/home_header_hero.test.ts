@@ -1,12 +1,13 @@
-/* oxlint-disable no-restricted-imports -- reads shipped CSS: the scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof */
 import { fileURLToPath } from "node:url";
 // Unit coverage for the home page's header-to-hero separation: the header
 // grid item keeps a positive gap above the hero grid item, both stay in the
 // normal flow, and the decorative layers sit behind the content.
 
+// oxlint-disable-next-line no-restricted-imports -- reads shipped CSS: the scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+// oxlint-disable-next-line no-restricted-imports -- reads shipped CSS: the scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof
 import {
   declarationsFor,
   lengthPx,

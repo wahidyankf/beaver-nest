@@ -1,4 +1,3 @@
-/* oxlint-disable no-restricted-imports -- reads shipped source: the scenario asserts on shipped chat CSS and markup, and the spec corpus names unit as its proof */
 // @vitest-environment happy-dom
 //
 // The unit layer of the chat.feature scenario "A phone visitor reaches the newest message and the composer from the
@@ -8,11 +7,14 @@
 // the shipped stylesheet gives a phone (390 by 844 CSS pixels, a touch pointer) through support/shipped_css. The
 // rendered sizes, positions and scroll results are measured in Chromium by bnest-app-fe-e2e.
 
+// oxlint-disable-next-line no-restricted-imports -- reads shipped source: the scenario asserts on shipped chat CSS and markup, and the spec corpus names unit as its proof
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { installChatControls } from "../../js/chat_controls.js";
 import { drawerIsOpen } from "../../js/conversation_drawer.js";
+// oxlint-disable-next-line no-restricted-imports -- reads shipped source: the scenario asserts on shipped chat CSS and markup, and the spec corpus names unit as its proof
 import { CODEX_TEMPLATE } from "../behaviour/support/send_hint";
+// oxlint-disable-next-line no-restricted-imports -- reads shipped source: the scenario asserts on shipped chat CSS and markup, and the spec corpus names unit as its proof
 import {
   declarationsFor,
   lengthPx,

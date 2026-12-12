@@ -1,4 +1,3 @@
-/* oxlint-disable no-restricted-imports -- reads shipped CSS: each scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof */
 // Plain Vitest unit coverage for the shipped CSS of the Codex photo attachments (chat.feature, Rule "Codex image
 // attachments") and the composer's touch targets: the thumbnail sizes and fit, the refusal's contrast and row, the
 // short-window spacing, and the shared touch token every composer control sizes itself from. The values come from the
@@ -6,8 +5,10 @@
 // Chromium by the end-to-end layout scenarios.
 
 /* oxlint-disable eslint/max-lines -- one suite covers chat attachment css end to end, and its fixtures are shared across the cases; splitting it would scatter them */
+// oxlint-disable-next-line no-restricted-imports -- reads shipped CSS: each scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+// oxlint-disable-next-line no-restricted-imports -- reads shipped CSS: each scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof
 import {
   contrastRatio,
   declarationsFor,

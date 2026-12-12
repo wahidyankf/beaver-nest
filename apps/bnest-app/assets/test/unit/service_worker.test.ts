@@ -1,4 +1,3 @@
-/* oxlint-disable no-restricted-imports -- loads the shipped service worker source: the scenario asserts on that shipped source, and the spec corpus names unit as its proof */
 // The shipped service worker (`priv/static/service-worker.js`) never puts an
 // authenticated response into Cache Storage, and never serves one from it.
 // The worker runs from disk against an in-memory worker global
@@ -6,6 +5,7 @@
 
 /* oxlint-disable eslint/max-lines -- one suite covers service worker end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { describe, expect, it, afterEach, beforeEach, vi } from "vitest";
+// oxlint-disable-next-line no-restricted-imports -- loads the shipped service worker source: the scenario asserts on that shipped source, and the spec corpus names unit as its proof
 import {
   AUTHENTICATED_MARKER,
   ORIGIN,

@@ -1,13 +1,14 @@
-/* oxlint-disable no-restricted-imports -- reads shipped CSS: the scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof */
 import { fileURLToPath } from "node:url";
 // Unit coverage for the Backup files label at every supported width: the
 // grid columns that carry the label can shrink instead of pushing the page
 // wider, long problem lines wrap instead of truncating, and every problem is
 // a text line beside a shape marker, never a colour alone.
 
+// oxlint-disable-next-line no-restricted-imports -- reads shipped CSS: the scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+// oxlint-disable-next-line no-restricted-imports -- reads shipped CSS: the scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof
 import { declarationsFor, type Environment } from "../support/shipped_css";
 
 // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
