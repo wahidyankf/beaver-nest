@@ -46,9 +46,11 @@ defmodule BnestApp.Identity do
     end
   end
 
+  @spec bootstrap([map()], GenServer.server()) :: {:ok, term()} | {:error, term()}
   def bootstrap(accounts, server \\ __MODULE__),
     do: GenServer.call(server, {:bootstrap, accounts}, :infinity)
 
+  @spec setup_status(GenServer.server()) :: :open | :closed | :invalid
   def setup_status(server \\ __MODULE__), do: GenServer.call(server, :setup_status)
 
   @spec login(term(), term()) :: {:ok, String.t()} | {:error, atom()}

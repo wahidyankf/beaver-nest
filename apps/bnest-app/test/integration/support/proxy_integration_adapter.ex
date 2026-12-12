@@ -16,8 +16,10 @@ defmodule BnestApp.Behaviour.Proxy.IntegrationAdapter do
   @previous "fedcba9876543210fedcba9876543210fedcba98"
   @upstream_ports %{"blue" => 4000, "green" => 4001}
 
+  @spec install(map()) :: term()
   def install(context), do: put_proxy(context, %{})
 
+  @spec release(map()) :: term()
   def release(context), do: context
 
   defp put_proxy(context, patch) do
@@ -54,12 +56,14 @@ defmodule BnestApp.Behaviour.Proxy.IntegrationAdapter do
   # proxy:install writes a validated Caddy configuration for the active slot
   # and installs its service.
 
+  @spec route_slot(map(), term()) :: term()
   def route_slot(context, slot) do
     root = temporary_deploy_root("bnest-proxy-install")
     route_state(root, slot, @revision)
     put_proxy(context, %{root: root, slot: slot})
   end
 
+  @spec run_install(map()) :: term()
   def run_install(context) do
     script = """
     import { readFileSync } from "node:fs";
@@ -106,6 +110,7 @@ defmodule BnestApp.Behaviour.Proxy.IntegrationAdapter do
     put_proxy(context, %{install: evidence})
   end
 
+  @spec assert_install(map()) :: term()
   def assert_install(context) do
     install = context.proxy.install
     port = Map.fetch!(@upstream_ports, context.proxy.slot)
@@ -129,6 +134,7 @@ defmodule BnestApp.Behaviour.Proxy.IntegrationAdapter do
     context
   end
 
+  @spec assert_line(map(), term()) :: term()
   def assert_line(context, line) do
     unless context.proxy.install["printed"] =~ line do
       raise(
@@ -142,12 +148,14 @@ defmodule BnestApp.Behaviour.Proxy.IntegrationAdapter do
   # proxy:status prints the routed slot and revision and exits 1 when Caddy
   # is not ready.
 
+  @spec route_slot_at_revision(map(), term()) :: term()
   def route_slot_at_revision(context, slot) do
     root = temporary_deploy_root("bnest-proxy-status")
     route_state(root, slot, @revision)
     put_proxy(context, %{root: root, slot: slot})
   end
 
+  @spec run_status(map()) :: term()
   def run_status(context) do
     {output, status} =
       System.cmd(node!(), ["tools/deployment.mjs", "proxy:status"],
@@ -157,6 +165,7 @@ defmodule BnestApp.Behaviour.Proxy.IntegrationAdapter do
     put_proxy(context, %{status_output: output, exit_status: status})
   end
 
+  @spec assert_status(map()) :: term()
   def assert_status(context) do
     proxy = context.proxy
 

@@ -10,21 +10,25 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
   alias BnestApp.Storage.Domain.PointerPath
   alias BnestApp.Test.InMemory.ReleaseEnvironment
 
+  @spec install(map()) :: term()
   def install(context) do
     context
     |> Map.put(:operator_config_adapter, __MODULE__)
     |> Map.put(:operator_config, %{})
   end
 
+  @spec release(map()) :: term()
   def release(context), do: context
 
   defp put_config(context, patch),
     do: %{context | operator_config: Map.merge(context.operator_config, patch)}
 
+  @spec push_env(map(), Path.t(), Path.t(), term()) :: term()
   def push_env(context, public_file, private_file, subject) do
     put_config(context, %{public_file: public_file, private_file: private_file, subject: subject})
   end
 
+  @spec derive_push(map()) :: term()
   def derive_push(context) do
     %{public_file: public_file, private_file: private_file, subject: subject} =
       context.operator_config
@@ -52,6 +56,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
   defp maybe_put(env, _name, ""), do: env
   defp maybe_put(env, name, value), do: Map.put(env, name, value)
 
+  @spec assert_push(map(), term()) :: term()
   def assert_push(context, boot) do
     case context.operator_config.push_outcome do
       {:error, message} ->
@@ -66,10 +71,12 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
     end
   end
 
+  @spec stable_env(map(), term()) :: term()
   def stable_env(context, stable) do
     put_config(context, %{stable: stable})
   end
 
+  @spec derive_dev(map()) :: term()
   def derive_dev(context) do
     %{stable: stable} = context.operator_config
     env = maybe_put(%{}, "BNEST_STABLE", stable)
@@ -77,6 +84,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
     put_config(context, %{stable_mode: mode})
   end
 
+  @spec assert_dev(map(), term(), term()) :: term()
   def assert_dev(context, reload, watchers) do
     %{stable: stable, stable_mode: mode} = context.operator_config
     {exp_reload, exp_watchers} = Model.dev_config(stable)
@@ -101,10 +109,12 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
     context
   end
 
+  @spec peer_env(map(), term(), term()) :: term()
   def peer_env(context, peer, reachable) do
     put_config(context, %{peer: peer, reachable: reachable})
   end
 
+  @spec check_readiness(map()) :: term()
   def check_readiness(context) do
     %{peer: peer, reachable: reachable} = context.operator_config
     env = ReleaseEnvironment.install()
@@ -124,6 +134,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
     put_config(context, %{liveness: liveness, readiness: readiness, health: health})
   end
 
+  @spec assert_readiness(map(), term(), term(), term()) :: term()
   def assert_readiness(context, live, ready, health) do
     %{peer: peer, reachable: reachable} = context.operator_config
     {exp_live, exp_ready, exp_health} = Model.readiness(peer, reachable)
@@ -165,10 +176,12 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
     end
   end
 
+  @spec deploy_env(map(), term(), term()) :: term()
   def deploy_env(context, missing, origin) do
     put_config(context, %{missing: missing, origin: origin})
   end
 
+  @spec attempt_prepare(map()) :: term()
   def attempt_prepare(context) do
     %{missing: missing, origin: origin} = context.operator_config
 
@@ -185,6 +198,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
     put_config(context, %{prepare: message})
   end
 
+  @spec assert_prepare(map(), String.t()) :: term()
   def assert_prepare(context, message) do
     case context.operator_config.prepare do
       :prepared ->
@@ -199,10 +213,12 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
     end
   end
 
+  @spec cluster_env(map(), term()) :: term()
   def cluster_env(context, query) do
     put_config(context, %{query: query})
   end
 
+  @spec derive_cluster(map()) :: term()
   def derive_cluster(context) do
     %{query: query} = context.operator_config
     env = maybe_put(%{}, "DNS_CLUSTER_QUERY", query)
@@ -211,6 +227,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
     put_config(context, %{dns: dns, child: child})
   end
 
+  @spec assert_cluster(map(), term()) :: term()
   def assert_cluster(context, cluster) do
     %{query: query, child: child} = context.operator_config
 
@@ -239,16 +256,19 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
     end
   end
 
+  @spec transport_env(map(), term(), term()) :: term()
   def transport_env(context, host, scheme) do
     put_config(context, %{host: host, scheme: scheme})
   end
 
+  @spec derive_transport(map()) :: term()
   def derive_transport(context) do
     %{host: host, scheme: scheme} = context.operator_config
     decision = Model.transport(host, scheme)
     put_config(context, %{decision: decision})
   end
 
+  @spec assert_transport(map(), term(), term()) :: term()
   def assert_transport(context, bind, answer) do
     %{host: host, scheme: scheme, decision: decision} = context.operator_config
     expected = Model.transport(host, scheme)
@@ -272,10 +292,12 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
 
   # Storage pointer: the pure resolution reads the scenario's variable and setting. An unset
   # value is absent, and the default is the marker "(default)".
+  @spec storage_pointer_env(map(), term(), term()) :: term()
   def storage_pointer_env(context, variable, setting) do
     put_config(context, %{pointer_variable: variable, pointer_setting: setting})
   end
 
+  @spec resolve_storage_pointer(map()) :: term()
   def resolve_storage_pointer(context) do
     %{pointer_variable: variable, pointer_setting: setting} = context.operator_config
 
@@ -289,6 +311,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
     put_config(context, %{pointer_path: pointer})
   end
 
+  @spec assert_storage_pointer(map(), term()) :: term()
   def assert_storage_pointer(context, pointer) do
     actual = context.operator_config.pointer_path
 
@@ -300,14 +323,17 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
   end
 
   # Backup configuration and repository root: the same pure resolution, per value.
+  @spec backup_config_env(map(), term(), term()) :: term()
   def backup_config_env(context, variable, setting) do
     put_config(context, %{config_variable: variable, config_setting: setting})
   end
 
+  @spec backup_root_env(map(), term(), term()) :: term()
   def backup_root_env(context, variable, setting) do
     put_config(context, %{root_variable: variable, root_setting: setting})
   end
 
+  @spec resolve_backup(map()) :: term()
   def resolve_backup(context) do
     %{
       config_variable: config_variable,
@@ -333,6 +359,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
     put_config(context, %{backup_config: config, backup_root: root})
   end
 
+  @spec assert_backup(map(), term(), Path.t()) :: term()
   def assert_backup(context, config, root) do
     %{backup_config: actual_config, backup_root: actual_root} = context.operator_config
 

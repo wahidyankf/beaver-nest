@@ -16,6 +16,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.IntegrationAdapter do
   @audit_script Path.expand("../../../tools/release-artifact-audit.mjs", __DIR__)
 
   @doc "Installs the model and this adapter in the scenario context."
+  @spec install(map()) :: term()
   def install(context) do
     context
     |> Map.put(:commands_adapter, __MODULE__)
@@ -23,6 +24,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.IntegrationAdapter do
   end
 
   @doc "Nothing to release: the model is discarded with the scenario context."
+  @spec release(map()) :: term()
   def release(context), do: context
 
   defdelegate record_host(context), to: Unit
@@ -68,6 +70,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.IntegrationAdapter do
   Writes one real compiled module, named like a test-only module, into a release directory and
   runs the real artifact audit over it. The audit's refusal is the one the release host receives.
   """
+  @spec artifact_carries_test_only_module(map()) :: term()
   def artifact_carries_test_only_module(context) do
     runtime = TestRuntimeRoot.create!("release-artifact-audit")
 
@@ -78,7 +81,9 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.IntegrationAdapter do
       File.mkdir_p!(ebin)
       File.write!(Path.join(ebin, "Elixir.#{module}.beam"), beam)
 
+      # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
       case System.cmd("node", [@audit_script, runtime.path], stderr_to_stdout: true) do
+        # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
         {output, 1} ->
           violations = for "- " <> violation <- String.split(output, "\n"), do: violation
           Unit.refuse_artifact(context, violations)

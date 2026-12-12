@@ -13,6 +13,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.IntegrationAdapter do
   alias BnestApp.Behaviour.DevelopmentCommandsModel, as: Model
 
   @doc "Installs the model and this adapter in the scenario context."
+  @spec install(map()) :: term()
   def install(context) do
     context
     |> Map.put(:commands_adapter, __MODULE__)
@@ -20,6 +21,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.IntegrationAdapter do
   end
 
   @doc "Nothing to release: the model is discarded with the scenario context."
+  @spec release(map()) :: term()
   def release(context), do: context
 
   defp put_commands(context, patch),
@@ -40,6 +42,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.IntegrationAdapter do
   # read back from the real config files.
   defdelegate dev_port(context, value), to: Unit
 
+  @spec render_start(map()) :: term()
   def render_start(context) do
     port =
       if context.commands[:dev_port] in [nil, ""], do: "4020", else: context.commands.dev_port
@@ -56,6 +59,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.IntegrationAdapter do
 
   defdelegate assert_lease(context, port, min, max), to: Unit
 
+  @spec assert_endpoint(map(), term(), term()) :: term()
   def assert_endpoint(context, port, bind) do
     unless Model.loopback?(bind), do: raise("the dev endpoint does not bind loopback")
     expected = context.commands.endpoint_port || port
@@ -92,6 +96,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.IntegrationAdapter do
 
   # Tailnet commands (BN-CLI-04): bound, so the target command is read back
   # from the real project file and run against a recording double.
+  @spec declare_tailnet(map(), Path.t(), term()) :: term()
   def declare_tailnet(context, target, command) do
     actual =
       read_json(Path.join(repo_root(), "apps/bnest-app/project.json"))["targets"][target][
@@ -107,6 +112,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommands.IntegrationAdapter do
     put_commands(context, %{target: target, command: command})
   end
 
+  @spec run_tailnet(map()) :: term()
   def run_tailnet(context) do
     %{command: command} = context.commands
 

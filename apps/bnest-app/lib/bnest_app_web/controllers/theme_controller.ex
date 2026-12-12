@@ -7,6 +7,7 @@ defmodule BnestAppWeb.ThemeController do
   # Checked before authorization, so an unknown theme is 422 whoever sends it.
   @themes Preferences.themes()
 
+  @spec update(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def update(conn, %{"theme" => theme}) when theme in @themes do
     user = conn.assigns.current_user
     owner_id = user["userId"]

@@ -91,6 +91,7 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
   # in the response has body HTML containing" row relies on that. The known IDs are the middle
   # three, so a page before the first and a page after the last both have a message of this
   # history to return.
+  @spec prepare_behaviour(map(), atom(), term()) :: term()
   def prepare_behaviour(context, :room_has_known_history, _args) do
     ids =
       for n <- 1..5 do
@@ -681,6 +682,7 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
   # --- perform ---
 
   # The deployment tool's generator writes the Caddy configuration for each slot; nothing is served or reloaded.
+  @spec perform_behaviour(map(), atom(), term()) :: term()
   def perform_behaviour(context, :generate_caddy_configurations, _args),
     do: Map.put(context, :caddy, CaddyConfigurationProbe.generate())
 
@@ -1367,6 +1369,7 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
 
   # --- outcome (same evidence shape as the unit driver; independently checked from HTTP/GraphQL results) ---
 
+  @spec behaviour_outcome?(map(), atom(), term()) :: boolean()
   def behaviour_outcome?(context, :room_list_lists_exactly, [name]),
     do:
       match?(
@@ -2261,7 +2264,10 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
   def behaviour_outcome?(context, :handler_delegates_to_service, [service_name]) do
     SchedulerDispatch.delegated_without_sql?(
       context.family_chat_dispatch,
+      # Test-only: the names come from this repository's own sources or fixtures, a closed set, so
+      # runtime input never creates atoms.
       Module.concat([service_name])
+      # credo:disable-for-previous-line Credo.Check.Warning.UnsafeToAtom
     )
   end
 
@@ -2524,7 +2530,9 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
   # does for the same reason. `System`/`File` are fine at this (integration)
   # layer -- only the unit-layer boundary scan forbids them.
   defp prepare_isolated_backup_config! do
+    # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
     {temporary_root, 0} = System.cmd("realpath", [System.tmp_dir!()])
+    # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
     root = Path.join(String.trim(temporary_root), "bnest-family-chat-backup-" <> unique_uuid())
     config_path = Path.join(root, "configuration/backup.json")
     previous = System.get_env("BNEST_BACKUP_CONFIG")
@@ -3836,8 +3844,10 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
     process.stdout.write(JSON.stringify(configs));
     """
 
+    # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
     {output, 0} =
       System.cmd("node", [
+        # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
         "--input-type=module",
         "-e",
         script,

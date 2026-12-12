@@ -13,8 +13,10 @@ defmodule BnestApp.Behaviour.Proxy.UnitAdapter do
 
   @revision "0123456789abcdef0123456789abcdef01234567"
 
+  @spec install(map()) :: term()
   def install(context), do: put_proxy(context, %{})
 
+  @spec release(map()) :: term()
   def release(context), do: context
 
   defp put_proxy(context, patch) do
@@ -25,12 +27,15 @@ defmodule BnestApp.Behaviour.Proxy.UnitAdapter do
   # proxy:install writes a validated Caddy configuration for the active slot
   # and installs its service.
 
+  @spec route_slot(map(), term()) :: term()
   def route_slot(context, slot), do: put_proxy(context, %{slot: slot})
 
+  @spec run_install(map()) :: term()
   def run_install(context) do
     put_proxy(context, %{install_plan: Model.install_plan(context.proxy.slot)})
   end
 
+  @spec assert_install(map()) :: term()
   def assert_install(context) do
     plan = context.proxy.install_plan
     port = Model.upstream_port(context.proxy.slot)
@@ -56,6 +61,7 @@ defmodule BnestApp.Behaviour.Proxy.UnitAdapter do
     context
   end
 
+  @spec assert_line(map(), term()) :: term()
   def assert_line(context, line) do
     expected = Model.managed_line(context.proxy.slot)
 
@@ -69,14 +75,17 @@ defmodule BnestApp.Behaviour.Proxy.UnitAdapter do
   # proxy:status prints the routed slot and revision and exits 1 when Caddy
   # is not ready.
 
+  @spec route_slot_at_revision(map(), term()) :: term()
   def route_slot_at_revision(context, slot) do
     put_proxy(context, %{slot: slot, revision: @revision, caddy_ready: false})
   end
 
+  @spec run_status(map()) :: term()
   def run_status(context) do
     put_proxy(context, %{exit_status: Model.status_exit(context.proxy.caddy_ready)})
   end
 
+  @spec assert_status(map()) :: term()
   def assert_status(context) do
     proxy = context.proxy
 

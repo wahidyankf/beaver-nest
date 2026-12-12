@@ -7,12 +7,14 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.IntegrationAdapter do
   alias BnestApp.Behaviour.OperatorConfiguration.UnitAdapter, as: Unit
   alias BnestApp.Storage.Adapters.FileConfigStore, as: StorageConfig
 
+  @spec install(map()) :: term()
   def install(context) do
     context
     |> Map.put(:operator_config_adapter, __MODULE__)
     |> Map.put(:operator_config, %{})
   end
 
+  @spec release(map()) :: term()
   def release(context), do: context
 
   defp put_config(context, patch),
@@ -29,10 +31,12 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.IntegrationAdapter do
   defdelegate assert_dev(context, reload, watchers), to: Unit
 
   # Readiness: bound via health_controller driving BNEST_DEPLOY_PEER.
+  @spec peer_env(map(), term(), term()) :: term()
   def peer_env(context, peer, reachable) do
     put_config(context, %{peer: peer, reachable: reachable})
   end
 
+  @spec check_readiness(map()) :: term()
   def check_readiness(context) do
     %{peer: peer, reachable: reachable} = context.operator_config
 
@@ -66,6 +70,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.IntegrationAdapter do
     end
   end
 
+  @spec assert_readiness(map(), term(), term(), term()) :: term()
   def assert_readiness(context, live, ready, health) do
     %{live: live_conn, ready: ready_conn} = context.operator_config
     %{peer: peer, reachable: reachable} = context.operator_config
@@ -137,6 +142,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.IntegrationAdapter do
   defdelegate backup_config_env(context, variable, setting), to: Unit
   defdelegate backup_root_env(context, variable, setting), to: Unit
 
+  @spec resolve_storage_pointer(map()) :: term()
   def resolve_storage_pointer(context) do
     %{pointer_variable: variable, pointer_setting: setting} = context.operator_config
     tmp = temp_dir!()
@@ -155,6 +161,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.IntegrationAdapter do
     end
   end
 
+  @spec assert_storage_pointer(map(), term()) :: term()
   def assert_storage_pointer(context, pointer) do
     %{pointer_path: actual, tmp: tmp} = context.operator_config
     expected = expected_path(tmp, pointer, Path.expand("~/.config/bnest/storage.json"))
@@ -166,6 +173,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.IntegrationAdapter do
     context
   end
 
+  @spec resolve_backup(map()) :: term()
   def resolve_backup(context) do
     %{
       config_variable: config_variable,
@@ -200,6 +208,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.IntegrationAdapter do
     end
   end
 
+  @spec assert_backup(map(), term(), Path.t()) :: term()
   def assert_backup(context, config, root) do
     %{backup_config: actual_config, backup_root: actual_root, tmp: tmp} = context.operator_config
 

@@ -2694,7 +2694,9 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
     shared = Path.join(System.tmp_dir!(), "bnest-storage-shared-" <> unique_suffix())
     custom = Path.join(shared, "private")
     File.mkdir_p!(custom)
+    # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
     {_output, 0} = System.cmd("chmod", ["1777", shared])
+    # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
     File.chmod!(custom, 0o700)
     ExUnit.Callbacks.on_exit(fn -> File.rm_rf(shared) end)
 
@@ -5260,7 +5262,9 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
 
   defp prepare_backup_destination(context) do
     ensure_scheduler_storage()
+    # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
     {temporary_root, 0} = System.cmd("realpath", [System.tmp_dir!()])
+    # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
     root = Path.join(String.trim(temporary_root), "bnest-behaviour-backup-" <> unique_suffix())
     backup_directory = Path.join(root, "destination")
     config_path = Path.join(root, "configuration/backup.json")

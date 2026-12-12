@@ -23,7 +23,9 @@ defmodule BnestApp.TestBackupDestination do
     # `Backup.validate_destination/1` refuses any destination reached through a
     # symlink, so this resolves the real path first, exactly like
     # `BnestApp.ScheduledBackupTest`'s own `canonical_temporary_root/0`.
+    # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
     {resolved, 0} = System.cmd("realpath", [System.tmp_dir!()])
+    # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
     root = String.trim(resolved)
     directory = Path.join(root, "bnest-backup-test-#{tag}-#{unique_id()}")
     File.mkdir_p!(directory)
@@ -102,6 +104,7 @@ defmodule BnestApp.TestBackupDestination do
   The environment a git child process runs with: the caller's, minus every `GIT_*` name, as `System.cmd/3`
   takes it.
   """
+  @spec git_child_env() :: [{String.t(), nil}]
   def git_child_env do
     for {name, _value} <- System.get_env(), String.starts_with?(name, "GIT_"), do: {name, nil}
   end

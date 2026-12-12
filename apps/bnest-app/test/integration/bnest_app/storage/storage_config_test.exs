@@ -98,7 +98,10 @@ defmodule BnestApp.Storage.ConfigTest do
       shared = Path.join(root, "shared")
       custom = Path.join(shared, "private")
       File.mkdir_p!(custom)
+
+      # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
       {_output, 0} = System.cmd("chmod", ["1777", shared])
+      # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
       File.chmod!(custom, 0o700)
 
       assert {:ok, config} = Storage.persist_directory(custom)

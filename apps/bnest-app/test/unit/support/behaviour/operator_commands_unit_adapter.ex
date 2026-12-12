@@ -23,6 +23,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
   @generation "gen"
 
   @doc "Installs the operator state in the scenario context."
+  @spec install(map()) :: term()
   def install(context) do
     previous_shell = Mix.shell()
 
@@ -32,6 +33,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
   end
 
   @doc "Nothing to release: the scenario context is discarded with the test."
+  @spec release(map()) :: term()
   def release(context), do: context
 
   defp put_operator(context, patch),
@@ -50,12 +52,14 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
 
   # mix bnest.storage.purge_test_data (BN-CLI-21).
 
+  @spec seed_generation(map()) :: term()
   def seed_generation(context) do
     context = install_storage_ports!(context)
     StoragePorts.put(:purge, {:ok, %{records: 2, recovery_sources: 1}})
     put_operator(context, %{generation: @generation})
   end
 
+  @spec run_purge(map(), term()) :: term()
   def run_purge(context, arguments) do
     argv = String.split(arguments, " ", trim: true)
 
@@ -93,6 +97,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
     end
   end
 
+  @spec assert_report(map(), term()) :: term()
   def assert_report(context, expected) do
     report =
       case context.operator do
@@ -107,6 +112,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
     context
   end
 
+  @spec assert_legacy_state(map(), String.t()) :: term()
   def assert_legacy_state(context, "kept") do
     calls = StoragePorts.calls()
 
@@ -133,12 +139,14 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
 
   # mix bnest.schema.audit (BN-CLI-22).
 
+  @spec seed_audit_roots(map()) :: term()
   def seed_audit_roots(context) do
     context
     |> install_storage_ports!()
     |> put_operator(%{audit_roots: %{default: "default-root", other: "other-root"}})
   end
 
+  @spec run_audit(map(), term()) :: term()
   def run_audit(context, arguments) do
     {root, canned} =
       case arguments do
@@ -194,6 +202,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
     end
   end
 
+  @spec assert_audit_outcome(map(), term()) :: term()
   def assert_audit_outcome(context, expected) do
     actual =
       case context.operator.audit_outcome do
@@ -210,6 +219,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
 
   # mix bnest.identity.benchmark (BN-CLI-23).
 
+  @spec seed_timing(map(), term()) :: term()
   def seed_timing(context, timing) do
     benchmark =
       case timing do
@@ -237,6 +247,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
     put_operator(context, %{timing: timing, cost: cost, benchmark: benchmark})
   end
 
+  @spec run_benchmark(map()) :: term()
   def run_benchmark(context) do
     %{cost: cost, benchmark: benchmark} = context.operator
 
@@ -270,10 +281,12 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
   # The unit layer proves the refusal stops at the option check: `parse!/1`
   # raises before the application boots, so no root is ever touched and there
   # is no tree to snapshot. The integration adapter snapshots a real root.
+  @spec seed_isolated_root(map()) :: term()
   def seed_isolated_root(context) do
     put_operator(context, %{isolated_root: :isolated, parsed?: false})
   end
 
+  @spec run_storage_task(map(), term(), term()) :: term()
   def run_storage_task(context, task, arguments) do
     module =
       case task do
@@ -297,6 +310,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
     put_operator(context, %{refusal: refusal, parsed?: refusal == :parsed})
   end
 
+  @spec assert_refusal(map(), term()) :: term()
   def assert_refusal(context, expected) do
     %{refusal: refusal, parsed?: parsed?} = context.operator
 
@@ -315,18 +329,21 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
   # model: the real sweep over temporary trees is proven by the Node suite and
   # by the integration adapter below, since the Elixir unit layer may not run
   # the script as a process.
+  @spec seed_test_home(map(), term()) :: term()
   def seed_test_home(context, setup) do
     {removed, retained} = Model.cleanup_expectation(setup)
 
     put_operator(context, %{setup: setup, expected: {removed, retained}})
   end
 
+  @spec run_cleanup(map()) :: term()
   def run_cleanup(context) do
     {removed, retained} = context.operator.expected
     line = "test data cleanup: removed=#{removed} retained=#{retained}"
     put_operator(context, %{cleanup_line: line})
   end
 
+  @spec assert_cleanup_line(map(), term()) :: term()
   def assert_cleanup_line(context, expected) do
     line = context.operator.cleanup_line
 
@@ -336,6 +353,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
     context
   end
 
+  @spec run_cleanup_with(map(), term()) :: term()
   def run_cleanup_with(context, arguments) do
     argv = String.split(arguments, " ", trim: true)
 
@@ -348,6 +366,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
     put_operator(context, %{cleanup_refusal: refusal})
   end
 
+  @spec assert_cleanup_refusal(map(), term()) :: term()
   def assert_cleanup_refusal(context, expected) do
     refusal = context.operator.cleanup_refusal
 

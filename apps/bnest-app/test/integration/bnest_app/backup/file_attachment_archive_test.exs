@@ -9,6 +9,7 @@ defmodule BnestApp.Backup.FileAttachmentArchiveTest do
   alias BnestApp.Storage.Domain.Location, as: StorageLocation
   alias BnestApp.TestRuntimeRoot
 
+  @spec fixture(term()) :: term()
   def fixture(_context) do
     runtime = TestRuntimeRoot.create!("file-attachment-archive")
     database_directory = Path.join(runtime.sqlite_path, "database")
@@ -74,7 +75,9 @@ defmodule BnestApp.Backup.FileAttachmentArchiveTest do
 
   defp mkfifo(path) do
     File.mkdir_p!(Path.dirname(path))
+    # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
     {_output, 0} = System.cmd("mkfifo", [path])
+    # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
   end
 
   defp mkdir_parent(path) do

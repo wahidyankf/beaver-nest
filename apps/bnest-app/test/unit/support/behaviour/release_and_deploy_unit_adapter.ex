@@ -14,6 +14,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
   @revision "0123456789abcdef0123456789abcdef01234567"
 
   @doc "Installs the model and this adapter in the scenario context."
+  @spec install(map()) :: term()
   def install(context) do
     context
     |> Map.put(:commands_adapter, __MODULE__)
@@ -21,6 +22,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
   end
 
   @doc "Nothing to release: the model is discarded with the scenario context."
+  @spec release(map()) :: term()
   def release(context), do: context
 
   defp put_commands(context, patch),
@@ -30,8 +32,10 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
 
   # release:run (BN-REL-01, BN-DOC-04).
 
+  @spec record_host(map()) :: term()
   def record_host(context), do: put_commands(context, %{host: new_host()})
 
+  @spec run_release(map()) :: term()
   def run_release(context) do
     put_commands(context, %{result: Model.run_release(context.commands.host)})
   end
@@ -39,16 +43,19 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
   # release refuses a built artifact that carries test-only code (BN-REL-05). The unit layer
   # gives the model the audit's refusal as the scenario's own data. The audit's decision is
   # proven by the Node suite, and the integration layer runs the real audit.
+  @spec artifact_carries_test_only_module(map()) :: term()
   def artifact_carries_test_only_module(context) do
     refuse_artifact(context, [
       "lib/bnest_app-0.1.0/ebin/Elixir.BnestApp.Test.Fixture.beam: test-only module"
     ])
   end
 
+  @spec refuse_artifact(map(), term()) :: term()
   def refuse_artifact(context, violations) do
     put_commands(context, %{host: Map.put(new_host(), :artifact, {:refused, violations})})
   end
 
+  @spec assert_refusal_names_test_only_module(map()) :: term()
   def assert_refusal_names_test_only_module(context) do
     violations = Map.get(context.commands.result, :artifact_violations, [])
 
@@ -58,6 +65,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
     context
   end
 
+  @spec assert_call_order(map(), term()) :: term()
   def assert_call_order(context, order) do
     %{result: result} = context.commands
     # The step order names each release phase once, in the order the model
@@ -71,6 +79,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
     context
   end
 
+  @spec assert_json_result(map(), term()) :: term()
   def assert_json_result(context, outcome) do
     %{result: result} = context.commands
 
@@ -101,12 +110,14 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
 
   # Exit statuses (BN-REL-02).
 
+  @spec throwing_host(map(), term(), term()) :: term()
   def throwing_host(context, "(none)", outcome),
     do: put_commands(context, %{host: new_host(), expected_outcome: outcome})
 
   def throwing_host(context, category, outcome),
     do: put_commands(context, %{host: new_host({category, outcome}), expected_outcome: outcome})
 
+  @spec assert_exit_status(map(), term(), non_neg_integer()) :: term()
   def assert_exit_status(context, outcome, status) do
     %{host: host} = context.commands
     result = Model.run_release(host)
@@ -125,14 +136,17 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
 
   # The removed --mode flag fails closed before any host exists (ADR 008).
 
+  @spec release_arguments(map(), term()) :: term()
   def release_arguments(context, args) do
     put_commands(context, %{argv: String.split(args, " ", trim: true)})
   end
 
+  @spec parse_arguments(map()) :: term()
   def parse_arguments(context) do
     put_commands(context, %{parsed: Model.parse_arguments(context.commands.argv)})
   end
 
+  @spec assert_refused_exit(map(), String.t()) :: term()
   def assert_refused_exit(context, message) do
     %{outcome: outcome} = Model.configuration_error()
 
@@ -148,6 +162,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
     end
   end
 
+  @spec assert_no_host(map()) :: term()
   def assert_no_host(context) do
     if Map.has_key?(context.commands, :host),
       do: raise("a host was created before the refusal")
@@ -157,10 +172,12 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
 
   # Artifact steps (BN-REL-06).
 
+  @spec artifact_state(map(), term(), String.t(), term()) :: term()
   def artifact_state(context, revision, artifact, worktree) do
     put_commands(context, %{revision: revision, artifact: artifact, worktree: worktree})
   end
 
+  @spec run_artifact_command(map(), term()) :: term()
   def run_artifact_command(context, command) do
     %{revision: revision, artifact: artifact, worktree: worktree} = context.commands
 
@@ -192,6 +209,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
     put_commands(context, %{artifact_outcome: outcome})
   end
 
+  @spec assert_artifact_calls(map(), term(), term()) :: term()
   def assert_artifact_calls(context, calls, prints) do
     # A refused command records no calls; the failure assertion below checks
     # the refusal, so this step only constrains commands that ran.
@@ -202,6 +220,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
     end
   end
 
+  @spec assert_artifact_failure(map(), String.t()) :: term()
   def assert_artifact_failure(context, "none") do
     case context.commands.artifact_outcome do
       {:ran, _, _} -> context
@@ -218,6 +237,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
 
   # Slot commands (BN-REL-07).
 
+  @spec slot_arguments(map(), term(), term(), term()) :: term()
   def slot_arguments(context, command, args, state) do
     put_commands(context, %{slot_command: command, slot_args: split_args(args), slot_state: state})
   end
@@ -225,6 +245,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
   defp split_args("(no arguments)"), do: []
   defp split_args(args), do: String.split(args, " ", trim: true)
 
+  @spec run_slot_command(map()) :: term()
   def run_slot_command(context) do
     %{slot_command: command, slot_args: args, slot_state: state} = context.commands
     put_commands(context, %{slot_outcome: apply_slot_command(command, args, state)})
@@ -277,6 +298,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
   defp active_slot("green active" <> _), do: "green"
   defp active_slot(_), do: nil
 
+  @spec assert_slot_calls(map(), term(), term()) :: term()
   def assert_slot_calls(context, calls, refusal) do
     case {context.commands.slot_outcome, refusal} do
       {{:ran, ^calls}, "none"} ->
@@ -295,17 +317,20 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
 
   # Readiness waits (BN-REL-08).
 
+  @spec readiness_report(map(), term(), String.t()) :: term()
   def readiness_report(context, slot, "the revision at once"),
     do: put_commands(context, %{slot: slot, answers: [{:revision, @revision}]})
 
   def readiness_report(context, slot, "another revision"),
     do: put_commands(context, %{slot: slot, answers: List.duplicate({:revision, "stale"}, 200)})
 
+  @spec run_readiness(map()) :: term()
   def run_readiness(context) do
     %{slot: slot, answers: answers} = context.commands
     put_commands(context, %{wait: Model.await_ready(slot, @revision, answers)})
   end
 
+  @spec assert_wait(map(), term()) :: term()
   def assert_wait(context, "ready") do
     case context.commands.wait do
       {:ready, _} -> context
@@ -322,9 +347,11 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
 
   # Rollbacks (BN-REL-09).
 
+  @spec previous_slot(map(), term()) :: term()
   def previous_slot(context, "(none)"), do: put_commands(context, %{previous: nil})
   def previous_slot(context, slot), do: put_commands(context, %{previous: slot})
 
+  @spec run_rollback(map()) :: term()
   def run_rollback(context) do
     case context.commands.previous do
       nil ->
@@ -337,6 +364,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
     end
   end
 
+  @spec assert_rollback(map(), term(), term()) :: term()
   def assert_rollback(context, active, refusal) do
     case {context.commands.rollback, active, refusal} do
       {{:active, ^active}, _, "none"} ->
@@ -352,10 +380,12 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
 
   # Retirements (BN-REL-10).
 
+  @spec retire_context(map(), term(), term()) :: term()
   def retire_context(context, platform, active) do
     put_commands(context, %{platform: platform, active_slot: active})
   end
 
+  @spec run_retire(map(), term()) :: term()
   def run_retire(context, slot) do
     %{platform: platform, active_slot: active} = context.commands
 
@@ -372,6 +402,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
     end
   end
 
+  @spec assert_retire(map(), term(), term()) :: term()
   def assert_retire(context, stopped, refusal) do
     case {context.commands.retire, stopped, refusal} do
       {{:stopped, ^stopped}, _, "none"} ->
@@ -387,16 +418,19 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
 
   # Dispatcher refusals (BN-REL-11).
 
+  @spec deployment_arguments(map(), term()) :: term()
   def deployment_arguments(context, "(no arguments)"),
     do: put_commands(context, %{dispatch_args: []})
 
   def deployment_arguments(context, args),
     do: put_commands(context, %{dispatch_args: String.split(args, " ", trim: true)})
 
+  @spec run_dispatcher(map()) :: term()
   def run_dispatcher(context) do
     put_commands(context, %{dispatch: Model.dispatch(context.commands.dispatch_args)})
   end
 
+  @spec assert_dispatcher_refusal(map(), String.t()) :: term()
   def assert_dispatcher_refusal(context, message) do
     case context.commands.dispatch do
       {:error, ^message} ->
@@ -410,6 +444,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
 
   # Configuration refusals (BN-REL-12).
 
+  @spec config_values(map(), Path.t(), term()) :: term()
   def config_values(context, "(missing)", origin),
     do: put_commands(context, %{deploy_root: :missing, origin: parse_origin(origin)})
 
@@ -422,6 +457,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
   defp parse_origin("(missing)"), do: :missing
   defp parse_origin(origin), do: origin
 
+  @spec check_configuration(map()) :: term()
   def check_configuration(context) do
     %{deploy_root: root, origin: origin} = context.commands
 
@@ -434,6 +470,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
     put_commands(context, %{configuration: outcome})
   end
 
+  @spec assert_config_refusal(map(), String.t()) :: term()
   def assert_config_refusal(context, message) do
     case context.commands.configuration do
       {:error, ^message} -> context
@@ -441,6 +478,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
     end
   end
 
+  @spec assert_release_configuration(map()) :: term()
   def assert_release_configuration(context) do
     # Under release:run the same causes give a configuration failure, which
     # exits 1 so the caller retries with fixed configuration.
@@ -461,8 +499,10 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
 
   # Detached worktrees (BN-REL-13).
 
+  @spec record_build_runs(map()) :: term()
   def record_build_runs(context), do: put_commands(context, %{builds: []})
 
+  @spec run_builds(map()) :: term()
   def run_builds(context) do
     # Both the succeeding and the failing build add the detached worktree
     # and remove it again; each build uses a fresh worktree directory.
@@ -477,6 +517,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
     put_commands(context, %{builds: builds})
   end
 
+  @spec assert_worktrees(map()) :: term()
   def assert_worktrees(context) do
     %{builds: [first, second]} = context.commands
 
@@ -494,12 +535,15 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
 
   # Service managers (BN-REL-15).
 
+  @spec platform_is(map(), term()) :: term()
   def platform_is(context, platform), do: put_commands(context, %{platform: platform})
 
+  @spec pick_adapter(map()) :: term()
   def pick_adapter(context) do
     put_commands(context, %{picked: Model.service_adapter(context.commands.platform)})
   end
 
+  @spec assert_adapter(map(), term(), String.t()) :: term()
   def assert_adapter(context, "(none)", message) do
     case context.commands.picked do
       {:error, ^message} -> context

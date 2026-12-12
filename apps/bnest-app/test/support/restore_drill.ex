@@ -488,7 +488,10 @@ defmodule BnestApp.Test.RestoreDrill do
       InMemoryAttachmentArchive.put_special(InMemoryAttachmentArchive.new(), path)
     else
       File.mkdir_p!(Path.dirname(path))
+
+      # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
       {_output, 0} = System.cmd("mkfifo", [path])
+      # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
       :ok
     end
   end

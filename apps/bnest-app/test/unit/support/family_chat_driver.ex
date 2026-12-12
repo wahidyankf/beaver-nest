@@ -72,6 +72,7 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
   # Commits the history through the facade, since every scenario starts from an empty room.
   # The known IDs are the middle three of five, so a page before the first and a page after
   # the last both have a committed message to return.
+  @spec prepare_behaviour(map(), atom(), term()) :: term()
   def prepare_behaviour(context, :room_has_known_history, _args) do
     ids =
       for n <- 1..5 do
@@ -600,6 +601,7 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
 
   # --- perform ---
 
+  @spec perform_behaviour(map(), atom(), term()) :: term()
   def perform_behaviour(context, :query_room_list, _args) do
     Map.put(context, :family_chat_result, FamilyChat.list_rooms_for(current_user(context)))
   end
@@ -1213,6 +1215,7 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
 
   # --- outcome ---
 
+  @spec behaviour_outcome?(map(), atom(), term()) :: boolean()
   def behaviour_outcome?(context, :room_list_lists_exactly, [name]) do
     match?({:ok, [%{name: ^name}]}, context.family_chat_result)
   end
@@ -2111,7 +2114,10 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
   def behaviour_outcome?(context, :handler_delegates_to_service, [service_name]) do
     SchedulerDispatch.delegated_without_sql?(
       context.family_chat_dispatch,
+      # Test-only: the names come from this repository's own sources or fixtures, a closed set, so
+      # runtime input never creates atoms.
       Module.concat([service_name])
+      # credo:disable-for-previous-line Credo.Check.Warning.UnsafeToAtom
     )
   end
 

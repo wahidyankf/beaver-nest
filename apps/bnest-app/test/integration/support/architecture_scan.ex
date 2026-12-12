@@ -264,7 +264,14 @@ defmodule BnestApp.ArchitectureScan do
     found
   end
 
+  # Test-only: the names come from this repository's own sources or fixtures, a closed set, so runtime
+  # input never creates atoms.
+  # credo:disable-for-next-line Credo.Check.Warning.UnsafeToAtom
   defp module_name({:__aliases__, _, parts}, nil), do: Module.concat(parts)
+
+  # Test-only: the names come from this repository's own sources or fixtures, a closed set, so runtime
+  # input never creates atoms.
+  # credo:disable-for-next-line Credo.Check.Warning.UnsafeToAtom
   defp module_name({:__aliases__, _, parts}, parent), do: Module.concat([parent | parts])
 
   defp body_references(body, module) do
@@ -308,6 +315,9 @@ defmodule BnestApp.ArchitectureScan do
     {_ast, aliases} =
       Macro.prewalk(body, %{}, fn
         {:defmodule, _, [{:__aliases__, _, [first | _]}, _]}, acc ->
+          # Test-only: the names come from this repository's own sources or fixtures, a closed set, so
+          # runtime input never creates atoms.
+          # credo:disable-for-next-line Credo.Check.Warning.UnsafeToAtom
           {nil, Map.put(acc, first, Module.concat([module, first]))}
 
         {:alias, _, [target]}, acc ->
@@ -328,6 +338,10 @@ defmodule BnestApp.ArchitectureScan do
 
   defp alias_targets({{:., _, [base, :{}]}, _, children}, module) do
     prefix = expand(base, %{}, module)
+
+    # Test-only: the names come from this repository's own sources or fixtures, a closed set, so
+    # runtime input never creates atoms.
+    # credo:disable-for-next-line Credo.Check.Warning.UnsafeToAtom
     for {:__aliases__, _, parts} <- children, do: Module.concat([prefix | parts])
   end
 
@@ -342,17 +356,32 @@ defmodule BnestApp.ArchitectureScan do
   defp resolve(_callee, _aliases, _module), do: nil
 
   defp expand({:__aliases__, _, [{:__MODULE__, _, _} | rest]}, _aliases, module),
+    # Test-only: the names come from this repository's own sources or fixtures, a closed set, so
+    # runtime input never creates atoms.
+    # credo:disable-for-next-line Credo.Check.Warning.UnsafeToAtom
     do: Module.concat([module | rest])
 
   defp expand({:__aliases__, _, [first | rest]}, aliases, _module) when is_atom(first) do
     case Map.fetch(aliases, first) do
-      {:ok, full} -> Module.concat([full | rest])
-      :error -> Module.concat([first | rest])
+      {:ok, full} ->
+        # Test-only: the names come from this repository's own sources or fixtures, a closed set, so
+        # runtime input never creates atoms.
+        # credo:disable-for-next-line Credo.Check.Warning.UnsafeToAtom
+        Module.concat([full | rest])
+
+      :error ->
+        # Test-only: the names come from this repository's own sources or fixtures, a closed set, so
+        # runtime input never creates atoms.
+        # credo:disable-for-next-line Credo.Check.Warning.UnsafeToAtom
+        Module.concat([first | rest])
     end
   end
 
   defp expand({:__MODULE__, _, _}, _aliases, module), do: module
   defp expand(_other, _aliases, _module), do: nil
 
+  # Test-only: the names come from this repository's own sources or fixtures, a closed set, so runtime
+  # input never creates atoms.
+  # credo:disable-for-next-line Credo.Check.Warning.UnsafeToAtom
   defp last(module), do: module |> Module.split() |> List.last() |> String.to_atom()
 end

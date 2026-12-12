@@ -20,6 +20,7 @@ defmodule BnestApp.Test.InMemory.ReleaseEnvironment do
   Starts a fresh environment under the calling test's supervisor as the one `new/0` serves,
   replacing one this test installed before, and returns its handle.
   """
+  @spec install() :: term()
   def install do
     if GenServer.whereis(__MODULE__), do: ExUnit.Callbacks.stop_supervised!(__MODULE__)
 
@@ -45,20 +46,25 @@ defmodule BnestApp.Test.InMemory.ReleaseEnvironment do
   end
 
   @doc "Names the released revision."
+  @spec put_revision(map(), term()) :: term()
   def put_revision(%{pid: pid}, revision), do: Agent.update(pid, &%{&1 | revision: revision})
 
   @doc "Names the deployment slot."
+  @spec put_slot(map(), term()) :: term()
   def put_slot(%{pid: pid}, slot), do: Agent.update(pid, &%{&1 | slot: slot})
 
   @doc "Names the peer slot's node, and whether it answers a ping."
+  @spec put_peer(map(), term(), term()) :: term()
   def put_peer(%{pid: pid}, peer, reachable?),
     do: Agent.update(pid, &%{&1 | peer: peer, peer_reachable?: reachable?})
 
   @doc "Pins whether the process registered under `name` counts as running."
+  @spec put_running(map(), String.t(), term()) :: term()
   def put_running(%{pid: pid}, name, running?),
     do: Agent.update(pid, &put_in(&1.running[name], running?))
 
   @doc "Every peer readiness pinged, oldest first."
+  @spec pinged(map()) :: term()
   def pinged(%{pid: pid}), do: Agent.get(pid, &Enum.reverse(&1.pinged))
 
   @impl true

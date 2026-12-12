@@ -20,6 +20,9 @@ defmodule BnestAppWeb.Schema.Complexity.Envelope do
   # complexity gate failed earlier (parse or validation jumped here through
   # `result_phase`): its errors are sanitized and sent to render, never
   # re-priced. A clean document is priced as before.
+  @spec run(Absinthe.Blueprint.t(), keyword()) ::
+          {:ok, Absinthe.Blueprint.t()}
+          | {:jump, Absinthe.Blueprint.t(), module()}
   def run(input, options) do
     case input.execution.validation_errors do
       [] ->

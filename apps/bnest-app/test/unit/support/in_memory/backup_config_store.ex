@@ -20,6 +20,7 @@ defmodule BnestApp.Test.InMemory.BackupConfigStore do
   Starts a fresh store under the calling test's supervisor as the one `new/0` serves,
   replacing one this test installed before, and returns its handle.
   """
+  @spec install() :: term()
   def install do
     if GenServer.whereis(__MODULE__), do: ExUnit.Callbacks.stop_supervised!(__MODULE__)
 
@@ -45,18 +46,23 @@ defmodule BnestApp.Test.InMemory.BackupConfigStore do
   end
 
   @doc "Stores `document` as is, whatever its shape."
+  @spec put_document(map(), term()) :: term()
   def put_document(%{pid: pid}, document), do: Agent.update(pid, &%{&1 | document: document})
 
   @doc "Makes every read fail with `reason`."
+  @spec put_read_error(map(), term()) :: term()
   def put_read_error(%{pid: pid}, reason), do: Agent.update(pid, &%{&1 | read_error: reason})
 
   @doc "Makes every write fail."
+  @spec put_write_error(map()) :: term()
   def put_write_error(%{pid: pid}), do: Agent.update(pid, &%{&1 | write_error?: true})
 
   @doc "The stored document, or nil."
+  @spec document(map()) :: term()
   def document(%{pid: pid}), do: Agent.get(pid, & &1.document)
 
   @doc "Every document written, oldest first."
+  @spec writes(map()) :: term()
   def writes(%{pid: pid}), do: Agent.get(pid, &Enum.reverse(&1.writes))
 
   @impl true

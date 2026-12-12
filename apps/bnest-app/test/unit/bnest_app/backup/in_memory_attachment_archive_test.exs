@@ -4,6 +4,7 @@ defmodule BnestApp.Backup.InMemoryAttachmentArchiveTest do
 
   alias BnestApp.Test.InMemory.AttachmentArchive, as: Double
 
+  @spec fixture(term()) :: term()
   def fixture(_context) do
     archive = Double.install(clock: 1_000)
 

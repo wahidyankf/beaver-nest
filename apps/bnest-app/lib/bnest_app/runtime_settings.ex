@@ -27,12 +27,14 @@ defmodule BnestApp.RuntimeSettings do
   @type env :: %{optional(String.t()) => String.t() | nil}
 
   @doc "Reads the deployment environment into a plain map (release seam only)."
+  @spec system_env() :: %{optional(String.t()) => String.t()}
   def system_env, do: SystemEnvironment.snapshot()
 
   @doc """
   The HTTP port: `PORT` or 4000 when unset. Any other value goes through
   `String.to_integer/1`, so a non-integer raises ArgumentError.
   """
+  @spec http_port(%{optional(String.t()) => String.t()}) :: integer()
   def http_port(env) do
     case Map.get(env, "PORT") do
       nil -> 4000
@@ -41,9 +43,11 @@ defmodule BnestApp.RuntimeSettings do
   end
 
   @doc "True when `PHX_SERVER` is set (any value, as `System.get_env/1` is truthy)."
+  @spec server_enabled?(%{optional(String.t()) => String.t()}) :: boolean()
   def server_enabled?(env), do: Map.get(env, "PHX_SERVER") != nil
 
   @doc "The secret key base, raising with the reviewed message when missing."
+  @spec secret_key_base!(%{optional(String.t()) => String.t()}) :: String.t()
   def secret_key_base!(env) do
     Map.get(env, "SECRET_KEY_BASE") ||
       raise """
@@ -53,9 +57,11 @@ defmodule BnestApp.RuntimeSettings do
   end
 
   @doc "The production host: `PHX_HOST` or `example.com`."
+  @spec phx_host(%{optional(String.t()) => String.t()}) :: String.t()
   def phx_host(env), do: Map.get(env, "PHX_HOST") || "example.com"
 
   @doc "The DNS cluster query, or nil when unset."
+  @spec dns_cluster_query(%{optional(String.t()) => String.t()}) :: String.t() | nil
   def dns_cluster_query(env), do: Map.get(env, "DNS_CLUSTER_QUERY")
 
   @doc """
@@ -63,6 +69,8 @@ defmodule BnestApp.RuntimeSettings do
   otherwise expanded with `expand` (defaults to `Path.expand/1` so relative
   values resolve against the working directory).
   """
+  @spec runtime_root(%{optional(String.t()) => String.t()}, (String.t() -> String.t())) ::
+          String.t() | nil
   def runtime_root(env, expand \\ &Path.expand/1) do
     case Map.get(env, "BNEST_RUNTIME_ROOT") do
       nil -> nil
@@ -71,6 +79,8 @@ defmodule BnestApp.RuntimeSettings do
   end
 
   @doc "The Codex working directory override, expanded, or nil when unset."
+  @spec codex_working_directory(%{optional(String.t()) => String.t()}, (String.t() -> String.t())) ::
+          String.t() | nil
   def codex_working_directory(env, expand \\ &Path.expand/1) do
     case Map.get(env, "BNEST_CODEX_WORKING_DIRECTORY") do
       nil -> nil
@@ -79,6 +89,8 @@ defmodule BnestApp.RuntimeSettings do
   end
 
   @doc "The Codex home override, expanded, or nil when unset."
+  @spec codex_home(%{optional(String.t()) => String.t()}, (String.t() -> String.t())) ::
+          String.t() | nil
   def codex_home(env, expand \\ &Path.expand/1) do
     case Map.get(env, "BNEST_CODEX_HOME") do
       nil -> nil
@@ -87,6 +99,8 @@ defmodule BnestApp.RuntimeSettings do
   end
 
   @doc "Parses a boolean setting: true/false, false when unset, else raises."
+  @spec boolean_setting!(%{optional(String.t()) => String.t()}, String.t(), boolean()) ::
+          boolean()
   def boolean_setting!(env, name, default \\ false) do
     case Map.get(env, name) do
       nil -> default
@@ -100,6 +114,7 @@ defmodule BnestApp.RuntimeSettings do
   The backup timeout override in milliseconds, or nil when `BNEST_BACKUP_TIMEOUT_MS` is unset.
   The value must be an integer from 60000 to 7200000 with no other text, else this raises.
   """
+  @spec backup_timeout_ms!(%{optional(String.t()) => String.t()}) :: pos_integer() | nil
   def backup_timeout_ms!(env) do
     case Map.get(env, "BNEST_BACKUP_TIMEOUT_MS") do
       nil ->
@@ -117,9 +132,11 @@ defmodule BnestApp.RuntimeSettings do
   end
 
   @doc "The chat runner: `BNEST_CODEX_RUNNER` or the bundled runner."
+  @spec codex_runner(%{optional(String.t()) => String.t()}, term()) :: term()
   def codex_runner(env, bundled), do: Map.get(env, "BNEST_CODEX_RUNNER") || bundled
 
   @doc "The model-discovery runner: `BNEST_CODEX_MODELS_RUNNER` or the bundled one."
+  @spec codex_models_runner(%{optional(String.t()) => String.t()}, term()) :: term()
   def codex_models_runner(env, bundled), do: Map.get(env, "BNEST_CODEX_MODELS_RUNNER") || bundled
 
   @doc """
@@ -129,6 +146,8 @@ defmodule BnestApp.RuntimeSettings do
   `same_file?` compares identities (inode/device); production passes a
   `File.stat/1` comparison, unit passes a double.
   """
+  @spec fixture_runner?(String.t() | nil, String.t(), (String.t(), String.t() -> boolean())) ::
+          boolean()
   def fixture_runner?(runner_value, fixture_path, same_file?) do
     case runner_value do
       nil -> false
@@ -143,6 +162,7 @@ defmodule BnestApp.RuntimeSettings do
   raising each reviewed named message. The release does not boot on any
   refusal.
   """
+  @spec push_config!(%{optional(String.t()) => String.t()}, (String.t() -> term())) :: map()
   def push_config!(env, read! \\ &SystemEnvironment.read!/1) do
     public_key_path =
       Map.get(env, "BNEST_DEPLOY_WEB_PUSH_PUBLIC_KEY_FILE") ||
@@ -171,12 +191,14 @@ defmodule BnestApp.RuntimeSettings do
   end
 
   @doc "True when stable mode turns off code reload and asset watchers."
+  @spec stable_mode?(%{optional(String.t()) => String.t()}) :: boolean()
   def stable_mode?(env), do: Map.get(env, "BNEST_STABLE") == "true"
 
   @doc """
   The application child spec for the DNS cluster query: `{DNSCluster, query}`
   when set, `{DNSCluster, query: :ignore}` when unset.
   """
+  @spec dns_cluster_child(term()) :: {module(), keyword()}
   def dns_cluster_child(query) when is_binary(query), do: {DNSCluster, [query: query]}
   def dns_cluster_child(_unset), do: {DNSCluster, [query: :ignore]}
 end

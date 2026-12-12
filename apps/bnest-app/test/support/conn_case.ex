@@ -57,6 +57,7 @@ defmodule BnestAppWeb.ConnCase do
   defp scenario_key(tags), do: "#{inspect(tags[:module])}:#{tags[:test]}"
 
   @doc "A connection that carries the seeded admin's identity cookie, logged in through the production login."
+  @spec authenticated_conn(Plug.Conn.t()) :: Plug.Conn.t()
   def authenticated_conn(conn) do
     {username, password} = test_credentials()
     {:ok, token} = Identity.login(username, password)
@@ -68,6 +69,8 @@ defmodule BnestAppWeb.ConnCase do
   the scenario and its roles. The same key returns the same account. Returns the connection and the identity
   (`username`, `password`, `user_id`).
   """
+  @spec scenario_authenticated_conn(Plug.Conn.t(), String.t(), [String.t()]) ::
+          {Plug.Conn.t(), map()}
   def scenario_authenticated_conn(conn, scenario_key, roles \\ ["admin"]) do
     identity = scenario_identity!(scenario_key, roles)
     {:ok, token} = Identity.login(identity.username, identity.password)
@@ -75,6 +78,7 @@ defmodule BnestAppWeb.ConnCase do
   end
 
   @doc "The seeded admin's username and its password, as the current instance seeded them."
+  @spec test_credentials() :: {String.t(), String.t()}
   def test_credentials do
     {seeded_username!("integration"), FreshDatabaseCase.account_password()}
   end

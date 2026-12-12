@@ -24,9 +24,11 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployModel do
   ]
 
   @doc "The reviewed release:run step order."
+  @spec release_steps() :: term()
   def release_steps, do: @release_steps
 
   @doc "Runs the model release over a recording model host."
+  @spec run_release(term()) :: term()
   def run_release(host) do
     host = record(host, "preflight")
 
@@ -100,12 +102,14 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployModel do
   end
 
   @doc "Maps a release outcome to its process exit status."
+  @spec exit_code_for(term()) :: term()
   def exit_code_for(outcome) when outcome in ["passed", "queued", "deferred"], do: 0
   def exit_code_for(_), do: 1
 
   @mode_removed "The --mode flag was removed with the family-chat release stages; run release:run without --mode"
 
   @doc "Parses the release arguments the way the tool does: any --mode or --mode=<value> fails closed."
+  @spec parse_arguments(term()) :: term()
   def parse_arguments(argv) do
     if Enum.any?(argv, &(&1 == "--mode" or String.starts_with?(&1, "--mode="))),
       do: {:error, "configuration", @mode_removed},
@@ -113,6 +117,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployModel do
   end
 
   @doc "Renders the one printed JSON result line with the reviewed field set."
+  @spec render(term()) :: term()
   def render(result) do
     Jason.encode!(%{
       schemaVersion: 1,
@@ -129,9 +134,11 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployModel do
   end
 
   @doc "The outcome a configuration cause reports under release:run."
+  @spec configuration_error() :: term()
   def configuration_error, do: %{category: "configuration", outcome: "failed"}
 
   @doc "Checks a deploy root the way the tools do."
+  @spec check_deploy_root(Path.t()) :: term()
   def check_deploy_root(nil),
     do: {:error, "BNEST_DEPLOY_ROOT must point to machine-local deployment state."}
 
@@ -151,6 +158,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployModel do
   defp inside_checkout?(_), do: false
 
   @doc "Checks a production origin the way the tools do."
+  @spec check_origin(term()) :: term()
   def check_origin(nil),
     do: {:error, "BNEST_PRODUCTION_ORIGIN must identify the routed HTTPS origin."}
 
@@ -168,6 +176,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployModel do
   def check_origin(_), do: {:error, "Production origin must be a bare HTTPS origin"}
 
   @doc "Picks the service manager the way the release tool does."
+  @spec service_adapter(term()) :: term()
   def service_adapter("darwin"), do: {:ok, "launchd"}
   def service_adapter("linux"), do: {:ok, "systemd"}
 
@@ -180,6 +189,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployModel do
   Runs the model readiness wait: the curl script answers per attempt and the
   virtual clock advances 500ms per sleep, up to the 60 second bound.
   """
+  @spec await_ready(term(), term(), term()) :: term()
   def await_ready(slot, revision, answers) do
     deadline = 60_000
     wait(0, slot, revision, answers, deadline, 0)
@@ -204,6 +214,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployModel do
   is checked before the revision, because `prepareSlot(requiredSlot())`
   evaluates the slot first.
   """
+  @spec dispatch([term()]) :: term()
   def dispatch([]), do: {:error, "Unknown deployment command: (missing)"}
 
   def dispatch([command | _])

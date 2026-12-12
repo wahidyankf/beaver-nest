@@ -3,6 +3,7 @@ defmodule BnestAppWeb.BootstrapController do
 
   alias BnestApp.Identity
 
+  @spec create(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def create(conn, %{"confirm" => "closed", "accounts" => account_params}) do
     with :open <- Identity.setup_status(),
          {:ok, accounts} <- decode_accounts(account_params),
@@ -29,6 +30,7 @@ defmodule BnestAppWeb.BootstrapController do
   # The form posts its account cards as `accounts[<index>][...]`, so the decoded map is
   # keyed by the index text. Cards keep the form's order: keys order by their numeric
   # index, not as text, and a key that is not an index orders after every card.
+  @spec ordered_account_params(map()) :: [{String.t(), term()}]
   def ordered_account_params(params) do
     Enum.sort_by(params, fn {key, _value} -> card_position(key) end)
   end

@@ -56,7 +56,8 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
   end
 
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-  # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: Every settings panel Bnest offers is listed in admin settings
+  # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: Every settings panel Bnest
+  # offers is listed in admin settings
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: Show contextual daily schedules
   test "admin discovers typed panels and the grouped schedule inventory", %{conn: conn} do
@@ -513,7 +514,8 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
     end
 
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-    # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: Saving a backup folder confirms the save and queues one first check, however often it is submitted
+    # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: Saving a backup folder
+    # confirms the save and queues one first check, however often it is submitted
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: The page checks again after the administrator saves
     test "a successful backup folder save, the folder unchanged, checks again",
@@ -660,7 +662,9 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
   defp refute_pushed_event, do: refute_receive({_reference, {:push_event, _event, _payload}}, 50)
 
   defp canonical_temporary_root do
+    # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
     {resolved, 0} = System.cmd("realpath", [System.tmp_dir!()])
+    # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
     String.trim(resolved)
   end
 end

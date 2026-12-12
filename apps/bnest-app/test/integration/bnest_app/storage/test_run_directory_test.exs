@@ -45,8 +45,10 @@ defmodule BnestApp.Storage.TestRunDirectoryTest do
   # test does. The unit layer resolves the directory without creating a run root. System.cmd
   # drops an empty env value, so env(1) names the variables.
   defp spawn_resolve(run_id) do
+    # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
     {output, status} =
       System.cmd(
+        # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
         "env",
         [
           "BNEST_TEST_RUN_ID=#{run_id}",

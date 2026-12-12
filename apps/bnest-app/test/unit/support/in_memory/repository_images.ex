@@ -19,6 +19,7 @@ defmodule BnestApp.Test.InMemory.RepositoryImages do
   @synthetic_png <<0x89, "PNG", 0x0D, 0x0A, 0x1A, 0x0A>> <> "synthetic logo"
 
   @doc "Starts a fresh synthetic repository under the calling test's supervisor."
+  @spec install() :: term()
   def install do
     if GenServer.whereis(__MODULE__), do: ExUnit.Callbacks.stop_supervised!(__MODULE__)
 
@@ -31,11 +32,13 @@ defmodule BnestApp.Test.InMemory.RepositoryImages do
   end
 
   @doc "Starts the synthetic repository unless this test already installed one."
+  @spec ensure_installed() :: term()
   def ensure_installed do
     if GenServer.whereis(__MODULE__), do: :ok, else: install()
   end
 
   @doc "Puts `bytes` at the repository-relative `path`, replacing whatever was there."
+  @spec put_file(String.t(), term()) :: term()
   def put_file(path, bytes) when is_binary(path) and is_binary(bytes),
     do: Agent.update(__MODULE__, &Map.put(&1, path, bytes))
 
@@ -44,6 +47,7 @@ defmodule BnestApp.Test.InMemory.RepositoryImages do
   repository, so a read that followed the link would find real bytes. Every read of a link is
   refused.
   """
+  @spec put_symlink(String.t(), Path.t()) :: term()
   def put_symlink(path, target) when is_binary(path) and is_binary(target) do
     files = Agent.get(__MODULE__, & &1)
 

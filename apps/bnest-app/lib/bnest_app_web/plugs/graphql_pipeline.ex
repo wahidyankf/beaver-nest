@@ -12,6 +12,7 @@ defmodule BnestAppWeb.Plugs.GraphQLPipeline do
 
   @max_body_bytes 64 * 1024
 
+  @spec init(keyword()) :: keyword()
   def init(opts), do: opts
 
   @doc """
@@ -30,6 +31,7 @@ defmodule BnestAppWeb.Plugs.GraphQLPipeline do
     reject(conn, 400, "VALIDATION_FAILED")
   end
 
+  @spec call(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
   def call(conn, _opts) do
     with :ok <- check_method(conn),
          :ok <- check_content_type(conn),

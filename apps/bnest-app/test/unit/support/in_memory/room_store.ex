@@ -39,6 +39,7 @@ defmodule BnestApp.Test.InMemory.RoomStore do
   @default_now ~U[2026-09-18 20:00:00Z]
 
   @doc "A fresh store with no room seeded yet, linked to the calling test."
+  @spec start(keyword()) :: term()
   def start(options \\ []) do
     {:ok, pid} = Agent.start_link(fn -> empty(now(options)) end)
     %{adapter: __MODULE__, pid: pid}
@@ -51,6 +52,7 @@ defmodule BnestApp.Test.InMemory.RoomStore do
   Pass `now:` to stamp this store's rows with a test-owned time instead of the
   unit layer's fixed clock.
   """
+  @spec install(keyword()) :: term()
   def install(options \\ []) do
     if GenServer.whereis(__MODULE__), do: ExUnit.Callbacks.stop_supervised!(__MODULE__)
 
@@ -83,6 +85,7 @@ defmodule BnestApp.Test.InMemory.RoomStore do
   end
 
   @doc "Stores `room` as is, replacing the room with its ID; `deleted?: true` archives it."
+  @spec put_room(map(), term(), keyword()) :: term()
   def put_room(%{pid: pid}, room, options \\ []) do
     Agent.update(pid, fn state ->
       state = seed(state)
@@ -91,6 +94,7 @@ defmodule BnestApp.Test.InMemory.RoomStore do
   end
 
   @doc "A room store handle on the agent of `handle`, a handle of any in-memory store."
+  @spec over(map()) :: term()
   def over(%{pid: pid}), do: %{adapter: __MODULE__, pid: pid}
 
   @doc """
@@ -98,6 +102,7 @@ defmodule BnestApp.Test.InMemory.RoomStore do
   with whether it is archived), messages, push subscriptions and deliveries. Backup's
   in-memory snapshot copies it.
   """
+  @spec contents(map()) :: term()
   def contents(%{pid: pid}),
     do:
       Agent.get(
@@ -106,16 +111,19 @@ defmodule BnestApp.Test.InMemory.RoomStore do
       )
 
   @doc "Whether the store holds no room and no message: nothing seeded or committed yet."
+  @spec pristine?(map()) :: boolean()
   def pristine?(%{pid: pid}), do: Agent.get(pid, &(&1.rooms == %{} and &1.messages == []))
 
   @doc """
   Makes the next commit fail while it writes its delivery rows. Nothing of that commit is
   kept: not the message, not a delivery.
   """
+  @spec fail_next_delivery_insert(map()) :: term()
   def fail_next_delivery_insert(%{pid: pid}),
     do: Agent.update(pid, &%{&1 | fail_delivery_insert: true})
 
   @doc "The name of every port callback the store has served, oldest first."
+  @spec calls(map()) :: term()
   def calls(%{pid: pid}), do: Agent.get(pid, &Enum.reverse(&1.calls))
 
   @impl true

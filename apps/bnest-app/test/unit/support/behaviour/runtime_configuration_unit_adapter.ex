@@ -6,12 +6,14 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
   alias BnestApp.Behaviour.RuntimeConfigurationModel, as: Model
   alias BnestApp.RuntimeSettings
 
+  @spec install(map()) :: term()
   def install(context) do
     context
     |> Map.put(:runtime_adapter, __MODULE__)
     |> Map.put(:runtime, %{})
   end
 
+  @spec release(map()) :: term()
   def release(context), do: context
 
   defp put_runtime(context, patch),
@@ -35,10 +37,12 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
     end
   end
 
+  @spec port_env(map(), term(), term()) :: term()
   def port_env(context, port_value, server_value) do
     put_runtime(context, %{port_value: port_value, server_value: server_value})
   end
 
+  @spec derive_runtime(map()) :: term()
   def derive_runtime(context) do
     %{port_value: port_value, server_value: server_value} = context.runtime
     env = env_of([{"PORT", port_value}, {"PHX_SERVER", server_value}])
@@ -47,6 +51,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
     put_runtime(context, %{port: port, server: server})
   end
 
+  @spec assert_port_server(map(), term(), term()) :: term()
   def assert_port_server(context, port, server) do
     %{port: actual_port, server: actual_server} = context.runtime
     expected_server = Model.server_for(context.runtime.server_value)
@@ -68,10 +73,12 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
     context
   end
 
+  @spec prod_env(map(), term(), term()) :: term()
   def prod_env(context, secret, host) do
     put_runtime(context, %{secret: secret, host_value: host})
   end
 
+  @spec derive_prod(map()) :: term()
   def derive_prod(context) do
     %{secret: secret, host_value: host_value} = context.runtime
 
@@ -94,6 +101,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
     put_runtime(context, %{boot: boot, checked: checked})
   end
 
+  @spec assert_prod(map(), term(), term()) :: term()
   def assert_prod(context, boot, url_host) do
     %{boot: {:ok, actual_host}, checked: {:ok, checked_host}} =
       case context.runtime.boot do
@@ -137,10 +145,12 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
     :ok
   end
 
+  @spec root_env(map(), term()) :: term()
   def root_env(context, raw) do
     put_runtime(context, %{root_raw: raw})
   end
 
+  @spec derive_root(map(), term()) :: term()
   def derive_root(context, cwd) do
     %{root_raw: raw} = context.runtime
     env = env_of([{"BNEST_RUNTIME_ROOT", raw}])
@@ -149,6 +159,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
     put_runtime(context, %{root: root, cwd: cwd})
   end
 
+  @spec assert_root(map(), term()) :: term()
   def assert_root(context, resolved) do
     %{root_raw: raw, cwd: cwd, root: actual} = context.runtime
     expected = Model.runtime_expected(raw, cwd, expand_with(cwd))
@@ -173,10 +184,12 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
     end
   end
 
+  @spec codex_env(map(), term(), term()) :: term()
   def codex_env(context, working_raw, home_raw) do
     put_runtime(context, %{working_raw: working_raw, home_raw: home_raw})
   end
 
+  @spec derive_codex(map()) :: term()
   def derive_codex(context) do
     %{working_raw: working_raw, home_raw: home_raw} = context.runtime
     env = env_of([{"BNEST_CODEX_WORKING_DIRECTORY", working_raw}, {"BNEST_CODEX_HOME", home_raw}])
@@ -186,6 +199,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
     put_runtime(context, %{working: working, home: home})
   end
 
+  @spec assert_codex(map(), term(), term()) :: term()
   def assert_codex(context, working, home) do
     %{working_raw: working_raw, home_raw: home_raw, working: actual_working, home: actual_home} =
       context.runtime
@@ -217,10 +231,12 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
   defp expected_codex("", nil), do: "(default)"
   defp expected_codex(_raw, expanded), do: expanded
 
+  @spec runner_env(map(), term(), term()) :: term()
   def runner_env(context, runner, models_runner) do
     put_runtime(context, %{runner: runner, models_runner: models_runner})
   end
 
+  @spec derive_runners(map()) :: term()
   def derive_runners(context) do
     %{runner: runner, models_runner: models_runner} = context.runtime
     env = env_of([{"BNEST_CODEX_RUNNER", runner}, {"BNEST_CODEX_MODELS_RUNNER", models_runner}])
@@ -234,6 +250,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
     put_runtime(context, %{chat: chat, models: models, fixture: session})
   end
 
+  @spec assert_runners(map(), term(), term(), term()) :: term()
   def assert_runners(context, chat, models, session) do
     %{runner: runner, models_runner: models_runner} = context.runtime
 
@@ -278,10 +295,12 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
   defp expected_runner("(fixture)", _actual), do: "(fixture)"
   defp expected_runner(_raw, actual), do: actual
 
+  @spec boolean_env(map(), String.t(), term()) :: term()
   def boolean_env(context, name, value) do
     put_runtime(context, %{bool_name: name, bool_value: value})
   end
 
+  @spec derive_boolean(map()) :: term()
   def derive_boolean(context) do
     %{bool_name: name, bool_value: value} = context.runtime
     env = env_of([{name, value}])
@@ -296,6 +315,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
     put_runtime(context, %{bool_outcome: outcome})
   end
 
+  @spec assert_boolean(map(), term()) :: term()
   def assert_boolean(context, outcome) do
     %{bool_name: name, bool_value: value, bool_outcome: actual} = context.runtime
     expected = Model.boolean_for(name, value)
@@ -321,8 +341,10 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
   end
 
   # Backup timeout: the pure setting function reads the scenario's value.
+  @spec backup_env(map(), term()) :: term()
   def backup_env(context, raw), do: put_runtime(context, %{backup_raw: raw})
 
+  @spec derive_backup_timeout(map()) :: term()
   def derive_backup_timeout(context) do
     %{backup_raw: raw} = context.runtime
     env = env_of([{"BNEST_BACKUP_TIMEOUT_MS", raw}])
@@ -337,6 +359,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
     put_runtime(context, %{backup_outcome: outcome})
   end
 
+  @spec assert_backup_timeout(map(), term()) :: term()
   def assert_backup_timeout(context, outcome) do
     %{backup_raw: raw, backup_outcome: actual} = context.runtime
     expected = Model.backup_timeout_for(raw)

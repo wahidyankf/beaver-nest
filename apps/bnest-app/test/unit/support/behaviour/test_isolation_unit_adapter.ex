@@ -53,6 +53,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   @extra_version 20_260_831_000_000
 
   @doc "Installs the model and this adapter in the scenario context. The unit layer starts with no instance."
+  @spec prepare(map()) :: term()
   def prepare(context) do
     context
     |> Map.put(:isolation_adapter, __MODULE__)
@@ -60,22 +61,29 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   end
 
   @doc "Nothing to release: the model is discarded with the scenario context."
+  @spec release(map()) :: term()
   def release(context), do: context
 
   @doc "The current instance's id and generation, or nil."
+  @spec current(map()) :: term()
   def current(context), do: Lifecycle.current(context.isolation.port)
 
   @doc "What `GET /state` reports as the current instance: the model's answer."
+  @spec server_state(map()) :: term()
   def server_state(context), do: Lifecycle.current(context.isolation.port)
 
+  @spec choose_instance_id(map()) :: term()
   def choose_instance_id(context),
     do: put_isolation(context, :instance_id, Fixtures.new_instance_id())
 
+  @spec inject_failure(map(), term()) :: term()
   def inject_failure(context, step), do: put_isolation(context, :fail_after, step)
 
+  @spec set_build_environment(map(), term()) :: term()
   def set_build_environment(context, env), do: put_isolation(context, :env, env)
 
   @doc "The mount decision for the build, with the flag on, and every flag value for the production and development builds."
+  @spec decide_mounts(map()) :: term()
   def decide_mounts(context) do
     Map.put(context, :mount, %{
       decision: TestingRoutes.mounted?(context.isolation.env, true),
@@ -84,6 +92,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   end
 
   @doc "The previous test ends: its instance is dropped and the next test chooses its own id."
+  @spec end_test(map()) :: term()
   def end_test(context) do
     port = context.isolation.port
 
@@ -104,6 +113,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   account, and that account logged in through the port. The credentials are kept so a later login can
   present them. A login that the model refuses fails the Given, so the Then never starts from nothing.
   """
+  @spec establish_admin(map()) :: term()
   def establish_admin(context) do
     context = spawn_with_admin(context)
     {:ok, %{accounts: [username]}} = context.spawn
@@ -125,12 +135,14 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   admin is spawned. The dropped spawn is kept as `previous_spawn`, and the previous admin's credentials
   stay in the context for the refusal check.
   """
+  @spec replace_instance(map()) :: term()
   def replace_instance(context), do: context |> end_test() |> spawn_with_admin()
 
   @doc """
   Presents the previous admin's credentials to the current instance: `:ok` when the model opens a session,
   `:error` when it refuses.
   """
+  @spec login_as_previous_admin(map()) :: term()
   def login_as_previous_admin(context) do
     %{username: username, password: password} = context.previous_admin
 
@@ -144,6 +156,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   Spawns through the port. `opts`: `:phase`, `:seed` (a seed map), and `:usernames` (the usernames the
   seed sends, kept for the comparison with what the spawn lists).
   """
+  @spec spawn_instance(map(), keyword()) :: term()
   def spawn_instance(context, opts) do
     spawn_opts =
       [
@@ -165,6 +178,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   end
 
   @doc "Deletes the current instance, then deletes it again. Answers the two statuses the endpoint gives."
+  @spec delete_current(map()) :: term()
   def delete_current(context) do
     id = context.isolation.instance_id
     first = drop_answer(context.isolation.port, id)
@@ -179,6 +193,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   A client's create request under one variant: `:no_header`, `:wrong_header`, `:forwarded` or
   `:non_loopback`. The guard decides it; the answer is what the refusal raises.
   """
+  @spec create_request(map(), term()) :: term()
   def create_request(context, variant) do
     decision = variant |> guard_request() |> Guard.decide()
 
@@ -189,11 +204,14 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
     })
   end
 
+  @spec setup_open?(map()) :: boolean()
   def setup_open?(context), do: Lifecycle.setup_open?(context.isolation.port)
 
+  @spec account_present?(map(), String.t()) :: boolean()
   def account_present?(context, username),
     do: Lifecycle.account?(context.isolation.port, username)
 
+  @spec readiness_generation(map()) :: term()
   def readiness_generation(context) do
     case Lifecycle.current(context.isolation.port) do
       nil -> nil
@@ -208,6 +226,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   object, a missing version and an extra version. Equality of a real instance with the release build is proven
   only by the integration adapter.
   """
+  @spec compare_release_schema(map()) :: term()
   def compare_release_schema(context) do
     base = Fingerprint.digest(@schema_rows, @schema_versions)
 
@@ -226,6 +245,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   end
 
   @doc "PARTIAL: the digest is equal under reordering and changes under every object change (not equality with release)."
+  @spec schema_identical?(map()) :: boolean()
   def schema_identical?(context) do
     %{
       rows_reordered_equal?: rows?,
@@ -237,6 +257,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   end
 
   @doc "PARTIAL: the digest is equal under reordering and changes for a missing or an extra version (not an exact match to the files)."
+  @spec versions_exact?(map()) :: boolean()
   def versions_exact?(context) do
     %{
       versions_reordered_equal?: versions?,
@@ -248,6 +269,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   end
 
   @doc "Whether the spawn finished its migration and its seed: the state the spawn returned with."
+  @spec spawn_completion(map()) :: term()
   def spawn_completion(context) do
     port = context.isolation.port
 
@@ -258,6 +280,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   end
 
   @doc "Whether the first account the spawn listed logs in with the synthetic password."
+  @spec login_seeded(map()) :: term()
   def login_seeded(context) do
     {:ok, %{accounts: [username | _rest]}} = context.spawn
 
@@ -267,15 +290,19 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
     end
   end
 
+  @spec leftovers(map()) :: term()
   def leftovers(context), do: Lifecycle.leftovers(context.isolation.port)
 
+  @spec instance_directories(map()) :: term()
   def instance_directories(context), do: context.isolation.port.directories
 
   # PARTIAL. The model keeps no run base, so it cannot show the run root's files; it answers with the
   # instance's model files, which a drop clears. The integration adapter reads the run base on disk.
+  @spec run_base_database_files(map()) :: term()
   def run_base_database_files(context), do: Lifecycle.database_files(context.isolation.port)
 
   @doc "The records and chat messages the current instance's database holds."
+  @spec database_contents(map()) :: term()
   def database_contents(context), do: Lifecycle.database_contents(context.isolation.port)
 
   # Seeding after a spawn, and the testing-control answers. The route's own renderer makes each refusal's
@@ -285,6 +312,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   @other_run_id "other-run-id"
 
   @doc "Given a seeded current instance: spawns one when none is current, then seeds it under the test key."
+  @spec prepare_seeded(map()) :: term()
   def prepare_seeded(context) do
     context =
       if Lifecycle.current(context.isolation.port) do
@@ -297,6 +325,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   end
 
   @doc "A scheduler task is running, so a spawn is refused while it runs."
+  @spec hold_scheduler_task(map()) :: term()
   def hold_scheduler_task(context), do: put_isolation(context, :scheduler_busy, true)
 
   @doc """
@@ -304,6 +333,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   seed, and `:not_current` the first seed to an instance that is not current. The answer is the status and
   the body the route gives: a seed that applies or is unchanged answers 200 with `applied`.
   """
+  @spec seed_request(map(), term()) :: term()
   def seed_request(context, mode) do
     port = context.isolation.port
 
@@ -338,6 +368,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   presents the run's own id: a running scheduler task refuses it `instance_busy`, a current instance
   `instance_active`, and otherwise the spawn runs.
   """
+  @spec spawn_request(map(), atom()) :: term()
   def spawn_request(context, :other_run),
     do: put_answer(context, refusal(:run_mismatch, [@other_run_id]))
 
@@ -358,6 +389,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   end
 
   @doc "Whether the first account of the last seed logs in with the synthetic password."
+  @spec seed_account_login(map()) :: term()
   def seed_account_login(context) do
     [username | _rest] = context.seed_usernames
 
@@ -368,6 +400,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   end
 
   @doc "How many accounts of the last seed the current instance holds."
+  @spec seed_account_count(map()) :: non_neg_integer()
   def seed_account_count(context),
     do: Enum.count(context.seed_usernames, &Lifecycle.account?(context.isolation.port, &1))
 
