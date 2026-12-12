@@ -128,7 +128,7 @@ defmodule BnestApp.MixProject do
       {:exqlite, "~> 0.42.0"},
       {:absinthe, "~> 1.12"},
       {:absinthe_plug, "~> 1.5.10"},
-      {:absinthe_phoenix, "~> 2.0.5"},
+      {:absinthe_phoenix, "~> 2.0.6"},
       # Safe GitHub-flavoured Markdown for Codex replies, with an AST gate and sanitizer
       # (docs/explanation/decisions/002-codex-chat-markdown-and-images.md, Decision 1). Only
       # `BnestAppWeb` may call it, through the boundary `deps` in `lib/bnest_app_web.ex`.
