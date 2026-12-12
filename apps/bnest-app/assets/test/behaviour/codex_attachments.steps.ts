@@ -2,6 +2,8 @@
 // and the camera, and choosing the camera makes the photo input capture from the camera. The menu and the capture
 // attribute run the shipped hook `js/chat_attach.js` (`installChatAttach`) on a happy-dom page whose markup mirrors
 // the attach control of `chat_live.ex`.
+//
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Both composers offer the same attach choices
 
 import { asDom, asDouble, must } from "../support/boundary";
 import { Window } from "happy-dom";

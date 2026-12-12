@@ -1654,6 +1654,8 @@ Feature: Beaver Nest chat
     When the visitor chooses "Camera" in the attach menu
     Then the photo input captures from the camera
 
+  # Exemption(integration): the attach menus are client-side browser state that Phoenix.LiveViewTest never runs; alternative-proof: bnest-app-fe-e2e:test:e2e / Both composers offer the same attach choices
+  @integration-exempt
   @fe-vitest-unit
   Scenario Outline: Both composers offer the same attach choices
     When the visitor opens the attach menu of the <composer> composer

@@ -1,7 +1,14 @@
 // Step bindings for the Family Chat image attachments rule of
 // specs/apps/bnest/app-fe/behaviours/family_chat.feature (`@fe-vitest-unit`).
 //
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A member sends a photo with a caption and sees the photo on the sent message
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A member sends a photo with no caption
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Removing the pending photo sends only the text
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A fifth photo is refused
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A corrupt photo is refused and never sent
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A non-photo file is refused and the draft text remains
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A failed photo upload keeps the draft and can be retried
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A received photo message shows the photo at a fixed size
 //
 // Every scenario runs the production room the way a browser does
 // (`support/browser_room.ts`): a When puts real files on the shipped photo

@@ -1737,6 +1737,8 @@ Feature: Family chat room
     Then the message reaches status "Sent"
     And the sent message shows 0 photos
 
+  # Exemption(integration): the count check is the browser draft's own before any upload; the server side is proven by the unit attachment-limit rules; alternative-proof: bnest-app-fe-e2e:test:e2e / A fifth photo is refused
+  @integration-exempt
   @fe-vitest-unit
   Scenario: A fifth photo is refused
     Given a visitor opens "/family-chat/ruang-keluarga"
@@ -1753,6 +1755,8 @@ Feature: Family chat room
     Then the composer shows 0 photo previews
     And the composer explains "Only PNG, JPEG, GIF or WebP photos can be attached."
 
+  # Exemption(integration): the refusal is the browser draft's own byte check before any upload; the server side is proven by the unit PhotoBytes rules; alternative-proof: bnest-app-fe-e2e:test:e2e / A non-photo file is refused and the draft text remains
+  @integration-exempt
   @fe-vitest-unit
   Scenario: A non-photo file is refused and the draft text remains
     Given a visitor opens "/family-chat/ruang-keluarga"

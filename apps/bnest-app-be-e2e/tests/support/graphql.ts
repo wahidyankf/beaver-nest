@@ -90,6 +90,8 @@ export interface FamilyChatMessage {
   bodyHtml?: string;
   committedAt: string;
   replyTo: FamilyChatMessageQuote | null;
+  /** Selected by the send mutation only, like `bodyHtml`. */
+  attachmentIds?: string[];
 }
 
 export interface SendFamilyChatMessageResult {
@@ -102,16 +104,18 @@ export function sendFamilyChatMessage(
   body: string,
   clientMessageId: string,
   replyToMessageId: string | null = null,
+  attachmentIds: string[] | null = null,
 ): Promise<GraphQlResponse<SendFamilyChatMessageResult>> {
   return postGraphQl<SendFamilyChatMessageResult>(
     page,
     request,
-    `mutation($roomSlug: String!, $clientMessageId: ID!, $body: String!, $replyToMessageId: ID) {
+    `mutation($roomSlug: String!, $clientMessageId: ID!, $body: String!, $replyToMessageId: ID, $attachmentIds: [ID!]) {
       sendFamilyChatMessage(
         roomSlug: $roomSlug
         clientMessageId: $clientMessageId
         body: $body
         replyToMessageId: $replyToMessageId
+        attachmentIds: $attachmentIds
       ) {
         id
         roomSlug
@@ -121,10 +125,17 @@ export function sendFamilyChatMessage(
         body
         bodyHtml
         committedAt
+        attachmentIds
         replyTo { id senderKind senderDisplayName bodyPreview }
       }
     }`,
-    { roomSlug: "ruang-keluarga", clientMessageId, body, replyToMessageId },
+    {
+      roomSlug: "ruang-keluarga",
+      clientMessageId,
+      body,
+      replyToMessageId,
+      attachmentIds,
+    },
   );
 }
 

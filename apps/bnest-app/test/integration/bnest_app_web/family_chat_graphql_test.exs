@@ -592,6 +592,158 @@ defmodule BnestAppWeb.FamilyChatGraphqlTest do
     end
   end
 
+  describe "sendFamilyChatMessage with photo attachments" do
+    @photo_png Base.decode64!(
+                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+               )
+
+    @send_photo """
+    mutation SendFamilyChatPhoto(
+      $roomSlug: String!
+      $clientMessageId: ID!
+      $body: String!
+      $attachmentIds: [ID!]
+      $replyToMessageId: ID
+    ) {
+      sendFamilyChatMessage(
+        roomSlug: $roomSlug
+        clientMessageId: $clientMessageId
+        body: $body
+        attachmentIds: $attachmentIds
+        replyToMessageId: $replyToMessageId
+      ) {
+        id
+        body
+        attachmentIds
+        replyTo {
+          id
+          senderKind
+          senderDisplayName
+          bodyPreview
+        }
+      }
+    }
+    """
+
+    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+    # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A member sends a photo-only message with uploaded attachment ids
+    test "a photo-only message commits with its uploaded attachment ids", %{conn: conn} do
+      user_id = test_user_id()
+      slug = FamilyChat.canonical_room_slug()
+      {:ok, photo} = FamilyChat.store_attachment(user_id, @photo_png)
+
+      response =
+        post_graphql(conn, @send_photo, %{
+          "roomSlug" => slug,
+          "clientMessageId" => Ecto.UUID.generate(),
+          "body" => "",
+          "attachmentIds" => [photo.id]
+        })
+
+      assert response.status == 200
+      assert json_content_type?(response)
+      body = Jason.decode!(response.resp_body)
+      refute Map.has_key?(body, "errors")
+
+      assert %{
+               "data" => %{
+                 "sendFamilyChatMessage" => %{
+                   "id" => id,
+                   "body" => "",
+                   "attachmentIds" => [attachment_id]
+                 }
+               }
+             } = body
+
+      assert attachment_id == photo.id
+
+      assert {:ok, %{nodes: nodes}} = FamilyChat.list_messages(user_id, slug, [])
+      assert Enum.count(nodes, &(to_string(&1.id) == id)) == 1
+    end
+
+    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+    # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: An empty family chat message without photos is rejected
+    test "an empty message without photos is a safe validation failure", %{conn: conn} do
+      user_id = test_user_id()
+      slug = FamilyChat.canonical_room_slug()
+      {:ok, %{nodes: before}} = FamilyChat.list_messages(user_id, slug, [])
+
+      response =
+        post_graphql(conn, @send_photo, %{
+          "roomSlug" => slug,
+          "clientMessageId" => Ecto.UUID.generate(),
+          "body" => ""
+        })
+
+      assert response.status == 200
+      assert json_content_type?(response)
+      body = Jason.decode!(response.resp_body)
+      assert %{"data" => %{"sendFamilyChatMessage" => nil}} = body
+
+      assert [%{"extensions" => %{"code" => "VALIDATION_FAILED"}}] = body["errors"]
+
+      assert {:ok, %{nodes: after_nodes}} = FamilyChat.list_messages(user_id, slug, [])
+      assert length(after_nodes) == length(before)
+    end
+
+    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+    # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A message naming another member's photo is rejected
+    test "a message naming another member's photo is a safe validation failure", %{conn: conn} do
+      {:ok, photo} = FamilyChat.store_attachment("test-user-family-chat-other", @photo_png)
+
+      response =
+        post_graphql(conn, @send_photo, %{
+          "roomSlug" => FamilyChat.canonical_room_slug(),
+          "clientMessageId" => Ecto.UUID.generate(),
+          "body" => "not mine",
+          "attachmentIds" => [photo.id]
+        })
+
+      assert response.status == 200
+      assert json_content_type?(response)
+      body = Jason.decode!(response.resp_body)
+      assert %{"data" => %{"sendFamilyChatMessage" => nil}} = body
+
+      assert [%{"extensions" => %{"code" => "VALIDATION_FAILED"}}] = body["errors"]
+    end
+
+    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
+    # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A reply to a photo-only message previews as Photo
+    test "a reply to a photo-only message quotes Photo", %{conn: conn} do
+      slug = FamilyChat.canonical_room_slug()
+      other_id = "test-user-family-chat-other"
+      {:ok, photo} = FamilyChat.store_attachment(other_id, @photo_png)
+
+      {:ok, target} =
+        FamilyChat.send_message(other_id, slug, Ecto.UUID.generate(), "", "Other", nil, [
+          photo.id
+        ])
+
+      response =
+        post_graphql(conn, @send_photo, %{
+          "roomSlug" => slug,
+          "clientMessageId" => Ecto.UUID.generate(),
+          "body" => "cute!",
+          "replyToMessageId" => to_string(target.id)
+        })
+
+      assert response.status == 200
+      assert json_content_type?(response)
+      body = Jason.decode!(response.resp_body)
+      refute Map.has_key?(body, "errors")
+
+      assert %{
+               "data" => %{
+                 "sendFamilyChatMessage" => %{
+                   "replyTo" => %{"id" => reply_id, "bodyPreview" => "Photo"}
+                 }
+               }
+             } = body
+
+      assert reply_id == to_string(target.id)
+    end
+  end
+
   describe "familyChatMessages bodyHtml" do
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A message carries its body as safe HTML
