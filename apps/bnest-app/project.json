@@ -24,7 +24,7 @@
       "options": {
         "commands": [
           {
-            "command": "node --test tools/release.test.mjs tools/continuity-contract.test.mjs tools/test-data-cleanup.test.mjs",
+            "command": "node --test --test-skip-pattern=integration tools/release.test.mjs tools/continuity-contract.test.mjs tools/test-data-cleanup.test.mjs",
             "forwardAllArgs": false
           },
           {
@@ -33,6 +33,21 @@
           },
           {
             "command": "node --check tools/verify-liveview.mjs",
+            "forwardAllArgs": false
+          }
+        ],
+        "cwd": "apps/bnest-app",
+        "forwardAllArgs": false,
+        "parallel": false
+      },
+      "cache": false
+    },
+    "release:integration": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          {
+            "command": "node --test --test-name-pattern=integration tools/release.test.mjs",
             "forwardAllArgs": false
           }
         ],
@@ -271,6 +286,17 @@
         "cwd": "apps/bnest-app/assets"
       }
     },
+    "test:architecture:be": {
+      "command": "BNEST_TEST_LAYER=unit MIX_ENV=test mix test --no-start --warnings-as-errors test/integration/architecture",
+      "inputs": [
+        "default",
+        "{workspaceRoot}/specs/apps/bnest/app-be/behaviours/**/*.feature"
+      ],
+      "options": {
+        "cwd": "apps/bnest-app"
+      },
+      "cache": false
+    },
     "test:unit": {
       "executor": "nx:run-commands",
       "inputs": [
@@ -286,6 +312,14 @@
           },
           {
             "command": "npm exec -- nx run -p bnest-app -t test:unit:fe",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "npm exec -- nx run -p bnest-app -t release:test",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "npm exec -- nx run -p bnest-app -t test:architecture:be",
             "forwardAllArgs": false
           }
         ],
