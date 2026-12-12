@@ -13,6 +13,10 @@ defmodule BnestApp.FamilyChatTest do
   alias BnestApp.Test.InMemory.ScheduleStore, as: InMemoryScheduleStore
   alias BnestApp.Test.InMemory.SubscriptionStore, as: InMemorySubscriptionStore
 
+  @png Base.decode64!(
+         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+       )
+
   setup do
     store = InMemoryRoomStore.install()
     :ok = MessagePublisher.forget_published()
@@ -653,7 +657,7 @@ defmodule BnestApp.FamilyChatTest do
     test "a photo-only message commits with its attachment ids" do
       user = "test-user-family-chat-photos"
       slug = FamilyChat.canonical_room_slug()
-      {:ok, photo} = FamilyChat.store_attachment(user, <<137, 80, 78, 71, 13, 10, 26, 10>>)
+      {:ok, photo} = FamilyChat.store_attachment(user, @png)
 
       assert {:ok, message} =
                FamilyChat.send_message(
@@ -676,7 +680,7 @@ defmodule BnestApp.FamilyChatTest do
       {:ok, photo} =
         FamilyChat.store_attachment(
           "test-user-family-chat-other",
-          <<137, 80, 78, 71, 13, 10, 26, 10>>
+          @png
         )
 
       assert {:error, %{code: "VALIDATION_FAILED", details: nil}} =
@@ -710,8 +714,8 @@ defmodule BnestApp.FamilyChatTest do
     test "a pending photo can be deleted but a committed one cannot" do
       user = "test-user-family-chat-photos"
       slug = FamilyChat.canonical_room_slug()
-      {:ok, pending} = FamilyChat.store_attachment(user, <<137, 80, 78, 71, 13, 10, 26, 10>>)
-      {:ok, committed} = FamilyChat.store_attachment(user, <<137, 80, 78, 71, 13, 10, 26, 10>>)
+      {:ok, pending} = FamilyChat.store_attachment(user, @png)
+      {:ok, committed} = FamilyChat.store_attachment(user, @png)
 
       {:ok, _message} =
         FamilyChat.send_message(user, slug, Ecto.UUID.generate(), "", "Ayah", nil, [

@@ -75,7 +75,11 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
   @spec prepare_behaviour(map(), atom(), term()) :: term()
   # A PNG by its signature bytes; the domain sniff decides, so the fixture
   # only needs the magic number and padding.
-  defp photo_bytes, do: <<137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13>>
+  defp photo_bytes,
+    do:
+      Base.decode64!(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+      )
 
   defp other_photo_user_id, do: "test-user-family-chat-other"
 

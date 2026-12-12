@@ -6,10 +6,18 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { findElements } from "../../../js/family_chat/elements.js";
-import { wireAttachDraft } from "../../../js/family_chat/mount_attach_draft.js";
+import {
+  clearAttachDraft,
+  wireAttachDraft,
+} from "../../../js/family_chat/mount_attach_draft.js";
 import { asDouble } from "../../support/boundary";
 
-const PNG = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13];
+const PNG = [
+  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0,
+  0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, 84, 120,
+  156, 99, 248, 207, 192, 0, 0, 3, 1, 1, 0, 201, 254, 146, 239, 0, 0, 0, 0, 73,
+  69, 78, 68, 174, 66, 96, 130,
+];
 
 function roomPage(): void {
   document.body.innerHTML = `
@@ -42,15 +50,21 @@ function roomDouble(
   });
 }
 
+async function flushMicrotasks(turns: number): Promise<void> {
+  if (turns === 0) return;
+  await Promise.resolve();
+  await flushMicrotasks(turns - 1);
+}
+
 async function pick(files: File[]): Promise<void> {
   const input = asDouble<HTMLInputElement>(
     document.querySelector('[data-role="attach-input"]'),
   );
   Object.defineProperty(input, "files", { configurable: true, value: files });
   input.dispatchEvent(new Event("change", { bubbles: true }));
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
+  // The draft reads each file's bytes (and tries its decoder) before it
+  // previews, which takes several microtask turns in this DOM.
+  await flushMicrotasks(25);
 }
 
 afterEach(() => {
@@ -61,11 +75,9 @@ describe("wireAttachDraft", () => {
   it("shows a failed preview when no uploader is configured", async () => {
     roomPage();
     wireAttachDraft(roomDouble(), findElements());
-
     await pick([
       new File([new Uint8Array(PNG)], "a.png", { type: "image/png" }),
     ]);
-
     expect(
       document.querySelector('[data-role="attachment-retry"]'),
     ).not.toBeNull();
@@ -84,7 +96,6 @@ describe("wireAttachDraft", () => {
     );
     expect(dismiss).not.toBeNull();
     dismiss.click();
-
     expect(document.querySelector('[data-role="attachment-error"]')).toBeNull();
   });
 
@@ -103,9 +114,25 @@ describe("wireAttachDraft", () => {
     );
     expect(remove).not.toBeNull();
     remove.click();
-
     expect(
       document.querySelector('[data-role="attachment-preview"]'),
     ).toBeNull();
+  });
+});
+
+describe("wireAttachDraft after a send", () => {
+  it("clears refusal alerts when the draft clears", async () => {
+    roomPage();
+    const room = roomDouble(() => Promise.resolve({ id: "a".repeat(32) }));
+    wireAttachDraft(room, findElements());
+
+    await pick([new File(["nope"], "notes.txt", { type: "text/plain" })]);
+    expect(
+      document.querySelector('[data-role="attachment-error"]'),
+    ).not.toBeNull();
+
+    clearAttachDraft(room);
+
+    expect(document.querySelector('[data-role="attachment-error"]')).toBeNull();
   });
 });

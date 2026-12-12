@@ -5,10 +5,12 @@ defmodule BnestApp.CodexChat.Domain.Attachment do
   refusal says. Pure: no file, process or clock access.
 
   A photo is decided by its bytes alone. `RepositoryImage.signature/1` sniffs the four raster
-  formats a chat photo may be (PNG, JPEG, GIF and WebP), so the client's MIME type and file name
-  never count.
+  formats a chat photo may be (PNG, JPEG, GIF and WebP), and
+  `BnestApp.CodexChat.Domain.PhotoBytes` walks that format's structure, so the client's MIME
+  type, file name, and mere signature-prefix junk never count.
   """
 
+  alias BnestApp.CodexChat.Domain.PhotoBytes
   alias BnestApp.CodexChat.Domain.RepositoryImage
 
   @max_count 4
@@ -64,22 +66,33 @@ defmodule BnestApp.CodexChat.Domain.Attachment do
         {:error, :too_large}
 
       true ->
-        case RepositoryImage.signature(bytes) do
-          {:ok, content_type} ->
-            {:ok,
-             %{
-               bytes: bytes,
-               content_type: content_type,
-               extension: Map.fetch!(@extensions, content_type)
-             }}
-
-          :error ->
-            {:error, :unsupported}
-        end
+        accepted_photo(bytes)
     end
   end
 
   def photo(_bytes), do: {:error, :unsupported}
+
+  # The signature only names the format; the bytes must also hold a whole
+  # photo of it, or magic-plus-junk would send broken.
+  @spec accepted_photo(binary()) :: {:ok, photo()} | {:error, refusal()}
+  defp accepted_photo(bytes) do
+    case RepositoryImage.signature(bytes) do
+      {:ok, content_type} ->
+        if PhotoBytes.decodable?(bytes, content_type) do
+          {:ok,
+           %{
+             bytes: bytes,
+             content_type: content_type,
+             extension: Map.fetch!(@extensions, content_type)
+           }}
+        else
+          {:error, :unsupported}
+        end
+
+      :error ->
+        {:error, :unsupported}
+    end
+  end
 
   @doc "The file extension of each accepted media type."
   @spec extensions() :: %{String.t() => String.t()}

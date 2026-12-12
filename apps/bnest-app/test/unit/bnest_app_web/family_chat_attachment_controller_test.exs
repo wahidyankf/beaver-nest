@@ -10,7 +10,9 @@ defmodule BnestAppWeb.FamilyChatAttachmentControllerTest do
   alias BnestApp.Test.InMemory.RoomStore
   alias BnestAppWeb.FamilyChatAttachmentController
 
-  @png <<137, 80, 78, 71, 13, 10, 26, 10>>
+  @png Base.decode64!(
+         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+       )
   @owner "test-user-family-chat-owner"
   @other "test-user-family-chat-other-member"
 
@@ -53,6 +55,51 @@ defmodule BnestAppWeb.FamilyChatAttachmentControllerTest do
     end
   end
 
+  defp upload_conn_for(user_id, bytes) do
+    upload = %Plug.Upload{
+      path: AttachmentStore.stage_upload(bytes),
+      content_type: "image/png",
+      filename: "photo.png"
+    }
+
+    {upload, conn_for(user_id)}
+  end
+
+  describe "create" do
+    test "a photo upload is stored and answered with its id and type" do
+      {upload, conn} = upload_conn_for(@owner, @png)
+
+      created = FamilyChatAttachmentController.create(conn, %{"photo" => upload})
+
+      assert created.status == 201
+      assert created.resp_body =~ ~s("content_type":"image/png")
+      assert created.resp_body =~ ~s("bytes":#{byte_size(@png)})
+    end
+
+    test "a corrupt upload is refused with the unsupported wording" do
+      {upload, conn} =
+        upload_conn_for(@owner, <<0x89, "PNG\r\n", 0x1A, "\n">> <> "junk-bytes")
+
+      refused = FamilyChatAttachmentController.create(conn, %{"photo" => upload})
+
+      assert refused.status == 422
+      assert refused.resp_body =~ "Only PNG, JPEG, GIF or WebP photos can be attached."
+    end
+
+    test "an unreadable upload file is a 422" do
+      upload = %Plug.Upload{
+        path: "/synthetic/uploads/never-staged",
+        content_type: "image/png",
+        filename: "photo.png"
+      }
+
+      refused = FamilyChatAttachmentController.create(conn_for(@owner), %{"photo" => upload})
+
+      assert refused.status == 422
+      assert refused.resp_body =~ "The photo could not be read."
+    end
+  end
+
   describe "show and delete" do
     test "a pending photo is the owner's alone; a committed one is every member's" do
       {:ok, photo} = FamilyChat.store_attachment(@owner, @png)
@@ -89,6 +136,16 @@ defmodule BnestAppWeb.FamilyChatAttachmentControllerTest do
                204
 
       refute FamilyChat.attachment_available?(@owner, photo.id)
+    end
+
+    test "show without an id and without a session is a not found" do
+      assert FamilyChatAttachmentController.show(conn_for(@owner), %{}).status == 404
+
+      signed_out =
+        Plug.Test.conn(:get, "/family-chat/attachments/x") |> Map.put(:assigns, %{})
+
+      assert FamilyChatAttachmentController.show(signed_out, %{"id" => "x"}).status == 404
+      assert FamilyChatAttachmentController.delete(conn_for(@owner), %{}).status == 400
     end
 
     test "a malformed id is a not found for delete and show" do

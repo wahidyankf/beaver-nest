@@ -41,11 +41,17 @@ function draftOf(room) {
 }
 
 /**
- * Empties the room's photo draft (its previews come down with it). Called
- * once the queued message owns its photos in the outbox.
+ * Empties the room's photo draft (its previews come down with it) and clears
+ * its refusal alerts, so a refusal the member has already worked past does
+ * not stay over the empty composer after a successful send. Called once the
+ * queued message owns its photos in the outbox.
  * @param {MountableRoom} room
  */
 export function clearAttachDraft(room) {
+  if (wiring && wiring.room === room) {
+    wiring.refusals = [];
+    renderRefusals();
+  }
   draftOf(room).clear();
 }
 
@@ -64,8 +70,8 @@ function previewEntry(item, position, total) {
   image.dataset["role"] = "attachment-image";
   image.src = item.previewUrl;
   image.alt = "Photo to send";
-  image.width = 112;
-  image.height = 112;
+  image.width = 64;
+  image.height = 64;
   entry.append(image);
 
   if (item.status === "failed") {

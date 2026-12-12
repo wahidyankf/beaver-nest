@@ -1735,6 +1735,14 @@ Feature: Beaver Nest chat
     And the refusal has a "Dismiss message" button
     And the composer shows 0 photo previews
 
+  # Behaviour: BN-CHAT-79
+  Scenario: A corrupt photo is refused with a message
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    When the visitor attaches the corrupt photo "corrupt-photo.png"
+    Then the attachment is refused with the message "Only PNG, JPEG, GIF or WebP photos can be attached."
+    And the composer shows 0 photo previews
+
   # Behaviour: BN-CHAT-59
   # Exemption(e2e): the stored file lies on the server's disk, which no browser page can read; alternative-proof: bnest-app:test:integration / A file that is not a photo is never kept
   @e2e-exempt

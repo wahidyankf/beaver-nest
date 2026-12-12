@@ -328,5 +328,9 @@ defmodule BnestApp.Backup.ChatPhotosBackupTest do
 
   defp mode(path), do: path |> File.stat!() |> Map.fetch!(:mode) |> Bitwise.band(0o777)
 
-  defp png, do: <<0x89, "PNG\r\n", 0x1A, ?\n>> <> :binary.copy(<<0>>, 64)
+  defp png,
+    do:
+      Base.decode64!(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+      )
 end

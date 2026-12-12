@@ -3,10 +3,16 @@ defmodule BnestApp.CodexChat.AttachmentTest do
 
   alias BnestApp.CodexChat.Domain.Attachment
 
-  @png <<0x89, "PNG\r\n", 0x1A, "\n">> <> "synthetic"
-  @jpeg <<0xFF, 0xD8, 0xFF, 0xE0>> <> "synthetic"
-  @gif "GIF89a" <> "synthetic"
-  @webp "RIFF" <> <<12, 0, 0, 0>> <> "WEBPVP8 "
+  # One-by-one real images, so a byte-level decoder can tell them apart from
+  # junk that merely starts with a raster signature.
+  @png Base.decode64!(
+         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+       )
+  @jpeg Base.decode64!(
+          "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAAQABADAREAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q=="
+        )
+  @gif Base.decode64!("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==")
+  @webp Base.decode64!("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA")
   @oversized <<0x89, "PNG\r\n", 0x1A, "\n">> <> :binary.copy(<<0>>, Attachment.max_bytes())
 
   test "a message may carry four photos of at most 5 MiB" do
@@ -23,6 +29,27 @@ defmodule BnestApp.CodexChat.AttachmentTest do
 
     assert {:ok, [%{content_type: "image/webp", extension: "webp"}]} =
              Attachment.validate([@webp])
+  end
+
+  test "refuses corrupt bytes that only start with a raster signature" do
+    corrupt_png = <<0x89, "PNG\r\n", 0x1A, "\n">> <> "junk-bytes-not-a-png"
+    truncated_png = binary_part(@png, 0, byte_size(@png) - 10)
+    bad_crc_png = binary_part(@png, 0, byte_size(@png) - 1) <> <<255>>
+    corrupt_jpeg = <<0xFF, 0xD8, 0xFF, 0xE0>> <> "junk-bytes-not-a-jpeg"
+    corrupt_gif = "GIF89a" <> "junk-bytes-not-a-gif"
+    corrupt_webp = "RIFF" <> <<12, 0, 0, 0>> <> "WEBPVP8 junk"
+
+    for bytes <- [
+          corrupt_png,
+          truncated_png,
+          bad_crc_png,
+          corrupt_jpeg,
+          corrupt_gif,
+          corrupt_webp
+        ] do
+      assert Attachment.validate([bytes]) == {:error, :unsupported},
+             "accepted corrupt #{inspect(binary_part(bytes, 0, 8))}"
+    end
   end
 
   test "refuses empty, oversized and non-photo uploads" do

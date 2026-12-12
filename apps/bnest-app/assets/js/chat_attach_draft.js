@@ -7,6 +7,8 @@
 // the member to pick the photo again. Removing a ready photo discards it on
 // the server through `discard`.
 
+import { sniffPhoto } from "./photo_bytes.js";
+
 export const ATTACH_MAX_COUNT = 4;
 export const ATTACH_MAX_BYTES = 5 * 1024 * 1024;
 
@@ -28,29 +30,6 @@ export const ATTACH_REFUSAL_MESSAGES = Object.freeze({
  * @property {string | null} error the words a failed upload shows
  */
 
-/** @param {Uint8Array} bytes */
-function sniffPhoto(bytes) {
-  /**
-   * @param {number[]} signature
-   * @returns {boolean}
-   */
-  const startsWith = (signature) =>
-    signature.every((byte, index) => bytes[index] === byte);
-  if (startsWith([137, 80, 78, 71])) return "image/png";
-  if (startsWith([255, 216, 255])) return "image/jpeg";
-  if (startsWith([71, 73, 70, 38])) return "image/gif";
-  // WebP: a RIFF container whose form type is WEBP.
-  if (
-    startsWith([82, 73, 70, 70]) &&
-    bytes[8] === 87 &&
-    bytes[9] === 69 &&
-    bytes[10] === 66 &&
-    bytes[11] === 80
-  )
-    return "image/webp";
-  return null;
-}
-
 /**
  * @param {File} file
  * @returns {Promise<"empty" | "tooLarge" | "unsupported" | null>} the refusal reason key, or null
@@ -58,8 +37,25 @@ function sniffPhoto(bytes) {
 async function refusalFor(file) {
   if (file.size === 0) return "empty";
   if (file.size > ATTACH_MAX_BYTES) return "tooLarge";
-  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  return sniffPhoto(head) === null ? "unsupported" : null;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (sniffPhoto(bytes) === null) return "unsupported";
+  // Where the browser can decode, a payload it cannot open is refused too:
+  // the structural walk cannot see a corrupt compressed stream inside an
+  // otherwise well-formed container.
+  if (typeof globalThis.createImageBitmap === "function") {
+    try {
+      const bitmap = await globalThis.createImageBitmap(file);
+      const decodable = bitmap.width > 0 && bitmap.height > 0;
+      bitmap.close();
+      if (!decodable) return "unsupported";
+    } catch (error) {
+      // A TypeError means this realm's decoder will not take a File at all
+      // (a test DOM shim), not that the bytes failed to decode; only a real
+      // decode rejection refuses the photo.
+      if (!(error instanceof TypeError)) return "unsupported";
+    }
+  }
+  return null;
 }
 
 /**
