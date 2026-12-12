@@ -56,8 +56,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
   end
 
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-  # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: Every settings panel Bnest
-  # offers is listed in admin settings
+  # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: Every settings panel Bnest offers is listed in admin settings
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: Show contextual daily schedules
   test "admin discovers typed panels and the grouped schedule inventory", %{conn: conn} do
@@ -514,8 +513,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
     end
 
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-    # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: Saving a backup folder
-    # confirms the save and queues one first check, however often it is submitted
+    # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: Saving a backup folder confirms the save and queues one first check, however often it is submitted
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: The page checks again after the administrator saves
     test "a successful backup folder save, the folder unchanged, checks again",
