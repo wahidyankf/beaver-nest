@@ -295,9 +295,10 @@ unchanged.
 approves. Then delete the IDs that no longer match. `--check-unused-ignores` fails on each stale ID, so the list cannot
 outlive its reason.
 
-**Proof.** [`tools/hex-audit-waivers.test.mjs`](tools/hex-audit-waivers.test.mjs) runs in `lint` right after the audit. It
-proves the list passes exactly, that removing a listed ID fails the audit, and that a non-matching ID fails it as stale.
-Hex 2.1.x on Elixir 1.18 reports only retirements and ignores the `hex` key, so run this audit on the CI toolchain.
+**Proof.** [`tools/hex-audit-waivers.test.mjs`](tools/hex-audit-waivers.test.mjs) runs in `lint` right after the audit.
+It proves the list passes exactly, that removing a listed ID fails the audit, and that a non-matching ID fails it as
+stale. Hex 2.1.x on Elixir 1.18 reports only retirements and ignores the `hex` key, so run this audit on the CI
+toolchain.
 
 ## Test instances and fresh databases
 
