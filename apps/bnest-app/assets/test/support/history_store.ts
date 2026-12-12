@@ -28,24 +28,28 @@ export interface HistoryStore {
   contextCount: () => number;
 }
 
-export function createHistoryStore(): HistoryStore {
-  let ids: string[] = [];
-  let contextCount = 0;
-  let dividerBeforeId: string | null = null;
-  let positionedOnId: string | null = null;
-  let hasOlder = false;
-  let hasNewer = false;
-  let atBottom = true;
+interface HistoryState {
+  ids: string[];
+  contextCount: number;
+  dividerBeforeId: string | null;
+  positionedOnId: string | null;
+  hasOlder: boolean;
+  hasNewer: boolean;
+  atBottom: boolean;
+}
 
+function historyWriters(
+  state: HistoryState,
+): Pick<HistoryStore, "renderInitial" | "renderResumed"> {
   return {
     renderInitial(messages: RenderableMessage[], older?: boolean): void {
-      ids = messages.map((item) => idOf(item));
-      contextCount = 0;
-      dividerBeforeId = null;
-      hasOlder = messages.length === 0 ? false : (older ?? true);
-      hasNewer = false;
-      positionedOnId = ids.at(-1) ?? null;
-      atBottom = true;
+      state.ids = messages.map((item) => idOf(item));
+      state.contextCount = 0;
+      state.dividerBeforeId = null;
+      state.hasOlder = messages.length === 0 ? false : (older ?? true);
+      state.hasNewer = false;
+      state.positionedOnId = state.ids.at(-1) ?? null;
+      state.atBottom = true;
     },
 
     renderResumed({
@@ -54,44 +58,78 @@ export function createHistoryStore(): HistoryStore {
       hasOlder: older,
       hasNewer: newer,
     }: ResumedPage): void {
-      ids = [...contextNodes, ...unreadNodes].map((item) => idOf(item));
-      contextCount = contextNodes.length;
-      dividerBeforeId = unreadNodes[0] ? idOf(unreadNodes[0]) : null;
-      hasOlder = older;
-      hasNewer = newer;
-      positionedOnId = dividerBeforeId;
-      atBottom = false;
+      state.ids = [...contextNodes, ...unreadNodes].map((item) => idOf(item));
+      state.contextCount = contextNodes.length;
+      state.dividerBeforeId = unreadNodes[0] ? idOf(unreadNodes[0]) : null;
+      state.hasOlder = older;
+      state.hasNewer = newer;
+      state.positionedOnId = state.dividerBeforeId;
+      state.atBottom = false;
     },
+  };
+}
 
+function historyAppenders(
+  state: HistoryState,
+): Pick<HistoryStore, "prependOlder" | "appendNewer" | "scrolledToBottom"> {
+  return {
     prependOlder(messages: RenderableMessage[], older?: boolean): void {
-      ids = [...messages.map((item) => idOf(item)), ...ids];
-      contextCount += messages.length;
-      hasOlder = Boolean(older);
+      state.ids = [...messages.map((item) => idOf(item)), ...state.ids];
+      state.contextCount += messages.length;
+      state.hasOlder = Boolean(older);
     },
 
     appendNewer(messages: RenderableMessage[], newer?: boolean): void {
-      ids = [...ids, ...messages.map((item) => idOf(item))];
-      hasNewer = Boolean(newer);
-      atBottom = false;
+      state.ids = [...state.ids, ...messages.map((item) => idOf(item))];
+      state.hasNewer = Boolean(newer);
+      state.atBottom = false;
     },
 
     scrolledToBottom(): void {
-      atBottom = true;
-      if (!hasNewer) positionedOnId = ids.at(-1) ?? null;
+      state.atBottom = true;
+      if (!state.hasNewer) state.positionedOnId = state.ids.at(-1) ?? null;
     },
+  };
+}
 
-    newestId: (): string | null => ids.at(-1) ?? null,
-    oldestId: (): string | null => ids[0] ?? null,
-    hasNewer: (): boolean => hasNewer,
-    hasOlder: (): boolean => hasOlder,
-    isAtBottom: (): boolean => atBottom,
-    hasRendered: (id: string): boolean => ids.includes(id),
+function historyReaders(
+  state: HistoryState,
+): Omit<
+  HistoryStore,
+  | keyof ReturnType<typeof historyWriters>
+  | keyof ReturnType<typeof historyAppenders>
+> {
+  return {
+    newestId: (): string | null => state.ids.at(-1) ?? null,
+    oldestId: (): string | null => state.ids[0] ?? null,
+    hasNewer: (): boolean => state.hasNewer,
+    hasOlder: (): boolean => state.hasOlder,
+    isAtBottom: (): boolean => state.atBottom,
+    hasRendered: (id: string): boolean => state.ids.includes(id),
 
     /** The message the room placed the visitor on. */
-    firstMessageInViewId: (): string | null => positionedOnId,
+    firstMessageInViewId: (): string | null => state.positionedOnId,
     /** The id the unread marker sits immediately above, if it is shown. */
-    unreadDividerBeforeId: (): string | null => dividerBeforeId,
+    unreadDividerBeforeId: (): string | null => state.dividerBeforeId,
     /** How many already-read messages were loaded above the unread marker. */
-    contextCount: (): number => contextCount,
+    contextCount: (): number => state.contextCount,
+  };
+}
+
+export function createHistoryStore(): HistoryStore {
+  const state: HistoryState = {
+    ids: [],
+    contextCount: 0,
+    dividerBeforeId: null,
+    positionedOnId: null,
+    hasOlder: false,
+    hasNewer: false,
+    atBottom: true,
+  };
+
+  return {
+    ...historyWriters(state),
+    ...historyAppenders(state),
+    ...historyReaders(state),
   };
 }

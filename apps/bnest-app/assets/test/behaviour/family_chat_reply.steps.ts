@@ -1028,6 +1028,19 @@ step("a visitor opens {string} using only a keyboard", async () => {
   await open([{ body: ORIGINAL }]);
 });
 
+/** Presses `key` until `done` holds or `limit` presses have gone, one press at a time. */
+async function pressUntil(
+  trail: HTMLElement[],
+  key: string,
+  limit: number,
+  done: () => boolean,
+): Promise<void> {
+  for (let press = 0; press < limit && !done(); press += 1) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
+    await pressAndRecord(trail, key);
+  }
+}
+
 step(
   "the visitor moves focus into the history, selects a message, opens the menu, chooses {string}, types, and sends",
   async (label) => {
@@ -1038,32 +1051,25 @@ step(
       asDom<HTMLElement | null>(page.document.activeElement)?.dataset?.[
         "role"
       ] === "family-chat-message";
-    for (let press = 0; press < 20 && !isMessage(); press += 1) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
-      await pressAndRecord(trail, "Tab");
-    }
+    await pressUntil(trail, "Tab", 20, isMessage);
     expect(isMessage(), "Tab never reached the history");
-    for (
-      let press = 0;
-      press < 5 && page.document.activeElement !== requireTarget();
-      press += 1
-    ) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
-      await pressAndRecord(trail, "ArrowUp");
-    }
+    await pressUntil(
+      trail,
+      "ArrowUp",
+      5,
+      () => page.document.activeElement === requireTarget(),
+    );
     expect(
       page.document.activeElement === requireTarget(),
       "the arrows never reached the message",
     );
     await pressAndRecord(trail, "Enter");
-    for (
-      let press = 0;
-      press < 5 && page.document.activeElement?.textContent !== label;
-      press += 1
-    ) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
-      await pressAndRecord(trail, "Tab");
-    }
+    await pressUntil(
+      trail,
+      "Tab",
+      5,
+      () => page.document.activeElement?.textContent === label,
+    );
     expect(
       page.document.activeElement?.textContent === label,
       `keyboard focus never reached ${JSON.stringify(label)}`,

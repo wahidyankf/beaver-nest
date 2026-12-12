@@ -116,27 +116,24 @@ describe("checkSource size", () => {
   });
 });
 
-describe("checkSource type and settings", () => {
+describe("checkSource type and settings: the type line", () => {
   it("refuses an unsupported type", () => {
     expect(checkSource("architecture-beta\n  group api(cloud)[API]")).toBe(
       false,
     );
     expect(checkSource("flowchart-elk TD\n  A --> B")).toBe(false);
   });
-
   it("refuses front matter, which is not a type line", () => {
     expect(checkSource("---\ntitle: x\n---\nflowchart TD\n  A --> B")).toBe(
       false,
     );
   });
-
   it.each([
     "flowchart TD\n  %%{init: {'securityLevel': 'loose'}}%%\n  A --> B",
     "%%{init: {'theme': 'dark'}}%%\nflowchart TD\n  A --> B",
   ])("refuses a init directive anywhere in the source: %j", (source) => {
     expect(checkSource(source)).toBe(false);
   });
-
   it.each([
     "flowchart TD\n  A --> B\n  click A callback",
     "flowchart TD\n  A --> B\n    link A https://example.com",
@@ -145,13 +142,14 @@ describe("checkSource type and settings", () => {
   ])("refuses a click, callback or link line: %j", (source) => {
     expect(checkSource(source)).toBe(false);
   });
+});
 
+describe("checkSource type and settings: keywords and links", () => {
   it("allows linkStyle, which styles and does not link", () => {
     expect(
       checkSource("flowchart TD\n  A --> B\n  linkStyle 0 stroke:red"),
     ).toBe(true);
   });
-
   // The keyword counts anywhere on a line, as a whole word: `A-->B; click A "url"` is a link too. The server's
   // gate (ChatMarkdown.not_allowed?/1) makes the same decision, and the drift test cannot see it, so both are tested.
   it.each([
@@ -171,14 +169,15 @@ describe("checkSource type and settings", () => {
       expect(checkSource(source)).toBe(false);
     },
   );
-
   it.each(["flowchart TD\n  A --> clicker", "flowchart TD\n  hrefs --> B"])(
     "allows a longer word that only starts with a keyword: %j",
     (source) => {
       expect(checkSource(source)).toBe(true);
     },
   );
+});
 
+describe("checkSource type and settings: the word lists", () => {
   // The lists the server's gate also uses (ChatMarkdown.diagram_limits/0); the Elixir drift test compares them.
   it("exports the words and tokens the server refuses", () => {
     expect([...NOT_ALLOWED_WORDS].toSorted()).toEqual(
@@ -188,7 +187,6 @@ describe("checkSource type and settings", () => {
       ["%%{", "@{"].toSorted(),
     );
   });
-
   // Shape data (`A@{ ... }`) can make Mermaid fetch a picture (`img:`) while it draws, so the whole syntax is refused.
   it.each([
     'flowchart TD\n  A@{ shape: imageSquare, img: "https://images.example.test/x.png" } --> B',
@@ -197,13 +195,11 @@ describe("checkSource type and settings", () => {
   ])("refuses shape data, which can load a picture: %j", (source) => {
     expect(checkSource(source)).toBe(false);
   });
-
   it("allows an at sign that is not shape data", () => {
     expect(checkSource('flowchart TD\n  A["mail@example.test"] --> B')).toBe(
       true,
     );
   });
-
   it("refuses a keyword next to a hyphen, the conservative reading of a whole word", () => {
     expect(
       checkSource("flowchart TD\n  A --> B\n  %% a click-through note"),

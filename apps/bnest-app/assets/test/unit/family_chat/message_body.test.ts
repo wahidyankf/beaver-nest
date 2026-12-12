@@ -24,7 +24,7 @@ const WRAPPER_OPEN =
 
 const BOLD_LINK_HTML = `${WRAPPER_OPEN}<p><strong>Dinner</strong> is at <a href="https://example.test/home" rel="noopener noreferrer nofollow" target="_blank">home</a></p></div>`;
 
-describe("a committed message with server HTML", () => {
+describe("a committed message with server HTML: the markdown body", () => {
   it("is the server's markdown-body element, marked as formatted", () => {
     const node = committedBodyNode({
       body: "**Dinner**",
@@ -36,7 +36,6 @@ describe("a committed message with server HTML", () => {
     expect(node.dataset["bodyFormat"]).toBe("markdown");
     expect(node.querySelector("strong")?.textContent).toBe("Dinner");
   });
-
   // In dev, the server's HEEx debug annotations wrap the component in comments. A comment is not content, so the
   // same root is adopted, and the message is not shown as text.
   it("is the markdown-body element when HTML comments wrap it, as the dev annotations do", () => {
@@ -46,20 +45,17 @@ describe("a committed message with server HTML", () => {
     expect(node.dataset["bodyFormat"]).toBe("markdown");
     expect(node.querySelector("strong")?.textContent).toBe("Dinner");
   });
-
   it("still refuses a second element next to the root, even with comments around it", () => {
     const bodyHtml = `<!-- note -->${BOLD_LINK_HTML}<p>tail</p>`;
     const node = committedBodyNode({ body: "raw source", bodyHtml });
 
     expect(node.dataset["bodyFormat"]).toBe("text");
   });
-
   it("accepts the phx-r attribute the layout puts on the wrapper", () => {
     const node = committedBodyNode({ body: "x", bodyHtml: BOLD_LINK_HTML });
 
     expect(node.dataset["bodyFormat"]).toBe("markdown");
   });
-
   it("is the text paragraph when bodyHtml is absent", () => {
     for (const bodyHtml of [undefined, null]) {
       const node = committedBodyNode({ body: "**Dinner**", bodyHtml });
@@ -69,7 +65,9 @@ describe("a committed message with server HTML", () => {
       expect(node.textContent).toBe("**Dinner**");
     }
   });
+});
 
+describe("a committed message with server HTML: falling back to text, and rejected payloads", () => {
   it("is the text paragraph when the HTML is not exactly one markdown-body root", () => {
     const shapes = [
       "<p>not a wrapper</p>",
@@ -86,7 +84,6 @@ describe("a committed message with server HTML", () => {
       expect(node.textContent, bodyHtml).toBe("raw source");
     }
   });
-
   it("is the text paragraph when the HTML contains a script, and no script is kept", () => {
     const bodyHtml = `${WRAPPER_OPEN}<p>hi</p><script>window.__familyChatRan = true</script></div>`;
     const node = committedBodyNode({ body: "hi", bodyHtml });
@@ -95,7 +92,6 @@ describe("a committed message with server HTML", () => {
     expect(document.querySelector("script[data-family-chat]")).toBeNull();
     expect(node.querySelector("script")).toBeNull();
   });
-
   it("is the text paragraph when an element carries an event-handler attribute", () => {
     const bodyHtml = `${WRAPPER_OPEN}<p><img src="https://images.example.test/x.png" onerror="window.__familyChatRan = true"></p></div>`;
     const node = committedBodyNode({ body: "image", bodyHtml });
@@ -103,14 +99,15 @@ describe("a committed message with server HTML", () => {
     expect(node.dataset["bodyFormat"]).toBe("text");
     expect(node.querySelector("img")).toBeNull();
   });
-
   it("never adopts a rejected payload's image, so no image request starts", () => {
     const bodyHtml = `${WRAPPER_OPEN}<p><img src="https://images.example.test/tracker.png"></p><p><script>1</script></p></div>`;
     committedBodyNode({ body: "tracked", bodyHtml });
 
     expect(document.querySelectorAll("img")).toHaveLength(0);
   });
+});
 
+describe("a committed message with server HTML: links, tables and classes", () => {
   it("makes every link and checkbox inside it untabbable", () => {
     const bodyHtml = `${WRAPPER_OPEN}<ul><li><input type="checkbox" disabled> task</li></ul><p><a href="https://example.test/a">a</a></p></div>`;
     const node = committedBodyNode({ body: "x", bodyHtml });
@@ -119,7 +116,6 @@ describe("a committed message with server HTML", () => {
     expect(controls).toHaveLength(2);
     for (const control of controls) expect(control.tabIndex).toBe(-1);
   });
-
   it("makes every table and code block inside it untabbable until the history raises the stop", () => {
     const bodyHtml = `${WRAPPER_OPEN}<table><tr><td>Rice</td></tr></table><pre><code>rice for four</code></pre></div>`;
     const node = committedBodyNode({ body: "x", bodyHtml });
@@ -129,7 +125,6 @@ describe("a committed message with server HTML", () => {
     for (const region of regions)
       expect(region.getAttribute("tabindex")).toBe("-1");
   });
-
   it("keeps the wrapper's classes and the body role the styles and actions read", () => {
     const node = committedBodyNode({ body: "x", bodyHtml: BOLD_LINK_HTML });
 
@@ -262,7 +257,7 @@ describe("the tab stop with formatted content", () => {
 
 // The one insertion point (ADR 003, threat table: "XSS through innerHTML of bodyHtml"). A grep, not a
 // behaviour: it fails the moment a second module parses or writes HTML, which the rendering tests cannot see.
-describe("the only insertion of server HTML", () => {
+describe("the only insertion of server HTML: the modules", () => {
   const familyChatDir = path.resolve(
     // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
     path.dirname(fileURLToPath(import.meta.url)),
@@ -274,15 +269,26 @@ describe("the only insertion of server HTML", () => {
       file,
       text: readFileSync(path.join(familyChatDir, file), "utf8"),
     }));
-
-  // Writes that put markup into the page or parse markup into nodes.
-  const markupWrite =
-    /\binnerHTML\s*=(?!=)|\binsertAdjacentHTML\b|\bcreateContextualFragment\b|\bDOMParser\b|\bouterHTML\s*=(?!=)/u;
-
   it("finds the module sources it inspects", () => {
     expect(sources.length).toBeGreaterThan(10);
   });
+});
 
+describe("the only insertion of server HTML: where markup is written and parsed", () => {
+  const familyChatDir = path.resolve(
+    // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../../../js/family_chat",
+  );
+  const sources = readdirSync(familyChatDir)
+    .filter((file) => file.endsWith(".js"))
+    .map((file) => ({
+      file,
+      text: readFileSync(path.join(familyChatDir, file), "utf8"),
+    }));
+  // Writes that put markup into the page or parse markup into nodes.
+  const markupWrite =
+    /\binnerHTML\s*=(?!=)|\binsertAdjacentHTML\b|\bcreateContextualFragment\b|\bDOMParser\b|\bouterHTML\s*=(?!=)/u;
   it("is written only in message_body.js and in message_render.js's escaped sender line", () => {
     const writers = sources
       .filter(({ text }) => markupWrite.test(text))
@@ -291,7 +297,6 @@ describe("the only insertion of server HTML", () => {
 
     expect(writers).toEqual(["message_body.js", "message_render.js"]);
   });
-
   it("parses server HTML only in message_body.js", () => {
     for (const { file, text } of sources) {
       if (file === "message_body.js") continue;
@@ -303,7 +308,6 @@ describe("the only insertion of server HTML", () => {
       );
     }
   });
-
   it("never names bodyHtml in a module that stores or renders outside the body", () => {
     for (const { file, text } of sources) {
       if (

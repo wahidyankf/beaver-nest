@@ -60,7 +60,46 @@ function runDriver(
   };
 }
 
-describe("proxy deployment commands", () => {
+const installDriverScript = [
+  "import { readFileSync } from 'node:fs';",
+  "import { join } from 'node:path';",
+  "const toolPath = process.argv[1];",
+  "process.argv[1] = 'proxy-driver';",
+  "const toolModule = await import(toolPath);",
+  "const serviceCalls = [];",
+  "const runCalls = [];",
+  "const printed = [];",
+  "const originalWrite = process.stdout.write.bind(process.stdout);",
+  "process.stdout.write = (chunk) => { printed.push(String(chunk)); return true; };",
+  "const tool = toolModule.createDeploymentTool({",
+  "  service: {",
+  "    caddyBinary: () => 'caddy',",
+  "    ensureCaddy: () => { serviceCalls.push('ensure-caddy'); },",
+  "    installCaddyService: () => { serviceCalls.push('install-caddy-service'); },",
+  "  },",
+  "  run: (command, args) => { runCalls.push([command].concat(args)); },",
+  "});",
+  "tool.installProxy();",
+  "process.stdout.write = originalWrite;",
+  "const config = readFileSync(join(process.argv[2], 'caddy', 'Caddyfile'), 'utf8');",
+  "const evidence = { serviceCalls, runCalls, printed: printed.join(''), config };",
+  "process.stdout.write(JSON.stringify(evidence) + '\\n');",
+].join("\n");
+
+const statusDriverScript = [
+  "const toolPath = process.argv[1];",
+  "process.argv[1] = 'proxy-driver';",
+  "const toolModule = await import(toolPath);",
+  "const probe = JSON.parse(process.argv[2]);",
+  "const tool = toolModule.createDeploymentTool({",
+  "  service: { caddyBinary: () => 'caddy' },",
+  "  spawnSync: () => probe,",
+  "});",
+  "tool.printStatus();",
+  "process.exit(process.exitCode || 0);",
+].join("\n");
+
+describe("proxy deployment commands: installing", () => {
   // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: proxy:install writes a validated Caddy configuration for the active slot and installs its service
   it("writes the active slot Caddyfile, validates it, and installs its service", () => {
     const root = mkdtempSync(join(tmpdir(), "bnest-proxy-install-"));
@@ -69,32 +108,7 @@ describe("proxy deployment commands", () => {
         join(root, "state.json"),
         JSON.stringify({ activeSlot: "blue", activeRevision: revision }),
       );
-      const script = [
-        "import { readFileSync } from 'node:fs';",
-        "import { join } from 'node:path';",
-        "const toolPath = process.argv[1];",
-        "process.argv[1] = 'proxy-driver';",
-        "const toolModule = await import(toolPath);",
-        "const serviceCalls = [];",
-        "const runCalls = [];",
-        "const printed = [];",
-        "const originalWrite = process.stdout.write.bind(process.stdout);",
-        "process.stdout.write = (chunk) => { printed.push(String(chunk)); return true; };",
-        "const tool = toolModule.createDeploymentTool({",
-        "  service: {",
-        "    caddyBinary: () => 'caddy',",
-        "    ensureCaddy: () => { serviceCalls.push('ensure-caddy'); },",
-        "    installCaddyService: () => { serviceCalls.push('install-caddy-service'); },",
-        "  },",
-        "  run: (command, args) => { runCalls.push([command].concat(args)); },",
-        "});",
-        "tool.installProxy();",
-        "process.stdout.write = originalWrite;",
-        "const config = readFileSync(join(process.argv[2], 'caddy', 'Caddyfile'), 'utf8');",
-        "const evidence = { serviceCalls, runCalls, printed: printed.join(''), config };",
-        "process.stdout.write(JSON.stringify(evidence) + '\\n');",
-      ].join("\n");
-      const run = runDriver(script, [toolUrl, root], root);
+      const run = runDriver(installDriverScript, [toolUrl, root], root);
       expect(run.stderr).toBe("");
       expect(run.status).toBe(0);
       const evidence = fromJson<InstallEvidence>(run.stdout);
@@ -121,7 +135,9 @@ describe("proxy deployment commands", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+});
 
+describe("proxy deployment commands: status", () => {
   // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: proxy:status prints the routed slot and revision and exits 1 when Caddy is not ready
   it("prints the routed slot and revision and exits 1 when Caddy is not ready", () => {
     const root = mkdtempSync(join(tmpdir(), "bnest-proxy-status-"));
@@ -135,23 +151,15 @@ describe("proxy deployment commands", () => {
           previousRevision: "fedcba9876543210fedcba9876543210fedcba98",
         }),
       );
-      const script = [
-        "const toolPath = process.argv[1];",
-        "process.argv[1] = 'proxy-driver';",
-        "const toolModule = await import(toolPath);",
-        "const probe = JSON.parse(process.argv[2]);",
-        "const tool = toolModule.createDeploymentTool({",
-        "  service: { caddyBinary: () => 'caddy' },",
-        "  spawnSync: () => probe,",
-        "});",
-        "tool.printStatus();",
-        "process.exit(process.exitCode || 0);",
-      ].join("\n");
       const route = (probe: {
         status: number | null;
         stdout: string;
       }): { status: number | null; evidence: StatusEvidence } => {
-        const run = runDriver(script, [toolUrl, JSON.stringify(probe)], root);
+        const run = runDriver(
+          statusDriverScript,
+          [toolUrl, JSON.stringify(probe)],
+          root,
+        );
         expect(run.stderr).toBe("");
         return {
           status: run.status,

@@ -51,14 +51,32 @@ function stopId(list: HTMLElement): string | undefined {
   return stop?.dataset["messageId"];
 }
 
-describe("rovingInvariantHolds", () => {
+describe("rovingInvariantHolds: passing shapes", () => {
   it("holds when exactly one item is the tab stop and the rest are skipped", () => {
     const list = renderList(3);
     createRovingFocus(list).refresh();
 
     expect(rovingInvariantHolds(list)).toBe(true);
   });
+  it("still holds when that control opts out of the tab order", () => {
+    const list = renderList(3);
+    createRovingFocus(list).refresh();
+    const inner = document.createElement("button");
+    inner.type = "button";
+    inner.tabIndex = -1;
+    must(
+      list.querySelector('[data-role="family-chat-message"]'),
+      "list.querySelector('[data-role=\"family-chat-message\"]')",
+    ).append(inner);
 
+    expect(rovingInvariantHolds(list)).toBe(true);
+  });
+  it("holds vacuously for an empty history: there is nothing to reach", () => {
+    expect(rovingInvariantHolds(renderList(0))).toBe(true);
+  });
+});
+
+describe("rovingInvariantHolds: failing shapes", () => {
   it("fails when a control inside a message is reachable by Tab", () => {
     // How the quote card first got in: a `<button>` with no `tabindex` is
     // tabbable by default, so one stop per reply appears *inside* the list
@@ -77,21 +95,6 @@ describe("rovingInvariantHolds", () => {
 
     expect(rovingInvariantHolds(list)).toBe(false);
   });
-
-  it("still holds when that control opts out of the tab order", () => {
-    const list = renderList(3);
-    createRovingFocus(list).refresh();
-    const inner = document.createElement("button");
-    inner.type = "button";
-    inner.tabIndex = -1;
-    must(
-      list.querySelector('[data-role="family-chat-message"]'),
-      "list.querySelector('[data-role=\"family-chat-message\"]')",
-    ).append(inner);
-
-    expect(rovingInvariantHolds(list)).toBe(true);
-  });
-
   it("fails when no item is reachable -- the history would be unreachable by Tab", () => {
     const list = renderList(3);
     createRovingFocus(list).refresh();
@@ -102,7 +105,6 @@ describe("rovingInvariantHolds", () => {
 
     expect(rovingInvariantHolds(list)).toBe(false);
   });
-
   it("fails when two items are reachable -- Tab would stop in the history twice", () => {
     const list = renderList(3);
     createRovingFocus(list).refresh();
@@ -114,27 +116,20 @@ describe("rovingInvariantHolds", () => {
 
     expect(rovingInvariantHolds(list)).toBe(false);
   });
-
-  it("holds vacuously for an empty history: there is nothing to reach", () => {
-    expect(rovingInvariantHolds(renderList(0))).toBe(true);
-  });
 });
 
-describe("createRovingFocus", () => {
+describe("createRovingFocus: the stop and arrows", () => {
   let list: HTMLElement;
-
   beforeEach(() => {
     list = renderList(50);
     document.body.replaceChildren(list);
   });
-
   it("puts the single stop on the newest message on first render", () => {
     createRovingFocus(list).refresh();
 
     expect(tabIndexes(list).filter((value) => value === 0)).toHaveLength(1);
     expect(stopId(list)).toBe("1049");
   });
-
   it("moves the stop up and down with the arrow keys", () => {
     const roving = createRovingFocus(list);
     roving.refresh();
@@ -148,7 +143,6 @@ describe("createRovingFocus", () => {
     roving.move("ArrowDown");
     expect(stopId(list)).toBe("1048");
   });
-
   it("never leaves the list at either end", () => {
     const roving = createRovingFocus(list);
     roving.refresh();
@@ -161,7 +155,14 @@ describe("createRovingFocus", () => {
     expect(stopId(list)).toBe("1049");
     expect(rovingInvariantHolds(list)).toBe(true);
   });
+});
 
+describe("createRovingFocus: edges, jumps and reading the stop", () => {
+  let list: HTMLElement;
+  beforeEach(() => {
+    list = renderList(50);
+    document.body.replaceChildren(list);
+  });
   it("jumps to the oldest loaded and the newest with Home and End", () => {
     const roving = createRovingFocus(list);
     roving.refresh();
@@ -172,7 +173,6 @@ describe("createRovingFocus", () => {
     roving.move("End");
     expect(stopId(list)).toBe("1049");
   });
-
   it("keeps exactly one stop through every movement", () => {
     const roving = createRovingFocus(list);
     roving.refresh();
@@ -182,7 +182,30 @@ describe("createRovingFocus", () => {
       expect(rovingInvariantHolds(list)).toBe(true);
     }
   });
+  it("moves the stop to a jump target, so a reader lands on it rather than past it", () => {
+    const roving = createRovingFocus(list);
+    roving.refresh();
 
+    roving.moveTo("1020");
+
+    expect(stopId(list)).toBe("1020");
+    expect(rovingInvariantHolds(list)).toBe(true);
+  });
+  it("reads the stop back, so the menu knows which message Enter acts on", () => {
+    const roving = createRovingFocus(list);
+    roving.refresh();
+    roving.move("ArrowUp");
+
+    expect(roving.current()?.dataset["messageId"]).toBe("1048");
+  });
+});
+
+describe("createRovingFocus: newer arrivals and a missing stop", () => {
+  let list: HTMLElement;
+  beforeEach(() => {
+    list = renderList(50);
+    document.body.replaceChildren(list);
+  });
   it("keeps the stop where the reader left it when newer messages arrive", () => {
     const roving = createRovingFocus(list);
     roving.refresh();
@@ -202,7 +225,6 @@ describe("createRovingFocus", () => {
     expect(stopId(list)).toBe("1047");
     expect(rovingInvariantHolds(list)).toBe(true);
   });
-
   it("falls back to the newest message when the stop's message is gone", () => {
     const roving = createRovingFocus(list);
     roving.refresh();
@@ -216,24 +238,6 @@ describe("createRovingFocus", () => {
 
     expect(stopId(list)).toBe("1049");
     expect(rovingInvariantHolds(list)).toBe(true);
-  });
-
-  it("moves the stop to a jump target, so a reader lands on it rather than past it", () => {
-    const roving = createRovingFocus(list);
-    roving.refresh();
-
-    roving.moveTo("1020");
-
-    expect(stopId(list)).toBe("1020");
-    expect(rovingInvariantHolds(list)).toBe(true);
-  });
-
-  it("reads the stop back, so the menu knows which message Enter acts on", () => {
-    const roving = createRovingFocus(list);
-    roving.refresh();
-    roving.move("ArrowUp");
-
-    expect(roving.current()?.dataset["messageId"]).toBe("1048");
   });
 });
 
@@ -287,7 +291,7 @@ function settle(): Promise<void> {
   });
 }
 
-describe("rovingInvariantHolds for message content", () => {
+describe("rovingInvariantHolds for message content: the stop", () => {
   it("holds for the stop with a link, an overflowing table, and a drawn diagram", () => {
     const list = linkedList(3);
     const roving = createRovingFocus(list);
@@ -325,7 +329,9 @@ describe("rovingInvariantHolds for message content", () => {
 
     expect(rovingInvariantHolds(list)).toBe(true);
   });
+});
 
+describe("rovingInvariantHolds for message content: failures", () => {
   it("fails when a link in a message that is not the stop is reachable by Tab", () => {
     const list = linkedList(3);
     createRovingFocus(list).refresh();
@@ -336,7 +342,6 @@ describe("rovingInvariantHolds for message content", () => {
 
     expect(rovingInvariantHolds(list)).toBe(false);
   });
-
   it("fails when a control that is not message content is reachable inside the stop", () => {
     const list = linkedList(3);
     createRovingFocus(list).refresh();
@@ -353,7 +358,7 @@ describe("rovingInvariantHolds for message content", () => {
   });
 });
 
-describe("createRovingFocus raises only the stop's content", () => {
+describe("createRovingFocus raises only the stop's content: the stop", () => {
   it("leaves one link reachable among fifty messages that each carry one", () => {
     const list = linkedList(50);
     createRovingFocus(list).refresh();
@@ -369,7 +374,6 @@ describe("createRovingFocus raises only the stop's content", () => {
     ).toBe("1049");
     expect(rovingInvariantHolds(list)).toBe(true);
   });
-
   it("moves the raised content with the stop on arrow keys", () => {
     const list = linkedList(5);
     const roving = createRovingFocus(list);
@@ -391,7 +395,9 @@ describe("createRovingFocus raises only the stop's content", () => {
     ).toBe(0);
     expect(rovingInvariantHolds(list)).toBe(true);
   });
+});
 
+describe("createRovingFocus raises only the stop's content: moving", () => {
   it("moves the raised content with moveTo, which a quote jump uses", () => {
     const list = linkedList(5);
     const roving = createRovingFocus(list);
@@ -412,7 +418,6 @@ describe("createRovingFocus raises only the stop's content", () => {
       ).tabIndex,
     ).toBe(-1);
   });
-
   it("re-measures a wide table when focus lands in the list, so a resize is picked up", () => {
     const list = linkedList(2);
     const roving = createRovingFocus(list);
@@ -434,7 +439,9 @@ describe("createRovingFocus raises only the stop's content", () => {
 
     expect(table.tabIndex).toBe(0);
   });
+});
 
+describe("createRovingFocus raises only the stop's content: measuring", () => {
   it("re-measures a code block when its diagram source opens, since an opened source can overflow", () => {
     const list = linkedList(2);
     const roving = createRovingFocus(list);
@@ -464,7 +471,9 @@ describe("createRovingFocus raises only the stop's content", () => {
 
     expect(code.tabIndex).toBe(0);
   });
+});
 
+describe("createRovingFocus raises only the stop's content: drawn diagrams", () => {
   it("picks up a diagram drawn into the stop after the list was rendered", async () => {
     const list = linkedList(2);
     const roving = createRovingFocus(list);
@@ -494,7 +503,9 @@ describe("createRovingFocus raises only the stop's content", () => {
 
     expect(canvas.tabIndex).toBe(0);
   });
+});
 
+describe("createRovingFocus raises only the stop's content: observing", () => {
   it("stops observing the list after disconnect, so a later drawing is not picked up", async () => {
     const list = linkedList(2);
     const roving = createRovingFocus(list);

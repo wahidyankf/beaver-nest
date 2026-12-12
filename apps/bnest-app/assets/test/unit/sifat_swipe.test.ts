@@ -53,7 +53,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("SifatSwipe", () => {
+describe("SifatSwipe: directions", () => {
   it("reports a left swipe past the threshold", () => {
     const { hook, pushed } = mounted();
     hook.onPointerDown?.(
@@ -64,7 +64,6 @@ describe("SifatSwipe", () => {
     );
     expect(pushed).toEqual([{ direction: "left" }]);
   });
-
   it("reports a right swipe past the threshold", () => {
     const { hook, pushed } = mounted();
     hook.onPointerDown?.(
@@ -75,7 +74,9 @@ describe("SifatSwipe", () => {
     );
     expect(pushed).toEqual([{ direction: "right" }]);
   });
+});
 
+describe("SifatSwipe: ignoring gestures and teardown", () => {
   it("ignores short, vertical, non-primary, and interactive swipes", () => {
     const { hook, pushed } = mounted();
     hook.onPointerDown?.(
@@ -103,7 +104,6 @@ describe("SifatSwipe", () => {
     );
     expect(pushed).toEqual([]);
   });
-
   it("cancelling clears the swipe and removes listeners on destroy", () => {
     const { hook, pushed } = mounted();
     hook.onPointerDown?.(

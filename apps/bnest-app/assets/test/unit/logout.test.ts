@@ -49,7 +49,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("wireLogoutQueueClearing", () => {
+describe("wireLogoutQueueClearing: clearing before the request", () => {
   it("clears the member's queue before the log-out request is sent", async () => {
     const events: string[] = [];
     const form = renderLogoutForm();
@@ -68,7 +68,6 @@ describe("wireLogoutQueueClearing", () => {
 
     expect(events).toEqual([`cleared ${USER}`, "submitted"]);
   });
-
   it("still logs out when the device refuses to clear", async () => {
     const events: string[] = [];
     const form = renderLogoutForm();
@@ -87,7 +86,9 @@ describe("wireLogoutQueueClearing", () => {
 
     expect(events).toEqual(["submitted"]);
   });
+});
 
+describe("wireLogoutQueueClearing: a stuck clear and repeat presses", () => {
   it("does not hold the log-out hostage to a clear that never finishes", async () => {
     const events: string[] = [];
     const form = renderLogoutForm();
@@ -102,7 +103,6 @@ describe("wireLogoutQueueClearing", () => {
 
     expect(events).toEqual(["submitted"]);
   });
-
   it("submits only once however many times it is pressed", async () => {
     const events: string[] = [];
     const form = renderLogoutForm();
@@ -126,7 +126,9 @@ describe("wireLogoutQueueClearing", () => {
 
     expect(events).toEqual(["submitted"]);
   });
+});
 
+describe("wireLogoutQueueClearing: forms and pages", () => {
   it("leaves a log-out form that names no member to submit on its own", async () => {
     const form = renderLogoutForm(null);
     let cleared = false;
@@ -142,7 +144,6 @@ describe("wireLogoutQueueClearing", () => {
     expect(await submit(form)).toBe(false);
     expect(cleared).toBe(false);
   });
-
   it("does nothing on a page without a log-out form", () => {
     document.body.innerHTML = "<main></main>";
 

@@ -81,7 +81,7 @@ async function sendId(
   return id;
 }
 
-describe("createOutbox", () => {
+describe("createOutbox: the transport and the queue cap", () => {
   it("requires a transport function", () => {
     const { userId, roomSlug } = uniqueIdentity();
     expect(() =>
@@ -89,7 +89,6 @@ describe("createOutbox", () => {
       createOutbox({ userId, roomSlug }),
     ).toThrow(TypeError);
   });
-
   it("rejects the next queued message once 100 are already active", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     let queueFullCalls = 0;
@@ -115,7 +114,9 @@ describe("createOutbox", () => {
     expect(clientMessageId).toBeNull();
     expect(queueFullCalls).toBe(1);
   });
+});
 
+describe("createOutbox: status transitions", () => {
   it("keeps FIFO status transitions and reconciles the real committed message", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
@@ -137,7 +138,6 @@ describe("createOutbox", () => {
       body: "hello family",
     });
   });
-
   it("stops reporting a message as pending the moment it reaches Sent", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
@@ -160,7 +160,9 @@ describe("createOutbox", () => {
     expect(clock.nextDueAt()).not.toBeNull();
     expect(outbox.pendingMessages()).toEqual([]);
   });
+});
 
+describe("createOutbox: change listeners", () => {
   it("reports every transition to a persistent onChange listener until unsubscribed", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
@@ -186,7 +188,9 @@ describe("createOutbox", () => {
     await outbox.send("after unsubscribe");
     expect(seen).toEqual([STATUS.SENT]);
   });
+});
 
+describe("createOutbox: an auth pause", () => {
   it("pauses the whole outbox (not just one message) on an authExpired transport result", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
@@ -211,7 +215,9 @@ describe("createOutbox", () => {
     const secondId = await sendId(outbox, "also queued");
     expect(outbox.status(secondId)).toBe(STATUS.WAITING);
   });
+});
 
+describe("createOutbox: an expired session", () => {
   it("keeps an expired session's queue paused when a reconnect resumes the drain", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
@@ -242,7 +248,9 @@ describe("createOutbox", () => {
     expect(attempts).toBe(1);
     expect(outbox.status(id)).toBe(STATUS.RETRYING);
   });
+});
 
+describe("createOutbox: seams and eligibility", () => {
   it("supports an external pause/resume seam for reconnect.js's ordered promotion", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
@@ -266,7 +274,6 @@ describe("createOutbox", () => {
     clock.advance(0);
     await outbox.waitForStatus(id, STATUS.SENT);
   });
-
   it("makes a retrying message immediately eligible on an online hint", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
@@ -292,7 +299,9 @@ describe("createOutbox", () => {
     expect(outbox.nextRetryEtaMs(id)).toBeLessThanOrEqual(0);
     await outbox.waitForStatus(id, STATUS.SENT);
   });
+});
 
+describe("createOutbox: the persisted schema", () => {
   it("exports a schema version for the persisted queue format", () => {
     expect(QUEUE_SCHEMA_VERSION).toBe(1);
   });
@@ -307,45 +316,45 @@ interface FailedMessageFixture {
   clock: ReturnType<typeof createFakeClock>;
 }
 
-describe("a message that couldn't send", () => {
-  /** A queue whose transport refuses every send terminally until told not to. */
-  async function failedMessage(
-    options: { online?: boolean } = {},
-  ): Promise<FailedMessageFixture> {
-    const { userId, roomSlug } = uniqueIdentity();
-    const clock = createFakeClock();
-    const rows = new Map<string, Record<string, unknown>>();
-    const outcome = { ok: asDouble<boolean>(false) };
-    const sent: string[] = [];
-    const outbox = createOutbox({
-      userId,
-      roomSlug,
-      clock,
-      persistence: {
-        // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
-        loadAll: async () => [],
-        save: (_ns, message) => {
-          rows.set(message.clientMessageId, { ...message });
-        },
-        remove: (_ns, clientMessageId) => {
-          rows.delete(clientMessageId);
-        },
-        clear: () => rows.clear(),
-      },
+/** A queue whose transport refuses every send terminally until told not to. */
+async function failedMessage(
+  options: { online?: boolean } = {},
+): Promise<FailedMessageFixture> {
+  const { userId, roomSlug } = uniqueIdentity();
+  const clock = createFakeClock();
+  const rows = new Map<string, Record<string, unknown>>();
+  const outcome = { ok: asDouble<boolean>(false) };
+  const sent: string[] = [];
+  const outbox = createOutbox({
+    userId,
+    roomSlug,
+    clock,
+    persistence: {
       // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
-      transport: async ({ clientMessageId }) => {
-        sent.push(clientMessageId);
-        return outcome.ok
-          ? { ok: true, message: { id: `server-${clientMessageId}` } }
-          : { ok: false, retryable: false };
+      loadAll: async () => [],
+      save: (_ns, message) => {
+        rows.set(message.clientMessageId, { ...message });
       },
-    });
-    const id = await sendId(outbox, "Ditolak");
-    await outbox.waitForStatus(id, STATUS.FAILED);
-    if (options.online === false) outbox.reportBrowserEvent("offline");
-    return { outbox, id, rows, outcome, sent, clock };
-  }
+      remove: (_ns, clientMessageId) => {
+        rows.delete(clientMessageId);
+      },
+      clear: () => rows.clear(),
+    },
+    // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+    transport: async ({ clientMessageId }) => {
+      sent.push(clientMessageId);
+      return outcome.ok
+        ? { ok: true, message: { id: `server-${clientMessageId}` } }
+        : { ok: false, retryable: false };
+    },
+  });
+  const id = await sendId(outbox, "Ditolak");
+  await outbox.waitForStatus(id, STATUS.FAILED);
+  if (options.online === false) outbox.reportBrowserEvent("offline");
+  return { outbox, id, rows, outcome, sent, clock };
+}
 
+describe("a message that couldn't send: retrying", () => {
   it("sends again when the member retries it", async () => {
     const { outbox, id, outcome, sent } = await failedMessage();
     outcome.ok = true;
@@ -356,7 +365,6 @@ describe("a message that couldn't send", () => {
     expect(sent).toEqual([id, id]);
     expect(outbox.committedMessage(id)).toEqual({ id: `server-${id}` });
   });
-
   it("restarts the seven-day window from the retry", async () => {
     const { outbox, id, rows, clock } = await failedMessage({ online: false });
     clock.advance(8 * 24 * 60 * 60 * 1000);
@@ -365,7 +373,6 @@ describe("a message that couldn't send", () => {
 
     expect(rows.get(id)?.["createdAt"]).toBe(clock.now());
   });
-
   it("waits for the connection when retried offline", async () => {
     const { outbox, id, sent } = await failedMessage({ online: false });
 
@@ -374,7 +381,9 @@ describe("a message that couldn't send", () => {
     expect(outbox.status(id)).toBe(STATUS.WAITING);
     expect(sent).toEqual([id]);
   });
+});
 
+describe("a message that couldn't send: a transport that throws", () => {
   it("schedules a retry when the transport itself throws", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
@@ -401,7 +410,9 @@ describe("a message that couldn't send", () => {
     outbox.reportAuthExpired();
     expect(outbox.status(id)).toBe(STATUS.RETRYING);
   });
+});
 
+describe("a message that couldn't send: refusing and discarding", () => {
   it("refuses to retry a message that has not failed", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const outbox = createOutbox({
@@ -416,7 +427,6 @@ describe("a message that couldn't send", () => {
     expect(outbox.retry("not-queued")).toBe(false);
     expect(outbox.status(id)).toBe(STATUS.SENDING);
   });
-
   it("drops a discarded message from the queue and the device without sending it", async () => {
     const { outbox, id, rows, sent } = await failedMessage();
     const seen: string[] = [];
@@ -431,7 +441,6 @@ describe("a message that couldn't send", () => {
     expect(sent).toEqual([id]);
     expect(seen).toEqual([]);
   });
-
   it("refuses to discard a message that has not failed", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const outbox = createOutbox({
@@ -448,7 +457,30 @@ describe("a message that couldn't send", () => {
   });
 });
 
-describe("queuing a reply", () => {
+/** A row written before replies existed, as it sits in storage. */
+function legacyRow(createdAt: number): {
+  clientMessageId: string;
+  body: string;
+  status: string;
+  attempt: number;
+  retryCount: number;
+  createdAt: number;
+  nextRetryAt: number;
+  timerHandle: undefined;
+} {
+  return {
+    clientMessageId: "legacy-1",
+    body: "queued before replies existed",
+    status: STATUS.WAITING,
+    attempt: 0,
+    retryCount: 0,
+    createdAt,
+    nextRetryAt: 0,
+    timerHandle: undefined,
+  };
+}
+
+describe("queuing a reply: carrying the target", () => {
   it("carries the reply target through to the transport", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
@@ -469,7 +501,9 @@ describe("queuing a reply", () => {
 
     expect(seen).toEqual(["41", undefined]);
   });
+});
 
+describe("queuing a reply: surviving a round trip", () => {
   it("survives a persistence round trip with its target", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
@@ -500,7 +534,9 @@ describe("queuing a reply", () => {
 
     expect(rows.get(id)?.["replyToMessageId"]).toBe("41");
   });
+});
 
+describe("queuing a reply: a legacy row", () => {
   it("drains a legacy record with no target as an ordinary message", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
@@ -509,16 +545,7 @@ describe("queuing a reply", () => {
     // A row written before this feature existed: no `replyToMessageId` key
     // at all, which is exactly how a non-reply is stored today. The two are
     // indistinguishable by design, so a legacy row needs no upgrade path.
-    const legacy = {
-      clientMessageId: "legacy-1",
-      body: "queued before replies existed",
-      status: STATUS.WAITING,
-      attempt: 0,
-      retryCount: 0,
-      createdAt: clock.now(),
-      nextRetryAt: 0,
-      timerHandle: undefined,
-    };
+    const legacy = legacyRow(clock.now());
 
     const persistence = {
       // eslint-disable-next-line @typescript-eslint/require-await -- the persistence contract returns a Promise

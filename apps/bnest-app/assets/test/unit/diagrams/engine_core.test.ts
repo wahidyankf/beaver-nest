@@ -33,17 +33,15 @@ function rendersInBody(svg: string): void {
   });
 }
 
-describe("renderDiagram success", () => {
+describe("renderDiagram success: initializing and the source", () => {
   beforeEach(() => {
     mermaid.initialize.mockReset();
     mermaid.parse.mockReset().mockResolvedValue({ diagramType: "flowchart" });
     mermaid.render.mockReset();
   });
-
   afterEach(() => {
     document.body.innerHTML = "";
   });
-
   it("initializes Mermaid with the strict config before it parses", async () => {
     rendersInBody("<svg></svg>");
 
@@ -61,7 +59,17 @@ describe("renderDiagram success", () => {
       mermaid.parse.mock.invocationCallOrder[0] ?? Infinity,
     );
   });
+});
 
+describe("renderDiagram success: the output and the page", () => {
+  beforeEach(() => {
+    mermaid.initialize.mockReset();
+    mermaid.parse.mockReset().mockResolvedValue({ diagramType: "flowchart" });
+    mermaid.render.mockReset();
+  });
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
   it("resolves to the SVG Mermaid drew, unchanged", async () => {
     const svg = '<svg viewBox="0 0 10 10"><text>A</text></svg>';
     rendersInBody(svg);
@@ -70,7 +78,6 @@ describe("renderDiagram success", () => {
 
     expect(result).toStrictEqual({ svg });
   });
-
   it("renders the exact source text", async () => {
     rendersInBody("<svg></svg>");
 
@@ -78,7 +85,6 @@ describe("renderDiagram success", () => {
 
     expect(mermaid.render).toHaveBeenCalledWith(expect.any(String), SOURCE);
   });
-
   it("uses a different DOM id for every render on the page", async () => {
     rendersInBody("<svg></svg>");
 
@@ -91,7 +97,6 @@ describe("renderDiagram success", () => {
     expect(secondId).toEqual(expect.any(String));
     expect(firstId).not.toBe(secondId);
   });
-
   it("removes the temporary element Mermaid left in the body", async () => {
     rendersInBody("<svg></svg>");
 
@@ -102,17 +107,15 @@ describe("renderDiagram success", () => {
   });
 });
 
-describe("renderDiagram failures", () => {
+describe("renderDiagram failures: refusals and limits", () => {
   beforeEach(() => {
     mermaid.initialize.mockReset();
     mermaid.parse.mockReset().mockResolvedValue({ diagramType: "flowchart" });
     mermaid.render.mockReset();
   });
-
   afterEach(() => {
     document.body.innerHTML = "";
   });
-
   it("reports a parser refusal as kind syntax and never renders", async () => {
     mermaid.parse.mockRejectedValue(new Error("Parse error on line 2"));
 
@@ -122,7 +125,6 @@ describe("renderDiagram failures", () => {
     expect(asDouble<DiagramError>(error).kind).toBe("syntax");
     expect(mermaid.render).not.toHaveBeenCalled();
   });
-
   it("reports text over the size limit as kind limits, before Mermaid sees it", async () => {
     const tooLong = `flowchart TD\n${"  A --> B\n".repeat(700)}`;
 
@@ -133,7 +135,17 @@ describe("renderDiagram failures", () => {
     expect(mermaid.parse).not.toHaveBeenCalled();
     expect(mermaid.render).not.toHaveBeenCalled();
   });
+});
 
+describe("renderDiagram failures: Mermaid failures and cleanup", () => {
+  beforeEach(() => {
+    mermaid.initialize.mockReset();
+    mermaid.parse.mockReset().mockResolvedValue({ diagramType: "flowchart" });
+    mermaid.render.mockReset();
+  });
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
   it("reports Mermaid's edge limit as kind limits", async () => {
     mermaid.parse.mockRejectedValue(
       new Error("Edge limit exceeded. 61 edges found, but the limit is 60."),
@@ -143,7 +155,6 @@ describe("renderDiagram failures", () => {
 
     expect(asDouble<DiagramError>(error).kind).toBe("limits");
   });
-
   it("reports a Mermaid failure after a valid parse as kind render", async () => {
     mermaid.render.mockRejectedValue(new Error("layout exploded"));
 
@@ -152,7 +163,6 @@ describe("renderDiagram failures", () => {
     expect(error).toBeInstanceOf(DiagramError);
     expect(asDouble<DiagramError>(error).kind).toBe("render");
   });
-
   it("removes the temporary element even when the render fails", async () => {
     mermaid.render.mockImplementation((id: string) => {
       const holder = document.createElement("div");
@@ -165,7 +175,6 @@ describe("renderDiagram failures", () => {
 
     expect(document.body.children).toHaveLength(0);
   });
-
   it("rejects a source that is not a string with a TypeError", async () => {
     await expect(
       renderDiagram(asDouble<string>(42), THEME),

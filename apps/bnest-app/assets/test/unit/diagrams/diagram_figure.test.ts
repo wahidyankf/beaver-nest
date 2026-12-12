@@ -89,9 +89,8 @@ describe("svgToImage refuses an unsafe or malformed picture", () => {
   });
 });
 
-describe("drawnFigure", () => {
+describe("drawnFigure: the figure", () => {
   const image = svgToImage(SVG);
-
   it("builds the figure, canvas and source as the ADR markup describes", () => {
     const figure = drawnFigure({
       image,
@@ -123,7 +122,6 @@ describe("drawnFigure", () => {
     );
     expect(details?.querySelector("pre > code")?.textContent).toBe(SOURCE);
   });
-
   it("keeps a picture that fits out of the tab order in the Codex chat (focusable true)", () => {
     const figure = drawnFigure({
       image,
@@ -139,7 +137,10 @@ describe("drawnFigure", () => {
       false,
     );
   });
+});
 
+describe("drawnFigure: tab stops and source text", () => {
+  const image = svgToImage(SVG);
   it("removes the tab stops in Family Chat (focusable false)", () => {
     const figure = drawnFigure({
       image,
@@ -155,7 +156,6 @@ describe("drawnFigure", () => {
       "-1",
     );
   });
-
   it("shows hostile source as text inside the code element and adds no element", () => {
     const figure = drawnFigure({
       image,

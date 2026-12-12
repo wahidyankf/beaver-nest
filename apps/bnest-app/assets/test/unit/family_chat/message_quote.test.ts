@@ -41,20 +41,18 @@ function render(message: RenderableMessage): HTMLElement {
   return messageNode(message, { pending: false, currentUserId: "u-me" });
 }
 
-describe("messageNode quote rendering", () => {
+describe("messageNode quote rendering: the card", () => {
   it("renders a quote card for a message that answers another", () => {
     const quote = render(reply()).querySelector(QUOTE);
 
     expect(quote).not.toBeNull();
   });
-
   it("renders no quote for an ordinary message", () => {
     expect(
       render(reply({ replyTo: undefined })).querySelector(QUOTE),
     ).toBeNull();
     expect(render(reply({ replyTo: null })).querySelector(QUOTE)).toBeNull();
   });
-
   it("shows the quoted sender and the server's own preview", () => {
     const node = render(reply());
 
@@ -67,7 +65,6 @@ describe("messageNode quote rendering", () => {
         ?.textContent,
     ).toBe("Nanti aku jemput jam 5");
   });
-
   it("composes the accessible name: relationship, content, then affordance", () => {
     const quote = render(reply()).querySelector(QUOTE);
 
@@ -75,7 +72,9 @@ describe("messageNode quote rendering", () => {
       "Reply to Ayah: Nanti aku jemput jam 5. Go to that message.",
     );
   });
+});
 
+describe("messageNode quote rendering: the button and the jump", () => {
   it("is a button, because activating it acts in place rather than navigating", () => {
     const quote = must(
       render(reply()).querySelector<HTMLButtonElement>(QUOTE),
@@ -85,19 +84,16 @@ describe("messageNode quote rendering", () => {
     expect(quote.tagName).toBe("BUTTON");
     expect(quote.type).toBe("button");
   });
-
   it("starts out outside the tab order: the history raises it only when its reply is the stop", () => {
     const quote = render(reply()).querySelector<HTMLElement>(QUOTE);
 
     expect(quote?.tabIndex).toBe(-1);
   });
-
   it("carries the target's id, which is what the jump needs", () => {
     const quote = render(reply()).querySelector<HTMLElement>(QUOTE);
 
     expect(quote?.dataset["targetMessageId"]).toBe("1042");
   });
-
   it("names a system message's quoted sender as System", () => {
     const node = render(
       reply({ replyTo: { ...AYAH_QUOTE, senderKind: "system" } }),
@@ -108,7 +104,9 @@ describe("messageNode quote rendering", () => {
         ?.textContent,
     ).toBe("System");
   });
+});
 
+describe("messageNode quote rendering: escaping and nesting", () => {
   it("escapes the quoted text rather than interpreting it", () => {
     const node = render(
       reply({
@@ -122,7 +120,6 @@ describe("messageNode quote rendering", () => {
         ?.textContent,
     ).toBe("<img src=x onerror=1>");
   });
-
   it("never nests a quote inside a quote, whatever the payload carries", () => {
     // The GraphQL type makes this unrepresentable; the renderer takes no
     // nesting parameter either, so a payload that somehow carried one still

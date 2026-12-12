@@ -32,7 +32,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("initializeIdentitySetup", () => {
+describe("initializeIdentitySetup: cards", () => {
   it("adds a numbered card from the template on each click", () => {
     const { add, cards } = renderShell();
     initializeIdentitySetup();
@@ -51,7 +51,6 @@ describe("initializeIdentitySetup", () => {
     const input = rendered[1]?.querySelector("input");
     expect(input?.getAttribute("name")).toBe("accounts[1][username]");
   });
-
   it("removes a card and returns focus to the add button", () => {
     const { add, cards } = renderShell();
     initializeIdentitySetup();
@@ -65,12 +64,13 @@ describe("initializeIdentitySetup", () => {
     expect(cards.querySelectorAll("[data-account-card]")).toHaveLength(0);
     expect(document.activeElement).toBe(add);
   });
-
   it("stays inert when the setup shell is absent", () => {
     document.body.innerHTML = `<main><p>No setup here</p></main>`;
     expect(() => initializeIdentitySetup()).not.toThrow();
   });
+});
 
+describe("initializeIdentitySetup: the setup form", () => {
   // @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: The setup page adds and removes family member cards
   it("adds and removes a family member card around the initial administrator card", () => {
     document.body.innerHTML = `

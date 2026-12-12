@@ -49,7 +49,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("BrowserImport", () => {
+describe("BrowserImport: reading stored keys", () => {
   // @scenario specs/apps/bnest/app-fe/behaviours/centralized_data.feature: The migration page lists each recognized browser source
   it("reports every source with its presence on mount", () => {
     const { pushed } = mounted({
@@ -68,7 +68,6 @@ describe("BrowserImport", () => {
       ["phx:theme", true],
     ]);
   });
-
   // @scenario specs/apps/bnest/app-fe/behaviours/centralized_data.feature: Accepted browser import clears only the accepted browser key
   it("clears only the accepted browser key and keeps any unrelated key", () => {
     const { handlers } = mounted({
@@ -85,7 +84,9 @@ describe("BrowserImport", () => {
     expect(window.sessionStorage.getItem("unrelated-key")).toBe("keep me");
     expect(window.localStorage.getItem("unrelated-local")).toBe("keep me too");
   });
+});
 
+describe("BrowserImport: removing keys and failing storage", () => {
   it("removes an accepted key and ignores unknown or malformed payloads", () => {
     window.localStorage.setItem("phx:theme", "dark");
     const { handlers } = mounted({});
@@ -100,7 +101,6 @@ describe("BrowserImport", () => {
       accept(asDouble<never>({ storageKeys: "phx:theme" })),
     ).not.toThrow();
   });
-
   it("reports a missing source as absent when storage throws", () => {
     const entries = new Map<string, string>();
     const calls: string[] = [];

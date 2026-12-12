@@ -20,7 +20,7 @@ function engineModule(): {
   };
 }
 
-describe("createEngineImporter", () => {
+describe("createEngineImporter: importing", () => {
   it("imports the engine from its address and hands over its API", async () => {
     const requested: string[] = [];
     const importer = createEngineImporter({
@@ -42,7 +42,9 @@ describe("createEngineImporter", () => {
       }),
     );
   });
+});
 
+describe("createEngineImporter: failures and a missing address", () => {
   it("asks for a new address after a failed import, so the failure is not kept", async () => {
     const requested: string[] = [];
     const importer = createEngineImporter({
@@ -62,7 +64,6 @@ describe("createEngineImporter", () => {
     expect(requested[0]).toBe(ENGINE_URL);
     expect(requested[1]).toBe(`${ENGINE_URL}?retry=1`);
   });
-
   it("refuses to draw when the engine address is missing", async () => {
     const importer = createEngineImporter({
       readUrl: () => {},

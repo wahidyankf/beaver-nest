@@ -38,7 +38,7 @@ const QUEUED = {
   senderDisplayName: "You",
 };
 
-describe("createHoldGesture", () => {
+describe("createHoldGesture: the press", () => {
   it("opens once the hold reaches the full duration", () => {
     const clock = createFakeClock();
     const onHold = vi.fn();
@@ -49,7 +49,6 @@ describe("createHoldGesture", () => {
 
     expect(onHold).toHaveBeenCalledTimes(1);
   });
-
   it("does not open when the pointer is released early", () => {
     const clock = createFakeClock();
     const onHold = vi.fn();
@@ -62,7 +61,9 @@ describe("createHoldGesture", () => {
 
     expect(onHold).not.toHaveBeenCalled();
   });
+});
 
+describe("createHoldGesture: movement and cancel", () => {
   it("does not open when the pointer moves past the tolerance", () => {
     const clock = createFakeClock();
     const onHold = vi.fn();
@@ -74,7 +75,6 @@ describe("createHoldGesture", () => {
 
     expect(onHold).not.toHaveBeenCalled();
   });
-
   it("tolerates movement within the threshold -- a hold is never perfectly still", () => {
     const clock = createFakeClock();
     const onHold = vi.fn();
@@ -86,7 +86,6 @@ describe("createHoldGesture", () => {
 
     expect(onHold).toHaveBeenCalledTimes(1);
   });
-
   it("measures movement from where the press began, not from the last move", () => {
     const clock = createFakeClock();
     const onHold = vi.fn();
@@ -100,7 +99,6 @@ describe("createHoldGesture", () => {
 
     expect(onHold).not.toHaveBeenCalled();
   });
-
   it("cancels on pointercancel, the way an interrupting scroll arrives", () => {
     const clock = createFakeClock();
     const onHold = vi.fn();
@@ -114,14 +112,13 @@ describe("createHoldGesture", () => {
   });
 });
 
-describe("createMenuState", () => {
+describe("createMenuState: opening", () => {
   it("starts closed", () => {
     const menu = createMenuState();
 
     expect(menu.openFor()).toBeNull();
     expect(menu.isOpen()).toBe(false);
   });
-
   it("reaches one open function from every trigger", () => {
     const clock = createFakeClock();
     const menu = createMenuState();
@@ -145,7 +142,9 @@ describe("createMenuState", () => {
       menu.close();
     }
   });
+});
 
+describe("createMenuState: focus and listeners", () => {
   it("holds only one message open at a time", () => {
     const menu = createMenuState();
 
@@ -154,7 +153,6 @@ describe("createMenuState", () => {
 
     expect(menu.openFor()).toEqual(QUEUED);
   });
-
   it("remembers the message to return focus to, and forgets it on close", () => {
     const menu = createMenuState();
 
@@ -165,7 +163,6 @@ describe("createMenuState", () => {
     expect(menu.openFor()).toBeNull();
     expect(menu.returnFocusTo()).toEqual(COMMITTED);
   });
-
   it("notifies listeners on open and on close", () => {
     const menu = createMenuState();
     const seen: (ActionableMessage | null)[] = [];

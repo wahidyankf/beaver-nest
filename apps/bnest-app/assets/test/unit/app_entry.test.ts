@@ -54,7 +54,77 @@ const throwing = (): never => {
   throw new Error("denied");
 };
 
-describe("app bundle entry", () => {
+function withRefusingStorage(check: () => void): void {
+  const realSession = window.sessionStorage;
+  const realLocal = window.localStorage;
+  Object.defineProperty(window, "sessionStorage", {
+    configurable: true,
+    value: { getItem: throwing, setItem: () => {}, removeItem: () => {} },
+  });
+  Object.defineProperty(window, "localStorage", {
+    configurable: true,
+    value: { getItem: throwing, setItem: () => {}, removeItem: () => {} },
+  });
+  try {
+    check();
+  } finally {
+    Object.defineProperty(window, "sessionStorage", {
+      configurable: true,
+      value: realSession,
+    });
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      value: realLocal,
+    });
+  }
+}
+
+function exerciseLiveReloader(): void {
+  const reloader = {
+    enableServerLogs: vi.fn(),
+    openEditorAtCaller: vi.fn(),
+    openEditorAtDef: vi.fn(),
+  };
+  window.dispatchEvent(
+    new CustomEvent("phx:live_reload:attached", { detail: reloader }),
+  );
+  expect(reloader.enableServerLogs).toHaveBeenCalledOnce();
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "c" }));
+  window.dispatchEvent(
+    new MouseEvent("click", { bubbles: true, cancelable: true }),
+  );
+  window.dispatchEvent(new KeyboardEvent("keyup", { key: "c" }));
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "d" }));
+  window.dispatchEvent(
+    new MouseEvent("click", { bubbles: true, cancelable: true }),
+  );
+  expect(reloader.openEditorAtCaller).toHaveBeenCalled();
+  expect(reloader.openEditorAtDef).toHaveBeenCalled();
+  expect(asDouble<{ liveReloader: unknown }>(window).liveReloader).toBe(
+    reloader,
+  );
+}
+
+function dispatchPersistEvents(): void {
+  window.dispatchEvent(
+    new CustomEvent("phx:persist-chat", { detail: { hello: 1 } }),
+  );
+  window.dispatchEvent(new Event("phx:persist-chat"));
+  window.dispatchEvent(new CustomEvent("phx:clear-chat-storage"));
+  window.dispatchEvent(
+    new CustomEvent("phx:persist-sifat-allah", { detail: {} }),
+  );
+  window.dispatchEvent(new Event("phx:persist-sifat-allah"));
+  window.dispatchEvent(new CustomEvent("phx:sifat-celebrate"));
+  window.dispatchEvent(
+    new CustomEvent("phx:page-loading-start", { detail: {} }),
+  );
+  window.dispatchEvent(
+    new CustomEvent("phx:page-loading-stop", { detail: {} }),
+  );
+}
+
+describe("app bundle entry: wiring the bundle", () => {
   it("wires hooks, persistence, and the live socket", async () => {
     document.head.innerHTML = `<meta name="csrf-token" content="test-token">`;
     document.documentElement.dataset["browserPersistence"] = "true";
@@ -73,46 +143,12 @@ describe("app bundle entry", () => {
       expect(liveParams()()["chat"]).toBe("");
       expect(liveParams()()["sifat_allah"]).toBe("");
 
-      const realSession = window.sessionStorage;
-      const realLocal = window.localStorage;
-      Object.defineProperty(window, "sessionStorage", {
-        configurable: true,
-        value: { getItem: throwing, setItem: () => {}, removeItem: () => {} },
-      });
-      Object.defineProperty(window, "localStorage", {
-        configurable: true,
-        value: { getItem: throwing, setItem: () => {}, removeItem: () => {} },
-      });
-      try {
+      withRefusingStorage(() => {
         expect(liveParams()()["chat"]).toBe("");
         expect(liveParams()()["sifat_allah"]).toBe("");
-      } finally {
-        Object.defineProperty(window, "sessionStorage", {
-          configurable: true,
-          value: realSession,
-        });
-        Object.defineProperty(window, "localStorage", {
-          configurable: true,
-          value: realLocal,
-        });
-      }
+      });
 
-      window.dispatchEvent(
-        new CustomEvent("phx:persist-chat", { detail: { hello: 1 } }),
-      );
-      window.dispatchEvent(new Event("phx:persist-chat"));
-      window.dispatchEvent(new CustomEvent("phx:clear-chat-storage"));
-      window.dispatchEvent(
-        new CustomEvent("phx:persist-sifat-allah", { detail: {} }),
-      );
-      window.dispatchEvent(new Event("phx:persist-sifat-allah"));
-      window.dispatchEvent(new CustomEvent("phx:sifat-celebrate"));
-      window.dispatchEvent(
-        new CustomEvent("phx:page-loading-start", { detail: {} }),
-      );
-      window.dispatchEvent(
-        new CustomEvent("phx:page-loading-stop", { detail: {} }),
-      );
+      dispatchPersistEvents();
       expect(doubles.topbar.show).toHaveBeenCalled();
       expect(doubles.topbar.hide).toHaveBeenCalled();
 
@@ -121,34 +157,14 @@ describe("app bundle entry", () => {
         setTimeout(resolve, 10);
       });
 
-      const reloader = {
-        enableServerLogs: vi.fn(),
-        openEditorAtCaller: vi.fn(),
-        openEditorAtDef: vi.fn(),
-      };
-      window.dispatchEvent(
-        new CustomEvent("phx:live_reload:attached", { detail: reloader }),
-      );
-      expect(reloader.enableServerLogs).toHaveBeenCalledOnce();
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "c" }));
-      window.dispatchEvent(
-        new MouseEvent("click", { bubbles: true, cancelable: true }),
-      );
-      window.dispatchEvent(new KeyboardEvent("keyup", { key: "c" }));
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "d" }));
-      window.dispatchEvent(
-        new MouseEvent("click", { bubbles: true, cancelable: true }),
-      );
-      expect(reloader.openEditorAtCaller).toHaveBeenCalled();
-      expect(reloader.openEditorAtDef).toHaveBeenCalled();
-      expect(asDouble<{ liveReloader: unknown }>(window).liveReloader).toBe(
-        reloader,
-      );
+      exerciseLiveReloader();
     } finally {
       vi.unstubAllEnvs();
     }
   });
+});
 
+describe("app bundle entry: refusing to boot and persistence", () => {
   it("refuses to boot without a CSRF token", async () => {
     vi.resetModules();
     document.head.innerHTML = "";
@@ -157,7 +173,6 @@ describe("app bundle entry", () => {
     );
     document.head.innerHTML = `<meta name="csrf-token" content="test-token">`;
   });
-
   it("reads no browser storage when persistence is disabled", async () => {
     vi.resetModules();
     document.head.innerHTML = `<meta name="csrf-token" content="test-token">`;

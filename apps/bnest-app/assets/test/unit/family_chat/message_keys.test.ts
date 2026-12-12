@@ -119,13 +119,11 @@ function menuIsOpen(host: HTMLElement): boolean {
   return !host.hidden && host.querySelectorAll('[role="menuitem"]').length > 0;
 }
 
-describe("the key handlers act only on the message element itself", () => {
+describe("the key handlers: Enter and Space on the message", () => {
   let harness: Harness;
-
   beforeEach(() => {
     harness = build();
   });
-
   it("does not open the action menu for Enter pressed on a link inside the message", () => {
     const link = must(
       harness.messageOf("1").querySelector<HTMLElement>("a[href]"),
@@ -137,20 +135,17 @@ describe("the key handlers act only on the message element itself", () => {
     expect(menuIsOpen(harness.host)).toBe(false);
     expect(event.defaultPrevented).toBe(false);
   });
-
   it("opens the action menu for Enter pressed on the message itself", () => {
     const event = keyDown(harness.messageOf("1"), "Enter");
 
     expect(menuIsOpen(harness.host)).toBe(true);
     expect(event.defaultPrevented).toBe(true);
   });
-
   it("opens the action menu for Space pressed on the message itself", () => {
     keyDown(harness.messageOf("1"), " ");
 
     expect(menuIsOpen(harness.host)).toBe(true);
   });
-
   it("does not open the action menu for Enter on a table, and leaves the key to the browser", () => {
     const table = must(
       harness.messageOf("2").querySelector<HTMLElement>("table"),
@@ -162,7 +157,6 @@ describe("the key handlers act only on the message element itself", () => {
     expect(menuIsOpen(harness.host)).toBe(false);
     expect(event.defaultPrevented).toBe(false);
   });
-
   it("leaves Enter on a failed message's Retry control to that control", () => {
     const retry = harness
       .messageOf("3")
@@ -174,14 +168,19 @@ describe("the key handlers act only on the message element itself", () => {
     expect(menuIsOpen(harness.host)).toBe(false);
     expect(event.defaultPrevented).toBe(false);
   });
+});
 
+describe("the key handlers: the arrow keys", () => {
+  let harness: Harness;
+  beforeEach(() => {
+    harness = build();
+  });
   it("moves the stop on ArrowUp pressed on the message itself", () => {
     const event = keyDown(harness.messageOf("2"), "ArrowUp");
 
     expect(harness.store.rovingMove).toHaveBeenCalledWith("ArrowUp");
     expect(event.defaultPrevented).toBe(true);
   });
-
   it("does not move the stop for an arrow key on a table, so the table can scroll", () => {
     const table = must(
       harness.messageOf("2").querySelector<HTMLElement>("table"),
@@ -193,7 +192,6 @@ describe("the key handlers act only on the message element itself", () => {
     expect(harness.store.rovingMove).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
   });
-
   it("does not move the stop for an arrow key on a link", () => {
     const link = must(
       harness.messageOf("1").querySelector<HTMLElement>("a[href]"),
@@ -205,7 +203,13 @@ describe("the key handlers act only on the message element itself", () => {
     expect(harness.store.rovingMove).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
   });
+});
 
+describe("the key handlers: Escape", () => {
+  let harness: Harness;
+  beforeEach(() => {
+    harness = build();
+  });
   it("returns focus from a link to its message on Escape, and does nothing else", () => {
     const message = harness.messageOf("1");
     const link = must(
@@ -219,7 +223,6 @@ describe("the key handlers act only on the message element itself", () => {
     expect(document.activeElement).toBe(message);
     expect(menuIsOpen(harness.host)).toBe(false);
   });
-
   it("leaves focus where it is on Escape pressed on the message itself", () => {
     const message = harness.messageOf("2");
     message.focus();

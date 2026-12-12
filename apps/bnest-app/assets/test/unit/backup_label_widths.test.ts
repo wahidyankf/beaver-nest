@@ -78,7 +78,6 @@ describe("backup label at every supported width", () => {
       ).toMatch(/minmax\(0,\s*1fr\)/u);
     },
   );
-
   it.each(VIEWPORTS)(
     "wraps problem lines instead of truncating them at %dx%d",
     (width, height) => {
@@ -104,7 +103,9 @@ describe("backup label at every supported width", () => {
       }
     },
   );
+});
 
+describe("backup label at every supported width: text and visibility", () => {
   it("states every problem as text beside a shape marker", () => {
     const markup = readFileSync(SETTINGS_LIVE, "utf8");
     expect(
@@ -130,7 +131,6 @@ describe("backup label at every supported width", () => {
       ).toBe(true);
     }
   });
-
   it.each(VIEWPORTS)("never hides the label text at %dx%d", (width, height) => {
     const env = environment(width, height);
     for (const selector of [

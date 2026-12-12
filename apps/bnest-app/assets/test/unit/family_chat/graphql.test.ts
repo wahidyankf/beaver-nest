@@ -31,7 +31,7 @@ function clientOver(socket: FakeSocket): ClientOverResult {
   });
 }
 
-describe("createSubscriptionClient / subscribe", () => {
+describe("createSubscriptionClient / subscribe: joining", () => {
   it("joins the control channel alone when a subscription opens", async () => {
     const socket = new FakeSocket();
     const client = clientOver(socket);
@@ -40,7 +40,6 @@ describe("createSubscriptionClient / subscribe", () => {
 
     expect(socket.joins).toEqual([CONTROL_TOPIC]);
   });
-
   it("only listens on the per-message subscription channel it opens", async () => {
     const socket = new FakeSocket();
     const client = clientOver(socket);
@@ -55,7 +54,9 @@ describe("createSubscriptionClient / subscribe", () => {
     ]);
     expect(dataChannels[0]?.listeners.has("subscription:data")).toBe(true);
   });
+});
 
+describe("createSubscriptionClient / subscribe: reconnecting", () => {
   it("still joins only the control channel after a reconnect", async () => {
     const socket = new FakeSocket();
     const client = clientOver(socket);
@@ -72,7 +73,6 @@ describe("createSubscriptionClient / subscribe", () => {
     expect(reconnects).toBe(1);
     expect(socket.joins).toEqual([CONTROL_TOPIC]);
   });
-
   it("listens on the new subscription channel after a reconnect, without joining it", async () => {
     const socket = new FakeSocket();
     const client = clientOver(socket);

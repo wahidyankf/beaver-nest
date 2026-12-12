@@ -44,7 +44,7 @@ describe("randomItem", () => {
 });
 
 // @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A celebration plays on success and is skipped with reduced motion
-describe("celebrateSifatAnswer", () => {
+describe("celebrateSifatAnswer: the burst", () => {
   it("bursts fourteen confetti pieces when motion is allowed", () => {
     matchMedia(false);
     const container = shell();
@@ -69,7 +69,9 @@ describe("celebrateSifatAnswer", () => {
       expect(piece.classList.contains("is-flying")).toBe(true);
     }
   });
+});
 
+describe("celebrateSifatAnswer: when it does nothing, and removal", () => {
   it("does nothing when the visitor prefers reduced motion", () => {
     matchMedia(true);
     const container = shell();
@@ -78,7 +80,6 @@ describe("celebrateSifatAnswer", () => {
 
     expect(container.childElementCount).toBe(0);
   });
-
   it("does nothing when the celebration shell is absent", () => {
     matchMedia(false);
     document.body.innerHTML = `<main><p>No shell here</p></main>`;
@@ -86,7 +87,6 @@ describe("celebrateSifatAnswer", () => {
     expect(() => celebrateSifatAnswer()).not.toThrow();
     expect(document.querySelectorAll(".sifat-confetti")).toHaveLength(0);
   });
-
   it("a finished piece removes itself on animation end", () => {
     matchMedia(false);
     const container = shell();

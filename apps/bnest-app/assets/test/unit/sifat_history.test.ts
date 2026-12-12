@@ -34,7 +34,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("SifatHistory", () => {
+describe("SifatHistory: history entries", () => {
   it("seeds a mission entry when none is present", () => {
     const replace = vi.fn();
     const state = asDouble<unknown>(window.history.state);
@@ -57,7 +57,6 @@ describe("SifatHistory", () => {
       });
     }
   });
-
   it("pushes an active entry and goes back from it, else to the dashboard", () => {
     const push = vi.fn();
     const back = vi.fn();
@@ -82,7 +81,9 @@ describe("SifatHistory", () => {
     hook.onHistoryBack?.();
     expect(pushed).toEqual(["dashboard"]);
   });
+});
 
+describe("SifatHistory: popped entries and teardown", () => {
   // @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: Browser Back returns a child from a quiz to the mission
   it("goes to the dashboard when a mission entry is popped", () => {
     const { hook, pushed } = mounted();
@@ -95,7 +96,6 @@ describe("SifatHistory", () => {
     hook.onPopState?.(asDouble<PopStateEvent>({ state: null }));
     expect(pushed).toEqual(["dashboard"]);
   });
-
   it("removes its listeners when destroyed", () => {
     const remove = vi.spyOn(window, "removeEventListener");
     const { hook } = mounted();

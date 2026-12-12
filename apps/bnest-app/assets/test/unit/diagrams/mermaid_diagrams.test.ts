@@ -182,17 +182,14 @@ function engineError(
   return Object.assign(new Error(message), { name: "DiagramError", kind });
 }
 
-describe("drawing marked diagrams", () => {
+describe("drawing marked diagrams: replacing marked diagrams", () => {
   let page: Harness;
-
   beforeEach(() => {
     page = harness();
   });
-
   afterEach(() => {
     page.root.remove();
   });
-
   it("replaces a marked diagram with a drawn figure and leaves unmarked code alone", async () => {
     const plain = document.createElement("pre");
     const plainCode = document.createElement("code");
@@ -212,7 +209,16 @@ describe("drawing marked diagrams", () => {
       ),
     ).not.toBeNull();
   });
+});
 
+describe("drawing marked diagrams: engine loading", () => {
+  let page: Harness;
+  beforeEach(() => {
+    page = harness();
+  });
+  afterEach(() => {
+    page.root.remove();
+  });
   it("does not load the engine when the page has no marked diagram", async () => {
     page.root.append(document.createElement("p"));
 
@@ -221,7 +227,6 @@ describe("drawing marked diagrams", () => {
 
     expect(page.importEngine).not.toHaveBeenCalled();
   });
-
   it("loads the engine once for many diagrams and draws with the exact source and theme", async () => {
     page.root.append(marked(SOURCE), marked("graph LR\n  C --> D"));
 
@@ -303,7 +308,7 @@ describe("the viewport gate", () => {
   });
 });
 
-describe("the cache", () => {
+describe("the cache: reusing drawn pictures", () => {
   it("places a repeat of a drawn source at once, without drawing it again", async () => {
     const page = harness();
     page.root.append(marked(SOURCE));
@@ -317,7 +322,6 @@ describe("the cache", () => {
     expect(drawnIn(second)).toBe(1);
     expect(page.renderDiagram).toHaveBeenCalledTimes(1);
   });
-
   it("draws a source again when the theme signature changes", async () => {
     const page = harness();
     page.root.append(marked(SOURCE));
@@ -331,7 +335,6 @@ describe("the cache", () => {
 
     expect(page.renderDiagram).toHaveBeenCalledTimes(2);
   });
-
   it("draws one picture for two diagrams with the same source in one batch, and clones the second", async () => {
     const page = harness();
     page.root.append(marked(SOURCE), marked(SOURCE));
@@ -344,7 +347,9 @@ describe("the cache", () => {
     expect(figures).toHaveLength(2);
     expect(figures[0]).not.toBe(figures[1]);
   });
+});
 
+describe("the cache: keeping failures and evicting", () => {
   it("keeps a syntax failure, so the same source is not sent to the engine again", async () => {
     const page = harness();
     page.renderDiagram.mockRejectedValueOnce(
@@ -361,7 +366,6 @@ describe("the cache", () => {
     expect(reasonIn(second)).toBe("syntax");
     expect(page.renderDiagram).toHaveBeenCalledTimes(1);
   });
-
   it("evicts the oldest of the 24 entries", async () => {
     const page = harness();
     const sources = Array.from(
@@ -408,7 +412,7 @@ describe("limits before the engine loads", () => {
   });
 });
 
-describe("engine failures", () => {
+describe("engine failures: parse, limits and render", () => {
   it("shows a parse error as syntax and keeps the source as text", async () => {
     const page = harness();
     page.renderDiagram.mockRejectedValueOnce(
@@ -424,7 +428,6 @@ describe("engine failures", () => {
       SOURCE,
     );
   });
-
   it("shows a size or edge error from the engine as limits", async () => {
     const page = harness();
     page.renderDiagram.mockRejectedValueOnce(
@@ -437,7 +440,6 @@ describe("engine failures", () => {
 
     expect(reasonIn(page.root)).toBe("limits");
   });
-
   it("shows a failure after a valid parse as render", async () => {
     const page = harness();
     page.renderDiagram.mockRejectedValueOnce(
@@ -450,7 +452,9 @@ describe("engine failures", () => {
 
     expect(reasonIn(page.root)).toBe("render");
   });
+});
 
+describe("engine failures: unsafe pictures and unavailable engines", () => {
   it("shows a picture that fails the SVG check as unsafe, and keeps it as a failure", async () => {
     const page = harness();
     page.renderDiagram.mockResolvedValueOnce({
@@ -464,7 +468,6 @@ describe("engine failures", () => {
     expect(reasonIn(page.root)).toBe("unsafe");
     expect(page.renderDiagram).toHaveBeenCalledTimes(1);
   });
-
   it("gives unavailable when the engine module does not load, and keeps the source", async () => {
     const page = harness();
     page.importEngine.mockRejectedValueOnce(new Error("chunk request aborted"));
@@ -478,7 +481,6 @@ describe("engine failures", () => {
       SOURCE,
     );
   });
-
   it("gives unavailable for an engine with another API version", async () => {
     const page = harness();
     page.importEngine.mockResolvedValueOnce({
@@ -492,7 +494,9 @@ describe("engine failures", () => {
 
     expect(reasonIn(page.root)).toBe("unavailable");
   });
+});
 
+describe("engine failures: caching failures", () => {
   it("remembers a failed load for 30 seconds, then tries again", async () => {
     const page = harness();
     page.importEngine.mockRejectedValueOnce(new Error("offline"));
@@ -518,7 +522,6 @@ describe("engine failures", () => {
     expect(page.importEngine).toHaveBeenCalledTimes(2);
     expect(drawnIn(afterWindow)).toBe(1);
   });
-
   it("does not keep an unavailable result, so the source draws after the window", async () => {
     const page = harness();
     page.importEngine.mockRejectedValueOnce(new Error("offline"));
@@ -536,7 +539,7 @@ describe("engine failures", () => {
   });
 });
 
-describe("the draw timeout", () => {
+describe("the draw timeout: reporting", () => {
   it("shows a diagram that takes longer than 8 seconds as timeout", async () => {
     const page = harness();
     page.renderDiagram.mockImplementationOnce(
@@ -551,7 +554,9 @@ describe("the draw timeout", () => {
 
     expect(reasonIn(page.root)).toBe("timeout");
   });
+});
 
+describe("the draw timeout: retrying and late results", () => {
   it("does not keep a timeout, so the next draw of the same source tries the engine again", async () => {
     const page = harness();
     page.renderDiagram.mockImplementationOnce(
@@ -571,7 +576,6 @@ describe("the draw timeout", () => {
     expect(drawnIn(again)).toBe(1);
     expect(page.renderDiagram).toHaveBeenCalledTimes(2);
   });
-
   it("ignores a late result after the timeout", async () => {
     const page = harness();
     let late: ((value: { svg: string }) => void) | undefined;

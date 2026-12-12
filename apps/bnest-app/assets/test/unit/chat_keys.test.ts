@@ -205,7 +205,7 @@ describe("keyIntent on a fine pointer", () => {
   });
 });
 
-describe("handleComposerKey", () => {
+describe("handleComposerKey: sending a draft", () => {
   it("sends a filled draft on Enter with a fine pointer, once, and stops the browser's newline", () => {
     const box = fakeBox("Hello");
     const keyPress = fakeKey({ key: "Enter" });
@@ -219,7 +219,6 @@ describe("handleComposerKey", () => {
     expect(keyPress.preventDefault).toHaveBeenCalledOnce();
     expect(box.form.requestSubmit).toHaveBeenCalledOnce();
   });
-
   it("sends a filled draft on Shift+Enter with a touch pointer, once", () => {
     const box = fakeBox("Hello");
     const keyPress = fakeKey({ key: "Enter", shiftKey: true });
@@ -233,7 +232,9 @@ describe("handleComposerKey", () => {
     expect(keyPress.preventDefault).toHaveBeenCalledOnce();
     expect(box.form.requestSubmit).toHaveBeenCalledOnce();
   });
+});
 
+describe("handleComposerKey: keys left to the browser", () => {
   it("leaves Enter alone on a touch pointer, so the browser inserts the new line", () => {
     const box = fakeBox("Hello");
     const keyPress = fakeKey({ key: "Enter" });
@@ -247,7 +248,6 @@ describe("handleComposerKey", () => {
     expect(keyPress.preventDefault).not.toHaveBeenCalled();
     expect(box.form.requestSubmit).not.toHaveBeenCalled();
   });
-
   it("leaves Shift+Enter alone on a fine pointer, so the browser inserts the new line", () => {
     const box = fakeBox("Hello");
     const keyPress = fakeKey({ key: "Enter", shiftKey: true });
@@ -261,7 +261,9 @@ describe("handleComposerKey", () => {
     expect(keyPress.preventDefault).not.toHaveBeenCalled();
     expect(box.form.requestSubmit).not.toHaveBeenCalled();
   });
+});
 
+describe("handleComposerKey: blank drafts, a disabled box and IME", () => {
   it("does not send a blank draft, on either pointer", () => {
     for (const coarse of [TOUCH, FINE]) {
       const box = fakeBox("   ");
@@ -276,7 +278,6 @@ describe("handleComposerKey", () => {
       expect(box.form.requestSubmit).not.toHaveBeenCalled();
     }
   });
-
   it("does not send while the box is disabled (a reply is in progress), on either pointer", () => {
     for (const coarse of [TOUCH, FINE]) {
       const box = fakeBox("Hello", true);
@@ -291,7 +292,6 @@ describe("handleComposerKey", () => {
       expect(box.form.requestSubmit).not.toHaveBeenCalled();
     }
   });
-
   it("never sends on an IME composition, on either pointer, and keeps the draft", () => {
     for (const coarse of [TOUCH, FINE]) {
       const box = fakeBox("Compose");
@@ -313,84 +313,94 @@ describe("handleComposerKey", () => {
   });
 });
 
-describe("installComposerKeys on a page", () => {
-  let state: ViewState;
-  let submitted: Mock<(event: Event) => void>;
+// One listener and one spy serve the four composer groups below; the
+// listener is installed once, by the first test that needs it.
+let composerState: ViewState = { coarse: FINE, width: 1440 };
+let composerSubmitted: Mock<(event: Event) => void>;
 
-  beforeAll(() => {
-    state = { coarse: FINE, width: 1440 };
-  });
+beforeAll(() => {
+  composerState = { coarse: FINE, width: 1440 };
+});
 
+// The listener lives on the document, so it is installed once per test file; a second install would send twice.
+function composerPage(
+  value: string,
+  view: Window,
+): { box: HTMLTextAreaElement; view: Window } {
+  document.body.innerHTML = `
+      <form id="form"><textarea id="box" data-role="chat-composer"></textarea></form>
+      <textarea id="other" data-role="other"></textarea>`;
+  const box = asDom<HTMLTextAreaElement>(
+    document.querySelector<HTMLTextAreaElement>("#box"),
+  );
+  box.value = value;
+  composerSubmitted = vi.fn((event: Event) => event.preventDefault());
+  document
+    .querySelector("#form")
+    ?.addEventListener("submit", (event) => composerSubmitted(event));
+  return { box, view };
+}
+
+describe("installComposerKeys on a page: the pointer", () => {
   afterEach(() => {
     document.body.innerHTML = "";
   });
-
-  // The listener lives on the document, so it is installed once per test file; a second install would send twice.
-  function page(
-    value: string,
-    view: Window,
-  ): { box: HTMLTextAreaElement; view: Window } {
-    document.body.innerHTML = `
-      <form id="form"><textarea id="box" data-role="chat-composer"></textarea></form>
-      <textarea id="other" data-role="other"></textarea>`;
-    const box = asDom<HTMLTextAreaElement>(
-      document.querySelector<HTMLTextAreaElement>("#box"),
-    );
-    box.value = value;
-    submitted = vi.fn((event: Event) => event.preventDefault());
-    document
-      .querySelector("#form")
-      ?.addEventListener("submit", (event) => submitted(event));
-    return { box, view };
-  }
-
   it("follows the pointer at each key press: a switch from fine to touch changes what Enter does", () => {
-    installComposerKeys(document, viewOf(state));
-    const { box } = page("First", viewOf(state));
+    installComposerKeys(document, viewOf(composerState));
+    const { box } = composerPage("First", viewOf(composerState));
 
     press(box, { key: "Enter" });
-    expect(submitted).toHaveBeenCalledOnce();
+    expect(composerSubmitted).toHaveBeenCalledOnce();
 
-    state.coarse = TOUCH;
+    composerState.coarse = TOUCH;
     box.value = "Second";
     press(box, { key: "Enter" });
-    expect(submitted).toHaveBeenCalledOnce();
+    expect(composerSubmitted).toHaveBeenCalledOnce();
 
     press(box, { key: "Enter", shiftKey: true });
-    expect(submitted).toHaveBeenCalledTimes(2);
+    expect(composerSubmitted).toHaveBeenCalledTimes(2);
 
-    state.coarse = FINE;
+    composerState.coarse = FINE;
     press(box, { key: "Enter" });
-    expect(submitted).toHaveBeenCalledTimes(3);
+    expect(composerSubmitted).toHaveBeenCalledTimes(3);
   });
+});
 
+describe("installComposerKeys on a page: sending", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
   it("sends one message per send press, and a press while the box is disabled sends nothing", () => {
-    state.coarse = FINE;
-    const { box } = page("First", viewOf(state));
+    composerState.coarse = FINE;
+    const { box } = composerPage("First", viewOf(composerState));
 
     press(box, { key: "Enter" });
-    expect(submitted).toHaveBeenCalledOnce();
+    expect(composerSubmitted).toHaveBeenCalledOnce();
 
     box.disabled = true;
     press(box, { key: "Enter" });
-    expect(submitted).toHaveBeenCalledOnce();
+    expect(composerSubmitted).toHaveBeenCalledOnce();
   });
-
   it("does not send an IME composition, on either pointer, and keeps the draft", () => {
     for (const coarse of [TOUCH, FINE]) {
-      state.coarse = coarse;
-      const { box } = page("Still composing", viewOf(state));
+      composerState.coarse = coarse;
+      const { box } = composerPage("Still composing", viewOf(composerState));
 
       press(box, { key: "Enter", shiftKey: coarse, isComposing: true });
 
-      expect(submitted).not.toHaveBeenCalled();
+      expect(composerSubmitted).not.toHaveBeenCalled();
       expect(box.value).toBe("Still composing");
     }
   });
+});
 
+describe("installComposerKeys on a page: textareas", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
   it("ignores a key press in a textarea that is not the Codex message box", () => {
-    state.coarse = FINE;
-    page("Hello", viewOf(state));
+    composerState.coarse = FINE;
+    composerPage("Hello", viewOf(composerState));
     const other = must(
       document.querySelector<HTMLTextAreaElement>("#other"),
       "other",
@@ -404,22 +414,27 @@ describe("installComposerKeys on a page", () => {
       }),
     );
 
-    expect(submitted).not.toHaveBeenCalled();
+    expect(composerSubmitted).not.toHaveBeenCalled();
   });
+});
 
+describe("installComposerKeys on a page: viewport widths", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
   it.each([320, 768, 1024, 1440])(
     "keeps the same behaviour at a %i pixel window: fine Enter sends, touch Enter makes a new line",
     (width) => {
-      state.width = width;
-      state.coarse = FINE;
-      const { box } = page("Width check", viewOf(state));
+      composerState.width = width;
+      composerState.coarse = FINE;
+      const { box } = composerPage("Width check", viewOf(composerState));
       press(box, { key: "Enter" });
-      expect(submitted).toHaveBeenCalledOnce();
+      expect(composerSubmitted).toHaveBeenCalledOnce();
 
-      state.coarse = TOUCH;
+      composerState.coarse = TOUCH;
       box.value = "Width check";
       press(box, { key: "Enter" });
-      expect(submitted).toHaveBeenCalledOnce();
+      expect(composerSubmitted).toHaveBeenCalledOnce();
     },
   );
 });

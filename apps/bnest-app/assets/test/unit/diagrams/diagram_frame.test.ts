@@ -113,15 +113,13 @@ describe("removeEngineFrame", () => {
   });
 });
 
-describe("loadEngineInFrame", () => {
+describe("loadEngineInFrame: the frame", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
   });
-
   afterEach(() => {
     document.body.innerHTML = "";
   });
-
   it("puts one hidden, inert frame in standards mode in the body and nothing else", () => {
     const { frame } = startLoad();
 
@@ -136,7 +134,6 @@ describe("loadEngineInFrame", () => {
     );
     expect(frame.hasAttribute("src")).toBe(false);
   });
-
   // ADR 004, Decision 3: a draw in the frame must not reach the network. The frame's own policy refuses every request
   // except the engine's script from this origin, and the picture's own data address, so a diagram that names an outside
   // picture or stylesheet cannot make the browser fetch it. The policy sits in the frame's first markup, before any script.
@@ -162,7 +159,15 @@ describe("loadEngineInFrame", () => {
       "img-src data:",
     ]);
   });
+});
 
+describe("loadEngineInFrame: the script and the hand-over", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "";
+  });
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
   it("starts the timer with the engine start timeout, which is longer than a draw's timeout", () => {
     const { timers } = startLoad();
 
@@ -173,7 +178,6 @@ describe("loadEngineInFrame", () => {
     // The first start also fetches the engine's chunks (about 1.4 MB), so it may take longer than one draw.
     expect(LIMITS.engineStartTimeoutMs).toBeGreaterThan(LIMITS.renderTimeoutMs);
   });
-
   it("adds the module as a script with an absolute address when the frame has loaded", () => {
     const { frame, frameDoc } = startLoad();
 
@@ -185,7 +189,6 @@ describe("loadEngineInFrame", () => {
       new URL(ADDRESS, document.baseURI).href,
     );
   });
-
   it("resolves to the API the module hands to the frame's host, and keeps the frame", async () => {
     const { loaded, frame, timers } = startLoad();
     frame.dispatchEvent(new Event("load"));
@@ -197,7 +200,15 @@ describe("loadEngineInFrame", () => {
     expect(timers.cleared).toEqual([7]);
     expect(document.body.contains(frame)).toBe(true);
   });
+});
 
+describe("loadEngineInFrame: failures of the frame", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "";
+  });
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
   it("rejects with the error the module hands to the frame's host, and removes the frame", async () => {
     const { loaded, frame } = startLoad();
     const error = new Error("the engine chunk failed");
@@ -207,7 +218,6 @@ describe("loadEngineInFrame", () => {
     await expect(loaded).rejects.toBe(error);
     expect(document.body.contains(frame)).toBe(false);
   });
-
   it("rejects and removes the frame when the script fails to load", async () => {
     const { loaded, frame, frameDoc, timers } = startLoad();
     frame.dispatchEvent(new Event("load"));
@@ -218,7 +228,6 @@ describe("loadEngineInFrame", () => {
     expect(document.body.contains(frame)).toBe(false);
     expect(timers.cleared).toEqual([7]);
   });
-
   it("rejects and removes the frame when the frame has no document", async () => {
     const { loaded, frame } = startLoad();
     Object.defineProperty(frame, "contentDocument", { value: null });
@@ -228,7 +237,15 @@ describe("loadEngineInFrame", () => {
     await expect(loaded).rejects.toThrow("no document");
     expect(document.body.contains(frame)).toBe(false);
   });
+});
 
+describe("loadEngineInFrame: failures of the hand-over", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "";
+  });
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
   it("rejects and removes the frame when the hand-over is not accepted, so a later start gets a new frame", async () => {
     const { loaded, frame, timers } = startLoad(fakeTimers(), () => false);
 
@@ -238,7 +255,6 @@ describe("loadEngineInFrame", () => {
     expect(document.body.contains(frame)).toBe(false);
     expect(timers.cleared).toEqual([7]);
   });
-
   it("rejects and removes the frame when the module does not start in time", async () => {
     const { loaded, frame, timers } = startLoad();
 

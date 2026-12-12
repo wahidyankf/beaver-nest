@@ -55,7 +55,7 @@ function fakeWindow(
   return { win, setProperty, scrollTo };
 }
 
-describe("installVisualViewportHeight on a room page", () => {
+describe("installVisualViewportHeight: the variable and scrolling", () => {
   it("writes the visual viewport height to --vvh", () => {
     const { win, setProperty } = fakeWindow(fakeViewport(240), {
       present: true,
@@ -63,20 +63,20 @@ describe("installVisualViewportHeight on a room page", () => {
     installVisualViewportHeight(asDouble<Window>(win));
     expect(setProperty).toHaveBeenCalledWith("--vvh", "240px");
   });
-
   it("does not scroll when the page is already at the top", () => {
     const { win, scrollTo } = fakeWindow(fakeViewport(240), { present: true });
     installVisualViewportHeight(asDouble<Window>(win));
     expect(scrollTo).not.toHaveBeenCalled();
   });
-
   it("puts the page back at the top when it has scrolled", () => {
     const { win, scrollTo } = fakeWindow(fakeViewport(240), { present: true });
     win.scrollY = 120;
     installVisualViewportHeight(asDouble<Window>(win));
     expect(scrollTo).toHaveBeenCalledWith(0, 0);
   });
+});
 
+describe("installVisualViewportHeight: resize and LiveView", () => {
   it("follows the visual viewport on resize", () => {
     const viewport = fakeViewport(844);
     const { win, setProperty } = fakeWindow(viewport, { present: true });
@@ -85,7 +85,6 @@ describe("installVisualViewportHeight on a room page", () => {
     viewport.dispatchEvent(new Event("resize"));
     expect(setProperty).toHaveBeenLastCalledWith("--vvh", "430px");
   });
-
   it("does not shrink --vvh while the visitor is pinch-zoomed, and follows again at scale 1", () => {
     const viewport = fakeViewport(844);
     const { win, setProperty } = fakeWindow(viewport, { present: true });
@@ -99,7 +98,6 @@ describe("installVisualViewportHeight on a room page", () => {
     viewport.dispatchEvent(new Event("resize"));
     expect(setProperty).toHaveBeenLastCalledWith("--vvh", "400px");
   });
-
   it("picks up a room that LiveView renders after the module was installed", () => {
     const room = { present: false };
     const viewport = fakeViewport(390);

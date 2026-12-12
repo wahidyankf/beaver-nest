@@ -49,7 +49,6 @@ describe("home header and hero separation", () => {
       true,
     );
   });
-
   it.each(WIDTHS)(
     "keeps the header and the hero in the normal flow at %dx%d",
     (width, height, coarse) => {
@@ -69,7 +68,9 @@ describe("home header and hero separation", () => {
       }
     },
   );
+});
 
+describe("home header and hero separation: widths", () => {
   it.each(WIDTHS)(
     "keeps a positive gap between the header and the hero at %dx%d",
     (width, height, coarse) => {
@@ -83,7 +84,6 @@ describe("home header and hero separation", () => {
       expect(gap, "the header keeps no space below itself").toBeGreaterThan(0);
     },
   );
-
   it.each(WIDTHS)(
     "keeps the background decor behind the content",
     (width, height, coarse) => {

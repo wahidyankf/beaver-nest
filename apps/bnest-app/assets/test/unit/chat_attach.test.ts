@@ -142,7 +142,7 @@ describe("the menu's choices", () => {
   });
 });
 
-describe("the menu's keyboard", () => {
+describe("the menu's keyboard: moving between choices", () => {
   it("ArrowDown moves to the next choice and wraps from the last to the first", () => {
     toggle().click();
     pressKey(choice("attach-library"), "ArrowDown");
@@ -151,14 +151,12 @@ describe("the menu's keyboard", () => {
     pressKey(choice("attach-camera"), "ArrowDown");
     expect(document.activeElement).toBe(choice("attach-library"));
   });
-
   it("ArrowUp moves to the previous choice and wraps from the first to the last", () => {
     toggle().click();
     const event = pressKey(choice("attach-library"), "ArrowUp");
     expect(document.activeElement).toBe(choice("attach-camera"));
     expect(event.defaultPrevented).toBe(true);
   });
-
   it("Home and End move to the first and the last choice", () => {
     toggle().click();
     pressKey(choice("attach-library"), "End");
@@ -167,7 +165,9 @@ describe("the menu's keyboard", () => {
     pressKey(choice("attach-camera"), "Home");
     expect(document.activeElement).toBe(choice("attach-library"));
   });
+});
 
+describe("the menu's keyboard: leaving the menu", () => {
   it("leaves the arrow keys alone outside the menu", () => {
     toggle().click();
     const box = element<HTMLTextAreaElement>("textarea");
@@ -176,7 +176,6 @@ describe("the menu's keyboard", () => {
     expect(document.activeElement).toBe(box);
     expect(event.defaultPrevented).toBe(false);
   });
-
   it("Tab closes the menu and leaves the browser to move focus", () => {
     toggle().click();
     const event = pressKey(choice("attach-library"), "Tab");
@@ -184,7 +183,6 @@ describe("the menu's keyboard", () => {
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
     expect(event.defaultPrevented).toBe(false);
   });
-
   it("returns focus to the Attach button once a choice is activated", () => {
     // Enter and Space on a focused button dispatch the click that the choice handles.
     toggle().click();

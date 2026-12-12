@@ -135,6 +135,19 @@ describe("the reconnect catch-up query", () => {
   });
 });
 
+type FlakyResult =
+  | { data: null; errors: { extensions: { code: string } }[] }
+  | {
+      data: {
+        familyChatMessages: {
+          nodes: { id: string }[];
+          hasOlder: boolean;
+          hasNewer: boolean;
+        };
+      };
+      errors?: never;
+    };
+
 describe("the reconnect catch-up query meeting a failing server", () => {
   it("asks again after a backoff, on the room's clock, and returns what the retry got", async () => {
     const clock = createFakeClock();
@@ -143,19 +156,7 @@ describe("the reconnect catch-up query meeting a failing server", () => {
     function flaky(
       document: string,
       variables: Variables,
-    ): Promise<
-      | { data: null; errors: { extensions: { code: string } }[] }
-      | {
-          data: {
-            familyChatMessages: {
-              nodes: { id: string }[];
-              hasOlder: boolean;
-              hasNewer: boolean;
-            };
-          };
-          errors?: never;
-        }
-    > {
+    ): Promise<FlakyResult> {
       if (failures > 0) {
         failures -= 1;
         return Promise.reject(new SyntaxError("Unexpected token 'I'"));

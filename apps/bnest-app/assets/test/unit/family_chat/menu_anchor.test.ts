@@ -70,14 +70,13 @@ function openMenu(): HTMLElement {
   return host;
 }
 
-describe("menuPlacement", () => {
+describe("menuPlacement: where it sits", () => {
   it("sits just below the message it acts on", () => {
     expect(
       menuPlacement({ menu, message: message(), ownMessage: true, viewport })
         .top,
     ).toBe(350 + GAP);
   });
-
   it("aligns to the sending edge of an own message", () => {
     // Own messages hang off the right, and so does the control that opens
     // this menu; aligning the far edge keeps the two together.
@@ -86,14 +85,12 @@ describe("menuPlacement", () => {
         .left,
     ).toBe(1070 - 160);
   });
-
   it("aligns to the left edge of another member's message", () => {
     expect(
       menuPlacement({ menu, message: message(), ownMessage: false, viewport })
         .left,
     ).toBe(700);
   });
-
   it("flips above the message when there is no room below", () => {
     const low = message({ bottom: 860, top: 780 });
 
@@ -101,7 +98,9 @@ describe("menuPlacement", () => {
       menuPlacement({ menu, message: low, ownMessage: true, viewport }).top,
     ).toBe(780 - GAP - 100);
   });
+});
 
+describe("menuPlacement: keeping it on screen", () => {
   it("gives up the gap before it gives up a visible item", () => {
     // Neither side fits a menu this tall, so it settles at the lowest top
     // that still shows the last item -- nearer the message than the top of
@@ -114,7 +113,6 @@ describe("menuPlacement", () => {
         .top,
     ).toBe(900 - 800 - GAP);
   });
-
   it("never runs off the left edge", () => {
     const nearLeft = message({ left: 4, right: 40 });
 
@@ -123,7 +121,6 @@ describe("menuPlacement", () => {
         .left,
     ).toBe(GAP);
   });
-
   it("never runs off the right edge", () => {
     const nearRight = message({ left: 1400, right: 1436 });
 
@@ -132,7 +129,6 @@ describe("menuPlacement", () => {
         .left,
     ).toBe(1440 - 160 - GAP);
   });
-
   it("clamps rather than overflowing a viewport narrower than the menu", () => {
     const narrow = { height: 900, width: 100 };
 

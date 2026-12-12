@@ -50,7 +50,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("indexeddb persistence", () => {
+describe("indexeddb persistence: round trips", () => {
   it("round-trips a saved message through load", async () => {
     installIdb(new FakeDatabase());
     const persistence = createIndexedDbPersistence();
@@ -67,7 +67,6 @@ describe("indexeddb persistence", () => {
       body: "Dinner is ready",
     });
   });
-
   it("removes a single message and clears a namespace", async () => {
     installIdb(new FakeDatabase());
     const persistence = createIndexedDbPersistence();
@@ -92,7 +91,9 @@ describe("indexeddb persistence", () => {
     expect(await persistence.loadAll(NAMESPACE)).toHaveLength(0);
     expect(await persistence.loadAll("u-me:other-room")).toHaveLength(1);
   });
+});
 
+describe("indexeddb persistence: clearing and refusals", () => {
   it("clears every namespace of one user", async () => {
     installIdb(new FakeDatabase());
     const persistence = createIndexedDbPersistence();
@@ -110,7 +111,6 @@ describe("indexeddb persistence", () => {
     expect(await persistence.loadAll("u-me:room-b")).toHaveLength(0);
     expect(await persistence.loadAll("u-you:room-a")).toHaveLength(1);
   });
-
   it("degrades to empty when the store refuses", async () => {
     vi.stubGlobal("indexedDB", {
       open: () => {
@@ -128,7 +128,9 @@ describe("indexeddb persistence", () => {
       setTimeout(resolve, 10);
     });
   });
+});
 
+describe("indexeddb persistence: choosing a persistence", () => {
   it("resolves an injected persistence without touching indexeddb", async () => {
     const loaded: string[] = [];
     const injected = {
@@ -149,7 +151,6 @@ describe("indexeddb persistence", () => {
     expect(persistence).toBe(injected);
     expect(loaded).toEqual(["u-me:ruang-keluarga"]);
   });
-
   it("resolves the indexeddb persistence when none is injected", async () => {
     installIdb(new FakeDatabase());
     const persistence = await resolvePersistence("u-me", "ruang-keluarga");
