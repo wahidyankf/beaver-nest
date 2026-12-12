@@ -463,6 +463,10 @@ defmodule BnestAppWeb.CoreComponents do
 
   ## JS Commands
 
+  # Dialyzer's opaque check flags the two JS specs below: its success typing of JS.show/3 and
+  # JS.hide/3 builds the opaque Phoenix.LiveView.JS.t() struct directly. The waiver names only these two functions.
+  @dialyzer {:no_opaque, [show: 2, hide: 2]}
+
   @spec show(Phoenix.LiveView.JS.t(), String.t()) :: Phoenix.LiveView.JS.t()
   def show(js \\ %JS{}, selector) do
     JS.show(js,
