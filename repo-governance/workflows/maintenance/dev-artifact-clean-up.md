@@ -9,6 +9,13 @@ Run it once every delivery unit using the worktree has landed, or the work is de
 because the worktree is reused, except on a remote host ([Remote
 Dispatch](../../development/resource-aware-development/003-remote-dispatch.md)). Never as a periodic sweep.
 
+A delivery landing on the default branch also starts this workflow, immediately and in the same session: whoever
+merged the pull request into `origin/main`, pushed to `origin/main`, or committed to local `main` runs it for exactly
+the artifacts that delivery created — the task worktree and branch, the regenerable build output and build cache it
+produced, and its `local-tmp/` scratch — before starting other work. Leaving the delivery's worktree in place while
+the next unit starts, or waiting until a session ends, violates this rule. This trigger is enforced by instruction
+alone, with no deterministic check: only the delivering actor can prove which artifacts the delivery created.
+
 ## Scope
 
 Seven things, and nothing else: the worktree this work provisioned, its local branch, that branch on `origin`, the
