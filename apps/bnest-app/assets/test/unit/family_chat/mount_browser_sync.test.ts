@@ -10,6 +10,7 @@ import {
 } from "../../../js/family_chat/mount_browser_sync.js";
 import { createFakeClock } from "../../support/fake_clock";
 import { MESSAGE_PAGE_SIZE } from "../../../js/family_chat/page_source.js";
+import { asDouble } from "../../support/boundary";
 
 interface Variables {
   roomSlug: string;
@@ -20,9 +21,44 @@ interface Variables {
 type FetchMissed = (afterId: string | null) => Promise<{ id: string }[]>;
 
 /** The server's own cursor contract (`BnestApp.FamilyChat.Domain.Cursor`). */
-function serverWith(committedIds: number[]) {
+type ServerWithResult = {
+  request: (
+    _document: string,
+    variables: Variables,
+  ) => Promise<
+    | { data: null; errors: { extensions: { code: string } }[] }
+    | {
+        data: {
+          familyChatMessages: {
+            nodes: { id: string }[];
+            hasOlder: boolean;
+            hasNewer: boolean;
+          };
+        };
+        errors?: never;
+      }
+  >;
+  asked: Variables[];
+};
+
+function serverWith(committedIds: number[]): ServerWithResult {
   const asked: Variables[] = [];
-  async function request(_document: string, variables: Variables) {
+  async function request(
+    _document: string,
+    variables: Variables,
+  ): Promise<
+    | { data: null; errors: { extensions: { code: string } }[] }
+    | {
+        data: {
+          familyChatMessages: {
+            nodes: { id: string }[];
+            hasOlder: boolean;
+            hasNewer: boolean;
+          };
+        };
+        errors?: never;
+      }
+  > {
     await Promise.resolve();
     asked.push(variables);
     if (variables.limit < 1 || variables.limit > 50) {
@@ -60,7 +96,7 @@ function catchUp(request: unknown): FetchMissed {
       },
     },
   };
-  bindReconnectCallbacks(room as never, {} as never);
+  bindReconnectCallbacks(asDouble<never>(room), asDouble<never>({}));
   if (!fetchMissed) throw new Error("no catch-up query was bound");
   return fetchMissed;
 }
@@ -104,7 +140,22 @@ describe("the reconnect catch-up query meeting a failing server", () => {
     const clock = createFakeClock();
     const { request, asked } = serverWith([11]);
     let failures = 2;
-    function flaky(document: string, variables: Variables) {
+    function flaky(
+      document: string,
+      variables: Variables,
+    ): Promise<
+      | { data: null; errors: { extensions: { code: string } }[] }
+      | {
+          data: {
+            familyChatMessages: {
+              nodes: { id: string }[];
+              hasOlder: boolean;
+              hasNewer: boolean;
+            };
+          };
+          errors?: never;
+        }
+    > {
       if (failures > 0) {
         failures -= 1;
         return Promise.reject(new SyntaxError("Unexpected token 'I'"));
@@ -113,7 +164,7 @@ describe("the reconnect catch-up query meeting a failing server", () => {
     }
     let fetchMissed: FetchMissed | null = null;
     bindReconnectCallbacks(
-      {
+      asDouble<never>({
         request: flaky,
         clock,
         roomSlug: "ruang-keluarga",
@@ -122,19 +173,20 @@ describe("the reconnect catch-up query meeting a failing server", () => {
             fetchMissed = callbacks.fetchMissed;
           },
         },
-      } as never,
-      {} as never,
+      }),
+      asDouble<never>({}),
     );
     if (!fetchMissed) throw new Error("no catch-up query was bound");
 
-    const missing = (fetchMissed as FetchMissed)("10");
+    const missing = asDouble<FetchMissed>(fetchMissed)("10");
     let done = false;
     void missing.then(() => {
       done = true;
     });
     for (let turn = 0; turn < 50 && !done; turn += 1) {
-      // eslint-disable-next-line no-await-in-loop -- one macrotask lets the query's own awaits settle before time moves.
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
       const due = clock.nextDueAt();
       if (due !== null) clock.advance(due - clock.now());
     }
@@ -147,25 +199,25 @@ describe("the reconnect catch-up query meeting a failing server", () => {
 
 describe("attemptInitialSubscribe", () => {
   it("marks the room ready when the subscription join fails", async () => {
-    const roomElement = { dataset: {} as Record<string, string> };
+    const roomElement = { dataset: asDouble<Record<string, string>>({}) };
     await attemptInitialSubscribe(
-      { roomSlug: "ruang-keluarga" } as never,
-      roomElement as never,
-      {
+      asDouble<never>({ roomSlug: "ruang-keluarga" }),
+      asDouble<never>(roomElement),
+      asDouble<never>({
         subscribe: () => {
           throw new Error("join failed");
         },
-      } as never,
+      }),
     );
     expect(roomElement.dataset["connectionState"]).toBe("ready");
   });
 
   it("leaves the room element alone when the subscription join succeeds", async () => {
-    const roomElement = { dataset: {} as Record<string, string> };
+    const roomElement = { dataset: asDouble<Record<string, string>>({}) };
     await attemptInitialSubscribe(
-      { roomSlug: "ruang-keluarga" } as never,
-      roomElement as never,
-      { subscribe: async () => {} } as never,
+      asDouble<never>({ roomSlug: "ruang-keluarga" }),
+      asDouble<never>(roomElement),
+      asDouble<never>({ subscribe: async () => {} }),
     );
     expect(roomElement.dataset["connectionState"]).toBeUndefined();
   });

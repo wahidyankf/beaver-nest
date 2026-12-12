@@ -4,6 +4,7 @@
 // socket client it closes and the callbacks it pauses, resubscribes, fetches,
 // merges and resumes through.
 
+import { asDouble } from "../../support/boundary";
 import { describe, expect, it } from "vitest";
 import {
   createReconnect,
@@ -36,7 +37,7 @@ describe("createReconnect / promoteSlot", () => {
       },
       // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       fetchMissed: async (afterId: unknown) => {
-        calls.push(`fetchMissed:${afterId}`);
+        calls.push(`fetchMissed:${asDouble<string>(afterId)}`);
         return [{ id: "server-1" }, { id: "server-2" }];
       },
       // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
@@ -126,11 +127,13 @@ describe("createReconnect / promoteSlot", () => {
       },
     });
 
-    await reconnect.recreateSocketStep(); // generation 0 -> 1
+    reconnect.recreateSocketStep(); // generation 0 -> 1
+    await Promise.resolve();
     const staleGeneration = reconnect.generation();
     const catchUpPromise = reconnect.catchUpQueryStep(staleGeneration);
 
-    await reconnect.recreateSocketStep(); // generation 1 -> 2
+    reconnect.recreateSocketStep(); // generation 1 -> 2
+    await Promise.resolve();
     pending.resolve?.([{ id: "late" }]);
     await catchUpPromise;
     await reconnect.mergeByServerIdStep();

@@ -37,7 +37,9 @@ async function submit(form: HTMLFormElement): Promise<boolean> {
 async function until(predicate: () => boolean): Promise<void> {
   for (let attempt = 0; attempt < 200; attempt += 1) {
     if (predicate()) return;
-    await new Promise((resolve) => setTimeout(resolve, 1));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 1);
+    });
   }
   throw new Error("timed out");
 }
@@ -72,6 +74,7 @@ describe("wireLogoutQueueClearing", () => {
     trackSubmit(form, events);
     wireLogoutQueueClearing({
       persistence: {
+        // eslint-disable-next-line @typescript-eslint/require-await -- the persistence contract returns a Promise; the double must reject, not throw synchronously
         clearUser: async () => {
           throw new Error("storage unavailable");
         },
@@ -106,7 +109,9 @@ describe("wireLogoutQueueClearing", () => {
     wireLogoutQueueClearing({
       persistence: {
         clearUser: async () => {
-          await new Promise((resolve) => setTimeout(resolve, 5));
+          await new Promise((resolve) => {
+            setTimeout(resolve, 5);
+          });
         },
       },
     });
@@ -114,7 +119,9 @@ describe("wireLogoutQueueClearing", () => {
     await submit(form);
     expect(await submit(form)).toBe(true);
     await until(() => events.includes("submitted"));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
 
     expect(events).toEqual(["submitted"]);
   });
@@ -124,6 +131,7 @@ describe("wireLogoutQueueClearing", () => {
     let cleared = false;
     wireLogoutQueueClearing({
       persistence: {
+        // eslint-disable-next-line @typescript-eslint/require-await -- the persistence contract returns a Promise; the double must reject, not throw synchronously
         clearUser: async () => {
           cleared = true;
         },

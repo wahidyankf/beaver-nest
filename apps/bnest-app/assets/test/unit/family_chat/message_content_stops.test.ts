@@ -14,6 +14,7 @@ import {
 } from "../../../js/family_chat/message_content_stops.js";
 import { messageNode } from "../../../js/family_chat/message_render.js";
 import { drawnFigure } from "../../../js/diagrams/diagram_figure.js";
+import { must } from "../../support/boundary";
 
 const BODY_OPEN =
   '<div phx-r class="message-content markdown-body family-chat-message-body" data-role="family-chat-message-body">';
@@ -277,18 +278,31 @@ describe("syncContentStops: moving the stop and changing what is measured", () =
     within(stop, '[data-role="family-chat-message-body"]').append(figure);
     syncContentStops(itemsOf(list), stop);
     expect(
-      figure.querySelector<HTMLElement>(".bnest-diagram-canvas")!.tabIndex,
+      must(
+        figure.querySelector<HTMLElement>(".bnest-diagram-canvas"),
+        'figure.querySelector<HTMLElement>(".bnest-diagram-canvas")',
+      ).tabIndex,
     ).toBe(-1);
 
-    overflow(figure.querySelector<HTMLElement>(".bnest-diagram-canvas")!);
+    overflow(
+      must(
+        figure.querySelector<HTMLElement>(".bnest-diagram-canvas"),
+        'figure.querySelector<HTMLElement>(".bnest-diagram-canvas")',
+      ),
+    );
     syncContentStops(itemsOf(list), stop);
 
     expect(
-      figure.querySelector<HTMLElement>(".bnest-diagram-canvas")!.tabIndex,
+      must(
+        figure.querySelector<HTMLElement>(".bnest-diagram-canvas"),
+        'figure.querySelector<HTMLElement>(".bnest-diagram-canvas")',
+      ).tabIndex,
     ).toBe(0);
     expect(
-      figure.querySelector<HTMLElement>(".bnest-diagram-source > summary")!
-        .tabIndex,
+      must(
+        figure.querySelector<HTMLElement>(".bnest-diagram-source > summary"),
+        'figure.querySelector<HTMLElement>(".bnest-diagram-source > summary")',
+      ).tabIndex,
     ).toBe(0);
   });
 });
@@ -314,7 +328,10 @@ describe("syncContentStops: a diagram source that is closed", () => {
       focusable: false,
     });
     within(stop, '[data-role="family-chat-message-body"]').append(figure);
-    const pre = figure.querySelector<HTMLElement>(".bnest-diagram-source pre")!;
+    const pre = must(
+      figure.querySelector<HTMLElement>(".bnest-diagram-source pre"),
+      'figure.querySelector<HTMLElement>(".bnest-diagram-source pre")',
+    );
     return { stop, list, pre };
   }
 
@@ -332,7 +349,7 @@ describe("syncContentStops: a diagram source that is closed", () => {
     const { stop, list, pre } = stopWithSource();
     overflow(pre);
     syncContentStops(itemsOf(list), stop);
-    pre.closest("details")!.open = true;
+    must(pre.closest("details"), 'pre.closest("details")').open = true;
 
     syncContentStops(itemsOf(list), stop);
 

@@ -6,6 +6,7 @@
 //
 // The handlers are wired through `wireMessageActions`, the one entry point the room calls, on a real DOM.
 
+import { asDouble, must } from "../../support/boundary";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { wireMessageActions } from "../../../js/family_chat/mount_browser_actions.js";
 import { messageNode } from "../../../js/family_chat/message_render.js";
@@ -88,14 +89,14 @@ function build(): Harness {
 
   const store = { rovingMove: vi.fn(), rovingMoveTo: vi.fn() };
   const room = { store, replyTarget: null };
-  const elements = {
+  const elements = asDouble<Parameters<typeof wireMessageActions>[1]>({
     list,
     messageActions: host,
     liveRegion,
     input,
-  } as unknown as Parameters<typeof wireMessageActions>[1];
+  });
   wireMessageActions(
-    room as unknown as Parameters<typeof wireMessageActions>[0],
+    asDouble<Parameters<typeof wireMessageActions>[0]>(room),
     elements,
     clock,
   );
@@ -126,7 +127,10 @@ describe("the key handlers act only on the message element itself", () => {
   });
 
   it("does not open the action menu for Enter pressed on a link inside the message", () => {
-    const link = harness.messageOf("1").querySelector<HTMLElement>("a[href]")!;
+    const link = must(
+      harness.messageOf("1").querySelector<HTMLElement>("a[href]"),
+      'harness.messageOf("1").querySelector<HTMLElement>("a[href]")',
+    );
 
     const event = keyDown(link, "Enter");
 
@@ -148,7 +152,10 @@ describe("the key handlers act only on the message element itself", () => {
   });
 
   it("does not open the action menu for Enter on a table, and leaves the key to the browser", () => {
-    const table = harness.messageOf("2").querySelector<HTMLElement>("table")!;
+    const table = must(
+      harness.messageOf("2").querySelector<HTMLElement>("table"),
+      'harness.messageOf("2").querySelector<HTMLElement>("table")',
+    );
 
     const event = keyDown(table, "Enter");
 
@@ -176,7 +183,10 @@ describe("the key handlers act only on the message element itself", () => {
   });
 
   it("does not move the stop for an arrow key on a table, so the table can scroll", () => {
-    const table = harness.messageOf("2").querySelector<HTMLElement>("table")!;
+    const table = must(
+      harness.messageOf("2").querySelector<HTMLElement>("table"),
+      'harness.messageOf("2").querySelector<HTMLElement>("table")',
+    );
 
     const event = keyDown(table, "ArrowRight");
 
@@ -185,7 +195,10 @@ describe("the key handlers act only on the message element itself", () => {
   });
 
   it("does not move the stop for an arrow key on a link", () => {
-    const link = harness.messageOf("1").querySelector<HTMLElement>("a[href]")!;
+    const link = must(
+      harness.messageOf("1").querySelector<HTMLElement>("a[href]"),
+      'harness.messageOf("1").querySelector<HTMLElement>("a[href]")',
+    );
 
     const event = keyDown(link, "ArrowDown");
 
@@ -195,7 +208,10 @@ describe("the key handlers act only on the message element itself", () => {
 
   it("returns focus from a link to its message on Escape, and does nothing else", () => {
     const message = harness.messageOf("1");
-    const link = message.querySelector<HTMLElement>("a[href]")!;
+    const link = must(
+      message.querySelector<HTMLElement>("a[href]"),
+      'message.querySelector<HTMLElement>("a[href]")',
+    );
     link.focus();
 
     keyDown(link, "Escape");

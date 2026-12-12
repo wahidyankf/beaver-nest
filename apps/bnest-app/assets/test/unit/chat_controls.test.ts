@@ -4,6 +4,7 @@
 // confirmation and its focus, Escape, and the raw or rendered view of a visitor message. The listeners are delegated on
 // the document, so they are installed once and each test rebuilds only the page markup.
 
+import { asDom, asDouble } from "../support/boundary";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   installChatControls,
@@ -473,13 +474,13 @@ describe("the conversation drawer", () => {
   it("a LiveView patch keeps the open drawer and its toggle in step", () => {
     click("[data-role='conversations-toggle']");
     const drawer = el("[data-role='conversation-rail']");
-    const replacement = drawer.cloneNode(false) as HTMLElement;
+    const replacement = asDom<HTMLElement>(drawer.cloneNode(false));
     keepConversationDrawerState(drawer, replacement);
 
     expect(replacement.classList.contains("is-open")).toBe(true);
 
     const toggle = el("[data-role='conversations-toggle']");
-    const toggleReplacement = toggle.cloneNode(false) as HTMLElement;
+    const toggleReplacement = asDom<HTMLElement>(toggle.cloneNode(false));
     keepConversationDrawerState(toggle, toggleReplacement);
 
     expect(toggleReplacement.getAttribute("aria-expanded")).toBe("true");
@@ -487,7 +488,7 @@ describe("the conversation drawer", () => {
 
   it("a LiveView patch leaves a closed drawer closed", () => {
     const drawer = el("[data-role='conversation-rail']");
-    const replacement = drawer.cloneNode(false) as HTMLElement;
+    const replacement = asDom<HTMLElement>(drawer.cloneNode(false));
     keepConversationDrawerState(drawer, replacement);
 
     expect(replacement.classList.contains("is-open")).toBe(false);
@@ -508,7 +509,7 @@ describe("the conversation drawer", () => {
     const query = {
       matches: false,
       addEventListener: (...args: unknown[]) => {
-        listenerHost.current = args[1] as () => void;
+        listenerHost.current = asDouble<() => void>(args[1]);
       },
     };
     let observedQuery = "";
@@ -527,11 +528,11 @@ describe("the conversation drawer", () => {
       },
       addEventListener: () => {},
     };
-    installChatControls(fakeDocument as unknown as Document);
+    installChatControls(asDouble<Document>(fakeDocument));
 
     expect(observedQuery).toBe("(min-width: 42rem)");
 
-    setConversationDrawer(fakeDocument as unknown as Document, true, {
+    setConversationDrawer(asDouble<Document>(fakeDocument), true, {
       keepFocus: true,
     });
     expect(drawer.classList.contains("is-open")).toBe(true);

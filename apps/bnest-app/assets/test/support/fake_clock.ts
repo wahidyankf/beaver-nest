@@ -1,3 +1,4 @@
+import { asDouble } from "./boundary";
 // A deterministic stand-in for `family_chat/clock.js`'s `Clock` shape,
 // shared by both frontend proof layers: the plain Vitest specs under
 // `test/unit/`, and the Gherkin-driven browser room
@@ -55,7 +56,7 @@ export function createFakeClock(seed = 42, startAt = 0): FakeClock {
     },
 
     clearTimer(handle) {
-      timers.delete(handle as number);
+      timers.delete(asDouble<number>(handle));
     },
 
     advance(ms) {

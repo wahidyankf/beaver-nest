@@ -53,6 +53,7 @@ import {
   ENGINE_API,
   loadEngine,
 } from "../../../js/diagrams/engine.js";
+import { asDouble } from "../../support/boundary";
 
 describe("diagram engine loading", () => {
   it("exposes its API version", () => {
@@ -65,9 +66,9 @@ describe("diagram engine loading", () => {
     expect(first).toBe(second);
 
     const engine = await first;
-    expect(typeof (engine as { renderDiagram: unknown }).renderDiagram).toBe(
-      "function",
-    );
+    expect(
+      typeof asDouble<{ renderDiagram: unknown }>(engine).renderDiagram,
+    ).toBe("function");
     expect(frame.calls).toHaveLength(1);
 
     const again = await loadEngine();

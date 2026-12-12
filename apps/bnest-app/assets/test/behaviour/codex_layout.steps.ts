@@ -30,16 +30,16 @@ import {
 } from "./support/scenario_memory";
 import type { StepDefinition, StepHandler } from "./family_chat.steps";
 import { CODEX_TEMPLATE } from "./support/send_hint";
+import { fromJson } from "../support/boundary";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_PATH = path.resolve(
   here,
   "../../../test/support/codex_fixture_replies.json",
 );
-const FIXTURES = JSON.parse(readFileSync(FIXTURE_PATH, "utf8")) as Record<
-  string,
-  { text: string }
->;
+const FIXTURES = fromJson<Record<string, { text: string }>>(
+  readFileSync(FIXTURE_PATH, "utf8"),
+);
 
 const DEFAULT_VIEWPORT = { width: 1280, height: 800 };
 const TOUCH_TARGET_PX = 44;

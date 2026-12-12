@@ -6,6 +6,7 @@
 // viewport (`support/shipped_css.ts`), and the composer's height is the value the real wiring writes. The rendered
 // boxes are measured in Chromium by `bnest-app-fe-e2e`, which owns the same step texts.
 
+import { asDouble } from "../support/boundary";
 import { readFileSync } from "node:fs";
 import { expect } from "vitest";
 import { activePage, device, isRendered } from "./support/browser_room";
@@ -187,7 +188,7 @@ step(
       (_unused, index) => `line ${index + 1}`,
     ).join("\n");
     input.dispatchEvent(
-      new page.window.Event("input", { bubbles: true }) as unknown as Event,
+      asDouble<Event>(new page.window.Event("input", { bubbles: true })),
     );
   },
 );

@@ -9,6 +9,7 @@
 // Whether the browser then paints it where the arithmetic says is FE_E2E's.
 
 import { describe, expect, it } from "vitest";
+import { must } from "../../support/boundary";
 import {
   anchorMenu,
   bindReanchor,
@@ -119,10 +120,13 @@ describe("anchorMenu", () => {
             class="family-chat-message family-chat-message--own"></li>
       </ol>
       <div data-role="family-chat-message-actions"></div>`;
-    const list = document.querySelector("ol") as HTMLElement;
-    const host = document.querySelector(
-      '[data-role="family-chat-message-actions"]',
-    ) as HTMLElement;
+    const list = must(document.querySelector<HTMLElement>("ol"), "list");
+    const host = must(
+      document.querySelector<HTMLElement>(
+        '[data-role="family-chat-message-actions"]',
+      ),
+      "host",
+    );
     return { host, list };
   }
 
@@ -154,10 +158,13 @@ describe("bindReanchor", () => {
             class="family-chat-message family-chat-message--own"></li>
       </ol>
       <div data-role="family-chat-message-actions" data-message-id="7"></div>`;
-    const list = document.querySelector("ol") as HTMLElement;
-    const host = document.querySelector(
-      '[data-role="family-chat-message-actions"]',
-    ) as HTMLElement;
+    const list = must(document.querySelector<HTMLElement>("ol"), "list");
+    const host = must(
+      document.querySelector<HTMLElement>(
+        '[data-role="family-chat-message-actions"]',
+      ),
+      "host",
+    );
     bindReanchor(host, list);
     return host;
   }

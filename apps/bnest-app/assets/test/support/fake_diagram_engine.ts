@@ -1,3 +1,4 @@
+import { asDouble } from "./boundary";
 // A stand-in for the lazily loaded diagram engine (`assets/js/diagrams/engine.js`) in the Vitest scenarios of Family
 // Chat and of Codex replies. It keeps the engine contract (`ENGINE_API` 1, `loadEngine`), so the shipped renderer
 // runs its real queue, cache, figure and placement code against it. Mermaid's own layout needs a real browser, so the
@@ -39,9 +40,11 @@ interface EngineHold {
 const HOLD_KEY = Symbol.for("bnest.test.diagramEngineHold");
 
 function engineHold(): { current: EngineHold | null } {
-  const host = globalThis as typeof globalThis & {
-    [HOLD_KEY]?: { current: EngineHold | null };
-  };
+  const host = asDouble<
+    typeof globalThis & {
+      [HOLD_KEY]?: { current: EngineHold | null };
+    }
+  >(globalThis);
   host[HOLD_KEY] ??= { current: null };
   return host[HOLD_KEY];
 }

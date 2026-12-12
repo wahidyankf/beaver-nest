@@ -28,6 +28,7 @@ import {
 import { recall, remember } from "./support/scenario_memory";
 import type { StepDefinition, StepHandler } from "./family_chat.steps";
 import { GAP } from "../../js/family_chat/menu_anchor.js";
+import { asDom } from "../support/boundary";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CSS_DIR = path.resolve(here, "../../css");
@@ -124,7 +125,7 @@ function isNamed(element: Element, name: string): boolean {
 function describeFocus(element: Element | null): string {
   if (element === null) return "nothing";
   return (
-    (element as HTMLElement).dataset["role"] ??
+    asDom<HTMLElement>(element).dataset["role"] ??
     element.tagName.toLowerCase() +
       " " +
       (element.textContent ?? "").trim().slice(0, 40)
@@ -299,7 +300,7 @@ step(
       const stops = stopsIn(activePage());
       if (stops.length === 1 && (stops[0]?.textContent ?? "").includes(text))
         return;
-      // eslint-disable-next-line no-await-in-loop -- each press moves focus before the next one is judged.
+
       await pressAndRemember(combo);
     }
     throw new Error(`the keyboard stop never reached ${JSON.stringify(text)}`);
@@ -380,7 +381,7 @@ step("the {string} is scrolled to the right", (name) => {
     !press.defaultPrevented,
     `the page cancelled ArrowRight on the ${name}`,
   );
-  const element = press.target as HTMLElement;
+  const element = asDom<HTMLElement>(press.target);
   expect(
     element.scrollWidth > element.clientWidth,
     `the ${name} is not wider than its box, so it has nothing to scroll`,
@@ -455,7 +456,6 @@ step("the history is laid out on the screen", () => {
 
 step("the visitor presses {string} {int} times", async (combo, count) => {
   for (let press = 0; press < Number(count); press += 1) {
-    // eslint-disable-next-line no-await-in-loop -- each press moves focus before the next one is judged.
     await pressAndRemember(combo);
   }
 });
@@ -501,7 +501,7 @@ step("the focused message is not the newest message", () => {
     newest !== undefined &&
       rows.length > 1 &&
       focused !== newest &&
-      rows.includes(focused as HTMLElement),
+      rows.includes(asDom<HTMLElement>(focused)),
     `keyboard focus is on the newest of ${rows.length} messages, or on no message`,
   );
 });

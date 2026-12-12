@@ -9,6 +9,7 @@
 // the connection going away -- and a Then reads what the room rendered or
 // what reached the server, never a flag the room keeps about itself.
 
+import type { SendAttempt } from "../support/graphql_server";
 import {
   MESSAGE_PAGE_SIZE,
   CONTEXT_PAGE_SIZE,
@@ -74,6 +75,7 @@ import {
   type Member,
 } from "./support/browser_room";
 import { recall, recallOr, remember } from "./support/scenario_memory";
+import { asDom, asDouble } from "../support/boundary";
 
 export type StepContext = Record<string, unknown>;
 
@@ -130,7 +132,7 @@ function clientMessageId(): string {
   return recall<string>("clientMessageId");
 }
 
-function attemptsFor(id: string, memberId = visitor().id) {
+function attemptsFor(id: string, memberId = visitor().id): SendAttempt[] {
   return server().sendAttempts.filter(
     (attempt) =>
       attempt.clientMessageId === id && attempt.memberId === memberId,
@@ -1033,13 +1035,13 @@ step(
 step("neither member sees a duplicate or lost message", async () => {
   const expected = server()
     .messages.map((message) => message.id)
-    .sort();
+    .toSorted();
   for (const page of recall<Page[]>("members")) {
     activate(page);
     await settle(page);
     const shown = messageRows(page)
       .map((row) => row.dataset["messageId"] ?? "")
-      .sort();
+      .toSorted();
     expect(
       JSON.stringify(shown) === JSON.stringify(expected),
       `${page.member.displayName} sees ${JSON.stringify(shown)}, the room holds ${JSON.stringify(expected)}`,
@@ -1119,7 +1121,7 @@ step("{int} newer messages arrived while the visitor was away", (count) => {
 step("the first unread message is the first message in view", () => {
   const marker = divider();
   expect(marker !== null, "the room shows no unread marker");
-  const first = marker?.nextElementSibling as HTMLElement | null;
+  const first = asDom<HTMLElement | null>(marker?.nextElementSibling);
   expect(
     first?.dataset["messageId"] === recall<string>("firstUnread"),
     `the first message after the marker is ${String(first?.dataset["messageId"])}`,
@@ -1133,7 +1135,7 @@ step("the first unread message is the first message in view", () => {
   const history = activePage().elements.history;
   const atBottom =
     history.scrollHeight - history.scrollTop - history.clientHeight <= 1;
-  const markerOffset = offsetInHistory(marker as HTMLElement);
+  const markerOffset = offsetInHistory(asDom<HTMLElement>(marker));
   expect(
     markerOffset >= 0 && (markerOffset <= 100 || atBottom),
     `the marker sits ${markerOffset} px into the view`,
@@ -1143,8 +1145,8 @@ step("the first unread message is the first message in view", () => {
 step("an unread marker separates the read messages from the new ones", () => {
   const marker = divider();
   if (!marker) throw new Error("the room shows no unread marker");
-  const before = marker.previousElementSibling as HTMLElement | null;
-  const after = marker.nextElementSibling as HTMLElement | null;
+  const before = asDom<HTMLElement | null>(marker.previousElementSibling);
+  const after = asDom<HTMLElement | null>(marker.nextElementSibling);
   expect(
     before?.dataset["messageId"] === recall<string>("readUpTo"),
     `the marker follows ${String(before?.dataset["messageId"])}`,
@@ -1298,7 +1300,7 @@ step("the composer still holds keyboard focus", () => {
   const page = activePage();
   expect(
     page.document.activeElement === page.elements.input,
-    `focus is on ${String((page.document.activeElement as HTMLElement | null)?.dataset?.["role"] ?? page.document.activeElement?.tagName)}`,
+    `focus is on ${String(asDom<HTMLElement | null>(page.document.activeElement)?.dataset?.["role"] ?? page.document.activeElement?.tagName)}`,
   );
 });
 
@@ -1607,7 +1609,7 @@ step("{string} is shown instead of auto-scrolling", (label) => {
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The room shows the correct push permission state
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The room shows that notifications are blocked
 step("the visitor's device reports push state {string}", (state) => {
-  device().push = state as ReturnType<typeof device>["push"];
+  device().push = asDouble<ReturnType<typeof device>["push"]>(state);
   if (state === "subscription active") {
     server().pushBindings.set(visitor().id, true);
   }
@@ -1713,7 +1715,7 @@ function roomControls(page: Page): HTMLElement[] {
     ),
   ].filter(
     (element) =>
-      !(element as HTMLButtonElement).disabled &&
+      !asDom<HTMLButtonElement>(element).disabled &&
       isRendered(element) &&
       element.closest('[data-role="family-chat-message"]') === null,
   );
@@ -1744,12 +1746,12 @@ step(
     );
     const controls = roomControls(page);
     expect(controls.length > 0, "the room renders no controls");
-    (page.document.activeElement as HTMLElement | null)?.blur?.();
+    asDom<HTMLElement | null>(page.document.activeElement)?.blur?.();
     const reached = new Set<HTMLElement>();
     const order = tabOrder(page.document);
     for (let press = 0; press < order.length + 1; press += 1) {
       await pressKey("Tab");
-      const focused = page.document.activeElement as HTMLElement | null;
+      const focused = asDom<HTMLElement | null>(page.document.activeElement);
       if (!focused) continue;
       reached.add(focused);
       expect(
@@ -1786,7 +1788,7 @@ step("no horizontal page scroll is present", () => {
   );
   const room = page.elements.room;
   if (!room) throw new Error("no room is rendered");
-  const roomStyle = win.getComputedStyle(room as never);
+  const roomStyle = win.getComputedStyle(asDouble<never>(room));
   expect(
     roomStyle.display !== "",
     "the shipped stylesheet did not apply to the room",
@@ -1794,7 +1796,7 @@ step("no horizontal page scroll is present", () => {
   const tooWide: string[] = [];
   for (const element of [room, ...room.querySelectorAll<HTMLElement>("*")]) {
     if (!isRendered(element)) continue;
-    const style = win.getComputedStyle(element as never);
+    const style = win.getComputedStyle(asDouble<never>(element));
     for (const property of ["width", "min-width"] as const) {
       const length = absoluteLength(style.getPropertyValue(property));
       if (length !== null && length > viewport) {

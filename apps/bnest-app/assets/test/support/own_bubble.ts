@@ -2,6 +2,7 @@
 // the shipped stylesheets through `shipped_css.ts`. Both the unit proof and the behaviour binding use these, so a rule
 // that colours an element with a light-bubble literal fails in both.
 
+import { asDouble } from "./boundary";
 import {
   declarationsFor,
   hexOf,
@@ -51,9 +52,9 @@ type Rgb = readonly [number, number, number];
 function rgbOf(hex: string): Rgb {
   const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/iu.exec(hex.trim());
   if (!match) throw new Error(`not a #rrggbb colour: ${JSON.stringify(hex)}`);
-  return [1, 2, 3].map((index) =>
-    parseInt(match[index] ?? "", 16),
-  ) as unknown as Rgb;
+  return asDouble<Rgb>(
+    [1, 2, 3].map((index) => parseInt(match[index] ?? "", 16)),
+  );
 }
 
 /**
@@ -79,10 +80,12 @@ function layerOf(value: string): { colour: Rgb; alpha: number } {
 
 /** The colour of a layer painted over a backdrop, channel by channel (source-over). */
 function over(layer: { colour: Rgb; alpha: number }, backdrop: Rgb): Rgb {
-  return layer.colour.map(
-    (channel, index) =>
-      layer.alpha * channel + (1 - layer.alpha) * (backdrop[index] ?? 0),
-  ) as unknown as Rgb;
+  return asDouble<Rgb>(
+    layer.colour.map(
+      (channel, index) =>
+        layer.alpha * channel + (1 - layer.alpha) * (backdrop[index] ?? 0),
+    ),
+  );
 }
 
 function luminanceOf(colour: Rgb): number {
@@ -96,9 +99,9 @@ function luminanceOf(colour: Rgb): number {
 }
 
 function ratioOf(first: Rgb, second: Rgb): number {
-  const [light, dark] = [luminanceOf(first), luminanceOf(second)].sort(
-    (a, b) => b - a,
-  ) as [number, number];
+  const [light, dark] = asDouble<[number, number]>(
+    [luminanceOf(first), luminanceOf(second)].sort((a, b) => b - a),
+  );
   return (light + 0.05) / (dark + 0.05);
 }
 

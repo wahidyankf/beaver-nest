@@ -3,6 +3,7 @@
 // (getBBox), so Mermaid is replaced here by a fake that records its calls. Drawing in Chromium is
 // verified by the smoke check and the end-to-end suite, not here.
 
+import { asDouble } from "../../support/boundary";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mermaid = vi.hoisted(() => ({
@@ -84,8 +85,8 @@ describe("renderDiagram success", () => {
     await renderDiagram(SOURCE, THEME);
     await renderDiagram(SOURCE, THEME);
 
-    const [firstId] = mermaid.render.mock.calls[0] ?? [];
-    const [secondId] = mermaid.render.mock.calls[1] ?? [];
+    const [firstId] = asDouble<unknown[]>(mermaid.render.mock.calls[0] ?? []);
+    const [secondId] = asDouble<unknown[]>(mermaid.render.mock.calls[1] ?? []);
     expect(firstId).toEqual(expect.any(String));
     expect(secondId).toEqual(expect.any(String));
     expect(firstId).not.toBe(secondId);
@@ -118,7 +119,7 @@ describe("renderDiagram failures", () => {
     const error = await renderDiagram(SOURCE, THEME).catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(DiagramError);
-    expect((error as DiagramError).kind).toBe("syntax");
+    expect(asDouble<DiagramError>(error).kind).toBe("syntax");
     expect(mermaid.render).not.toHaveBeenCalled();
   });
 
@@ -128,7 +129,7 @@ describe("renderDiagram failures", () => {
     const error = await renderDiagram(tooLong, THEME).catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(DiagramError);
-    expect((error as DiagramError).kind).toBe("limits");
+    expect(asDouble<DiagramError>(error).kind).toBe("limits");
     expect(mermaid.parse).not.toHaveBeenCalled();
     expect(mermaid.render).not.toHaveBeenCalled();
   });
@@ -140,7 +141,7 @@ describe("renderDiagram failures", () => {
 
     const error = await renderDiagram(SOURCE, THEME).catch((e: unknown) => e);
 
-    expect((error as DiagramError).kind).toBe("limits");
+    expect(asDouble<DiagramError>(error).kind).toBe("limits");
   });
 
   it("reports a Mermaid failure after a valid parse as kind render", async () => {
@@ -149,7 +150,7 @@ describe("renderDiagram failures", () => {
     const error = await renderDiagram(SOURCE, THEME).catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(DiagramError);
-    expect((error as DiagramError).kind).toBe("render");
+    expect(asDouble<DiagramError>(error).kind).toBe("render");
   });
 
   it("removes the temporary element even when the render fails", async () => {
@@ -167,7 +168,7 @@ describe("renderDiagram failures", () => {
 
   it("rejects a source that is not a string with a TypeError", async () => {
     await expect(
-      renderDiagram(42 as unknown as string, THEME),
+      renderDiagram(asDouble<string>(42), THEME),
     ).rejects.toBeInstanceOf(TypeError);
   });
 });

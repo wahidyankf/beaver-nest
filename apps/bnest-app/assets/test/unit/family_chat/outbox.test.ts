@@ -15,6 +15,7 @@ import {
   STATUS,
 } from "../../../js/family_chat/outbox.js";
 import { createFakeClock, type FakeClock } from "../../support/fake_clock";
+import { asDouble } from "../../support/boundary";
 
 type Persistence = import("../../../js/family_chat/outbox_send.js").Persistence;
 
@@ -294,13 +295,24 @@ describe("createOutbox", () => {
   });
 });
 
+interface FailedMessageFixture {
+  outbox: ReturnType<typeof createOutbox>;
+  id: string;
+  rows: Map<string, Record<string, unknown>>;
+  outcome: { ok: boolean };
+  sent: string[];
+  clock: ReturnType<typeof createFakeClock>;
+}
+
 describe("a message that couldn't send", () => {
   /** A queue whose transport refuses every send terminally until told not to. */
-  async function failedMessage(options: { online?: boolean } = {}) {
+  async function failedMessage(
+    options: { online?: boolean } = {},
+  ): Promise<FailedMessageFixture> {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
     const rows = new Map<string, Record<string, unknown>>();
-    const outcome = { ok: false as boolean };
+    const outcome = { ok: asDouble<boolean>(false) };
     const sent: string[] = [];
     const outbox = createOutbox({
       userId,
@@ -461,7 +473,7 @@ describe("queuing a reply", () => {
     const rows = new Map<string, Record<string, unknown>>();
     const persistence: Persistence = {
       // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
-      loadAll: async () => Array.from(rows.values()) as never,
+      loadAll: async () => asDouble<never>(Array.from(rows.values())),
       save: (_ns, message) => {
         rows.set(message.clientMessageId, { ...message });
       },
@@ -536,6 +548,6 @@ describe("queuing a reply", () => {
 
     expect(seen).toHaveLength(1);
     expect(seen[0]?.body).toBe("queued before replies existed");
-    expect("replyToMessageId" in (seen[0] as object)).toBe(false);
+    expect("replyToMessageId" in asDouble<object>(seen[0])).toBe(false);
   });
 });

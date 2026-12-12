@@ -23,6 +23,7 @@ import {
   PICTURE_SELECTOR,
   PICTURE_WIDTH_RULE,
 } from "../support/diagram_css";
+import { asDom, fromJson } from "../support/boundary";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_PATH = path.resolve(
@@ -32,12 +33,12 @@ const FIXTURE_PATH = path.resolve(
 // The production rendering of each pinned reply, from `codex_rendered_replies.json`. This binding reads the stored pin,
 // so it goes red only after the pin is regenerated. The ExUnit gate (`codex_rendered_replies_test.exs`) is the one
 // that detects a change to the server's output, and it fails at once. Regenerate the pin only for an intended change.
-const RENDERED_REPLIES = JSON.parse(
+const RENDERED_REPLIES = fromJson<Record<string, string>>(
   readFileSync(
     path.resolve(here, "../support/codex_rendered_replies.json"),
     "utf8",
   ),
-) as Record<string, string>;
+);
 
 function renderedReply(prompt: string): Node[] {
   const html = RENDERED_REPLIES[prompt];
@@ -58,10 +59,9 @@ const GLOBAL_NAMES = [
   "MutationObserver",
 ] as const;
 
-const FIXTURES = JSON.parse(readFileSync(FIXTURE_PATH, "utf8")) as Record<
-  string,
-  { text: string }
->;
+const FIXTURES = fromJson<Record<string, { text: string }>>(
+  readFileSync(FIXTURE_PATH, "utf8"),
+);
 
 /** The mermaid fences of one canned reply, in order. */
 function diagramsOf(prompt: string): string[] {
@@ -436,7 +436,9 @@ export function codexDiagramSteps(): StepDefinition[] {
       expect(figures.length).toBeGreaterThan(0);
       for (const figure of figures) {
         const img = figure.querySelector<HTMLElement>("img");
-        if ((figure as HTMLElement).dataset["bnestDiagramState"] === "drawn") {
+        if (
+          asDom<HTMLElement>(figure).dataset["bnestDiagramState"] === "drawn"
+        ) {
           expect(img).not.toBeNull();
         }
         if (img === null) continue;

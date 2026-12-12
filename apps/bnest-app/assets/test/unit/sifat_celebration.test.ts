@@ -4,6 +4,7 @@
 // answer bursts confetti unless the visitor prefers reduced motion or the
 // celebration shell is absent.
 
+import { asDouble } from "../support/boundary";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   celebrateSifatAnswer,
@@ -11,7 +12,7 @@ import {
 } from "../../js/sifat_celebration.js";
 
 function matchMedia(reduce: boolean): void {
-  window.matchMedia = ((query: string) => ({
+  window.matchMedia = asDouble<typeof window.matchMedia>((query: string) => ({
     matches: reduce && query === "(prefers-reduced-motion: reduce)",
     media: query,
     onchange: null,
@@ -20,7 +21,7 @@ function matchMedia(reduce: boolean): void {
     addListener: () => {},
     removeListener: () => {},
     dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
+  }));
 }
 
 function shell(): HTMLElement {
@@ -48,10 +49,12 @@ describe("celebrateSifatAnswer", () => {
     matchMedia(false);
     const container = shell();
     const raf: FrameRequestCallback[] = [];
-    window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+    window.requestAnimationFrame = asDouble<
+      typeof window.requestAnimationFrame
+    >((cb: FrameRequestCallback) => {
       raf.push(cb);
       return raf.length;
-    }) as unknown as typeof window.requestAnimationFrame;
+    });
 
     celebrateSifatAnswer();
 
@@ -87,10 +90,12 @@ describe("celebrateSifatAnswer", () => {
   it("a finished piece removes itself on animation end", () => {
     matchMedia(false);
     const container = shell();
-    window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+    window.requestAnimationFrame = asDouble<
+      typeof window.requestAnimationFrame
+    >((cb: FrameRequestCallback) => {
       cb(0);
       return 1;
-    }) as unknown as typeof window.requestAnimationFrame;
+    });
 
     celebrateSifatAnswer();
 

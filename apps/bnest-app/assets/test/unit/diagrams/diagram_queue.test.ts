@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { createQueue, enqueue } from "../../../js/diagrams/diagram_queue.js";
 
-function failingQueue() {
+function failingQueue(): ReturnType<typeof createQueue> {
   return createQueue({
     drawer: {
       // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
@@ -26,7 +26,9 @@ describe("a failing draw job", () => {
       waiters: [],
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
 
     expect(queue.jobs.size).toBe(0);
     expect(queue.pending).toEqual([]);

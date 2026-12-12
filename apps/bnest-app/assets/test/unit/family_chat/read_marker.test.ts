@@ -5,6 +5,8 @@
 // non-numeric id, and the monotonicity rule that keeps a late catch-up page
 // from dragging the position backwards.
 
+import { asDouble } from "../../support/boundary";
+import type { ReadMarkerStorage } from "../../../js/family_chat/read_marker.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createMemoryReadStorage,
@@ -12,7 +14,16 @@ import {
   resolveReadStorage,
 } from "../../../js/family_chat/read_marker.js";
 
-function markerWithMemory() {
+type MarkerWithMemoryResult = {
+  storage: ReadMarkerStorage;
+  marker: {
+    lastReadId: () => string | null;
+    remember(messageId: string | null): void;
+    forget(): void;
+  };
+};
+
+function markerWithMemory(): MarkerWithMemoryResult {
   const storage = createMemoryReadStorage();
   return {
     storage,
@@ -123,7 +134,8 @@ describe("createReadMarker", () => {
   it("uses the real localStorage when the probe read succeeds", () => {
     const entries = new Map();
     vi.stubGlobal("localStorage", {
-      getItem: (key: string) => entries.get(key) ?? null,
+      getItem: (key: string) =>
+        asDouble<string | null>(entries.get(key) ?? null),
       setItem: (key: string, value: string) => {
         entries.set(key, value);
       },

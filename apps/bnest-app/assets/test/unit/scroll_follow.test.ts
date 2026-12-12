@@ -50,7 +50,10 @@ function reply(el: HTMLElement, metrics: Metrics, pixels: number): void {
 }
 
 /** Lets the observers' queued callbacks run. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
 
 /** The reader scrolls to `top` and the browser reports it. */
 function scrollTo(el: HTMLElement, top: number): void {

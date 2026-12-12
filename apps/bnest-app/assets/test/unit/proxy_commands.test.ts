@@ -13,6 +13,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, inject, it } from "vitest";
+import { fromJson } from "../support/boundary";
 
 declare module "vitest" {
   export interface ProvidedContext {
@@ -96,7 +97,7 @@ describe("proxy deployment commands", () => {
       const run = runDriver(script, [toolUrl, root], root);
       expect(run.stderr).toBe("");
       expect(run.status).toBe(0);
-      const evidence = JSON.parse(run.stdout) as InstallEvidence;
+      const evidence = fromJson<InstallEvidence>(run.stdout);
       expect(evidence.serviceCalls).toEqual([
         "ensure-caddy",
         "install-caddy-service",
@@ -154,7 +155,7 @@ describe("proxy deployment commands", () => {
         expect(run.stderr).toBe("");
         return {
           status: run.status,
-          evidence: JSON.parse(run.stdout) as StatusEvidence,
+          evidence: fromJson<StatusEvidence>(run.stdout),
         };
       };
 

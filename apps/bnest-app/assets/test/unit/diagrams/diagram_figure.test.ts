@@ -2,6 +2,7 @@
 // ADR 004, Decisions 1 and 3: Mermaid's SVG is never written into the page as markup. It is checked, then
 // shown as an <img> with a data: URL, and the source is always text. These tests read the built DOM.
 
+import { asDouble } from "../../support/boundary";
 import { describe, expect, it } from "vitest";
 import {
   FALLBACK_NOTES,
@@ -84,7 +85,7 @@ describe("svgToImage refuses an unsafe or malformed picture", () => {
   });
 
   it("refuses a value that is not a string", () => {
-    expect(() => svgToImage(42 as unknown as string)).toThrow();
+    expect(() => svgToImage(asDouble<string>(42))).toThrow();
   });
 });
 
@@ -217,7 +218,7 @@ describe("fallbackFigure", () => {
     ],
   ])("states the %s reason in a note", (reason, text) => {
     const figure = fallbackFigure({
-      reason: reason as keyof typeof FALLBACK_NOTES,
+      reason: reason,
       source: SOURCE,
     });
     const note = figure.querySelector("p.bnest-diagram-note");

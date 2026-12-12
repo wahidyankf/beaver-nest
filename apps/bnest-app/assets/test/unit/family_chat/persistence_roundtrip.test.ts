@@ -113,6 +113,7 @@ class FakeStore {
       matches: (namespace: string) => boolean;
     }) => FakeRequest;
   } {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the index methods are object-literal methods with their own this, so the store is captured for them
     const store = this;
     return {
       getAll(namespace: string): FakeRequest {
@@ -128,7 +129,7 @@ class FakeStore {
       }): FakeRequest {
         const request = new FakeRequest();
         const keys = [...store.rows.values()]
-          .filter((row) => range.matches(row.namespace as string))
+          .filter((row) => range.matches(row.namespace))
           .map((row) => row.key);
         const first = keys.shift();
         queueMicrotask(() => {
@@ -220,7 +221,9 @@ describe("indexeddb persistence", () => {
     const persistence = createIndexedDbPersistence();
 
     persistence.save(NAMESPACE, { ...MESSAGE });
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
     const loaded = await persistence.loadAll(NAMESPACE);
 
     expect(loaded).toHaveLength(1);
@@ -237,14 +240,20 @@ describe("indexeddb persistence", () => {
     persistence.save(NAMESPACE, { ...MESSAGE, clientMessageId: "c-1" });
     persistence.save(NAMESPACE, { ...MESSAGE, clientMessageId: "c-2" });
     persistence.save("u-me:other-room", { ...MESSAGE, clientMessageId: "c-3" });
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
 
     persistence.remove(NAMESPACE, "c-1");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
     expect(await persistence.loadAll(NAMESPACE)).toHaveLength(1);
 
     persistence.clear(NAMESPACE);
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
     expect(await persistence.loadAll(NAMESPACE)).toHaveLength(0);
     expect(await persistence.loadAll("u-me:other-room")).toHaveLength(1);
   });
@@ -256,7 +265,9 @@ describe("indexeddb persistence", () => {
     persistence.save("u-me:room-a", { ...MESSAGE, clientMessageId: "c-1" });
     persistence.save("u-me:room-b", { ...MESSAGE, clientMessageId: "c-2" });
     persistence.save("u-you:room-a", { ...MESSAGE, clientMessageId: "c-3" });
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
 
     await persistence.clearUser("u-me");
 
@@ -278,7 +289,9 @@ describe("indexeddb persistence", () => {
 
     expect(await persistence.loadAll(NAMESPACE)).toEqual([]);
     persistence.save(NAMESPACE, { ...MESSAGE });
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
   });
 
   it("resolves an injected persistence without touching indexeddb", async () => {

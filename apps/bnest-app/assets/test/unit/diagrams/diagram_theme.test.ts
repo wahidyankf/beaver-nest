@@ -12,6 +12,7 @@ import {
   pageResolver,
   readThemeVariables,
 } from "../../../js/diagrams/diagram_theme.js";
+import { asDouble } from "../../support/boundary";
 
 // happy-dom replaces the global URL, so the path is built from the directory, not a URL object.
 const APP_CSS = resolve(
@@ -136,20 +137,21 @@ const cssResolver = (
     : rgbOf(token);
 
 function luminance(rgb: string): number {
-  const [r, g, b] = (rgb.match(/\d+/gu) ?? []).map(
-    (channel) => Number(channel) / 255,
-  ) as [number, number, number];
-  const [R, G, B] = [r, g, b].map((c) =>
-    c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
-  ) as [number, number, number];
+  const [r, g, b] = asDouble<[number, number, number]>(
+    (rgb.match(/\d+/gu) ?? []).map((channel) => Number(channel) / 255),
+  );
+  const [R, G, B] = asDouble<[number, number, number]>(
+    [r, g, b].map((c) =>
+      c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+    ),
+  );
   return 0.2126 * R + 0.7152 * G + 0.0722 * B;
 }
 
 function contrast(a: string, b: string): number {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [
-    number,
-    number,
-  ];
+  const [light, dark] = asDouble<[number, number]>(
+    [luminance(a), luminance(b)].sort((x, y) => y - x),
+  );
   return (light + 0.05) / (dark + 0.05);
 }
 
@@ -167,8 +169,8 @@ describe("readThemeVariables", () => {
   it("resolves every mapped key to the resolved token value", () => {
     const { themeVariables } = readThemeVariables(cssResolver);
 
-    expect(Object.keys(themeVariables).sort()).toEqual(
-      Object.keys(EXPECTED_TOKENS).sort(),
+    expect(Object.keys(themeVariables).toSorted()).toEqual(
+      Object.keys(EXPECTED_TOKENS).toSorted(),
     );
     expect(themeVariables["primaryColor"]).toBe(rgbOf("--bnest-canvas"));
     expect(themeVariables["fontFamily"]).toBe(

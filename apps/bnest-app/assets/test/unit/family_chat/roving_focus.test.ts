@@ -17,6 +17,7 @@ import {
 } from "../../../js/family_chat/roving_focus.js";
 import { messageNode } from "../../../js/family_chat/message_render.js";
 import { drawnFigure } from "../../../js/diagrams/diagram_figure.js";
+import { asDom, must } from "../../support/boundary";
 
 function renderList(count: number): HTMLElement {
   const list = document.createElement("ol");
@@ -38,7 +39,7 @@ function renderList(count: number): HTMLElement {
 
 function tabIndexes(list: HTMLElement): number[] {
   return [...list.querySelectorAll('[data-role="family-chat-message"]')].map(
-    (item) => (item as HTMLElement).tabIndex,
+    (item) => asDom<HTMLElement>(item).tabIndex,
   );
 }
 
@@ -68,7 +69,10 @@ describe("rovingInvariantHolds", () => {
 
     const inner = document.createElement("button");
     inner.type = "button";
-    list.querySelector('[data-role="family-chat-message"]')!.append(inner);
+    must(
+      list.querySelector('[data-role="family-chat-message"]'),
+      "list.querySelector('[data-role=\"family-chat-message\"]')",
+    ).append(inner);
 
     expect(rovingInvariantHolds(list)).toBe(false);
   });
@@ -79,7 +83,10 @@ describe("rovingInvariantHolds", () => {
     const inner = document.createElement("button");
     inner.type = "button";
     inner.tabIndex = -1;
-    list.querySelector('[data-role="family-chat-message"]')!.append(inner);
+    must(
+      list.querySelector('[data-role="family-chat-message"]'),
+      "list.querySelector('[data-role=\"family-chat-message\"]')",
+    ).append(inner);
 
     expect(rovingInvariantHolds(list)).toBe(true);
   });
@@ -87,7 +94,10 @@ describe("rovingInvariantHolds", () => {
   it("fails when no item is reachable -- the history would be unreachable by Tab", () => {
     const list = renderList(3);
     createRovingFocus(list).refresh();
-    list.querySelector<HTMLElement>('[tabindex="0"]')!.tabIndex = -1;
+    must(
+      list.querySelector<HTMLElement>('[tabindex="0"]'),
+      "list.querySelector<HTMLElement>('[tabindex=\"0\"]')",
+    ).tabIndex = -1;
 
     expect(rovingInvariantHolds(list)).toBe(false);
   });
@@ -98,8 +108,8 @@ describe("rovingInvariantHolds", () => {
     const items = list.querySelectorAll<HTMLElement>(
       '[data-role="family-chat-message"]',
     );
-    items[0]!.tabIndex = 0;
-    items[1]!.tabIndex = 0;
+    must(items[0], "items[0]").tabIndex = 0;
+    must(items[1], "items[1]").tabIndex = 0;
 
     expect(rovingInvariantHolds(list)).toBe(false);
   });
@@ -197,7 +207,10 @@ describe("createRovingFocus", () => {
     roving.refresh();
     roving.move("Home");
 
-    list.querySelector('[data-message-id="1000"]')!.remove();
+    must(
+      list.querySelector('[data-message-id="1000"]'),
+      "list.querySelector('[data-message-id=\"1000\"]')",
+    ).remove();
     roving.refresh();
 
     expect(stopId(list)).toBe("1049");
@@ -277,13 +290,21 @@ describe("rovingInvariantHolds for message content", () => {
     const roving = createRovingFocus(list);
     roving.refresh();
     const stop = messageById(list, "1002");
-    const body = stop.querySelector('[data-role="family-chat-message-body"]')!;
+    const body = must(
+      stop.querySelector('[data-role="family-chat-message-body"]'),
+      "stop.querySelector('[data-role=\"family-chat-message-body\"]')",
+    );
     body.insertAdjacentHTML(
       "beforeend",
       "<table><tr><td>Rice</td></tr></table>",
     );
     roving.refresh();
-    overflow(stop.querySelector<HTMLElement>("table")!);
+    overflow(
+      must(
+        stop.querySelector<HTMLElement>("table"),
+        'stop.querySelector<HTMLElement>("table")',
+      ),
+    );
     roving.refresh();
     body.append(
       drawnFigure({
@@ -305,8 +326,10 @@ describe("rovingInvariantHolds for message content", () => {
   it("fails when a link in a message that is not the stop is reachable by Tab", () => {
     const list = linkedList(3);
     createRovingFocus(list).refresh();
-    messageById(list, "1000").querySelector<HTMLElement>("a[href]")!.tabIndex =
-      0;
+    must(
+      messageById(list, "1000").querySelector<HTMLElement>("a[href]"),
+      'messageById(list, "1000").querySelector<HTMLElement>("a[href]")',
+    ).tabIndex = 0;
 
     expect(rovingInvariantHolds(list)).toBe(false);
   });
@@ -316,9 +339,12 @@ describe("rovingInvariantHolds for message content", () => {
     createRovingFocus(list).refresh();
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
-    messageById(list, "1002")
-      .querySelector('[data-role="family-chat-message-body"]')!
-      .append(checkbox);
+    must(
+      messageById(list, "1002").querySelector(
+        '[data-role="family-chat-message-body"]',
+      ),
+      'messageById(list, "1002")\n      .querySelector(\'[data-role="family-chat-message-body"]\')',
+    ).append(checkbox);
 
     expect(rovingInvariantHolds(list)).toBe(false);
   });
@@ -349,10 +375,16 @@ describe("createRovingFocus raises only the stop's content", () => {
     roving.move("ArrowUp");
 
     expect(
-      messageById(list, "1004").querySelector<HTMLElement>("a[href]")!.tabIndex,
+      must(
+        messageById(list, "1004").querySelector<HTMLElement>("a[href]"),
+        'messageById(list, "1004").querySelector<HTMLElement>("a[href]")',
+      ).tabIndex,
     ).toBe(-1);
     expect(
-      messageById(list, "1003").querySelector<HTMLElement>("a[href]")!.tabIndex,
+      must(
+        messageById(list, "1003").querySelector<HTMLElement>("a[href]"),
+        'messageById(list, "1003").querySelector<HTMLElement>("a[href]")',
+      ).tabIndex,
     ).toBe(0);
     expect(rovingInvariantHolds(list)).toBe(true);
   });
@@ -365,10 +397,16 @@ describe("createRovingFocus raises only the stop's content", () => {
     roving.moveTo("1001");
 
     expect(
-      messageById(list, "1001").querySelector<HTMLElement>("a[href]")!.tabIndex,
+      must(
+        messageById(list, "1001").querySelector<HTMLElement>("a[href]"),
+        'messageById(list, "1001").querySelector<HTMLElement>("a[href]")',
+      ).tabIndex,
     ).toBe(0);
     expect(
-      messageById(list, "1004").querySelector<HTMLElement>("a[href]")!.tabIndex,
+      must(
+        messageById(list, "1004").querySelector<HTMLElement>("a[href]"),
+        'messageById(list, "1004").querySelector<HTMLElement>("a[href]")',
+      ).tabIndex,
     ).toBe(-1);
   });
 
@@ -377,10 +415,14 @@ describe("createRovingFocus raises only the stop's content", () => {
     const roving = createRovingFocus(list);
     roving.refresh();
     const stop = messageById(list, "1001");
-    stop
-      .querySelector('[data-role="family-chat-message-body"]')!
-      .insertAdjacentHTML("beforeend", "<table><tr><td>Rice</td></tr></table>");
-    const table = stop.querySelector<HTMLElement>("table")!;
+    must(
+      stop.querySelector('[data-role="family-chat-message-body"]'),
+      "stop\n      .querySelector('[data-role=\"family-chat-message-body\"]')",
+    ).insertAdjacentHTML("beforeend", "<table><tr><td>Rice</td></tr></table>");
+    const table = must(
+      stop.querySelector<HTMLElement>("table"),
+      'stop.querySelector<HTMLElement>("table")',
+    );
     roving.refresh();
     expect(table.tabIndex).toBe(-1);
 
@@ -395,15 +437,22 @@ describe("createRovingFocus raises only the stop's content", () => {
     const roving = createRovingFocus(list);
     roving.refresh();
     const stop = messageById(list, "1001");
-    stop
-      .querySelector('[data-role="family-chat-message-body"]')!
-      .insertAdjacentHTML(
-        "beforeend",
-        '<details class="bnest-diagram-source"><summary>Diagram source</summary><pre><code>flowchart</code></pre></details>',
-      );
+    must(
+      stop.querySelector('[data-role="family-chat-message-body"]'),
+      "stop\n      .querySelector('[data-role=\"family-chat-message-body\"]')",
+    ).insertAdjacentHTML(
+      "beforeend",
+      '<details class="bnest-diagram-source"><summary>Diagram source</summary><pre><code>flowchart</code></pre></details>',
+    );
     roving.refresh();
-    const details = stop.querySelector<HTMLDetailsElement>("details")!;
-    const code = stop.querySelector<HTMLElement>("pre")!;
+    const details = must(
+      stop.querySelector<HTMLDetailsElement>("details"),
+      'stop.querySelector<HTMLDetailsElement>("details")',
+    );
+    const code = must(
+      stop.querySelector<HTMLElement>("pre"),
+      'stop.querySelector<HTMLElement>("pre")',
+    );
     expect(code.tabIndex).toBe(-1);
 
     overflow(code);
@@ -428,12 +477,16 @@ describe("createRovingFocus raises only the stop's content", () => {
       source: "flowchart TD",
       focusable: false,
     });
-    const canvas = figure.querySelector<HTMLElement>(".bnest-diagram-canvas")!;
+    const canvas = must(
+      figure.querySelector<HTMLElement>(".bnest-diagram-canvas"),
+      'figure.querySelector<HTMLElement>(".bnest-diagram-canvas")',
+    );
     overflow(canvas);
 
-    stop
-      .querySelector('[data-role="family-chat-message-body"]')!
-      .append(figure);
+    must(
+      stop.querySelector('[data-role="family-chat-message-body"]'),
+      "stop\n      .querySelector('[data-role=\"family-chat-message-body\"]')",
+    ).append(figure);
     await settle();
 
     expect(canvas.tabIndex).toBe(0);
@@ -455,11 +508,15 @@ describe("createRovingFocus raises only the stop's content", () => {
       source: "flowchart TD",
       focusable: false,
     });
-    const canvas = figure.querySelector<HTMLElement>(".bnest-diagram-canvas")!;
+    const canvas = must(
+      figure.querySelector<HTMLElement>(".bnest-diagram-canvas"),
+      'figure.querySelector<HTMLElement>(".bnest-diagram-canvas")',
+    );
     overflow(canvas);
-    stop
-      .querySelector('[data-role="family-chat-message-body"]')!
-      .append(figure);
+    must(
+      stop.querySelector('[data-role="family-chat-message-body"]'),
+      "stop\n      .querySelector('[data-role=\"family-chat-message-body\"]')",
+    ).append(figure);
     await settle();
 
     expect(canvas.tabIndex).toBe(-1);

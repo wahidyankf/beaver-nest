@@ -9,6 +9,7 @@
 // A message's body is the Markdown the feature's docstring holds, as the member typed it. Each body that a server
 // reply needs has a recorded production rendering in `support/family_chat_rendered_bodies.json`.
 
+import { asDouble } from "../support/boundary";
 import { rovingInvariantHolds } from "../../js/family_chat/roving_focus.js";
 import {
   activePage,
@@ -379,7 +380,7 @@ step("no script from the message runs", async () => {
       );
     }
   }
-  const page = activePage().window as unknown as Record<string, unknown>;
+  const page = asDouble<Record<string, unknown>>(activePage().window);
   expect(
     page["bnestDiagramCanary"] === undefined,
     "the diagram text ran script",

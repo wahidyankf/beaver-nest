@@ -5,6 +5,7 @@
 // survive the clear. Each test drives the hook through the lifecycle LiveView calls, on a real textarea in happy-dom.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { asDouble, must } from "../support/boundary";
 import { ChatComposer, typedAfterSend } from "../../js/codex_composer_hook.js";
 
 interface Mounted {
@@ -34,9 +35,17 @@ function patch(serverValue: string | null): void {
 
 beforeEach(() => {
   document.body.innerHTML = `<form id="chat-composer-form"><textarea data-role="chat-composer"></textarea></form>`;
-  form = document.querySelector("form") as HTMLFormElement;
-  box = document.querySelector("textarea") as HTMLTextAreaElement;
-  hook = Object.assign(Object.create(ChatComposer), { el: box }) as Mounted;
+  form = must(
+    document.querySelector<HTMLFormElement>("form"),
+    "the composer form",
+  );
+  box = must(
+    document.querySelector<HTMLTextAreaElement>("textarea"),
+    "the composer box",
+  );
+  hook = asDouble<Mounted>(
+    Object.assign(Object.create(ChatComposer), { el: box }),
+  );
   hook.mounted();
 });
 

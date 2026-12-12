@@ -7,6 +7,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { MockSocket } = vi.hoisted(() => {
+  type PushReply =
+    | {
+        receive: (
+          status: string,
+          callback: () => void,
+        ) => { receive: () => void };
+      }
+    | { receive: () => void };
+
   class Channel {
     readonly listeners = new Set<string>();
     private static subscriptions = 0;
@@ -30,7 +39,7 @@ const { MockSocket } = vi.hoisted(() => {
       };
     }
 
-    push(event: string) {
+    push(event: string): PushReply {
       if (event === "doc") {
         Channel.subscriptions += 1;
         const subscriptionId = `subscription-${Channel.subscriptions}`;
@@ -85,6 +94,7 @@ import {
   createSubscriptionClient,
   request,
 } from "../../../js/family_chat/graphql.js";
+import { asDouble } from "../../support/boundary";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -101,16 +111,18 @@ describe("request", () => {
       return { json: () => ({ data: { ok: true } }) };
     });
 
-    const result = await request("query { ok }", { room: "ruang-keluarga" });
+    const result = asDouble<unknown>(
+      await request("query { ok }", { room: "ruang-keluarga" }),
+    );
 
     expect(result).toEqual({ data: { ok: true } });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe("/api/graphql");
     expect(calls[0]?.init.method).toBe("POST");
     expect(
-      (calls[0]?.init.headers as Record<string, string>)["x-csrf-token"],
+      asDouble<Record<string, string>>(calls[0]?.init.headers)["x-csrf-token"],
     ).toBe("token-123");
-    expect(JSON.parse(calls[0]?.init.body as string)).toEqual({
+    expect(JSON.parse(asDouble<string>(calls[0]?.init.body))).toEqual({
       query: "query { ok }",
       variables: { room: "ruang-keluarga" },
     });

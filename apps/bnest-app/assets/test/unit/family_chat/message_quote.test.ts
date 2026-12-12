@@ -10,6 +10,7 @@
 // the way the attribute says is FE_E2E's.
 
 import { beforeEach, describe, expect, it } from "vitest";
+import { asDouble, must } from "../../support/boundary";
 import { messageNode } from "../../../js/family_chat/message_render.js";
 import { createRealStore } from "../../../js/family_chat/real_store.js";
 
@@ -33,7 +34,7 @@ function reply(overrides: Record<string, unknown> = {}): RenderableMessage {
     senderId: "u-bunda",
     replyTo: AYAH_QUOTE,
     ...overrides,
-  } as RenderableMessage;
+  };
 }
 
 function render(message: RenderableMessage): HTMLElement {
@@ -76,7 +77,10 @@ describe("messageNode quote rendering", () => {
   });
 
   it("is a button, because activating it acts in place rather than navigating", () => {
-    const quote = render(reply()).querySelector(QUOTE) as HTMLButtonElement;
+    const quote = must(
+      render(reply()).querySelector<HTMLButtonElement>(QUOTE),
+      "quote",
+    );
 
     expect(quote.tagName).toBe("BUTTON");
     expect(quote.type).toBe("button");
@@ -158,28 +162,32 @@ describe("every window path renders the same quote", () => {
         "liveRegion",
       ].map((name) => [
         name,
-        document.querySelector(
-          `[data-role="family-chat-${
-            {
-              history: "history",
-              loadOlder: "load-older",
-              empty: "empty",
-              list: "message-list",
-              scrollAnchor: "scroll-anchor",
-              newMessages: "new-messages",
-              liveRegion: "live-region",
-            }[name]
-          }"]`,
-        ) as HTMLElement,
+        must(
+          document.querySelector<HTMLElement>(
+            `[data-role="family-chat-${
+              {
+                history: "history",
+                loadOlder: "load-older",
+                empty: "empty",
+                list: "message-list",
+                scrollAnchor: "scroll-anchor",
+                newMessages: "new-messages",
+                liveRegion: "live-region",
+              }[name]
+            }"]`,
+          ),
+          name,
+        ),
       ]),
     );
   });
 
-  function store() {
+  function store(): ReturnType<typeof createRealStore> {
     return createRealStore({
       roomSlug: "ruang-keluarga",
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the real shape is the template's; this fixture carries the fields the store reads.
-      elements: elements as any,
+      // the real shape is the template's; this fixture carries the fields the store reads.
+      elements:
+        asDouble<Parameters<typeof createRealStore>[0]["elements"]>(elements),
       currentUserId: "u-me",
     });
   }

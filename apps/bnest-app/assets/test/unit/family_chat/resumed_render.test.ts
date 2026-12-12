@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { createOutbox, STATUS } from "../../../js/family_chat/outbox.js";
 import { renderResumedPendingMessages } from "../../../js/family_chat/mount_browser_composer.js";
 import { createFakeClock } from "../../support/fake_clock";
+import { asDouble } from "../../support/boundary";
 
 function storeDouble(): {
   calls: { kind: string; id: string; message?: { id: string } }[];
@@ -50,12 +51,12 @@ describe("rendering the sends a reopened room resumed", () => {
 
     const { calls, store } = storeDouble();
     renderResumedPendingMessages(
-      {
+      asDouble<never>({
         outbox,
         store,
         history: { noteArrival: () => {} },
-      } as never,
-      { outboxStatus: { textContent: "" } } as never,
+      }),
+      asDouble<never>({ outboxStatus: { textContent: "" } }),
     );
 
     expect(calls).toEqual([

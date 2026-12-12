@@ -4,6 +4,7 @@
 // reading the current binding, subscribing through the real Push API, and
 // disabling server-side first. Every browser API is a double.
 
+import type { Mock } from "vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   attemptPushDisable,
@@ -42,10 +43,36 @@ function requestFor(responses: Record<string, unknown>) {
   };
 }
 
+type DeviceWithResult = {
+  registration: {
+    pushManager: {
+      subscribe: Mock<
+        () => {
+          endpoint: string;
+          toJSON: () => { keys: Record<string, string> };
+          unsubscribe: Mock<() => boolean>;
+        }
+      >;
+      getSubscription: Mock<
+        () => {
+          endpoint: string;
+          toJSON: () => { keys: Record<string, string> };
+          unsubscribe: Mock<() => boolean>;
+        }
+      >;
+    };
+  };
+  subscription: {
+    endpoint: string;
+    toJSON: () => { keys: Record<string, string> };
+    unsubscribe: Mock<() => boolean>;
+  };
+};
+
 function deviceWith(subscribeResult: {
   endpoint: string;
   keys: Record<string, string>;
-}) {
+}): DeviceWithResult {
   const subscription = {
     endpoint: subscribeResult.endpoint,
     toJSON: () => ({ keys: subscribeResult.keys }),
@@ -104,7 +131,9 @@ describe("attemptPushSubscribe", () => {
   });
 
   it("refuses when the server offers no configuration", async () => {
-    const enabled = await attemptPushSubscribe(async () => ({ data: {} }));
+    const enabled = await attemptPushSubscribe(() =>
+      Promise.resolve({ data: {} }),
+    );
     expect(enabled).toBe(false);
   });
 

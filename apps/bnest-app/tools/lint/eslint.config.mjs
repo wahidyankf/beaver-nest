@@ -31,6 +31,14 @@ export default tseslint.config(
         { assertionStyle: "never" },
       ],
       "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          destructuredArrayIgnorePattern: "^_",
+        },
+      ],
       "@typescript-eslint/explicit-function-return-type": [
         "error",
         {

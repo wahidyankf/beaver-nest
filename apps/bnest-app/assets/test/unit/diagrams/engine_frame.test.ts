@@ -4,7 +4,9 @@
 // frame, and the next call starts a new one. In the frame it imports engine_core.js and gives it to the frame's host.
 // The frame and the core are fakes here; Chromium runs the real pair in the end-to-end suite.
 
+import type { Mock } from "vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { asDouble } from "../../support/boundary";
 
 const frame = vi.hoisted(() => ({
   loadEngineInFrame: vi.fn(),
@@ -28,7 +30,9 @@ const frameElementBefore = Object.getOwnPropertyDescriptor(
 );
 
 /** Imports a fresh engine.js while the global `frameElement` is the given value, as a script in that realm sees it. */
-async function importEngine(owner: unknown) {
+async function importEngine(
+  owner: unknown,
+): Promise<typeof import("../../../js/diagrams/engine.js")> {
   Object.defineProperty(globalThis, "frameElement", {
     value: owner,
     configurable: true,
@@ -38,7 +42,9 @@ async function importEngine(owner: unknown) {
 }
 
 /** The API a frame hands over: an object with the engine's `renderDiagram`. */
-function frameApi(renderDiagram = vi.fn()) {
+type FrameApiResult = { renderDiagram: Mock };
+
+function frameApi(renderDiagram = vi.fn()): FrameApiResult {
   return { renderDiagram };
 }
 
@@ -74,7 +80,9 @@ describe("engine.js in the page", () => {
     await expect(engine.loadEngine()).resolves.toBe(api);
 
     expect(frame.loadEngineInFrame).toHaveBeenCalledTimes(1);
-    const [doc, address] = frame.loadEngineInFrame.mock.calls[0] ?? [];
+    const [doc, address] = asDouble<unknown[]>(
+      frame.loadEngineInFrame.mock.calls[0] ?? [],
+    );
     expect(doc).toBe(document);
     expect(address).toMatch(/\/engine\.js$/u);
   });
@@ -121,7 +129,9 @@ describe("engine.js in the page", () => {
   it("shares one attempt among calls made while it is starting", async () => {
     let finish: (api: unknown) => void = () => {};
     frame.loadEngineInFrame.mockReturnValue(
-      new Promise((resolve) => (finish = resolve)),
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
     );
     const engine = await importEngine(null);
 
@@ -138,9 +148,9 @@ describe("engine.js in the page", () => {
     const engine = await importEngine(null);
     await engine.loadEngine();
 
-    const accept = frame.loadEngineInFrame.mock.calls[0]?.[3] as (
-      value: unknown,
-    ) => boolean;
+    const accept = asDouble<(value: unknown) => boolean>(
+      frame.loadEngineInFrame.mock.calls[0]?.[3],
+    );
     expect(accept(frameApi())).toBe(true);
     expect(accept({ renderDiagram: "not a function" })).toBe(false);
     expect(accept(null)).toBe(false);

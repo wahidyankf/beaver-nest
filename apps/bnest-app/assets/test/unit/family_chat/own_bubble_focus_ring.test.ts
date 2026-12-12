@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { asDouble } from "../../support/boundary";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CSS_DIR = path.resolve(here, "../../../css");
@@ -47,16 +48,18 @@ function luminance(hex: string): number {
   const channels = [1, 3, 5].map(
     (offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255,
   );
-  const [red, green, blue] = channels.map((value) =>
-    value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
-  ) as [number, number, number];
+  const [red, green, blue] = asDouble<[number, number, number]>(
+    channels.map((value) =>
+      value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
+    ),
+  );
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
 function contrast(first: string, second: string): number {
-  const [lighter, darker] = [luminance(first), luminance(second)].sort(
-    (a, b) => b - a,
-  ) as [number, number];
+  const [lighter, darker] = asDouble<[number, number]>(
+    [luminance(first), luminance(second)].sort((a, b) => b - a),
+  );
   return (lighter + 0.05) / (darker + 0.05);
 }
 

@@ -3,6 +3,8 @@
 // back at the top only when a room page has scrolled. The browser objects are fakes: the behaviour under a real soft
 // keyboard is checked only by a real phone (see ADR 005, Accepted limits).
 
+import type { Mock } from "vitest";
+import { asDouble } from "../support/boundary";
 import { describe, expect, it, vi } from "vitest";
 import { installVisualViewportHeight } from "../../js/viewport_height.js";
 
@@ -28,21 +30,28 @@ function fakeViewport(height: number): FakeViewport {
 }
 
 // A window whose page has a room shell when `room` is true. The room is a flag, so a test can add it later.
-function fakeWindow(viewport: FakeViewport | null, room: { present: boolean }) {
+type FakeWindowResult = { win: FakeWindow; setProperty: Mock; scrollTo: Mock };
+
+function fakeWindow(
+  viewport: FakeViewport | null,
+  room: { present: boolean },
+): FakeWindowResult {
   const setProperty = vi.fn();
   const scrollTo = vi.fn();
-  const win: FakeWindow = Object.assign(new EventTarget(), {
-    visualViewport: viewport,
-    scrollY: 0,
-    scrollTo,
-    document: {
-      documentElement: { style: { setProperty } },
-      querySelector: (selector: string) => {
-        expect(selector).toBe(".chat-shell, .family-chat-shell");
-        return room.present ? {} : null;
+  const win: FakeWindow = asDouble<FakeWindow>(
+    Object.assign(new EventTarget(), {
+      visualViewport: viewport,
+      scrollY: 0,
+      scrollTo,
+      document: {
+        documentElement: { style: { setProperty } },
+        querySelector: (selector: string) => {
+          expect(selector).toBe(".chat-shell, .family-chat-shell");
+          return room.present ? {} : null;
+        },
       },
-    },
-  }) as unknown as FakeWindow;
+    }),
+  );
   return { win, setProperty, scrollTo };
 }
 
@@ -51,27 +60,27 @@ describe("installVisualViewportHeight on a room page", () => {
     const { win, setProperty } = fakeWindow(fakeViewport(240), {
       present: true,
     });
-    installVisualViewportHeight(win as unknown as Window);
+    installVisualViewportHeight(asDouble<Window>(win));
     expect(setProperty).toHaveBeenCalledWith("--vvh", "240px");
   });
 
   it("does not scroll when the page is already at the top", () => {
     const { win, scrollTo } = fakeWindow(fakeViewport(240), { present: true });
-    installVisualViewportHeight(win as unknown as Window);
+    installVisualViewportHeight(asDouble<Window>(win));
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it("puts the page back at the top when it has scrolled", () => {
     const { win, scrollTo } = fakeWindow(fakeViewport(240), { present: true });
     win.scrollY = 120;
-    installVisualViewportHeight(win as unknown as Window);
+    installVisualViewportHeight(asDouble<Window>(win));
     expect(scrollTo).toHaveBeenCalledWith(0, 0);
   });
 
   it("follows the visual viewport on resize", () => {
     const viewport = fakeViewport(844);
     const { win, setProperty } = fakeWindow(viewport, { present: true });
-    installVisualViewportHeight(win as unknown as Window);
+    installVisualViewportHeight(asDouble<Window>(win));
     viewport.height = 430;
     viewport.dispatchEvent(new Event("resize"));
     expect(setProperty).toHaveBeenLastCalledWith("--vvh", "430px");
@@ -80,7 +89,7 @@ describe("installVisualViewportHeight on a room page", () => {
   it("does not shrink --vvh while the visitor is pinch-zoomed, and follows again at scale 1", () => {
     const viewport = fakeViewport(844);
     const { win, setProperty } = fakeWindow(viewport, { present: true });
-    installVisualViewportHeight(win as unknown as Window);
+    installVisualViewportHeight(asDouble<Window>(win));
     setProperty.mockClear();
     viewport.scale = 2;
     viewport.height = 400;
@@ -95,7 +104,7 @@ describe("installVisualViewportHeight on a room page", () => {
     const room = { present: false };
     const viewport = fakeViewport(390);
     const { win, setProperty } = fakeWindow(viewport, room);
-    installVisualViewportHeight(win as unknown as Window);
+    installVisualViewportHeight(asDouble<Window>(win));
     expect(setProperty).not.toHaveBeenCalled();
     room.present = true;
     win.dispatchEvent(new Event("phx:page-loading-stop"));
@@ -109,7 +118,7 @@ describe("installVisualViewportHeight on any other page", () => {
     const { win, setProperty, scrollTo } = fakeWindow(viewport, {
       present: false,
     });
-    installVisualViewportHeight(win as unknown as Window);
+    installVisualViewportHeight(asDouble<Window>(win));
     win.scrollY = 300;
     viewport.height = 430;
     viewport.dispatchEvent(new Event("resize"));
@@ -124,7 +133,7 @@ describe("installVisualViewportHeight in other situations", () => {
     const { win, setProperty, scrollTo } = fakeWindow(null, { present: true });
     let stop: (() => void) | undefined;
     expect(() => {
-      stop = installVisualViewportHeight(win as unknown as Window);
+      stop = installVisualViewportHeight(asDouble<Window>(win));
     }).not.toThrow();
     expect(setProperty).not.toHaveBeenCalled();
     expect(scrollTo).not.toHaveBeenCalled();
@@ -134,8 +143,8 @@ describe("installVisualViewportHeight in other situations", () => {
   it("is harmless when installed a second time: one set of listeners, the same stop", () => {
     const viewport = fakeViewport(844);
     const { win, setProperty } = fakeWindow(viewport, { present: true });
-    const first = installVisualViewportHeight(win as unknown as Window);
-    const second = installVisualViewportHeight(win as unknown as Window);
+    const first = installVisualViewportHeight(asDouble<Window>(win));
+    const second = installVisualViewportHeight(asDouble<Window>(win));
     expect(second).toBe(first);
     setProperty.mockClear();
     viewport.height = 430;
@@ -146,13 +155,13 @@ describe("installVisualViewportHeight in other situations", () => {
   it("stops following once the returned function runs, and can be installed again", () => {
     const viewport = fakeViewport(844);
     const { win, setProperty } = fakeWindow(viewport, { present: true });
-    const stop = installVisualViewportHeight(win as unknown as Window);
+    const stop = installVisualViewportHeight(asDouble<Window>(win));
     stop();
     setProperty.mockClear();
     viewport.height = 430;
     viewport.dispatchEvent(new Event("resize"));
     expect(setProperty).not.toHaveBeenCalled();
-    installVisualViewportHeight(win as unknown as Window);
+    installVisualViewportHeight(asDouble<Window>(win));
     viewport.dispatchEvent(new Event("resize"));
     expect(setProperty).toHaveBeenCalledWith("--vvh", "430px");
   });

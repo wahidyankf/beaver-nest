@@ -71,7 +71,6 @@ async function fetchMissedMessages(room, afterId) {
   const missed = [];
   let cursor = afterId;
   for (;;) {
-    // eslint-disable-next-line no-await-in-loop -- each page starts after the last message of the one before it.
     const result = await request(document, {
       roomSlug,
       afterId: cursor ?? undefined,
@@ -142,12 +141,11 @@ export const INITIAL_LOAD_ATTEMPTS = 4;
 async function retryWithBackoff(room, task) {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      // eslint-disable-next-line no-await-in-loop -- an attempt starts only once the one before it has failed.
       return await task();
     } catch (error) {
       if (attempt >= INITIAL_LOAD_ATTEMPTS) throw error;
       const delayMs = computeBackoffDelayMs(attempt, room.clock.random);
-      // eslint-disable-next-line no-await-in-loop -- the next attempt waits out this one's backoff.
+
       await new Promise((resolve) => {
         room.clock.setTimer(() => resolve(null), delayMs);
       });

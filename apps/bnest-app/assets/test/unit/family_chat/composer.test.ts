@@ -5,6 +5,8 @@
 // scenarios cover the happy journeys; this file covers the refusals and the
 // draft-restoring branch they do not reach.
 
+import type { SubmitResult } from "../../../js/family_chat/composer.js";
+import type { ReplyTargetStore } from "../../../js/family_chat/reply_target.js";
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_DRAFT_REMEDIATION,
@@ -13,11 +15,28 @@ import {
   createComposer,
 } from "../../../js/family_chat/composer.js";
 import { createReplyTarget } from "../../../js/family_chat/reply_target.js";
+import { asDouble } from "../../support/boundary";
 
-function composerWith(sendResult: string | null) {
+type ComposerWithResult = {
+  composer: {
+    submit(): Promise<SubmitResult>;
+    draft(): string;
+    remediation(): string | null;
+    type(body: string): void;
+    appendLine(text?: string): void;
+  };
+  sent: { body: string; replyToMessageId?: string }[];
+  state: { remediationMessage: string | null };
+  replyTarget: ReplyTargetStore;
+  bodies: { body: string; replyToMessageId?: string }[];
+};
+
+function composerWith(sendResult: string | null): ComposerWithResult {
   const sent: { body: string; replyToMessageId?: string }[] = [];
   const state = {
-    remediationMessage: /** @type {string | null} */ null as string | null,
+    remediationMessage: /** @type {string | null} */ asDouble<string | null>(
+      null,
+    ),
   };
   const replyTarget = createReplyTarget();
   const composer = createComposer({
@@ -176,7 +195,7 @@ describe("composing a reply", () => {
 
   it("tells the queued message which target it answered", async () => {
     const queued: { replyToMessageId?: string }[] = [];
-    const state = { remediationMessage: null as string | null };
+    const state = { remediationMessage: asDouble<string | null>(null) };
     const replyTarget = createReplyTarget();
     const composer = createComposer({
       // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
@@ -195,7 +214,7 @@ describe("composing a reply", () => {
   });
 
   it("works with no reply target wired at all", async () => {
-    const state = { remediationMessage: null as string | null };
+    const state = { remediationMessage: asDouble<string | null>(null) };
     const sent: { body: string; replyToMessageId?: string }[] = [];
     const composer = createComposer({
       outbox: {

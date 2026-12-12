@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { asDouble } from "../support/boundary";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CSS_DIR = path.resolve(here, "../../css");
@@ -54,9 +55,9 @@ function luminance(hex: string): number {
 }
 
 function contrast(first: string, second: string): number {
-  const [light, dark] = [luminance(first), luminance(second)].toSorted(
-    (a, b) => b - a,
-  ) as [number, number];
+  const [light, dark] = asDouble<[number, number]>(
+    [luminance(first), luminance(second)].toSorted((a, b) => b - a),
+  );
   return (light + 0.05) / (dark + 0.05);
 }
 

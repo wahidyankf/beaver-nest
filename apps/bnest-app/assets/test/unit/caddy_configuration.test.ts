@@ -4,8 +4,9 @@
 
 import { describe, expect, it } from "vitest";
 import { caddyfile, slots, type Slot } from "../../../tools/caddy-config.mjs";
+import { asDouble } from "../support/boundary";
 
-const slotNames = Object.keys(slots) as Slot[];
+const slotNames = asDouble<Slot[]>(Object.keys(slots));
 
 describe("generated reverse-proxy configuration", () => {
   // @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: The generated Caddy configuration rejects a nonzero stream-close delay

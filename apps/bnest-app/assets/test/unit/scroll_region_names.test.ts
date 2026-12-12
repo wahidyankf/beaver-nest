@@ -5,6 +5,7 @@
 // Decision 6; ADR 004). happy-dom has no layout, so overflow is declared on the element the way a browser measures it.
 
 import { describe, expect, it } from "vitest";
+import { must } from "../support/boundary";
 import {
   nameScrollRegion,
   syncScrollRegionNames,
@@ -44,27 +45,36 @@ function rendered(html: string): HTMLElement {
 
 describe("nameScrollRegion", () => {
   it("names a table Table, scrollable", () => {
-    const table = rendered(
-      "<table><tr><td>Rice</td></tr></table>",
-    ).querySelector("table") as HTMLElement;
+    const table = must(
+      rendered(
+        "<table><tr><td>Rice</td></tr></table>",
+      ).querySelector<HTMLElement>("table"),
+      "table",
+    );
     nameScrollRegion(table);
     expect(table.getAttribute("aria-label")).toBe("Table, scrollable");
     expect(table.hasAttribute("role")).toBe(false);
   });
 
   it("names a code block Code, scrollable and gives it the group role", () => {
-    const pre = rendered("<pre><code>rice</code></pre>").querySelector(
+    const pre = must(
+      rendered("<pre><code>rice</code></pre>").querySelector<HTMLElement>(
+        "pre",
+      ),
       "pre",
-    ) as HTMLElement;
+    );
     nameScrollRegion(pre);
     expect(pre.getAttribute("aria-label")).toBe("Code, scrollable");
     expect(pre.getAttribute("role")).toBe("group");
   });
 
   it("keeps a name the author gave", () => {
-    const table = rendered(
-      '<table aria-label="Prices"><tr><td>Rice</td></tr></table>',
-    ).querySelector("table") as HTMLElement;
+    const table = must(
+      rendered(
+        '<table aria-label="Prices"><tr><td>Rice</td></tr></table>',
+      ).querySelector<HTMLElement>("table"),
+      "table",
+    );
     nameScrollRegion(table);
     expect(table.getAttribute("aria-label")).toBe("Prices");
   });
@@ -72,9 +82,12 @@ describe("nameScrollRegion", () => {
 
 describe("unnameScrollRegion", () => {
   it("removes only the name this module added", () => {
-    const pre = rendered(
-      '<pre role="region" aria-label="Keep"><code>rice</code></pre>',
-    ).querySelector("pre") as HTMLElement;
+    const pre = must(
+      rendered(
+        '<pre role="region" aria-label="Keep"><code>rice</code></pre>',
+      ).querySelector<HTMLElement>("pre"),
+      "pre",
+    );
     nameScrollRegion(pre);
     unnameScrollRegion(pre);
     expect(pre.getAttribute("aria-label")).toBe("Keep");
@@ -82,9 +95,12 @@ describe("unnameScrollRegion", () => {
   });
 
   it("removes the name and role it added once the region fits", () => {
-    const pre = rendered("<pre><code>rice</code></pre>").querySelector(
+    const pre = must(
+      rendered("<pre><code>rice</code></pre>").querySelector<HTMLElement>(
+        "pre",
+      ),
       "pre",
-    ) as HTMLElement;
+    );
     nameScrollRegion(pre);
     unnameScrollRegion(pre);
     expect(pre.hasAttribute("aria-label")).toBe(false);
@@ -98,9 +114,9 @@ describe("syncScrollRegionNames", () => {
       "<table><tr><td>Wide</td></tr></table><pre><code>wide</code></pre><table><tr><td>Narrow</td></tr></table><p>Text</p>",
     );
     const [wide, wideCode, narrow] = [
-      root.querySelector("table") as HTMLElement,
-      root.querySelector("pre") as HTMLElement,
-      root.querySelectorAll("table")[1] as HTMLElement,
+      must(root.querySelector<HTMLElement>("table"), "the first table"),
+      must(root.querySelector<HTMLElement>("pre"), "the code block"),
+      must(root.querySelectorAll<HTMLElement>("table")[1], "the second table"),
     ];
     overflow(wide);
     overflow(wideCode);
@@ -113,7 +129,7 @@ describe("syncScrollRegionNames", () => {
 
   it("removes a name when its region stops overflowing after a resize", () => {
     const root = rendered("<pre><code>wide</code></pre>");
-    const pre = root.querySelector("pre") as HTMLElement;
+    const pre = must(root.querySelector<HTMLElement>("pre"), "pre");
     overflow(pre);
     syncScrollRegionNames(root);
     fits(pre);

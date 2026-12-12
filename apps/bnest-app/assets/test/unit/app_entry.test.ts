@@ -4,6 +4,7 @@
 // every hook, persistence event, and the LiveSocket. Sockets, the colocated
 // hooks, and topbar are doubles; the entry's own wiring runs for real.
 
+import { asDouble } from "../support/boundary";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const doubles = vi.hoisted(() => {
@@ -41,8 +42,10 @@ vi.mock("phoenix-colocated/bnest_app", () => ({
 vi.mock("../../vendor/topbar", () => ({ default: doubles.topbar }));
 
 function liveParams(): () => Record<string, unknown> {
-  const last = doubles.constructed.at(-1) as unknown[];
-  const options = last?.[2] as { params?: () => Record<string, unknown> };
+  const last = asDouble<unknown[]>(doubles.constructed.at(-1));
+  const options = asDouble<{ params?: () => Record<string, unknown> }>(
+    last?.[2],
+  );
   if (typeof options?.params !== "function") throw new Error("no live params");
   return options.params;
 }
@@ -59,8 +62,7 @@ describe("app bundle entry", () => {
     try {
       await import("../../js/app.js");
 
-      const liveSocket = (window as unknown as { liveSocket: object })
-        .liveSocket;
+      const liveSocket = asDouble<{ liveSocket: object }>(window).liveSocket;
       expect(liveSocket).toBeDefined();
       expect(doubles.connected).toHaveLength(1);
 
@@ -114,7 +116,9 @@ describe("app bundle entry", () => {
       expect(doubles.topbar.hide).toHaveBeenCalled();
 
       window.dispatchEvent(new Event("load"));
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10);
+      });
 
       const reloader = {
         enableServerLogs: vi.fn(),
@@ -136,9 +140,9 @@ describe("app bundle entry", () => {
       );
       expect(reloader.openEditorAtCaller).toHaveBeenCalled();
       expect(reloader.openEditorAtDef).toHaveBeenCalled();
-      expect(
-        (window as unknown as { liveReloader: unknown }).liveReloader,
-      ).toBe(reloader);
+      expect(asDouble<{ liveReloader: unknown }>(window).liveReloader).toBe(
+        reloader,
+      );
     } finally {
       vi.unstubAllEnvs();
     }

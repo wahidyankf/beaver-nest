@@ -27,6 +27,7 @@ import { recallOr, remember } from "./support/scenario_memory";
 import type { StepDefinition, StepHandler } from "./family_chat.steps";
 import { replyThroughMenu } from "./family_chat_reply.steps";
 import { ownInlineContrast } from "../support/own_bubble";
+import { asDom } from "../support/boundary";
 
 // The bodies the formatted-message scenarios send. Each has a recorded production rendering in
 // `support/family_chat_rendered_bodies.json`; a change to one of them needs that file regenerated.
@@ -148,7 +149,7 @@ step("the server holds the visitor's next message unanswered", () => {
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Replying to a formatted message quotes plain text
 step("the visitor replies to the message with {string}", async (body) => {
   await waitFor(() => targetRow() !== null, "the message to reply to");
-  const id = await replyThroughMenu(targetRow() as HTMLElement, body);
+  const id = await replyThroughMenu(asDom<HTMLElement>(targetRow()), body);
   if (id === null) throw new Error("the room refused the reply");
   remember("markdownTarget", id);
 });
@@ -332,7 +333,7 @@ step("the image in the message loads", async () => {
 
 step("the reply quotes {string} as plain text", async (text) => {
   await renderedBody();
-  const quote = quoteOf(targetRow() as HTMLElement);
+  const quote = quoteOf(asDom<HTMLElement>(targetRow()));
   const preview = quote.querySelector<HTMLElement>(
     '[data-role="family-chat-message-quote-preview"]',
   );
@@ -345,7 +346,7 @@ step("the reply quotes {string} as plain text", async (text) => {
 
 step("the quote contains no link", async () => {
   await renderedBody();
-  const quote = quoteOf(targetRow() as HTMLElement);
+  const quote = quoteOf(asDom<HTMLElement>(targetRow()));
   expect(
     quote.querySelector("a, strong, em, code, img, del") === null,
     `the quote holds ${quote.innerHTML}`,

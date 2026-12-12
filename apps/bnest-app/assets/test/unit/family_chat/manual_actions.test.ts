@@ -27,6 +27,7 @@ import {
   visitor,
   waitFor,
 } from "../../behaviour/support/browser_room";
+import { asDom } from "../../support/boundary";
 
 async function failedMessage(): Promise<string> {
   await openRoomPage();
@@ -108,7 +109,7 @@ describe("a message that couldn't send", () => {
   it("sends it again from the row's Retry, and drops the controls on the way", async () => {
     const id = await failedMessage();
 
-    await clickOn(control(id, "family-chat-message-retry") as Element);
+    await clickOn(asDom<Element>(control(id, "family-chat-message-retry")));
     await waitFor(() => committedFor(id) !== undefined, "the retry to commit");
     await settle();
 
@@ -122,7 +123,7 @@ describe("a message that couldn't send", () => {
     const page = activePage();
     page.confirmAnswer = false;
 
-    await clickOn(control(id, "family-chat-message-discard") as Element);
+    await clickOn(asDom<Element>(control(id, "family-chat-message-discard")));
     await settle();
 
     expect(page.dialogs).toHaveLength(1);
@@ -134,7 +135,7 @@ describe("a message that couldn't send", () => {
     const id = await failedMessage();
     const attempts = server().sendAttempts.length;
 
-    await clickOn(control(id, "family-chat-message-discard") as Element);
+    await clickOn(asDom<Element>(control(id, "family-chat-message-discard")));
     await settle();
 
     expect(rowFor(id)).toBeNull();

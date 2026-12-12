@@ -4,6 +4,7 @@
 // every measurement). A real frame needs a browser; the end-to-end suite proves the draw. Here the frame is a
 // stand-in whose document, load and script events are played by hand, to prove the steps the module takes.
 
+import type { Mock } from "vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FRAME_POLICY,
@@ -12,6 +13,7 @@ import {
   removeEngineFrame,
 } from "../../../js/diagrams/diagram_frame.js";
 import { LIMITS } from "../../../js/diagrams/diagram_limits.js";
+import { asDom, asDouble } from "../../support/boundary";
 
 const ADDRESS = "/assets/js/diagrams/engine.js";
 
@@ -21,10 +23,17 @@ type Host = {
 };
 
 /** The timers of a load, as fakes: the callback of the one timer set is kept so a test can fire it. */
-function fakeTimers() {
+type FakeTimersResult = {
+  callback: (() => void) | null;
+  cleared: number[];
+  setTimer: Mock<(callback: () => void, _ms: number) => number>;
+  clearTimer: Mock<(handle: number) => void>;
+};
+
+function fakeTimers(): FakeTimersResult {
   const timers = {
-    callback: null as (() => void) | null,
-    cleared: [] as number[],
+    callback: asDouble<(() => void) | null>(null),
+    cleared: asDouble<number[]>([]),
     setTimer: vi.fn((callback: () => void, _ms: number) => {
       timers.callback = callback;
       return 7;
@@ -37,10 +46,25 @@ function fakeTimers() {
 }
 
 /** A page whose frame the tests drive: happy-dom's own frame loading is replaced by a document made by hand. */
+type StartLoadResult = {
+  loaded: Promise<unknown>;
+  frame: HTMLIFrameElement;
+  frameDoc: {
+    createElement: (tag: string) => HTMLElement;
+    head: HTMLHeadElement;
+  };
+  timers: {
+    callback: (() => void) | null;
+    cleared: number[];
+    setTimer: Mock<(callback: () => void, _ms: number) => number>;
+    clearTimer: Mock<(handle: number) => void>;
+  };
+};
+
 function startLoad(
   timers = fakeTimers(),
   accept: (api: unknown) => boolean = () => true,
-) {
+): StartLoadResult {
   // The frame's document is a stand-in with a detached head, so happy-dom does not try to fetch the script.
   const frameDoc = {
     createElement: (tag: string) => document.createElement(tag),
@@ -49,7 +73,7 @@ function startLoad(
   const created = vi.spyOn(document, "createElement");
   const loaded = loadEngineInFrame(document, ADDRESS, timers, accept);
   const frame = created.mock.results
-    .map((result) => result.value as Element)
+    .map((result) => asDom<Element>(result.value))
     .find(
       (element): element is HTMLIFrameElement =>
         element instanceof HTMLIFrameElement,
@@ -64,7 +88,7 @@ function startLoad(
 }
 
 function hostOf(frame: HTMLIFrameElement): Host {
-  return Reflect.get(frame, HOST_PROPERTY) as Host;
+  return asDouble<Host>(Reflect.get(frame, HOST_PROPERTY));
 }
 
 describe("removeEngineFrame", () => {

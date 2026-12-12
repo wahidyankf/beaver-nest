@@ -4,6 +4,7 @@
 // small menu; the library and camera choices click the composer's one file input, with or without the capture attribute.
 // The listeners are delegated on the document, so they are installed once and each test rebuilds only the markup.
 
+import { asDouble } from "../support/boundary";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { installChatAttach, keepAttachState } from "../../js/chat_attach.js";
 
@@ -21,7 +22,7 @@ const COMPOSER = `
 function element<T extends Element>(selector: string): T {
   const found = document.querySelector(selector);
   if (found === null) throw new Error(`no element matches ${selector}`);
-  return found as T;
+  return asDouble<T>(found);
 }
 
 const toggle = (): HTMLButtonElement =>
@@ -220,7 +221,7 @@ describe("keepAttachState across a LiveView patch", () => {
     other.hidden = true;
 
     keepAttachState(choice("attach-library"), other);
-    keepAttachState(null as unknown as Element, other);
+    keepAttachState(asDouble<Element>(null), other);
 
     expect(other.hidden).toBe(true);
   });

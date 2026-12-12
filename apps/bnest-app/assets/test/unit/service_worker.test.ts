@@ -44,7 +44,6 @@ async function fetchInOrder(
   paths: string[],
 ): Promise<void> {
   for (const path of paths) {
-    // eslint-disable-next-line no-await-in-loop -- the cache's write order is the age order under test.
     await worker.fetch(path);
   }
 }

@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { asDouble } from "./boundary";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CSS_DIR = path.resolve(here, "../../css");
@@ -325,9 +326,9 @@ function luminance(hex: string): number {
 
 /** The WCAG contrast ratio of two `#rrggbb` colours. */
 export function contrastRatio(first: string, second: string): number {
-  const [light, dark] = [luminance(first), luminance(second)].sort(
-    (a, b) => b - a,
-  ) as [number, number];
+  const [light, dark] = asDouble<[number, number]>(
+    [luminance(first), luminance(second)].sort((a, b) => b - a),
+  );
   return (light + 0.05) / (dark + 0.05);
 }
 

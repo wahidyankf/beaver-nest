@@ -1,3 +1,4 @@
+import { asDom, asDouble, fromJson, must } from "../support/boundary";
 import { fileURLToPath } from "node:url";
 // Step bindings for the Codex chat rules of specs/apps/bnest/app-fe/behaviours/chat.feature (tag `@fe-vitest-unit`):
 // the message box keys (ADR 005, decision 1), the Clear chat confirmation (decision 2), the raw or rendered view of a
@@ -109,12 +110,12 @@ const view = {
     // Only the pointer queries are evaluated. Any other query is a width or a preference the double cannot answer, so it
     // throws rather than answering false and letting a width rule pass unseen.
     if (query === "(display-mode: standalone)")
-      return {
+      return asDouble<MediaQueryList>({
         matches: false,
         media: query,
         addEventListener() {},
         removeEventListener() {},
-      } as unknown as MediaQueryList;
+      });
     if (!/^\(pointer: (coarse|fine)\)$/u.test(query)) {
       throw new Error(`the matchMedia double does not evaluate ${query}`);
     }
@@ -153,13 +154,13 @@ function openPage(): Page {
         <p id="chat-composer-hint" class="composer-hint" data-role="composer-hint"><span class="hint-keyboard">Enter to send, Shift+Enter for a new line</span><span class="hint-touch">Shift+Enter to send</span></p>
       </form>
     </main>`;
-  const textarea = document.querySelector(
-    "textarea",
-  ) as unknown as HTMLTextAreaElement;
-  const form = document.querySelector("form") as unknown as HTMLFormElement;
+  const textarea = asDouble<HTMLTextAreaElement>(
+    document.querySelector("textarea"),
+  );
+  const form = asDouble<HTMLFormElement>(document.querySelector("form"));
   const built: Page = {
     window,
-    document: document as unknown as Document,
+    document: asDouble<Document>(document),
     textarea,
     form,
     submits: 0,
@@ -167,7 +168,12 @@ function openPage(): Page {
   };
   // The same hook app.js registers on the message box. It mounts before the submit model, so it records the sent text
   // first, as LiveView's own submit handling runs after the form's listeners.
-  const hook = Object.assign(Object.create(ChatComposer), { el: textarea });
+  const hook = asDouble<{
+    el: HTMLElement;
+    mounted(): void;
+    beforeUpdate(): void;
+    updated(): void;
+  }>(Object.assign(Object.create(ChatComposer), { el: textarea }));
   hook.mounted();
   built.hook = hook;
   form.addEventListener("submit", (event) => {
@@ -183,14 +189,14 @@ function openPage(): Page {
       built.clears += 1;
     });
   installComposerKeys(
-    window as unknown as Parameters<typeof installComposerKeys>[0],
-    view as unknown as Parameters<typeof installComposerKeys>[1],
+    asDouble<Parameters<typeof installComposerKeys>[0]>(window),
+    asDouble<Parameters<typeof installComposerKeys>[1]>(view),
   );
   // The same wiring as app.js: a pointer press on Send does not move keyboard focus off the box.
   keepFocusOnSendPress(
-    window as unknown as Parameters<typeof keepFocusOnSendPress>[0],
+    asDouble<Parameters<typeof keepFocusOnSendPress>[0]>(window),
   );
-  installChatControls(document as unknown as Document);
+  installChatControls(asDouble<Document>(document));
   return built;
 }
 
@@ -214,7 +220,7 @@ function press(
     bubbles: true,
     cancelable: true,
   });
-  target.dispatchEvent(down as unknown as Event);
+  target.dispatchEvent(asDouble<Event>(down));
   if (
     !down.defaultPrevented &&
     key === "Enter" &&
@@ -226,15 +232,15 @@ function press(
 }
 
 function click(selector: string): void {
-  const element = currentPage().document.querySelector(
-    selector,
-  ) as HTMLElement | null;
+  const element = currentPage().document.querySelector<HTMLElement>(selector);
   if (!element) throw new Error(`no element matches ${selector}`);
   element.click();
 }
 
 function focusedRole(): string | null {
-  const active = currentPage().document.activeElement as HTMLElement | null;
+  const active = asDom<HTMLElement | null>(
+    currentPage().document.activeElement,
+  );
   return active?.dataset["role"] ?? null;
 }
 
@@ -263,13 +269,16 @@ step("the Codex message box has keyboard focus", () => {
 // listeners run first, so the model reads whether the press was cancelled before it moves focus.
 step("the visitor presses Send with a pointer", () => {
   const built = currentPage();
-  const send = built.document.querySelector(".send-button") as HTMLElement;
+  const send = must(
+    built.document.querySelector<HTMLElement>(".send-button"),
+    "send",
+  );
   for (const type of ["pointerdown", "mousedown"]) {
     const press = new built.window.Event(type, {
       bubbles: true,
       cancelable: true,
     });
-    send.dispatchEvent(press as unknown as Event);
+    send.dispatchEvent(asDouble<Event>(press));
     if (!press.defaultPrevented) send.focus();
   }
   send.click();
@@ -448,11 +457,13 @@ step("the visitor presses Escape", () => {
   const built = currentPage();
   const target = built.document.activeElement ?? built.document.body;
   target.dispatchEvent(
-    new built.window.KeyboardEvent("keydown", {
-      key: "Escape",
-      bubbles: true,
-      cancelable: true,
-    }) as unknown as Event,
+    asDouble<Event>(
+      new built.window.KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      }),
+    ),
   );
 });
 
@@ -467,7 +478,7 @@ step("the visitor tabs out of the confirmation", () => {
   const leaving = new built.window.FocusEvent("focusout", { bubbles: true });
   // The focus target is set on the event itself, as the browser sends it; the event class's init type does not take it.
   Object.defineProperty(leaving, "relatedTarget", { value: outside });
-  from.dispatchEvent(leaving as unknown as Event);
+  from.dispatchEvent(asDouble<Event>(leaving));
 });
 
 step("the visitor chooses Yes, delete", () => {
@@ -529,9 +540,9 @@ step("nothing is cleared yet", () => {
 });
 
 step("the confirmation is closed", () => {
-  const confirmation = currentPage().document.querySelector(
+  const confirmation = currentPage().document.querySelector<HTMLElement>(
     "[data-role='clear-chat-confirm']",
-  ) as HTMLElement | null;
+  );
   check(confirmation?.hidden === true, "the confirmation is still open");
 });
 
@@ -644,9 +655,9 @@ const OWN_MESSAGE_FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../../test/support/own_message_markup.json",
 );
-const OWN_MESSAGES = JSON.parse(
-  readFileSync(OWN_MESSAGE_FIXTURE, "utf8"),
-) as Record<string, { input: string; markup: string }>;
+const OWN_MESSAGES = fromJson<
+  Record<string, { input: string; markup: string }>
+>(readFileSync(OWN_MESSAGE_FIXTURE, "utf8"));
 
 function ownMessageFixture(name: string): { input: string; markup: string } {
   const fixture = OWN_MESSAGES[name];
@@ -740,7 +751,7 @@ step("the visitor's message shows the exact typed text", () => {
     built.document.querySelector<HTMLElement>("[data-role='user-message-raw']")
       ?.textContent ?? "";
   check(
-    (message as HTMLElement | null)?.dataset["view"] === "raw",
+    asDom<HTMLElement | null>(message)?.dataset["view"] === "raw",
     "the raw view is not showing",
   );
   check(
@@ -881,7 +892,10 @@ step(
       "model-badge",
     ].map((role) => source.indexOf(role));
     check(
-      at.every((index, i) => index >= 0 && (i === 0 || index > at[i - 1]!)),
+      at.every(
+        (index, i) =>
+          index >= 0 && (i === 0 || index > must(at[i - 1], "at[i - 1]")),
+      ),
       `the header source order is ${at.join(", ")}`,
     );
   },
@@ -1139,9 +1153,9 @@ function luminanceOf(hex: string): number {
 
 /** The contrast ratio of two `#rrggbb` colours, from 1 to 21. */
 function contrastOf(first: string, second: string): number {
-  const [light, dark] = [luminanceOf(first), luminanceOf(second)].toSorted(
-    (a, b) => b - a,
-  ) as [number, number];
+  const [light, dark] = asDouble<[number, number]>(
+    [luminanceOf(first), luminanceOf(second)].toSorted((a, b) => b - a),
+  );
   return (light + 0.05) / (dark + 0.05);
 }
 

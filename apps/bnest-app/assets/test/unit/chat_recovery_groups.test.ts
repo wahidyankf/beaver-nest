@@ -8,6 +8,7 @@
 // visitor's reconnect can never pick up another visitor's draft.
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { asDouble, fromJson } from "../support/boundary";
 
 const doubles = vi.hoisted(() => {
   const constructed: unknown[] = [];
@@ -76,8 +77,10 @@ function installStore(store: ReturnType<typeof visitorStore>): void {
 }
 
 function reconnectParams(): Record<string, unknown> {
-  const last = doubles.constructed.at(-1) as unknown[];
-  const options = last?.[2] as { params?: () => Record<string, unknown> };
+  const last = asDouble<unknown[]>(doubles.constructed.at(-1));
+  const options = asDouble<{ params?: () => Record<string, unknown> }>(
+    last?.[2],
+  );
   if (typeof options?.params !== "function")
     throw new Error("the LiveSocket has no reconnect params");
   return options.params();
@@ -92,7 +95,7 @@ function persist(snapshot: Snapshot): void {
 function reconnectedSnapshot(): Snapshot {
   const raw = reconnectParams()["chat"];
   expect(typeof raw, "the reconnect carries no chat snapshot").toBe("string");
-  return JSON.parse(raw as string) as Snapshot;
+  return fromJson<Snapshot>(asDouble<string>(raw));
 }
 
 const VISITOR_COUNT = 10;

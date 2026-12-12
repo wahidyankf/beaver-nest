@@ -8,6 +8,7 @@
 // explicit clear event, never by the reconnect itself.
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { asDouble, fromJson } from "../support/boundary";
 
 const doubles = vi.hoisted(() => {
   const constructed: unknown[] = [];
@@ -48,8 +49,10 @@ const ACKNOWLEDGED_REPLY = "Fixture response complete.";
 const UNSENT_DRAFT = "Unsent draft before rollout";
 
 function reconnectParams(): Record<string, unknown> {
-  const last = doubles.constructed.at(-1) as unknown[];
-  const options = last?.[2] as { params?: () => Record<string, unknown> };
+  const last = asDouble<unknown[]>(doubles.constructed.at(-1));
+  const options = asDouble<{ params?: () => Record<string, unknown> }>(
+    last?.[2],
+  );
   if (typeof options?.params !== "function")
     throw new Error("the LiveSocket has no reconnect params");
   return options.params();
@@ -62,11 +65,11 @@ function reconnectedChat(): {
 } {
   const raw = reconnectParams()["chat"];
   expect(typeof raw, "the reconnect carries no chat snapshot").toBe("string");
-  return JSON.parse(raw as string) as {
+  return fromJson<{
     acknowledged: string;
     reply: string;
     draft: string;
-  };
+  }>(asDouble<string>(raw));
 }
 
 // @scenario specs/apps/bnest/app-fe/behaviours/sqlite_storage.feature: A connected user keeps their state across a compatible release

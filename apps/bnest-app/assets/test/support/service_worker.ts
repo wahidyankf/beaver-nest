@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { asDouble } from "./boundary";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WORKER_PATH = path.resolve(
@@ -111,9 +112,7 @@ function createCacheStorage(
   network: (input: Input) => Promise<Response>,
   faults: { cacheDelete: boolean },
 ): {
-  open: (
-    name: string,
-  ) => Promise<{
+  open: (name: string) => Promise<{
     put(request: Input, response: Response): Promise<void>;
     addAll(requests: Input[]): Promise<void>;
     match(request: Input): Promise<Response | undefined>;
@@ -201,12 +200,12 @@ export function loadServiceWorker(
   }
 
   const faults = { cacheDelete: false };
-  const harness = {
+  const harness = asDouble<WorkerHarness>({
     caches: stored,
-    network: [] as NetworkRequest[],
+    network: asDouble<NetworkRequest[]>([]),
     online: true,
     faults,
-  } as WorkerHarness;
+  });
 
   // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
   async function network(input: Input): Promise<Response> {
@@ -232,6 +231,7 @@ export function loadServiceWorker(
   const source = readFileSync(WORKER_PATH, "utf8");
   // A classic worker script reads these as globals; handing them in as
   // parameters is the same thing without touching this process's own.
+  /* eslint-disable @typescript-eslint/no-implied-eval, @typescript-eslint/no-unsafe-call -- a classic worker script runs as a function body; the browser evaluates it the same way */
   // oxlint-disable-next-line no-new-func
   new Function("self", "caches", "fetch", "Request", "Response", source)(
     self,
@@ -240,6 +240,7 @@ export function loadServiceWorker(
     Request,
     Response,
   );
+  /* eslint-enable @typescript-eslint/no-implied-eval, @typescript-eslint/no-unsafe-call */
 
   let lastFetchLifetimes: Promise<unknown>[] = [];
 
@@ -277,7 +278,7 @@ export function loadServiceWorker(
           lastFetchLifetimes.push(promise),
       });
     }
-    const response = answer === null ? null : await answer;
+    const response = answer === null ? null : await Promise.resolve(answer);
     // A browser keeps the worker running until these settle. The harness waits for them too, so a test reads
     // Cache Storage only after the worker's writes are done.
     await Promise.allSettled(lastFetchLifetimes);

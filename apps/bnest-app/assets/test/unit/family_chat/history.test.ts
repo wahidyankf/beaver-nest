@@ -5,6 +5,11 @@
 // see) and the branches those journeys do not reach -- a stale position, a
 // window that stops short of the newest message, and jumping back to it.
 
+import type { LoadResult } from "../../../js/family_chat/history.js";
+import type { JumpResult } from "../../../js/family_chat/jump_to_message.js";
+import type { FetchPage } from "../../../js/family_chat/page_source.js";
+import type { RenderableMessage } from "../../../js/family_chat/message_render.js";
+import type { HistoryStore } from "../../support/history_store";
 import { describe, expect, it } from "vitest";
 import { createHistory } from "../../../js/family_chat/history.js";
 import {
@@ -27,7 +32,34 @@ interface Cursor {
   limit: number;
 }
 
-function roomWith(messageCount: number, lastReadId: string | null) {
+type RoomWithResult = {
+  cursors: Cursor[];
+  history: {
+    jumpToMessage(messageId: string): Promise<JumpResult>;
+    loadNewer: () => Promise<void>;
+    loadOlder(): Promise<void>;
+    jumpToLatest(): Promise<void>;
+    noteArrival(): void;
+    reportScrolledToBottom(): Promise<void>;
+    loadInitial(): Promise<LoadResult>;
+  };
+  pageSource: {
+    fetchPage: FetchPage;
+    append(arrivals: RenderableMessage[]): void;
+    all(): RenderableMessage[];
+  };
+  readMarker: {
+    lastReadId: () => string | null;
+    remember(messageId: string | null): void;
+    forget(): void;
+  };
+  store: HistoryStore;
+};
+
+function roomWith(
+  messageCount: number,
+  lastReadId: string | null,
+): RoomWithResult {
   const pageSource = createTestPageSource(
     buildTestMessages({ startId: 1, count: messageCount, body: "Message" }),
   );

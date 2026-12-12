@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { createSubscriptionClient } from "../../../js/family_chat/graphql.js";
+import { asDouble } from "../../support/boundary";
 
 const CONTROL_TOPIC = "__absinthe__:control";
 const QUERY = "subscription { familyMessageAdded { id } }";
@@ -84,10 +85,21 @@ class FakeSocket {
   }
 }
 
-function clientOver(socket: FakeSocket) {
+type ClientOverResult = {
+  onReconnect(callback: () => void): () => void;
+  close(): void;
+  reconnectNow(): void;
+  subscribe: (
+    query: string,
+    variables: Record<string, unknown>,
+    onData: (result: unknown) => void,
+  ) => Promise<{ unsubscribe: () => void }>;
+};
+
+function clientOver(socket: FakeSocket): ClientOverResult {
   return createSubscriptionClient({
     // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
-    connectSocket: async () => socket as never,
+    connectSocket: async () => asDouble<never>(socket),
   });
 }
 

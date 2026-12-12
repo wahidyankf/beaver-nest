@@ -1,3 +1,4 @@
+import { asDom, asDouble, must } from "../support/boundary";
 import { fileURLToPath } from "node:url";
 // @vitest-environment happy-dom
 //
@@ -34,7 +35,7 @@ interface ViewState {
 // The window the keys read: `matchMedia("(pointer: coarse)")` and `innerWidth`. The width is here so that a rule which
 // read it would change the outcome; no test expects the width to matter.
 function viewOf(state: ViewState): Window {
-  return {
+  return asDouble<Window>({
     get innerWidth() {
       return state.width;
     },
@@ -46,8 +47,16 @@ function viewOf(state: ViewState): Window {
         removeEventListener() {},
       };
     },
-  } as unknown as Window;
+  });
 }
+
+type FakeKeyResult = {
+  preventDefault: Mock;
+  key: string;
+  shiftKey: boolean;
+  isComposing: boolean;
+  repeat?: boolean;
+};
 
 function fakeKey(
   init: Partial<{
@@ -56,7 +65,7 @@ function fakeKey(
     isComposing: boolean;
     repeat: boolean;
   }>,
-) {
+): FakeKeyResult {
   return {
     key: "Enter",
     shiftKey: false,
@@ -66,13 +75,26 @@ function fakeKey(
   };
 }
 
-function fakeBox(value: string, disabled = false, readOnly = false) {
+type FakeBoxResult = {
+  value: string;
+  disabled: boolean;
+  readOnly: boolean;
+  dataset: Record<string, string>;
+  form: { requestSubmit: Mock };
+  requestSubmit: Mock;
+};
+
+function fakeBox(
+  value: string,
+  disabled = false,
+  readOnly = false,
+): FakeBoxResult {
   const requestSubmit = vi.fn();
   return {
     value,
     disabled,
     readOnly,
-    dataset: {} as Record<string, string>,
+    dataset: asDouble<Record<string, string>>({}),
     form: { requestSubmit },
     requestSubmit,
   };
@@ -146,8 +168,8 @@ describe("handleComposerKey", () => {
     const press = fakeKey({ key: "Enter" });
 
     handleComposerKey(
-      press as unknown as KeyboardEvent,
-      box as unknown as HTMLTextAreaElement,
+      asDouble<KeyboardEvent>(press),
+      asDouble<HTMLTextAreaElement>(box),
       FINE,
     );
 
@@ -160,8 +182,8 @@ describe("handleComposerKey", () => {
     const press = fakeKey({ key: "Enter", shiftKey: true });
 
     handleComposerKey(
-      press as unknown as KeyboardEvent,
-      box as unknown as HTMLTextAreaElement,
+      asDouble<KeyboardEvent>(press),
+      asDouble<HTMLTextAreaElement>(box),
       TOUCH,
     );
 
@@ -174,8 +196,8 @@ describe("handleComposerKey", () => {
     const press = fakeKey({ key: "Enter" });
 
     handleComposerKey(
-      press as unknown as KeyboardEvent,
-      box as unknown as HTMLTextAreaElement,
+      asDouble<KeyboardEvent>(press),
+      asDouble<HTMLTextAreaElement>(box),
       TOUCH,
     );
 
@@ -188,8 +210,8 @@ describe("handleComposerKey", () => {
     const press = fakeKey({ key: "Enter", shiftKey: true });
 
     handleComposerKey(
-      press as unknown as KeyboardEvent,
-      box as unknown as HTMLTextAreaElement,
+      asDouble<KeyboardEvent>(press),
+      asDouble<HTMLTextAreaElement>(box),
       FINE,
     );
 
@@ -203,8 +225,8 @@ describe("handleComposerKey", () => {
       const press = fakeKey({ key: "Enter", shiftKey: coarse });
 
       handleComposerKey(
-        press as unknown as KeyboardEvent,
-        box as unknown as HTMLTextAreaElement,
+        asDouble<KeyboardEvent>(press),
+        asDouble<HTMLTextAreaElement>(box),
         coarse,
       );
 
@@ -218,8 +240,8 @@ describe("handleComposerKey", () => {
       const press = fakeKey({ key: "Enter", shiftKey: coarse });
 
       handleComposerKey(
-        press as unknown as KeyboardEvent,
-        box as unknown as HTMLTextAreaElement,
+        asDouble<KeyboardEvent>(press),
+        asDouble<HTMLTextAreaElement>(box),
         coarse,
       );
 
@@ -237,8 +259,8 @@ describe("handleComposerKey", () => {
       });
 
       handleComposerKey(
-        press as unknown as KeyboardEvent,
-        box as unknown as HTMLTextAreaElement,
+        asDouble<KeyboardEvent>(press),
+        asDouble<HTMLTextAreaElement>(box),
         coarse,
       );
 
@@ -268,9 +290,9 @@ describe("installComposerKeys on a page", () => {
     document.body.innerHTML = `
       <form id="form"><textarea id="box" data-role="chat-composer"></textarea></form>
       <textarea id="other" data-role="other"></textarea>`;
-    const box = document.querySelector<HTMLTextAreaElement>(
-      "#box",
-    ) as HTMLTextAreaElement;
+    const box = asDom<HTMLTextAreaElement>(
+      document.querySelector<HTMLTextAreaElement>("#box"),
+    );
     box.value = value;
     submitted = vi.fn((event: Event) => event.preventDefault());
     document
@@ -339,7 +361,10 @@ describe("installComposerKeys on a page", () => {
   it("ignores a key press in a textarea that is not the Codex message box", () => {
     state.coarse = FINE;
     page("Hello", viewOf(state));
-    const other = document.querySelector("#other") as HTMLTextAreaElement;
+    const other = must(
+      document.querySelector<HTMLTextAreaElement>("#other"),
+      "other",
+    );
 
     other.dispatchEvent(
       new KeyboardEvent("keydown", {
@@ -391,8 +416,8 @@ describe("a held Enter", () => {
     const press = fakeKey({ key: "Enter", repeat: true });
 
     handleComposerKey(
-      press as unknown as KeyboardEvent,
-      box as unknown as HTMLTextAreaElement,
+      asDouble<KeyboardEvent>(press),
+      asDouble<HTMLTextAreaElement>(box),
       FINE,
     );
 
@@ -444,8 +469,8 @@ describe("a read-only Codex box while a reply is in progress (U1)", () => {
       const press = fakeKey({ key: "Enter", shiftKey: coarse });
 
       handleComposerKey(
-        press as unknown as KeyboardEvent,
-        box as unknown as HTMLTextAreaElement,
+        asDouble<KeyboardEvent>(press),
+        asDouble<HTMLTextAreaElement>(box),
         coarse,
       );
 
@@ -472,13 +497,13 @@ describe("keepFocusOnSendPress on a page", () => {
       </form>
       <button type="button" class="chat-options-toggle">Options</button>`;
     return {
-      send: document.querySelector<HTMLElement>(
-        ".send-button span",
-      ) as HTMLElement,
-      box: document.querySelector<HTMLElement>("textarea") as HTMLElement,
-      options: document.querySelector<HTMLElement>(
-        ".chat-options-toggle",
-      ) as HTMLElement,
+      send: asDom<HTMLElement>(
+        document.querySelector<HTMLElement>(".send-button span"),
+      ),
+      box: asDom<HTMLElement>(document.querySelector<HTMLElement>("textarea")),
+      options: asDom<HTMLElement>(
+        document.querySelector<HTMLElement>(".chat-options-toggle"),
+      ),
     };
   }
 
@@ -523,8 +548,8 @@ describe("a photo sends with a blank message", () => {
     const press = fakeKey({ key: "Enter" });
 
     handleComposerKey(
-      press as unknown as KeyboardEvent,
-      box as unknown as HTMLTextAreaElement,
+      asDouble<KeyboardEvent>(press),
+      asDouble<HTMLTextAreaElement>(box),
       FINE,
     );
 
@@ -536,8 +561,8 @@ describe("a photo sends with a blank message", () => {
     const press = fakeKey({ key: "Enter" });
 
     handleComposerKey(
-      press as unknown as KeyboardEvent,
-      box as unknown as HTMLTextAreaElement,
+      asDouble<KeyboardEvent>(press),
+      asDouble<HTMLTextAreaElement>(box),
       FINE,
     );
 

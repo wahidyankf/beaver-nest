@@ -5,6 +5,7 @@
 // position never passes `scrollHeight - clientHeight`. A scenario changes the content, the way a reply, a drawn
 // diagram or a loaded picture does, and then waits for the observers, which run after the change.
 
+import { asDouble } from "../../support/boundary";
 import { Window } from "happy-dom";
 import { createBottomFollower } from "../../../js/scroll_follow.js";
 
@@ -49,8 +50,8 @@ class SceneResizeObserver {
   report(target: Element): void {
     if (!this.targets.has(target)) return;
     this.callback(
-      [{ target } as unknown as ResizeObserverEntry],
-      this as unknown as ResizeObserver,
+      [asDouble<ResizeObserverEntry>({ target })],
+      asDouble<ResizeObserver>(this),
     );
   }
 }

@@ -1,5 +1,6 @@
 // ADR 004, Decision 4: a failed first import of the engine's module is not kept by the browser's module map, so the
 // next call asks for the module under a new address. The importer is tested with a fake import.
+import { asDouble } from "../../support/boundary";
 import { describe, expect, it } from "vitest";
 import {
   createEngineImporter,
@@ -34,7 +35,12 @@ describe("createEngineImporter", () => {
     const api = await importer();
 
     expect(requested).toEqual([ENGINE_URL]);
-    expect(api).toEqual({ ENGINE_API: 1, renderDiagram: expect.any(Function) });
+    expect(api).toEqual(
+      asDouble<object>({
+        ENGINE_API: 1,
+        renderDiagram: asDouble<unknown>(expect.any(Function)),
+      }),
+    );
   });
 
   it("asks for a new address after a failed import, so the failure is not kept", async () => {

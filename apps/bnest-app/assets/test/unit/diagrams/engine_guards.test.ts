@@ -2,6 +2,7 @@
 // imports Mermaid, and the ELK layout (EPL-2.0 or GPL-3.0) stays out of the build. These checks read
 // the source text, because they are rules about how the code is written.
 
+import { asDouble } from "../../support/boundary";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import ElkDisabled from "../../../js/diagrams/elk_disabled.js";
@@ -48,7 +49,7 @@ describe("engine source", () => {
 describe("ELK stub", () => {
   it("refuses to run, so no ELK layout can be drawn in this build", () => {
     // Mermaid constructs the layout with `new`; Reflect.construct does the same and types cleanly.
-    expect(() => Reflect.construct(ElkDisabled, [])).toThrow(
+    expect(() => asDouble<unknown>(Reflect.construct(ElkDisabled, []))).toThrow(
       /not part of this build/,
     );
   });

@@ -62,6 +62,7 @@ import {
   familyChatFollowSteps,
   resetFamilyChatFollow,
 } from "./family_chat_follow.steps";
+import { must } from "../support/boundary";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const behaviours = path.resolve(here, "../../../../../specs/apps/bnest");
@@ -175,8 +176,10 @@ function verifyCorpus(corpus: Corpus): void {
             }
             // A step with a doc string gets it as its last argument, as playwright-bdd and ExBdd pass it.
             const docString = pickleStep.argument?.docString?.content;
-            const expressionArgs = match.expression
-              .match(pickleStep.text)!
+            const expressionArgs = must(
+              match.expression.match(pickleStep.text),
+              "match.expression\n              .match(pickleStep.text)",
+            )
               // oxlint-disable-next-line unicorn/no-useless-undefined -- getValue requires its thisObj argument
               .map((argument) => String(argument.getValue(undefined)));
             const args =

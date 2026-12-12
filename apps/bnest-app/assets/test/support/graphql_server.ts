@@ -1,3 +1,4 @@
+import { asDouble } from "./boundary";
 // An in-process stand-in for the Bnest server a Family Chat room talks to:
 // the `/api/graphql` endpoint (`request`) and the Absinthe subscription
 // socket (`connectSocket`), both handed to the production `initRoom` in
@@ -296,7 +297,7 @@ interface FakePush {
 /** One `receive` chain, answered on a later microtask as phoenix does. */
 function reply(status: string, payload: unknown): FakePush {
   const callbacks = new Map<string, (reply: never) => void>();
-  queueMicrotask(() => callbacks.get(status)?.(payload as never));
+  queueMicrotask(() => callbacks.get(status)?.(asDouble<never>(payload)));
   const push: FakePush = {
     receive(expected, callback) {
       callbacks.set(expected, callback);
@@ -327,6 +328,17 @@ interface SubscriptionEntry {
   roomSlug: string;
   document: string;
 }
+
+type ChannelHandle = {
+  join: () => FakePush;
+  push: (
+    event: string,
+    payload: Record<string, unknown>,
+    receive?: (document: string) => void,
+  ) => FakePush;
+  on: (event: string, handler: Handler) => void;
+  off: (event: string) => void;
+};
 
 export class FakeSocket {
   readonly record: SocketRecord;
@@ -386,7 +398,7 @@ export class FakeSocket {
     this.server.dropSocket(this);
   }
 
-  channel(topic: string, _params: unknown) {
+  channel(topic: string, _params: unknown): ChannelHandle {
     const entry = { topic, handlers: new Map<string, Handler>() };
     this.channels.push(entry);
     return {
@@ -404,13 +416,15 @@ export class FakeSocket {
           receive?.(String(payload["query"]));
           const refused = this.server.refuse(
             String(payload["query"]),
-            (payload["variables"] ?? {}) as Record<string, unknown>,
+            asDouble<Record<string, unknown>>(payload["variables"] ?? {}),
           );
           if (refused.length > 0) return reply("error", { errors: refused });
           const subscriptionId = this.server.subscribe({
             socket: this,
             roomSlug: String(
-              (payload["variables"] as Record<string, unknown>)["roomSlug"],
+              asDouble<Record<string, unknown>>(payload["variables"])[
+                "roomSlug"
+              ],
             ),
             document: String(payload["query"]),
           });
@@ -495,7 +509,7 @@ function projectMessage(
       ? (topLevelFields(parsed.selection).find((f) => f.name === "nodes")
           ?.inner ?? "")
       : parsed.selection;
-  const record = message as unknown as Record<string, unknown>;
+  const record = asDouble<Record<string, unknown>>(message);
   return Object.fromEntries(
     topLevelFields(selection).map(({ name }) => [name, record[name] ?? null]),
   );
@@ -634,7 +648,26 @@ export function createGraphqlServer(options: {
     return message;
   }
 
-  function page(document: string, variables: Record<string, unknown>) {
+  type PageResult =
+    | {
+        data: { familyChatMessages: null };
+        errors: { message: string; extensions: { code: string } }[];
+      }
+    | {
+        data: {
+          familyChatMessages: {
+            nodes: Record<string, unknown>[];
+            hasOlder: boolean;
+            hasNewer: boolean;
+          };
+        };
+        errors?: never;
+      };
+
+  function page(
+    document: string,
+    variables: Record<string, unknown>,
+  ): PageResult {
     const limit = Number(variables["limit"] ?? DEFAULT_LIMIT);
     const beforeId = variables["beforeId"];
     const afterId = variables["afterId"];
@@ -659,7 +692,9 @@ export function createGraphqlServer(options: {
         ],
       };
     }
-    const ordered = [...messages].sort((a, b) => Number(a.id) - Number(b.id));
+    const ordered = [...messages].toSorted(
+      (a, b) => Number(a.id) - Number(b.id),
+    );
     let nodes: ServerMessage[];
     let hasOlder: boolean;
     let hasNewer: boolean;
@@ -704,7 +739,7 @@ export function createGraphqlServer(options: {
       replyToMessageId:
         variables["replyToMessageId"] === undefined
           ? undefined
-          : String(variables["replyToMessageId"]),
+          : String(asDouble<string>(variables["replyToMessageId"])),
       outcome: typeof outcome === "string" ? outcome : outcome.code,
     };
     server.sendAttempts.push(attempt);
@@ -717,9 +752,9 @@ export function createGraphqlServer(options: {
       };
     }
     if (outcome === "hold") {
-      await new Promise<void>((resolve) =>
-        held.push({ memberId: member.id, release: resolve }),
-      );
+      await new Promise<void>((resolve) => {
+        held.push({ memberId: member.id, release: resolve });
+      });
     }
 
     const key = `${member.id}:${clientMessageId}`;
@@ -736,7 +771,16 @@ export function createGraphqlServer(options: {
     };
   }
 
-  function clientFor(member: Member) {
+  type ClientForResult = {
+    request(
+      query: string,
+      variables: Record<string, unknown>,
+      receive?: (document: string) => void,
+    ): Promise<unknown>;
+    connectSocket: (path: string) => Promise<unknown>;
+  };
+
+  function clientFor(member: Member): ClientForResult {
     return {
       async request(
         query: string,
@@ -745,7 +789,9 @@ export function createGraphqlServer(options: {
       ) {
         receive?.(query);
         // A real response never arrives within the turn that sent it.
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => {
+          setTimeout(resolve, 0);
+        });
         const { operation } = parseDocument(query);
         const record = {
           memberId: member.id,

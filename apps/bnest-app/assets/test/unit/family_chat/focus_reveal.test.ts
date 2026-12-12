@@ -4,6 +4,7 @@
 // The function reads only `getBoundingClientRect()` and `scrollTop`, so the fakes below are the whole contract. A
 // real layout is FE_E2E's (`family-chat-history-scroll.steps.ts`), which proves the same rows in Chromium.
 
+import { asDouble } from "../../support/boundary";
 import { describe, expect, it } from "vitest";
 import { revealInHistory } from "../../../js/family_chat/focus_reveal.js";
 
@@ -45,8 +46,8 @@ function revealed(
 ): number {
   const history = scroller(scrollTop);
   revealInHistory(
-    message(row.top, row.height) as unknown as HTMLElement,
-    history as unknown as HTMLElement,
+    asDouble<HTMLElement>(message(row.top, row.height)),
+    asDouble<HTMLElement>(history),
   );
   return history.scrollTop;
 }

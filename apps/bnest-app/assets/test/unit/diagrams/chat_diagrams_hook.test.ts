@@ -1,3 +1,4 @@
+import { asDouble, must } from "../../support/boundary";
 import { fileURLToPath } from "node:url";
 // @vitest-environment happy-dom
 // ADR 004, Decision 3 (lifecycle): the Codex conversation starts watching on mount and stops on destroy,
@@ -25,7 +26,7 @@ describe("ChatDiagrams hook", () => {
   it("starts watching the conversation on mount, with focusable true", () => {
     observeDiagrams.mockReset().mockReturnValue({ disconnect: vi.fn() });
     const el = document.createElement("div");
-    const hook = { el, ...ChatDiagrams } as unknown as HookUnderTest;
+    const hook = asDouble<HookUnderTest>({ el, ...ChatDiagrams });
 
     hook.mounted();
 
@@ -36,10 +37,10 @@ describe("ChatDiagrams hook", () => {
   it("stops watching when the element is destroyed", () => {
     const disconnect = vi.fn();
     observeDiagrams.mockReset().mockReturnValue({ disconnect });
-    const hook = {
+    const hook = asDouble<HookUnderTest>({
       el: document.createElement("div"),
       ...ChatDiagrams,
-    } as unknown as HookUnderTest;
+    });
 
     hook.mounted();
     hook.destroyed();
@@ -48,10 +49,10 @@ describe("ChatDiagrams hook", () => {
   });
 
   it("does nothing on destroy when it never mounted", () => {
-    const hook = {
+    const hook = asDouble<HookUnderTest>({
       el: document.createElement("div"),
       ...ChatDiagrams,
-    } as unknown as HookUnderTest;
+    });
 
     expect(() => hook.destroyed()).not.toThrow();
   });
@@ -62,7 +63,7 @@ describe("ChatDiagrams hook, scroll region names", () => {
     observeDiagrams.mockReset().mockReturnValue({ disconnect: vi.fn() });
     const el = document.createElement("div");
     el.innerHTML = '<div class="markdown-body"><table></table></div>';
-    const table = el.querySelector("table") as HTMLTableElement;
+    const table = must(el.querySelector<HTMLTableElement>("table"), "table");
     // happy-dom has no layout: the table is made to overflow, as a wide table does in a bubble.
     Object.defineProperty(table, "scrollWidth", {
       configurable: true,
@@ -72,7 +73,7 @@ describe("ChatDiagrams hook, scroll region names", () => {
       configurable: true,
       value: 200,
     });
-    const hook = { el, ...ChatDiagrams } as unknown as HookUnderTest;
+    const hook = asDouble<HookUnderTest>({ el, ...ChatDiagrams });
 
     hook.mounted();
     expect(table.getAttribute("aria-label")).toBe("Table, scrollable");

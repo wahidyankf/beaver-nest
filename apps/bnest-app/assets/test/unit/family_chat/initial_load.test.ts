@@ -9,6 +9,7 @@ import {
   loadInitialMessages,
 } from "../../../js/family_chat/mount_browser_sync.js";
 import { createFakeClock, type FakeClock } from "../../support/fake_clock";
+import { asDouble } from "../../support/boundary";
 
 function roomDouble(
   clock: FakeClock,
@@ -21,7 +22,7 @@ function roomDouble(
   };
   state: { attempts: number; highest: string | null };
 } {
-  const state = { attempts: 0, highest: null as string | null };
+  const state = { attempts: 0, highest: asDouble<string | null>(null) };
   const room = {
     clock,
     history: {
@@ -55,8 +56,9 @@ async function runClockUntil(
   });
   const started = clock.now();
   for (let turn = 0; turn < 200 && !finished; turn += 1) {
-    // eslint-disable-next-line no-await-in-loop -- one macrotask lets the load's own awaits settle before time moves.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     const due = clock.nextDueAt();
     if (due !== null) clock.advance(due - clock.now());
   }
@@ -68,7 +70,7 @@ describe("the room's first history load", () => {
     const clock = createFakeClock();
     const { room, state } = roomDouble(clock, 2);
 
-    const loading = loadInitialMessages(room as never);
+    const loading = loadInitialMessages(asDouble<never>(room));
     await runClockUntil(clock, loading);
 
     expect(await loading).toBe(true);
@@ -80,7 +82,7 @@ describe("the room's first history load", () => {
     const clock = createFakeClock();
     const { room, state } = roomDouble(clock, Number.POSITIVE_INFINITY);
 
-    const loading = loadInitialMessages(room as never);
+    const loading = loadInitialMessages(asDouble<never>(room));
     const waited = await runClockUntil(clock, loading);
 
     expect(await loading).toBe(false);
@@ -94,7 +96,7 @@ describe("the room's first history load", () => {
     const clock = createFakeClock();
     const { room, state } = roomDouble(clock, 0);
 
-    expect(await loadInitialMessages(room as never)).toBe(true);
+    expect(await loadInitialMessages(asDouble<never>(room))).toBe(true);
     expect(state.attempts).toBe(1);
     expect(clock.nextDueAt()).toBeNull();
   });
