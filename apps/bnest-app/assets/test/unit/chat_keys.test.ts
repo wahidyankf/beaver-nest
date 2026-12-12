@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- one suite covers chat keys end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { asDom, asDouble, must } from "../support/boundary";
 import { fileURLToPath } from "node:url";
 // @vitest-environment happy-dom

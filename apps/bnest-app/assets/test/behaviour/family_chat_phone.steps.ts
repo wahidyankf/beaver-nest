@@ -3,6 +3,7 @@
 // 2026-11-13). Each Then reads the declared values of the shipped stylesheet for the scenario's viewport and pointer;
 // the rendered boxes are measured in Chromium by `bnest-app-fe-e2e`, which owns the same step texts.
 
+/* oxlint-disable eslint/max-lines -- one suite covers family chat phone end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { readFileSync } from "node:fs";
 import { expect } from "vitest";
 import { activePage, device } from "./support/browser_room";

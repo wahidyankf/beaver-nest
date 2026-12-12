@@ -4,6 +4,7 @@
 // shipped stylesheets through `support/shipped_css.ts`, so no value is copied here. The rendered boxes are checked in
 // Chromium by the end-to-end layout scenarios.
 
+/* oxlint-disable eslint/max-lines -- one suite covers chat attachment css end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {

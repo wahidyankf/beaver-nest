@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- one suite covers graphql server end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { asDouble } from "./boundary";
 // An in-process stand-in for the Bnest server a Family Chat room talks to:
 // the `/api/graphql` endpoint (`request`) and the Absinthe subscription

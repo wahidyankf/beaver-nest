@@ -7,6 +7,7 @@
 // happy-dom has no layout, so a scroll region's overflow is declared on the element (`scrollWidth` and `clientWidth`)
 // the way a browser would measure it. The Playwright adapter measures real overflow.
 
+/* oxlint-disable eslint/max-lines -- one suite covers message content stops end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { describe, expect, it } from "vitest";
 import {
   CONTENT_SELECTORS,

@@ -4,6 +4,7 @@
 // confirmation and its focus, Escape, and the raw or rendered view of a visitor message. The listeners are delegated on
 // the document, so they are installed once and each test rebuilds only the page markup.
 
+/* oxlint-disable eslint/max-lines -- one suite covers chat controls end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { asDom, asDouble } from "../support/boundary";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {

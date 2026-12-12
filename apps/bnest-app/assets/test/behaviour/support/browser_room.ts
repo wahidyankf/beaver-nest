@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- one suite covers browser room end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { asDom, asDouble, fromJson } from "../../support/boundary";
 import { fileURLToPath } from "node:url";
 // The browser the frontend Gherkin scenarios of
@@ -845,6 +846,8 @@ function grantPermission(): string {
   return "granted";
 }
 
+function PushManager(): void {}
+
 function pushGlobals(page: Page): Record<string, unknown> {
   const clientDevice = page.device;
   const subscription = {
@@ -901,7 +904,7 @@ function pushGlobals(page: Page): Record<string, unknown> {
             permission,
             requestPermission: grantPermission,
           },
-          PushManager: function PushManager() {},
+          PushManager,
         }
       : {}),
   };

@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { createSubscriptionClient } from "../../../js/family_chat/graphql.js";
 import { asDouble } from "../../support/boundary";
-import { FakeSocket } from "../../support/fake_graphql_socket";
+import { FakeSocket } from "../../support/fake_phoenix_socket";
 
 const CONTROL_TOPIC = "__absinthe__:control";
 const QUERY = "subscription { familyMessageAdded { id } }";

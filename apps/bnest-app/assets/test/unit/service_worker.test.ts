@@ -3,6 +3,7 @@
 // The worker runs from disk against an in-memory worker global
 // (`test/support/service_worker.ts`).
 
+/* oxlint-disable eslint/max-lines -- one suite covers service worker end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { describe, expect, it } from "vitest";
 import {
   AUTHENTICATED_MARKER,

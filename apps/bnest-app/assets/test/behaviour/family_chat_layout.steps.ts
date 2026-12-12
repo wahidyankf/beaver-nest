@@ -6,6 +6,7 @@
 // viewport (`support/shipped_css.ts`), and the composer's height is the value the real wiring writes. The rendered
 // boxes are measured in Chromium by `bnest-app-fe-e2e`, which owns the same step texts.
 
+/* oxlint-disable eslint/max-lines -- one suite covers family chat layout end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { asDouble } from "../support/boundary";
 import { readFileSync } from "node:fs";
 import { expect } from "vitest";

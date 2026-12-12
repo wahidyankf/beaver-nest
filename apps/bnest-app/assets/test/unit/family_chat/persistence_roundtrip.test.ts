@@ -12,7 +12,8 @@ import {
   resolvePersistence,
   toRow,
 } from "../../../js/family_chat/persistence_indexeddb.js";
-import { FakeDatabase, FakeRequest } from "../../support/fake_indexeddb";
+import { FakeDatabase } from "../../support/fake_idb_database";
+import { FakeRequest } from "../../support/fake_idb_request";
 
 function installIdb(db: FakeDatabase): void {
   const openRequest = (): FakeRequest => {

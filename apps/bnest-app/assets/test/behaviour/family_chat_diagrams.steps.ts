@@ -9,6 +9,7 @@
 // A message's body is the Markdown the feature's docstring holds, as the member typed it. Each body that a server
 // reply needs has a recorded production rendering in `support/family_chat_rendered_bodies.json`.
 
+/* oxlint-disable eslint/max-lines -- one suite covers family chat diagrams end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { asDouble } from "../support/boundary";
 import { rovingInvariantHolds } from "../../js/family_chat/roving_focus.js";
 import {

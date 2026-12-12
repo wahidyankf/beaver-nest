@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- one suite covers codex diagram end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { fileURLToPath } from "node:url";
 // Vitest bindings for the browser-only Codex reply diagram scenarios of chat.feature (tag `@fe-vitest-unit`, ADR 004).
 // They drive the shipped renderer (`createDiagramRenderer`) on a happy-dom page with a fake engine. The server
@@ -120,8 +121,8 @@ let saved: Map<string, unknown> = new Map();
 function dependencies(state: Scene): RendererDeps {
   const engine = {
     ENGINE_API: 1,
+    // oxlint-disable-next-line eslint/require-await -- the renderer contract returns a Promise
     renderDiagram: async (source: string) => {
-      // oxlint-disable-line eslint/require-await -- the renderer contract returns a Promise
       state.renderCount += 1;
       if (state.hostileSvg !== null) return { svg: state.hostileSvg };
       return fakeRender(source);

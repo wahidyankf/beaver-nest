@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- one suite covers shipped css end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { fileURLToPath } from "node:url";
 // The shipped stylesheet, read the way a browser cascades it for one viewport and one pointer.
 //

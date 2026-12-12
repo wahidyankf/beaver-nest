@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- one suite covers message body end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { fileURLToPath } from "node:url";
 // @vitest-environment happy-dom
 //

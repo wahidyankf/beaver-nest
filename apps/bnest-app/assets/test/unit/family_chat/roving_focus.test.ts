@@ -10,6 +10,7 @@
 // only that the stand-in agrees with itself. Where focus actually lands
 // when the browser applies these attributes is FE_E2E's.
 
+/* oxlint-disable eslint/max-lines -- one suite covers roving focus end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   createRovingFocus,

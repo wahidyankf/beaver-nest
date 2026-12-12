@@ -8,6 +8,7 @@
 // production room booted from the shipped template, driven by the member's
 // own pointer and keys.
 
+/* oxlint-disable eslint/max-lines -- one suite covers family chat reply end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { asDom, asDouble } from "../support/boundary";
 import { STATUS } from "../../js/family_chat/outbox.js";
 import { rovingInvariantHolds } from "../../js/family_chat/roving_focus.js";

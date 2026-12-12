@@ -9,6 +9,7 @@
 // the connection going away -- and a Then reads what the room rendered or
 // what reached the server, never a flag the room keeps about itself.
 
+/* oxlint-disable eslint/max-lines -- one suite covers family chat end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import type { SendAttempt } from "../support/graphql_server";
 import {
   MESSAGE_PAGE_SIZE,

@@ -3,6 +3,7 @@
 // a fake, because real layout needs a browser (Chromium e2e checks the drawn picture). Timers and the
 // viewport observer are injected, so every test runs without waiting.
 
+/* oxlint-disable eslint/max-lines -- one suite covers mermaid diagrams end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createDiagramRenderer,

@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- one suite covers family chat keyboard end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { fileURLToPath } from "node:url";
 // Step bindings for the Rules `Keyboard reach of message content` (FC-02) and `Keyboard reach of the message history`
 // of specs/apps/bnest/app-fe/behaviours/family_chat.feature (ADR 003, Decision 6).

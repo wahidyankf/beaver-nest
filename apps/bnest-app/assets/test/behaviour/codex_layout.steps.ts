@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- one suite covers codex layout end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { fileURLToPath } from "node:url";
 // Step bindings for the touch and short-screen layout scenarios of specs/apps/bnest/app-fe/behaviours/chat.feature
 // (tag `@fe-vitest-unit`): control sizes on a touch pointer, the composer text size, the scroll cues and height caps

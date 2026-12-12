@@ -5,6 +5,7 @@
 // pausing) that `test/behaviour/family_chat.steps.ts`
 // either does not reach at all or reaches only incidentally.
 
+/* oxlint-disable eslint/max-lines -- one suite covers outbox end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { describe, expect, it } from "vitest";
 import {
   createOutbox,

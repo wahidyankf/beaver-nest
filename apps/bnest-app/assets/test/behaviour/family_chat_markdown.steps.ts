@@ -11,6 +11,7 @@
 // width. Here the image element and its address are read, and the shipped stylesheet's declared width rules are
 // read through the page's computed style.
 
+/* oxlint-disable eslint/max-lines -- one suite covers family chat markdown end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import {
   activePage,
   committedFor,

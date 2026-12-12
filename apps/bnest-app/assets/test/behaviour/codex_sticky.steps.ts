@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-lines -- one suite covers codex sticky end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { fileURLToPath } from "node:url";
 // chat.feature and family_chat.feature, the Rules "Codex header and composer stay in place while the messages scroll"
 // and "Family Chat header and composer stay in place while the messages scroll". This layer checks the stylesheet's
