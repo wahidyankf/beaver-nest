@@ -6,33 +6,31 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { MockSocket } = vi.hoisted(() => {
-  type PushReply =
-    | {
-        receive: (
-          status: string,
-          callback: () => void,
-        ) => { receive: () => void };
-      }
-    | { receive: () => void };
-
-  interface ChannelDouble {
-    readonly topic: string;
-    readonly listeners: Set<string>;
-    join(): {
+// Types for the channel double; they are erased, so they may sit outside vi.hoisted.
+type PushReply =
+  | {
       receive: (
         status: string,
         callback: () => void,
       ) => { receive: () => void };
-    };
-    push(event: string): PushReply;
-    on(event: string): void;
-    off(event: string): void;
-  }
+    }
+  | { receive: () => void };
 
+interface ChannelDouble {
+  readonly topic: string;
+  readonly listeners: Set<string>;
+  join(): {
+    receive: (status: string, callback: () => void) => { receive: () => void };
+  };
+  push(event: string): PushReply;
+  on(event: string): void;
+  off(event: string): void;
+}
+
+const { createChannel } = vi.hoisted(() => {
   let subscriptions = 0;
 
-  function createChannel(topic: string): ChannelDouble {
+  function buildChannel(topic: string): ChannelDouble {
     const listeners = new Set<string>();
     return {
       topic,
@@ -66,7 +64,10 @@ const { MockSocket } = vi.hoisted(() => {
       },
     };
   }
+  return { createChannel: buildChannel };
+});
 
+const { MockSocket } = vi.hoisted(() => {
   class MockSocketDouble {
     static instances: MockSocketDouble[] = [];
     readonly channels: ChannelDouble[] = [];

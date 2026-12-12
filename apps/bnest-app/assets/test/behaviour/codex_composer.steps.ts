@@ -131,31 +131,33 @@ const view = {
 };
 
 /** Builds the Codex message box and the Clear chat controls, markup as `chat_live.ex` renders them. */
-function openPage(): Page {
-  const window = new Window({ url: "http://localhost/chat" });
-  const document = window.document;
-  document.body.innerHTML = `
-    <main class="chat-shell">
-      <div class="chat-header">
-        <button type="button" class="chat-options-toggle" data-role="chat-options-toggle" aria-expanded="false" aria-controls="chat-options">Options</button>
-        <div id="chat-options" class="chat-actions" data-role="chat-options">
-          <div class="clear-chat" data-role="clear-chat-group">
-            <button type="button" class="clear-chat-button" data-role="clear-chat" aria-expanded="false" aria-controls="clear-chat-confirm">Clear chat</button>
-            <div id="clear-chat-confirm" class="clear-chat-confirm" role="alertdialog" aria-label="Confirm clearing the chat" aria-describedby="clear-chat-question" data-role="clear-chat-confirm" hidden>
-              <p id="clear-chat-question" class="clear-chat-question">Delete all messages?</p>
-              <button type="button" class="clear-chat-cancel" data-role="clear-chat-cancel">Cancel</button>
-              <button type="button" class="clear-chat-yes" data-role="clear-chat-yes">Yes, delete</button>
-            </div>
+const CHAT_PAGE_MARKUP = `
+  <main class="chat-shell">
+    <div class="chat-header">
+      <button type="button" class="chat-options-toggle" data-role="chat-options-toggle" aria-expanded="false" aria-controls="chat-options">Options</button>
+      <div id="chat-options" class="chat-actions" data-role="chat-options">
+        <div class="clear-chat" data-role="clear-chat-group">
+          <button type="button" class="clear-chat-button" data-role="clear-chat" aria-expanded="false" aria-controls="clear-chat-confirm">Clear chat</button>
+          <div id="clear-chat-confirm" class="clear-chat-confirm" role="alertdialog" aria-label="Confirm clearing the chat" aria-describedby="clear-chat-question" data-role="clear-chat-confirm" hidden>
+            <p id="clear-chat-question" class="clear-chat-question">Delete all messages?</p>
+            <button type="button" class="clear-chat-cancel" data-role="clear-chat-cancel">Cancel</button>
+            <button type="button" class="clear-chat-yes" data-role="clear-chat-yes">Yes, delete</button>
           </div>
         </div>
       </div>
-      <div id="chat-conversation" class="conversation"></div>
-      <form id="chat-composer-form" class="composer">
-        <textarea id="chat-composer" data-role="chat-composer" aria-describedby="chat-composer-hint" rows="1"></textarea>
-        <button type="submit" class="send-button">Send</button>
-        <p id="chat-composer-hint" class="composer-hint" data-role="composer-hint"><span class="hint-keyboard">Enter to send, Shift+Enter for a new line</span><span class="hint-touch">Shift+Enter to send</span></p>
-      </form>
-    </main>`;
+    </div>
+    <div id="chat-conversation" class="conversation"></div>
+    <form id="chat-composer-form" class="composer">
+      <textarea id="chat-composer" data-role="chat-composer" aria-describedby="chat-composer-hint" rows="1"></textarea>
+      <button type="submit" class="send-button">Send</button>
+      <p id="chat-composer-hint" class="composer-hint" data-role="composer-hint"><span class="hint-keyboard">Enter to send, Shift+Enter for a new line</span><span class="hint-touch">Shift+Enter to send</span></p>
+    </form>
+  </main>`;
+
+function openPage(): Page {
+  const window = new Window({ url: "http://localhost/chat" });
+  const document = window.document;
+  document.body.innerHTML = CHAT_PAGE_MARKUP;
   const textarea = asDouble<HTMLTextAreaElement>(
     document.querySelector("textarea"),
   );

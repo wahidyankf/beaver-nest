@@ -47,7 +47,7 @@ function keyDown(
   return event;
 }
 
-function build(): Harness {
+function sampleList(): HTMLElement {
   const list = document.createElement("ol");
   list.append(
     messageNode(
@@ -81,6 +81,11 @@ function build(): Harness {
       { pending: true, currentUserId: "u-me" },
     ),
   );
+  return list;
+}
+
+function build(): Harness {
+  const list = sampleList();
   const host = document.createElement("div");
   host.hidden = true;
   const liveRegion = document.createElement("p");

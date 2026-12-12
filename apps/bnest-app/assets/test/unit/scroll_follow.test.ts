@@ -138,41 +138,40 @@ describe("createBottomFollower: disposing", () => {
   });
 });
 
-describe("createBottomFollower: a region that gets shorter", () => {
-  // The region's size changes when a sibling grows (the Family Chat composer), so the follower's resize observer is the
-  // only thing that sees it. The stub keeps each observer's callback and runs it when the test resizes the region.
-  const resizes: Array<() => void> = [];
+// The region's size changes when a sibling grows (the Family Chat composer), so the follower's resize observer is the
+// only thing that sees it. The stub keeps each observer's callback and runs it when the test resizes the region.
+const resizes: Array<() => void> = [];
 
-  // Every size observer the code under test made: what it observes, and whether it was disconnected.
-  const sizeObservers: StubResizeObserver[] = [];
+// Every size observer the code under test made: what it observes, and whether it was disconnected.
+const sizeObservers: StubResizeObserver[] = [];
 
-  class StubResizeObserver {
-    readonly targets = new Set<Element>();
-    disconnected = false;
-    private readonly callback: () => void;
-    constructor(callback: () => void) {
-      this.callback = callback;
-      sizeObservers.push(this);
-      resizes.push(() => this.callback());
-    }
-    observe(target: Element): void {
-      this.targets.add(target);
-    }
-    unobserve(target: Element): void {
-      this.targets.delete(target);
-    }
-    disconnect(): void {
-      this.disconnected = true;
-      this.targets.clear();
-    }
+class StubResizeObserver {
+  readonly targets = new Set<Element>();
+  disconnected = false;
+  private readonly callback: () => void;
+  constructor(callback: () => void) {
+    this.callback = callback;
+    sizeObservers.push(this);
+    resizes.push(() => this.callback());
   }
+  observe(target: Element): void {
+    this.targets.add(target);
+  }
+  unobserve(target: Element): void {
+    this.targets.delete(target);
+  }
+  disconnect(): void {
+    this.disconnected = true;
+    this.targets.clear();
+  }
+}
 
+describe("createBottomFollower: a region that gets shorter: the reader", () => {
   afterEach(() => {
     resizes.length = 0;
     sizeObservers.length = 0;
     vi.unstubAllGlobals();
   });
-
   it("keeps a reader at the bottom when the region loses height", async () => {
     vi.stubGlobal("ResizeObserver", StubResizeObserver);
     const { el, metrics } = regionOf(1000, 300);
@@ -182,7 +181,6 @@ describe("createBottomFollower: a region that gets shorter", () => {
     await settle();
     expect(metrics.top).toBe(760);
   });
-
   // A browser fires the scroll event for a frame in which the region also shrank, before the resize observer runs. The
   // reader did not move, but the geometry already reads 120 pixels from the bottom, so a reader who is judged by it
   // would be unpinned and left under the composer.
@@ -197,7 +195,6 @@ describe("createBottomFollower: a region that gets shorter", () => {
     await settle();
     expect(metrics.top).toBe(820);
   });
-
   it("leaves a reader who scrolled up where they are when the region loses height", async () => {
     vi.stubGlobal("ResizeObserver", StubResizeObserver);
     const { el, metrics } = regionOf(1000, 300);
@@ -208,7 +205,14 @@ describe("createBottomFollower: a region that gets shorter", () => {
     await settle();
     expect(metrics.top).toBe(400);
   });
+});
 
+describe("createBottomFollower: a region that gets shorter: observing and disposing", () => {
+  afterEach(() => {
+    resizes.length = 0;
+    sizeObservers.length = 0;
+    vi.unstubAllGlobals();
+  });
   it("stops observing the region's size once disposed", () => {
     vi.stubGlobal("ResizeObserver", StubResizeObserver);
     const { el } = regionOf(1000, 300);

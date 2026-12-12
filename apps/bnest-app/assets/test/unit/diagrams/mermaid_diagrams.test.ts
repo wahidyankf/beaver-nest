@@ -58,26 +58,10 @@ interface Harness {
   intersection: FakeIntersection | null;
 }
 
-/** A fresh page root and a renderer whose engine, theme, clock and timers the test controls. */
-function harness({
-  intersection = false,
-}: { intersection?: boolean } = {}): Harness {
-  const root = document.createElement("div");
-  document.body.append(root);
-
-  const renderDiagram = vi.fn<
-    (source: string, theme: Record<string, string>) => Promise<{ svg: string }>
-    // eslint-disable-next-line @typescript-eslint/require-await -- the renderer contract returns a Promise
-  >(async () => ({ svg: OK_SVG }));
-  const discard = vi.fn<() => void>();
-  const engine = { ENGINE_API: 1, renderDiagram, discard };
-  // eslint-disable-next-line @typescript-eslint/require-await -- the importer contract returns a Promise
-  const importEngine = vi.fn<() => Promise<unknown>>(async () => engine);
-  const yieldTurn = vi.fn<() => Promise<void>>(async () => {});
-  const clock = { now: 0 };
-  const theme = { current: THEME_A };
-  const timers: { callback: () => void; cleared: boolean }[] = [];
-
+function fakeIntersectionObserver(intersection: boolean): {
+  createIntersectionObserver: (callback: Callback) => FakeIntersection | null;
+  state: { intersection: FakeIntersection | null };
+} {
   const state: { intersection: FakeIntersection | null } = {
     intersection: null,
   };
@@ -100,15 +84,16 @@ function harness({
     state.intersection = fake;
     return fake;
   };
+  return { createIntersectionObserver, state };
+}
 
+function fakeTimerDeps(
+  timers: { callback: () => void; cleared: boolean }[],
+): Pick<RendererDeps, "setTimer" | "clearTimer"> & { fireTimers: () => void } {
   // Timer handles are numbers, as in the browser; each maps to its fake timer.
   let nextHandle = 1;
   const handles = new Map<number, { callback: () => void; cleared: boolean }>();
-
-  const deps: RendererDeps = {
-    importEngine,
-    readTheme: () => theme.current,
-    now: () => clock.now,
+  return {
     setTimer: (callback) => {
       const handle = nextHandle;
       nextHandle += 1;
@@ -121,6 +106,51 @@ function harness({
       const timer = handles.get(handle);
       if (timer !== undefined) timer.cleared = true;
     },
+    fireTimers() {
+      for (const timer of timers.splice(0)) {
+        if (!timer.cleared) timer.callback();
+      }
+    },
+  };
+}
+
+/** A new container inside the page, so the diagrams in it stay connected. */
+function sectionIn(root: HTMLElement): HTMLElement {
+  const div = document.createElement("div");
+  root.append(div);
+  return div;
+}
+
+/** A fresh page root and a renderer whose engine, theme, clock and timers the test controls. */
+function harness({
+  intersection = false,
+}: { intersection?: boolean } = {}): Harness {
+  const root = document.createElement("div");
+  document.body.append(root);
+
+  const renderDiagram = vi.fn<
+    (source: string, theme: Record<string, string>) => Promise<{ svg: string }>
+    // eslint-disable-next-line @typescript-eslint/require-await -- the renderer contract returns a Promise
+  >(async () => ({ svg: OK_SVG }));
+  const discard = vi.fn<() => void>();
+  const engine = { ENGINE_API: 1, renderDiagram, discard };
+  // eslint-disable-next-line @typescript-eslint/require-await -- the importer contract returns a Promise
+  const importEngine = vi.fn<() => Promise<unknown>>(async () => engine);
+  const yieldTurn = vi.fn<() => Promise<void>>(async () => {});
+  const clock = { now: 0 };
+  const theme = { current: THEME_A };
+  const timers: { callback: () => void; cleared: boolean }[] = [];
+
+  const { createIntersectionObserver, state } =
+    fakeIntersectionObserver(intersection);
+
+  const timerDeps = fakeTimerDeps(timers);
+  const deps: RendererDeps = {
+    importEngine,
+    readTheme: () => theme.current,
+    now: () => clock.now,
+    setTimer: timerDeps.setTimer,
+    clearTimer: timerDeps.clearTimer,
     yieldTurn,
     createIntersectionObserver,
   };
@@ -137,17 +167,8 @@ function harness({
     get intersection() {
       return state.intersection;
     },
-    fireTimers() {
-      for (const timer of timers.splice(0)) {
-        if (!timer.cleared) timer.callback();
-      }
-    },
-    /** A new container inside the page, so the diagrams in it stay connected. */
-    section() {
-      const div = document.createElement("div");
-      root.append(div);
-      return div;
-    },
+    fireTimers: timerDeps.fireTimers,
+    section: () => sectionIn(root),
   };
 }
 

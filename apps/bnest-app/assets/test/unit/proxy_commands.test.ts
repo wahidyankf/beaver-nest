@@ -99,6 +99,13 @@ const statusDriverScript = [
   "process.exit(process.exitCode || 0);",
 ].join("\n");
 
+type ProbeResult = {
+  status: number | null;
+  stdout: string;
+};
+
+type RouteResult = { status: number | null; evidence: StatusEvidence };
+
 describe("proxy deployment commands: installing", () => {
   // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: proxy:install writes a validated Caddy configuration for the active slot and installs its service
   it("writes the active slot Caddyfile, validates it, and installs its service", () => {
@@ -151,10 +158,7 @@ describe("proxy deployment commands: status", () => {
           previousRevision: "fedcba9876543210fedcba9876543210fedcba98",
         }),
       );
-      const route = (probe: {
-        status: number | null;
-        stdout: string;
-      }): { status: number | null; evidence: StatusEvidence } => {
+      const route = (probe: ProbeResult): RouteResult => {
         const run = runDriver(
           statusDriverScript,
           [toolUrl, JSON.stringify(probe)],
