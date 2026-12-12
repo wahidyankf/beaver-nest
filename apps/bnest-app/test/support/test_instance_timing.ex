@@ -3,7 +3,7 @@ defmodule BnestApp.TestInstance.Timing do
 
   # Pure statistics for the spawn timing gate. The gate itself lives in the integration layer.
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   @doc """
   The nearest-rank percentile of `samples`: the smallest sample with at least `percent` percent of

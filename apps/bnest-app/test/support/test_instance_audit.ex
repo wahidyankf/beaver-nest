@@ -10,7 +10,7 @@ defmodule BnestApp.TestInstance.Audit do
   # There is no legacy allowance. Every integration scenario runs on its own test instance, so the run base holds
   # no account, user, or database, and any path under it is a failure.
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   @type base :: :ok | {:error, [String.t()]}
 

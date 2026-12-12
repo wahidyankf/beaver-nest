@@ -9,7 +9,7 @@ defmodule BnestApp.SchemaSourceScan do
   project's own committed Elixir source files as text for a static architecture check.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   @app_lib_root Path.expand("../../lib", __DIR__)
   @app_support_root __DIR__

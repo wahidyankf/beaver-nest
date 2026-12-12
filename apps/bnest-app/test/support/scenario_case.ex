@@ -8,7 +8,7 @@ defmodule BnestAppWeb.ScenarioCase do
   switch refuses.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   use ExUnit.CaseTemplate
 
