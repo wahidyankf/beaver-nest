@@ -176,7 +176,6 @@ config :bnest_app, BnestApp.FamilyChat,
   room_store: BnestApp.FamilyChat.Adapters.SqliteRoomStore,
   message_publisher: BnestApp.FamilyChat.Adapters.AbsintheMessagePublisher,
   attachment_store: BnestApp.CodexChat.Adapters.AttachmentFiles,
-  orphan_grace_seconds: 3_600,
   # The web endpoint that carries the message subscriptions.
   endpoint: BnestAppWeb.Endpoint
 

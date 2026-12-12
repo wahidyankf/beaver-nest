@@ -25,7 +25,6 @@ defmodule BnestApp.FamilyChat do
     exports: [{Domain, []}, {Ports, []}]
 
   alias BnestApp.CodexChat.Domain.Attachment
-  alias BnestApp.CodexChat.Domain.RepositoryImage
   alias BnestApp.FamilyChat.Domain.{Cursor, Message, Policy}
   alias BnestApp.FamilyChat.Ports.RoomStore
   alias BnestApp.Scheduler
@@ -35,7 +34,7 @@ defmodule BnestApp.FamilyChat do
 
   @type safe_error :: Policy.safe_error()
 
-  @doc "The configured adapter for a Family Chat port: `:room_store`, `:message_publisher`, `:attachment_store`, or the `:orphan_grace_seconds` prune grace."
+  @doc "The configured adapter for a Family Chat port: `:room_store`, `:message_publisher`, or `:attachment_store`."
   @spec adapter(atom()) :: module()
   def adapter(port), do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(port)
 
@@ -68,8 +67,8 @@ defmodule BnestApp.FamilyChat do
   def attachment(owner_id, id) do
     with true <- Attachment.valid_id?(id),
          {:ok, bytes} <- attachment_store().read(owner_id, id, Attachment.max_bytes()),
-         {:ok, content_type} <- RepositoryImage.signature(bytes) do
-      {:ok, content_type, bytes}
+         {:ok, photo} <- Attachment.photo(bytes) do
+      {:ok, photo.content_type, bytes}
     else
       _refused -> :error
     end
@@ -120,21 +119,11 @@ defmodule BnestApp.FamilyChat do
     end
   end
 
-  @doc """
-  Removes every photo of `owner_id` that no committed message carries, that
-  the `keep_ids` do not name (a draft another tab still holds), and that is
-  at least the orphan grace period old.
-  """
-  @spec prune_attachments(String.t(), [String.t()]) ::
-          {:ok, non_neg_integer()} | {:error, :write_failed}
-  def prune_attachments(owner_id, keep_ids) do
-    kept = Enum.uniq(committed_attachment_ids(owner_id) ++ keep_ids)
-    attachment_store().prune(owner_id, kept, orphan_grace_seconds())
-  end
+  # No prune operation of its own: Family Chat photos share the Codex chat
+  # photo directory, and the Codex cleanup sweep already removes an owner's
+  # old pending photos there while keeping every committed family photo.
 
   defp attachment_store, do: adapter(:attachment_store)
-
-  defp orphan_grace_seconds, do: adapter(:orphan_grace_seconds)
 
   @doc "Reads one uploaded photo file from disk for storing, as the store port sees it."
   @spec upload_bytes(Path.t()) :: {:ok, binary()} | {:error, term()}

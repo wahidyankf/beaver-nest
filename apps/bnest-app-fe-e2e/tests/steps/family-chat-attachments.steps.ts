@@ -3,7 +3,7 @@ import { createBdd } from "playwright-bdd";
 
 import { login } from "../support/authentication";
 import { openChatAsAdmin } from "../support/codex-diagrams";
-import { photoBytes } from "../support/codex-photo-bytes";
+import { corruptPhotoBytes, photoBytes } from "../support/codex-photo-bytes";
 import {
   instanceIdentities,
   type InstanceIdentities,
@@ -21,6 +21,7 @@ import { openFamilyChatRoom } from "../support/family-chat";
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A member sends a photo with no caption
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Removing the pending photo sends only the text
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A fifth photo is refused
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A corrupt photo is refused and never sent
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A non-photo file is refused and the draft text remains
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A failed photo upload keeps the draft and can be retried
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A received photo message shows the photo at a fixed size
@@ -63,6 +64,16 @@ When(
     await attachFiles(page, files);
   },
 );
+
+When("the visitor attaches a corrupt photo to the draft", async ({ page }) => {
+  await attachFiles(page, [
+    {
+      name: "fake.png",
+      mimeType: "image/png",
+      buffer: corruptPhotoBytes(),
+    },
+  ]);
+});
 
 When("the visitor attaches a text file to the draft", async ({ page }) => {
   await attachFiles(page, [
@@ -182,10 +193,10 @@ Then(
   },
 );
 
-Then("the photo keeps a fixed 160 by 160 size", async ({ page }) => {
+Then("the photo keeps a fixed 112 by 112 size", async ({ page }) => {
   const photo = page.locator(MESSAGE_PHOTO).first();
-  await expect(photo).toHaveAttribute("width", "160");
-  await expect(photo).toHaveAttribute("height", "160");
+  await expect(photo).toHaveAttribute("width", "112");
+  await expect(photo).toHaveAttribute("height", "112");
   const box = await photo.boundingBox();
   expect(box?.width).toBeGreaterThan(0);
   expect(box?.height).toBeGreaterThan(0);

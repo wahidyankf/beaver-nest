@@ -26,7 +26,6 @@ export function createRealTransport(
   // the attachment-free document for good; a photo message against such a
   // slot then fails terminally rather than going out text-only.
   let includeAttachments = true;
-
   /**
    * @param {{clientMessageId: string, body: string, replyToMessageId?: string, attachmentIds?: string[]}} message
    * @returns {Promise<import("./outbox.js").TransportResult>}

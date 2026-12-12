@@ -126,8 +126,8 @@ defmodule BnestAppWeb.ChatComponents do
       <img
         src={"/chat/attachments/#{@photo.id}"}
         alt="Attached photo"
-        width="160"
-        height="160"
+        width="112"
+        height="112"
         loading="lazy"
         decoding="async"
         data-role="message-attachment"
@@ -260,8 +260,8 @@ defmodule BnestAppWeb.ChatComponents do
             <img
               src={Map.get(photo, :src) || @attachment_src_prefix <> photo.id}
               alt="Photo to send"
-              width="112"
-              height="112"
+              width="64"
+              height="64"
               data-role="attachment-image"
             />
             <button

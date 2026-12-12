@@ -1,6 +1,8 @@
 // Step bindings for the Family Chat image attachments rule of
 // specs/apps/bnest/app-fe/behaviours/family_chat.feature (`@fe-vitest-unit`).
 //
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A corrupt photo is refused and never sent
+//
 // Every scenario runs the production room the way a browser does
 // (`support/browser_room.ts`): a When puts real files on the shipped photo
 // input and fires its change, or clicks the preview controls the room
@@ -45,9 +47,14 @@ function expect(condition: boolean, message: string): void {
   if (!condition) throw new Error(message);
 }
 
-// The PNG signature plus padding: enough bytes for the magic-number sniff
-// the production draft runs, and nothing a real photo would need beyond it.
-const PNG_BYTES = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13];
+// One-by-one real PNG bytes: the production draft walks the PNG chunks, so
+// only bytes a decoder can open earn a preview.
+const PNG_BYTES = [
+  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0,
+  0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, 84, 120,
+  156, 99, 248, 207, 192, 0, 0, 3, 1, 1, 0, 201, 254, 146, 239, 0, 0, 0, 0, 73,
+  69, 78, 68, 174, 66, 96, 130,
+];
 
 function photoFile(page: Page, name: string): File {
   return asDouble<File>(
@@ -111,6 +118,21 @@ step("the visitor attaches {int} photos to the draft", async (count) => {
     photoFile(page, `family-photo-${index + 1}.png`),
   );
   await attachFilesToDraft(page, files);
+});
+
+step("the visitor attaches a corrupt photo to the draft", async () => {
+  const page = activePage();
+  const corrupt = asDouble<File>(
+    new page.window.File(
+      [
+        new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+        "junk-bytes-not-a-png",
+      ],
+      "fake.png",
+      { type: "image/png" },
+    ),
+  );
+  await attachFilesToDraft(page, [corrupt]);
 });
 
 step("the visitor attaches a text file to the draft", async () => {
@@ -226,14 +248,14 @@ step("the received message shows {int} photo(s)", (count) => {
   );
 });
 
-step("the photo keeps a fixed 160 by 160 size", () => {
+step("the photo keeps a fixed 112 by 112 size", () => {
   const image = activePage().document.querySelector<HTMLImageElement>(
     '[data-role="message-attachment"]',
   );
   expect(image !== null, "the received photo has no image");
   expect(
-    image?.getAttribute("width") === "160" &&
-      image?.getAttribute("height") === "160",
-    `the received photo is sized ${image?.getAttribute("width")}x${image?.getAttribute("height")}, not 160x160`,
+    image?.getAttribute("width") === "112" &&
+      image?.getAttribute("height") === "112",
+    `the received photo is sized ${image?.getAttribute("width")}x${image?.getAttribute("height")}, not 112x112`,
   );
 });

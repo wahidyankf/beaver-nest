@@ -7,11 +7,12 @@ defmodule BnestApp.SqliteRepo.Migrations.AddFamilyChatMessageAttachments do
   # most four photo ids, checked in the database) and its body check relaxes:
   # an empty body is allowed only when the message carries photos, which is
   # what a photo-only message is. SQLite cannot change a CHECK with
-  # `ALTER TABLE`, so the table is rebuilt: renamed aside under
-  # `legacy_alter_table` (which leaves the push deliveries' foreign key
-  # naming `family_chat_messages` untouched), recreated with the new checks,
-  # copied, and dropped. DDL does not fire the immutability triggers, and no
-  # row is rewritten beyond the copy itself.
+  # `ALTER TABLE`, so the table is rebuilt: renamed aside (which rewrites
+  # the push deliveries' foreign key to the renamed-aside name, so the
+  # deliveries table is rebuilt against the new name in the same
+  # transaction — see `rebuild/1`), recreated with the new checks, copied,
+  # and dropped. DDL does not fire the immutability triggers, and no row is
+  # rewritten beyond the copy itself.
 
   @new_table """
   CREATE TABLE family_chat_messages (

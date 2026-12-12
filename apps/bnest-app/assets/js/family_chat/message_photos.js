@@ -48,8 +48,8 @@ export function photosNode(message, pending) {
     image.dataset["role"] = "message-attachment";
     image.src = photo.src;
     image.alt = "Attached photo";
-    image.width = 160;
-    image.height = 160;
+    image.width = 112;
+    image.height = 112;
     image.loading = "lazy";
     image.decoding = "async";
     if (pending || !photo.id) {

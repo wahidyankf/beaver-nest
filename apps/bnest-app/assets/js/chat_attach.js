@@ -202,9 +202,9 @@ export function installChatAttach(root) {
 }
 
 /**
- * LiveView LiveSocket `dom.onBeforeElUpdated` hook: carries an open menu and the Attach button's aria-expanded from the
- * element LiveView replaces to the new one, so a server patch does not close the menu. Returns nothing, so the patch
- * continues.
+ * LiveView LiveSocket `dom.onBeforeElUpdated` hook: carries an open menu, the Attach button's aria-expanded, and the
+ * photo input's capture source from the element LiveView replaces to the new one, so a server patch does not close the
+ * menu or forget the camera choice. Returns nothing, so the patch continues.
  * @param {Element} from
  * @param {Element} to
  */
@@ -216,6 +216,12 @@ export function keepAttachState(from, to) {
   } else if (role === "attach-toggle") {
     const expanded = from.getAttribute("aria-expanded");
     if (expanded !== null) to.setAttribute("aria-expanded", expanded);
+  } else if (role === "attach-input") {
+    // The server markup never carries capture, so a patch would drop the
+    // camera choice's attribute; carry whichever source was chosen across.
+    const capture = from.getAttribute("capture");
+    if (capture === null) to.removeAttribute("capture");
+    else to.setAttribute("capture", capture);
   }
 }
 

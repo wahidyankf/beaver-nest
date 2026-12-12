@@ -1744,6 +1744,15 @@ Feature: Family chat room
     Then the composer shows 4 photo previews
     And the composer explains "You can attach up to 4 photos."
 
+  # Exemption(integration): the refusal is the browser draft's own byte check before any upload; the server side is proven by the unit PhotoBytes rules; alternative-proof: bnest-app-fe-e2e:test:e2e / A corrupt photo is refused and never sent
+  @integration-exempt
+  @fe-vitest-unit
+  Scenario: A corrupt photo is refused and never sent
+    Given a visitor opens "/family-chat/ruang-keluarga"
+    When the visitor attaches a corrupt photo to the draft
+    Then the composer shows 0 photo previews
+    And the composer explains "Only PNG, JPEG, GIF or WebP photos can be attached."
+
   @fe-vitest-unit
   Scenario: A non-photo file is refused and the draft text remains
     Given a visitor opens "/family-chat/ruang-keluarga"
@@ -1769,4 +1778,4 @@ Feature: Family chat room
     Given another member has sent a photo message
     When a visitor opens "/family-chat/ruang-keluarga"
     Then the received message shows 1 photo
-    And the photo keeps a fixed 160 by 160 size
+    And the photo keeps a fixed 112 by 112 size
