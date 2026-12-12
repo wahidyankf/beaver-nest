@@ -14,7 +14,7 @@ defmodule BnestApp.MixProject do
       test_coverage: test_coverage(),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
-      dialyzer: [plt_add_apps: [:ex_unit, :mix]],
+      dialyzer: [plt_add_apps: [:ex_unit, :mix], flags: [:unmatched_returns, :error_handling]],
       deps: deps(),
       compilers: [:boundary, :phoenix_live_view] ++ Mix.compilers(),
       # Infrastructure applications behave as boundaries for every module, so only the
@@ -24,7 +24,13 @@ defmodule BnestApp.MixProject do
           check: [apps: [:ecto, :ecto_sql, :exqlite, :req, :web_push, :argon2_elixir, :mdex]]
         ]
       ],
-      listeners: [Phoenix.CodeReloader]
+      listeners: [Phoenix.CodeReloader],
+      # Hex audit waivers, by advisory ID only (see the README "Dependency audit" section). The list is empty: every
+      # advisory the audit found now has a locked release that closes it. `mix hex.audit --check-unused-ignores` fails
+      # on an ID that matches no finding, and any advisory added here must be justified in the README.
+      hex: [
+        ignore_advisories: []
+      ]
     ]
   end
 
@@ -72,6 +78,7 @@ defmodule BnestApp.MixProject do
       {:lazy_html, ">= 0.1.0", only: :test},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
+      {:mix_audit, "== 2.1.5", only: [:dev, :test], runtime: false},
       {:phoenix_live_dashboard, "~> 0.8.3"},
       {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
       {:tailwind, "~> 0.5", runtime: Mix.env() == :dev},
@@ -89,7 +96,8 @@ defmodule BnestApp.MixProject do
        app: false,
        compile: false,
        depth: 1},
-      {:swoosh, "~> 1.16"},
+      # 1.30.0 (released 2026-11-18) is the oldest release that accepts idna 8.x; 1.29.x caps idna below 8.0.0.
+      {:swoosh, "== 1.30.0"},
       {:req, "~> 0.5"},
       {:telemetry_metrics, "~> 1.0"},
       {:telemetry_poller, "~> 1.0"},
@@ -106,11 +114,13 @@ defmodule BnestApp.MixProject do
       {:exqlite, "~> 0.42.0"},
       {:absinthe, "~> 1.12"},
       {:absinthe_plug, "~> 1.5.10"},
-      {:absinthe_phoenix, "~> 2.0.5"},
+      {:absinthe_phoenix, "~> 2.0.6"},
       # Safe GitHub-flavoured Markdown for Codex replies, with an AST gate and sanitizer
       # (docs/explanation/decisions/002-codex-chat-markdown-and-images.md, Decision 1). Only
       # `BnestAppWeb` may call it, through the boundary `deps` in `lib/bnest_app_web.ex`.
-      {:mdex, "~> 0.14.6"},
+      # 0.15.1 (released 2026-12-04) closes the ten mdex 0.14.x advisories and needs mdex_native 0.3.6, which carries
+      # the Comrak 1.3 security fixes. 0.15.0 also closes them, but it needs mdex_native 0.3.4 (Comrak 1.2).
+      {:mdex, "== 0.15.1"},
       # RFC 8291 payload encryption + RFC 8292 VAPID signing (tech-doc 004).
       # Re-verified at Phase 5 against Phase 0's dependency-selection review:
       # still hex.pm's only actively-maintained Web Push protocol library

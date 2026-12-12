@@ -22,9 +22,11 @@ defmodule BnestApp.Behaviour.OperatorCommandsModel do
   }
 
   @doc "The reviewed usage line for an operator task."
+  @spec usage(term()) :: term()
   def usage(task), do: Map.fetch!(@usage, task)
 
   @doc "The reviewed legacy test-data line for a purge result."
+  @spec purge_line(term(), term()) :: term()
   def purge_line(dry_run?, {:ok, counts}) do
     action = if dry_run?, do: "verified", else: "purged"
 
@@ -32,10 +34,12 @@ defmodule BnestApp.Behaviour.OperatorCommandsModel do
   end
 
   @doc "The reviewed audit line for one record-type result."
+  @spec audit_line(term(), term(), term()) :: term()
   def audit_line(record_type, schema_version, result),
     do: "#{record_type}:v#{schema_version} #{result}"
 
   @doc "The reviewed benchmark line for a cost and a measured time."
+  @spec benchmark_line(keyword(), term()) :: term()
   def benchmark_line(options, elapsed_ms) do
     timing = if elapsed_ms < 1_000, do: "under-one-second", else: "one-second-or-more"
 
@@ -44,9 +48,11 @@ defmodule BnestApp.Behaviour.OperatorCommandsModel do
   end
 
   @doc "True when a cleanup refusal names the usage line rather than the hours rule."
+  @spec usage_refusal?(String.t()) :: boolean()
   def usage_refusal?(message), do: message == Map.fetch!(@usage, :cleanup)
 
   @doc "True when a cleanup refusal names the hours rule."
+  @spec hours_refusal?(String.t()) :: boolean()
   def hours_refusal?(message), do: message == "hours must be non-negative"
 
   @cleanup_setups %{
@@ -59,9 +65,11 @@ defmodule BnestApp.Behaviour.OperatorCommandsModel do
   }
 
   @doc "The reviewed `{removed, retained}` counts for a cleanup setup."
+  @spec cleanup_expectation(term()) :: term()
   def cleanup_expectation(setup), do: Map.fetch!(@cleanup_setups, setup)
 
   @doc "The reviewed cleanup line for `{removed, retained}` counts."
+  @spec cleanup_line(term(), term()) :: term()
   def cleanup_line(removed, retained),
     do: "test data cleanup: removed=#{removed} retained=#{retained}"
 
@@ -70,6 +78,7 @@ defmodule BnestApp.Behaviour.OperatorCommandsModel do
   `tools/test-data-cleanup.mjs`: the default threshold, the flag form, and
   the usage and hours refusals.
   """
+  @spec parse_cleanup_args(term()) :: term()
   def parse_cleanup_args([]), do: {:ok, 24}
 
   def parse_cleanup_args(["--older-than-hours", value]) do

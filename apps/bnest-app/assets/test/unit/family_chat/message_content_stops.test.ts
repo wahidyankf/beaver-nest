@@ -7,6 +7,7 @@
 // happy-dom has no layout, so a scroll region's overflow is declared on the element (`scrollWidth` and `clientWidth`)
 // the way a browser would measure it. The Playwright adapter measures real overflow.
 
+/* oxlint-disable eslint/max-lines -- one suite covers message content stops end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { describe, expect, it } from "vitest";
 import {
   CONTENT_SELECTORS,
@@ -14,6 +15,7 @@ import {
 } from "../../../js/family_chat/message_content_stops.js";
 import { messageNode } from "../../../js/family_chat/message_render.js";
 import { drawnFigure } from "../../../js/diagrams/diagram_figure.js";
+import { must } from "../../support/boundary";
 
 const BODY_OPEN =
   '<div phx-r class="message-content markdown-body family-chat-message-body" data-role="family-chat-message-body">';
@@ -24,7 +26,7 @@ function messageWith(
   id: string,
   bodyHtml: string,
   replyTo?: { id: string; senderDisplayName: string; bodyPreview: string },
-) {
+): HTMLLIElement {
   return messageNode(
     {
       id,
@@ -135,7 +137,7 @@ describe("syncContentStops: a message that is not the stop", () => {
   });
 });
 
-describe("syncContentStops: the stop message", () => {
+describe("syncContentStops: what the stop raises", () => {
   it("raises its quote card, links, and diagram source", () => {
     const stop = messageWith("3", LINK_TABLE_CODE_HTML, {
       id: "1",
@@ -149,7 +151,6 @@ describe("syncContentStops: the stop message", () => {
     expect(within(stop, ".family-chat-message-quote").tabIndex).toBe(0);
     expect(within(stop, "a[href]").tabIndex).toBe(0);
   });
-
   it("raises a table or code block only while it overflows", () => {
     const stop = messageWith("3", LINK_TABLE_CODE_HTML);
     const list = listOf(stop);
@@ -161,7 +162,9 @@ describe("syncContentStops: the stop message", () => {
     expect(within(stop, "table").tabIndex).toBe(0);
     expect(within(stop, "pre").tabIndex).toBe(-1);
   });
+});
 
+describe("syncContentStops: names and roles", () => {
   it("gives a wide code block a group role and a name, so a screen reader announces what it is", () => {
     const stop = messageWith("3", LINK_TABLE_CODE_HTML);
     const list = listOf(stop);
@@ -174,7 +177,6 @@ describe("syncContentStops: the stop message", () => {
     expect(code.getAttribute("role")).toBe("group");
     expect(code.getAttribute("aria-label")).toBe("Code, scrollable");
   });
-
   it("names a wide table that has no name, and keeps the name it has", () => {
     const stop = messageWith("3", LINK_TABLE_CODE_HTML);
     const list = listOf(stop);
@@ -188,7 +190,6 @@ describe("syncContentStops: the stop message", () => {
     syncContentStops(itemsOf(list), stop);
     expect(table.getAttribute("aria-label")).toBe("Dinner menu");
   });
-
   it("does not make a task checkbox, the actions button, or a retry control reachable", () => {
     const stop = messageWith("3", LINK_TABLE_CODE_HTML);
     const list = listOf(stop);
@@ -204,7 +205,7 @@ describe("syncContentStops: the stop message", () => {
   });
 });
 
-describe("syncContentStops: moving the stop and changing what is measured", () => {
+describe("syncContentStops: moving the stop: lowering and naming", () => {
   it("lowers the old stop's content when the stop moves to another message", () => {
     const first = messageWith("2", LINK_TABLE_CODE_HTML);
     const second = messageWith(
@@ -222,7 +223,6 @@ describe("syncContentStops: moving the stop and changing what is measured", () =
     expect(within(second, "a[href]").tabIndex).toBe(0);
     expect(within(first, "a[href]").tabIndex).toBe(-1);
   });
-
   it("removes a name it added when the region stops being the stop's", () => {
     const first = messageWith("2", LINK_TABLE_CODE_HTML);
     const second = messageWith("3", `${BODY_OPEN}<p>plain</p></div>`);
@@ -238,7 +238,6 @@ describe("syncContentStops: moving the stop and changing what is measured", () =
     expect(within(first, "pre").hasAttribute("aria-label")).toBe(false);
     expect(within(first, "pre").hasAttribute("role")).toBe(false);
   });
-
   it("is idempotent: a second sync over the same DOM changes nothing", () => {
     const stop = messageWith("3", LINK_TABLE_CODE_HTML);
     const list = listOf(stop);
@@ -250,7 +249,9 @@ describe("syncContentStops: moving the stop and changing what is measured", () =
 
     expect(list.innerHTML).toBe(before);
   });
+});
 
+describe("syncContentStops: moving the stop: a sync that changes nothing", () => {
   it("adds and removes no node, so its own attribute changes cannot re-trigger the observer", () => {
     const stop = messageWith("3", LINK_TABLE_CODE_HTML);
     const list = listOf(stop);
@@ -260,7 +261,9 @@ describe("syncContentStops: moving the stop and changing what is measured", () =
 
     expect(list.querySelectorAll("*").length).toBe(nodesBefore);
   });
+});
 
+describe("syncContentStops: moving the stop: overflow", () => {
   it("raises a diagram canvas and its source once the picture overflows", () => {
     const stop = messageWith("3", `${BODY_OPEN}<p>plain</p></div>`);
     const list = listOf(stop);
@@ -277,18 +280,31 @@ describe("syncContentStops: moving the stop and changing what is measured", () =
     within(stop, '[data-role="family-chat-message-body"]').append(figure);
     syncContentStops(itemsOf(list), stop);
     expect(
-      figure.querySelector<HTMLElement>(".bnest-diagram-canvas")!.tabIndex,
+      must(
+        figure.querySelector<HTMLElement>(".bnest-diagram-canvas"),
+        'figure.querySelector<HTMLElement>(".bnest-diagram-canvas")',
+      ).tabIndex,
     ).toBe(-1);
 
-    overflow(figure.querySelector<HTMLElement>(".bnest-diagram-canvas")!);
+    overflow(
+      must(
+        figure.querySelector<HTMLElement>(".bnest-diagram-canvas"),
+        'figure.querySelector<HTMLElement>(".bnest-diagram-canvas")',
+      ),
+    );
     syncContentStops(itemsOf(list), stop);
 
     expect(
-      figure.querySelector<HTMLElement>(".bnest-diagram-canvas")!.tabIndex,
+      must(
+        figure.querySelector<HTMLElement>(".bnest-diagram-canvas"),
+        'figure.querySelector<HTMLElement>(".bnest-diagram-canvas")',
+      ).tabIndex,
     ).toBe(0);
     expect(
-      figure.querySelector<HTMLElement>(".bnest-diagram-source > summary")!
-        .tabIndex,
+      must(
+        figure.querySelector<HTMLElement>(".bnest-diagram-source > summary"),
+        'figure.querySelector<HTMLElement>(".bnest-diagram-source > summary")',
+      ).tabIndex,
     ).toBe(0);
   });
 });
@@ -314,7 +330,10 @@ describe("syncContentStops: a diagram source that is closed", () => {
       focusable: false,
     });
     within(stop, '[data-role="family-chat-message-body"]').append(figure);
-    const pre = figure.querySelector<HTMLElement>(".bnest-diagram-source pre")!;
+    const pre = must(
+      figure.querySelector<HTMLElement>(".bnest-diagram-source pre"),
+      'figure.querySelector<HTMLElement>(".bnest-diagram-source pre")',
+    );
     return { stop, list, pre };
   }
 
@@ -332,7 +351,7 @@ describe("syncContentStops: a diagram source that is closed", () => {
     const { stop, list, pre } = stopWithSource();
     overflow(pre);
     syncContentStops(itemsOf(list), stop);
-    pre.closest("details")!.open = true;
+    must(pre.closest("details"), 'pre.closest("details")').open = true;
 
     syncContentStops(itemsOf(list), stop);
 

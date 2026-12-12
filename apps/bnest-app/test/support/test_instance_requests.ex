@@ -59,7 +59,10 @@ defmodule BnestApp.TestInstance.Requests do
 
   defp open_channels do
     @counted_sockets
+    # Test-only: the names come from this repository's own sources or fixtures, a closed set, so
+    # runtime input never creates atoms.
     |> Enum.map(&Module.concat(BnestAppWeb.Endpoint, &1))
+    # credo:disable-for-previous-line Credo.Check.Warning.UnsafeToAtom
     |> Enum.map(&partition_channels/1)
     |> Enum.sum()
   end
@@ -106,6 +109,7 @@ defmodule BnestApp.TestInstance.Requests do
   end
 
   @doc false
+  @spec handle_event([term()], term(), term(), term()) :: :ok
   def handle_event([:phoenix, :endpoint, :start], _measurements, %{conn: conn}, _config) do
     unless String.starts_with?(conn.request_path, @control_prefix),
       do: :ets.insert(@table, {self()})
@@ -126,7 +130,7 @@ defmodule BnestApp.TestInstance.Requests do
 
       spawn(fn ->
         try do
-          :ets.new(@table, [:named_table, :public, :set])
+          _ = :ets.new(@table, [:named_table, :public, :set])
           send(parent, {ref, :created})
         rescue
           # Another caller created it first.

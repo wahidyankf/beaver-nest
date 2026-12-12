@@ -28,9 +28,9 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
   @impl true
   def put(owner_id, extension, bytes) when extension in @extensions do
     dir = owner_directory(owner_id)
-    id = Attachment.new_id()
+    id = BnestApp.Entropy.hex_id()
     final = Path.join(dir, id <> "." <> extension)
-    temporary = final <> ".tmp-" <> Attachment.new_id()
+    temporary = final <> ".tmp-" <> BnestApp.Entropy.hex_id()
 
     with :ok <- ensure_directory(dir),
          :ok <- File.write(temporary, bytes),
@@ -39,7 +39,7 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
       {:ok, id}
     else
       _failed ->
-        File.rm(temporary)
+        _ = File.rm(temporary)
         {:error, :write_failed}
     end
   end

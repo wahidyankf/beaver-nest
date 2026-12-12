@@ -3,6 +3,7 @@
 // Plain Vitest unit coverage for `js/browser_import.js`: the hook reports the
 // browser sources on mount and removes only known keys the server accepts.
 
+import { asDouble } from "../support/boundary";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BrowserImport } from "../../js/browser_import.js";
 
@@ -34,8 +35,9 @@ function mounted(storage: Record<string, string>): {
       window.localStorage.setItem(key, value);
     }
   }
-  const onMount = BrowserImport.mounted as unknown as
-    ((this: Hook) => void) | undefined;
+  const onMount = asDouble<((this: Hook) => void) | undefined>(
+    BrowserImport.mounted,
+  );
   if (!onMount) throw new Error("no mounted hook");
   onMount.call(hook);
   return { pushed, handlers };
@@ -47,7 +49,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("BrowserImport", () => {
+describe("BrowserImport: reading stored keys", () => {
   // @scenario specs/apps/bnest/app-fe/behaviours/centralized_data.feature: The migration page lists each recognized browser source
   it("reports every source with its presence on mount", () => {
     const { pushed } = mounted({
@@ -57,18 +59,15 @@ describe("BrowserImport", () => {
 
     expect(pushed).toHaveLength(1);
     expect(pushed[0]?.event).toBe("browser-sources");
-    const sources = (
-      pushed[0]?.payload as {
-        sources: Array<{ storageKey: string; present: boolean }>;
-      }
-    ).sources;
+    const sources = asDouble<{
+      sources: Array<{ storageKey: string; present: boolean }>;
+    }>(pushed[0]?.payload).sources;
     expect(sources.map((s) => [s.storageKey, s.present])).toEqual([
       ["bnest.chat.v1", true],
       ["bnest.sifat-allah.v1", false],
       ["phx:theme", true],
     ]);
   });
-
   // @scenario specs/apps/bnest/app-fe/behaviours/centralized_data.feature: Accepted browser import clears only the accepted browser key
   it("clears only the accepted browser key and keeps any unrelated key", () => {
     const { handlers } = mounted({
@@ -79,26 +78,29 @@ describe("BrowserImport", () => {
     const accept = handlers["imports-accepted"];
     if (!accept) throw new Error("no imports-accepted handler");
 
-    accept({ storageKeys: ["bnest.chat.v1"] } as never);
+    accept(asDouble<never>({ storageKeys: ["bnest.chat.v1"] }));
 
     expect(window.sessionStorage.getItem("bnest.chat.v1")).toBeNull();
     expect(window.sessionStorage.getItem("unrelated-key")).toBe("keep me");
     expect(window.localStorage.getItem("unrelated-local")).toBe("keep me too");
   });
+});
 
+describe("BrowserImport: removing keys and failing storage", () => {
   it("removes an accepted key and ignores unknown or malformed payloads", () => {
     window.localStorage.setItem("phx:theme", "dark");
     const { handlers } = mounted({});
     const accept = handlers["imports-accepted"];
     if (!accept) throw new Error("no imports-accepted handler");
 
-    accept({ storageKeys: ["phx:theme", "unknown-key", 42] } as never);
+    accept(asDouble<never>({ storageKeys: ["phx:theme", "unknown-key", 42] }));
     expect(window.localStorage.getItem("phx:theme")).toBeNull();
 
-    expect(() => accept({} as never)).not.toThrow();
-    expect(() => accept({ storageKeys: "phx:theme" } as never)).not.toThrow();
+    expect(() => accept(asDouble<never>({}))).not.toThrow();
+    expect(() =>
+      accept(asDouble<never>({ storageKeys: "phx:theme" })),
+    ).not.toThrow();
   });
-
   it("reports a missing source as absent when storage throws", () => {
     const entries = new Map<string, string>();
     const calls: string[] = [];
@@ -123,8 +125,8 @@ describe("BrowserImport", () => {
     });
     try {
       const { pushed } = mounted({});
-      const sources = (
-        pushed[0]?.payload as { sources: Array<{ present: boolean }> }
+      const sources = asDouble<{ sources: Array<{ present: boolean }> }>(
+        pushed[0]?.payload,
       ).sources;
       expect(calls).toEqual(["bnest.chat.v1"]);
       expect(sources[0]?.present).toBe(false);

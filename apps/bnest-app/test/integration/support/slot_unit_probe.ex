@@ -32,6 +32,7 @@ defmodule BnestApp.Test.SlotUnitProbe do
   The `RELEASE_DISTRIBUTION` values each slot's generated unit sets, by slot name. Every slot the generator knows of
   is listed, so a slot whose unit sets no value shows as an empty list.
   """
+  @spec distributions() :: term()
   def distributions do
     Map.new(generate(), fn {slot, unit} ->
       {slot,

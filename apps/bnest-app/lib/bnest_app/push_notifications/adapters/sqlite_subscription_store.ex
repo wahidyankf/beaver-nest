@@ -41,14 +41,15 @@ defmodule BnestApp.PushNotifications.Adapters.SqliteSubscriptionStore do
     now = iso8601(now)
     actor = "user:" <> to_string(user_id)
 
-    SqliteRepo.query!(
-      """
-      UPDATE web_push_subscriptions
-      SET deleted_at=?, deleted_by=?, updated_at=?, updated_by=?
-      WHERE user_id=? AND session_digest=? AND deleted_at IS NULL
-      """,
-      [now, actor, now, actor, user_id, session_digest]
-    )
+    _ =
+      SqliteRepo.query!(
+        """
+        UPDATE web_push_subscriptions
+        SET deleted_at=?, deleted_by=?, updated_at=?, updated_by=?
+        WHERE user_id=? AND session_digest=? AND deleted_at IS NULL
+        """,
+        [now, actor, now, actor, user_id, session_digest]
+      )
 
     :ok
   end
@@ -57,14 +58,15 @@ defmodule BnestApp.PushNotifications.Adapters.SqliteSubscriptionStore do
   def disable_gone!(_store, subscription_id, now) do
     iso_now = iso8601(now)
 
-    SqliteRepo.query!(
-      """
-      UPDATE web_push_subscriptions
-      SET deleted_at=?, deleted_by='system:push-dispatcher', updated_at=?, updated_by='system:push-dispatcher'
-      WHERE id=? AND deleted_at IS NULL
-      """,
-      [iso_now, iso_now, subscription_id]
-    )
+    _ =
+      SqliteRepo.query!(
+        """
+        UPDATE web_push_subscriptions
+        SET deleted_at=?, deleted_by='system:push-dispatcher', updated_at=?, updated_by='system:push-dispatcher'
+        WHERE id=? AND deleted_at IS NULL
+        """,
+        [iso_now, iso_now, subscription_id]
+      )
 
     :ok
   end
@@ -91,53 +93,55 @@ defmodule BnestApp.PushNotifications.Adapters.SqliteSubscriptionStore do
     # (user_id, session_digest), then insert/reactivate the validated
     # endpoint"), so a device that re-subscribes with a new endpoint never
     # leaves two active rows racing for the same delivery fan-out.
-    SqliteRepo.query!(
-      """
-      UPDATE web_push_subscriptions
-      SET deleted_at=?, deleted_by=?, updated_at=?, updated_by=?
-      WHERE user_id=? AND session_digest=? AND endpoint_sha256 != ? AND deleted_at IS NULL
-      """,
-      [now, actor, now, actor, user_id, session_digest, endpoint_sha256]
-    )
+    _ =
+      SqliteRepo.query!(
+        """
+        UPDATE web_push_subscriptions
+        SET deleted_at=?, deleted_by=?, updated_at=?, updated_by=?
+        WHERE user_id=? AND session_digest=? AND endpoint_sha256 != ? AND deleted_at IS NULL
+        """,
+        [now, actor, now, actor, user_id, session_digest, endpoint_sha256]
+      )
 
-    case SqliteRepo.query!("SELECT id FROM web_push_subscriptions WHERE endpoint_sha256=?", [
-           endpoint_sha256
-         ]) do
-      %{rows: [[id]]} ->
-        # Reactivate/rebind: endpoint ownership moving between users is
-        # explicit rebind behavior, never inferred (tech-doc 002).
-        SqliteRepo.query!(
-          """
-          UPDATE web_push_subscriptions
-          SET user_id=?, session_digest=?, p256dh=?, auth_secret=?,
-              deleted_at=NULL, deleted_by=NULL, updated_at=?, updated_by=?
-          WHERE id=?
-          """,
-          [user_id, session_digest, p256dh, auth, now, actor, id]
-        )
+    _ =
+      case SqliteRepo.query!("SELECT id FROM web_push_subscriptions WHERE endpoint_sha256=?", [
+             endpoint_sha256
+           ]) do
+        %{rows: [[id]]} ->
+          # Reactivate/rebind: endpoint ownership moving between users is
+          # explicit rebind behavior, never inferred (tech-doc 002).
+          SqliteRepo.query!(
+            """
+            UPDATE web_push_subscriptions
+            SET user_id=?, session_digest=?, p256dh=?, auth_secret=?,
+                deleted_at=NULL, deleted_by=NULL, updated_at=?, updated_by=?
+            WHERE id=?
+            """,
+            [user_id, session_digest, p256dh, auth, now, actor, id]
+          )
 
-      %{rows: []} ->
-        SqliteRepo.query!(
-          """
-          INSERT INTO web_push_subscriptions (
-            user_id, session_digest, endpoint_sha256, endpoint, p256dh, auth_secret,
-            expiration_time, created_at, created_by, updated_at, updated_by
-          ) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)
-          """,
-          [
-            user_id,
-            session_digest,
-            endpoint_sha256,
-            endpoint,
-            p256dh,
-            auth,
-            now,
-            actor,
-            now,
-            actor
-          ]
-        )
-    end
+        %{rows: []} ->
+          SqliteRepo.query!(
+            """
+            INSERT INTO web_push_subscriptions (
+              user_id, session_digest, endpoint_sha256, endpoint, p256dh, auth_secret,
+              expiration_time, created_at, created_by, updated_at, updated_by
+            ) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)
+            """,
+            [
+              user_id,
+              session_digest,
+              endpoint_sha256,
+              endpoint,
+              p256dh,
+              auth,
+              now,
+              actor,
+              now,
+              actor
+            ]
+          )
+      end
 
     :ok
   end

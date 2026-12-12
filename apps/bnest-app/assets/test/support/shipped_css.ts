@@ -1,3 +1,5 @@
+/* oxlint-disable eslint/max-lines -- one suite covers shipped css end to end, and its fixtures are shared across the cases; splitting it would scatter them */
+import { fileURLToPath } from "node:url";
 // The shipped stylesheet, read the way a browser cascades it for one viewport and one pointer.
 //
 // happy-dom has no layout engine, so a layout scenario's Vitest binding checks the declared values that the
@@ -8,8 +10,9 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { asDouble } from "./boundary";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CSS_DIR = path.resolve(here, "../../css");
 // The files the page loads: app.css imports the other two (ADR 004, Decision 6; the shared chat rules).
@@ -33,7 +36,7 @@ interface StyleRule {
 let cachedRules: StyleRule[] | null = null;
 
 function stripComments(css: string): string {
-  return css.replace(/\/\*[\s\S]*?\*\//gu, "");
+  return css.replaceAll(/\/\*[\s\S]*?\*\//gu, "");
 }
 
 /** The index of the `}` that closes the `{` at `open`. */
@@ -73,7 +76,7 @@ function declarationsOf(body: string): Record<string, string> {
     if (property === "") continue;
     declarations[property] = part
       .slice(colon + 1)
-      .replace(/\s+/gu, " ")
+      .replaceAll(/\s+/gu, " ")
       .trim();
   }
   return declarations;
@@ -109,7 +112,7 @@ function collectRules(
         media,
         selectors: prelude
           .split(",")
-          .map((selector) => selector.replace(/\s+/gu, " ").trim()),
+          .map((selector) => selector.replaceAll(/\s+/gu, " ").trim()),
         declarations: declarationsOf(body),
       });
     }
@@ -184,7 +187,7 @@ function tokenValue(name: string): string {
  * shipped stylesheet declares none, and the `100dvh` fallback is the value these checks read.
  */
 export function resolveVars(value: string): string {
-  return value.replace(
+  return value.replaceAll(
     /var\((--[\w-]+)(?:,\s*([^()]+?))?\)/gu,
     (_match, name: string, fallback: string | undefined) => {
       if (fallback !== undefined && rootValue(name) === undefined)
@@ -238,7 +241,7 @@ export function mediaMatches(query: string, env: Environment): boolean {
       const trimmed = term.trim();
       if (!trimmed.startsWith("("))
         return trimmed === "screen" || trimmed === "all";
-      return featureMatches(trimmed.replace(/^\(|\)$/gu, "").trim(), env);
+      return featureMatches(trimmed.replaceAll(/^\(|\)$/gu, "").trim(), env);
     }),
   );
 }
@@ -278,7 +281,7 @@ export function declarationsFor(
 export function lengthPx(value: string, env: Environment): number {
   const trimmed = value.trim();
   // A safe-area inset is the value a device without that inset reports: 0. The rendered page is measured in e2e.
-  if (/^env\(/u.test(trimmed)) return 0;
+  if (trimmed.startsWith("env(")) return 0;
   const fn = /^(min|max)\((.*)\)$/u.exec(trimmed);
   if (fn) {
     const parts = (fn[2] ?? "").split(",").map((part) => lengthPx(part, env));
@@ -325,9 +328,9 @@ function luminance(hex: string): number {
 
 /** The WCAG contrast ratio of two `#rrggbb` colours. */
 export function contrastRatio(first: string, second: string): number {
-  const [light, dark] = [luminance(first), luminance(second)].sort(
-    (a, b) => b - a,
-  ) as [number, number];
+  const [light, dark] = asDouble<[number, number]>(
+    [luminance(first), luminance(second)].toSorted((a, b) => b - a),
+  );
   return (light + 0.05) / (dark + 0.05);
 }
 

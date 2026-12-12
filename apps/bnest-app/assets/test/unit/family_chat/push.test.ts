@@ -19,7 +19,7 @@ import {
 
 const ROOM_PATH = "/family-chat/ruang-keluarga";
 
-describe("resolveNotificationPayload", () => {
+describe("resolveNotificationPayload: the fields", () => {
   it("returns the exact validated fields for a well-formed family-chat-message payload", () => {
     const payload = resolveNotificationPayload({
       type: "family-chat-message",
@@ -37,7 +37,6 @@ describe("resolveNotificationPayload", () => {
       url: ROOM_PATH,
     });
   });
-
   it("ignores unknown keys instead of rejecting the payload", () => {
     const payload = resolveNotificationPayload({
       type: "family-chat-message",
@@ -50,7 +49,9 @@ describe("resolveNotificationPayload", () => {
 
     expect(payload.title).toBe("Aisha");
   });
+});
 
+describe("resolveNotificationPayload: malformed payloads", () => {
   it.each([
     ["no data at all", null],
     ["a non-object", "not-an-object"],

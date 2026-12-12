@@ -212,7 +212,7 @@ export function createIndexedDbPersistence() {
  * special-casing on its part.
  * @param {string} userId
  * @param {string} roomSlug
- * @param {import("./outbox_send.js").Persistence | undefined} injected
+ * @param {import("./outbox_send.js").Persistence | undefined} [injected]
  */
 export async function resolvePersistence(userId, roomSlug, injected) {
   const persistence = injected ?? createIndexedDbPersistence();

@@ -11,6 +11,7 @@ defmodule BnestApp.Test.InMemory.AttachmentStore do
   @behaviour BnestApp.CodexChat.Ports.AttachmentStore
 
   @doc "Starts a fresh, empty photo store under the calling test's supervisor."
+  @spec install() :: term()
   def install do
     if GenServer.whereis(__MODULE__), do: ExUnit.Callbacks.stop_supervised!(__MODULE__)
 
@@ -23,6 +24,7 @@ defmodule BnestApp.Test.InMemory.AttachmentStore do
   end
 
   @doc "The ids of the photos stored for `owner_id`."
+  @spec files(String.t()) :: term()
   def files(owner_id) do
     Agent.get(__MODULE__, fn %{photos: photos} ->
       for {{^owner_id, id}, _entry} <- photos, do: id
@@ -30,12 +32,15 @@ defmodule BnestApp.Test.InMemory.AttachmentStore do
   end
 
   @doc "Drops the photo `id` of `owner_id`, as a file removed from the server."
+  @spec remove_file(String.t(), String.t()) :: term()
   def remove_file(owner_id, id), do: delete_photo(owner_id, id)
 
   @doc "The photo reads counted since the last `reset_reads/0`."
+  @spec reads() :: term()
   def reads, do: Agent.get(__MODULE__, & &1.reads)
 
   @doc "Starts the read count again at zero."
+  @spec reset_reads() :: term()
   def reset_reads, do: Agent.update(__MODULE__, &%{&1 | reads: 0})
 
   # The double stages no uploads: a LiveView test that reaches a real staged file uses the file store.

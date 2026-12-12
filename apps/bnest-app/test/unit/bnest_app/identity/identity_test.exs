@@ -28,6 +28,7 @@ defmodule BnestApp.Identity.IdentityUnitTest do
 
     alias BnestApp.Test.InMemory.IdentityStore, as: InMemoryIdentityStore
 
+    @spec start(term()) :: term()
     def start(faults),
       do: %{adapter: __MODULE__, inner: InMemoryIdentityStore.start(), faults: faults}
 
@@ -501,6 +502,7 @@ defmodule BnestApp.Identity.IdentityUnitTest do
       Map.merge(%{adapter: __MODULE__, mode: :raise, notify: nil}, overrides)
     end
 
+    @spec read_session(map(), term()) :: term()
     def read_session(%{mode: mode, notify: notify}, _digest) do
       if is_pid(notify), do: send(notify, :read_session_called)
 

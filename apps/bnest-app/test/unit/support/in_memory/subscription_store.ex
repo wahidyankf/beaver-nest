@@ -20,15 +20,18 @@ defmodule BnestApp.Test.InMemory.SubscriptionStore do
   @default_now ~U[2026-09-18 20:00:00Z]
 
   @doc "A fresh store, on a fresh in-memory room store linked to the calling test."
+  @spec start() :: term()
   def start, do: over(RoomStore.start())
 
   @doc "The subscription store on the agent of `handle`, a handle of any in-memory store."
+  @spec over(map()) :: term()
   def over(%{pid: pid}), do: %{adapter: __MODULE__, pid: pid}
 
   @impl true
   def new, do: over(RoomStore.new())
 
   @doc "Every stored subscription, lowest ID first."
+  @spec subscriptions(map()) :: term()
   def subscriptions(%{pid: pid}), do: Agent.get(pid, & &1.subscriptions)
 
   @doc """
@@ -38,6 +41,7 @@ defmodule BnestApp.Test.InMemory.SubscriptionStore do
   Pass `now:` to stamp the row with a test-owned time instead of the unit layer's
   fixed clock.
   """
+  @spec subscribe!(term(), String.t(), keyword()) :: term()
   def subscribe!(handle, user_id, options \\ []) do
     store = over(handle)
     session = "test-session-" <> Ecto.UUID.generate()

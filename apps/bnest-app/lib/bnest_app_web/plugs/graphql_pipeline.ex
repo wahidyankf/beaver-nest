@@ -12,6 +12,7 @@ defmodule BnestAppWeb.Plugs.GraphQLPipeline do
 
   @max_body_bytes 64 * 1024
 
+  @spec init(keyword()) :: keyword()
   def init(opts), do: opts
 
   @doc """
@@ -30,6 +31,7 @@ defmodule BnestAppWeb.Plugs.GraphQLPipeline do
     reject(conn, 400, "VALIDATION_FAILED")
   end
 
+  @spec call(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
   def call(conn, _opts) do
     with :ok <- check_method(conn),
          :ok <- check_content_type(conn),
@@ -111,7 +113,7 @@ defmodule BnestAppWeb.Plugs.GraphQLPipeline do
   # (tech-doc 008). `Plug.CSRFProtection` reads it from the `x-csrf-token`
   # header when absent from params, matching the browser's fetch contract.
   defp check_csrf(conn) do
-    Plug.CSRFProtection.call(conn, Plug.CSRFProtection.init([]))
+    _ = Plug.CSRFProtection.call(conn, Plug.CSRFProtection.init([]))
     :ok
   rescue
     _invalid_csrf in [

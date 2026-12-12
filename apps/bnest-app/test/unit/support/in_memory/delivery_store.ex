@@ -22,18 +22,22 @@ defmodule BnestApp.Test.InMemory.DeliveryStore do
   @unfinished ~w(pending claimed retryable)
 
   @doc "A fresh store, on a fresh in-memory room store linked to the calling test."
+  @spec start() :: term()
   def start, do: over(RoomStore.start())
 
   @doc "The delivery store on the agent of `handle`, a handle of any in-memory store."
+  @spec over(map()) :: term()
   def over(%{pid: pid}), do: %{adapter: __MODULE__, pid: pid}
 
   @impl true
   def new, do: over(RoomStore.new())
 
   @doc "Every stored delivery, lowest ID first."
+  @spec deliveries(map()) :: term()
   def deliveries(%{pid: pid}), do: Agent.get(pid, & &1.deliveries)
 
   @doc "Changes the given columns of the stored delivery with the ID."
+  @spec put(map(), String.t(), term()) :: term()
   def put(%{pid: pid}, delivery_id, changes) do
     changes = Map.new(changes, fn {column, value} -> {column, second(value)} end)
     update_where(pid, &(&1.id == delivery_id), &Map.merge(&1, changes))

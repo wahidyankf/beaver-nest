@@ -58,7 +58,10 @@ defmodule BnestApp.Backup.Adapters.DfCapacityProbe do
   end
 
   defp available_bytes(directory) do
+    # The command inherits the operator environment on purpose (PATH and the tool config). It passes
+    # no secret as an argument or variable.
     {output, 0} = System.cmd("df", ["-Pk", directory], stderr_to_stdout: true)
+    # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
 
     output
     |> String.split("\n", trim: true)

@@ -4,6 +4,7 @@
 // small menu; the library and camera choices click the composer's one file input, with or without the capture attribute.
 // The listeners are delegated on the document, so they are installed once and each test rebuilds only the markup.
 
+import { asDouble } from "../support/boundary";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { installChatAttach, keepAttachState } from "../../js/chat_attach.js";
 
@@ -21,13 +22,16 @@ const COMPOSER = `
 function element<T extends Element>(selector: string): T {
   const found = document.querySelector(selector);
   if (found === null) throw new Error(`no element matches ${selector}`);
-  return found as T;
+  return asDouble<T>(found);
 }
 
-const toggle = () => element<HTMLButtonElement>("[data-role='attach-toggle']");
-const menu = () => element<HTMLElement>("[data-role='attach-menu']");
-const input = () => element<HTMLInputElement>("[data-role='attach-input']");
-const choice = (role: string) =>
+const toggle = (): HTMLButtonElement =>
+  element<HTMLButtonElement>("[data-role='attach-toggle']");
+const menu = (): HTMLElement =>
+  element<HTMLElement>("[data-role='attach-menu']");
+const input = (): HTMLInputElement =>
+  element<HTMLInputElement>("[data-role='attach-input']");
+const choice = (role: string): HTMLButtonElement =>
   element<HTMLButtonElement>(`[data-role='${role}']`);
 
 function pressEscape(target: Element): void {
@@ -138,7 +142,7 @@ describe("the menu's choices", () => {
   });
 });
 
-describe("the menu's keyboard", () => {
+describe("the menu's keyboard: moving between choices", () => {
   it("ArrowDown moves to the next choice and wraps from the last to the first", () => {
     toggle().click();
     pressKey(choice("attach-library"), "ArrowDown");
@@ -147,14 +151,12 @@ describe("the menu's keyboard", () => {
     pressKey(choice("attach-camera"), "ArrowDown");
     expect(document.activeElement).toBe(choice("attach-library"));
   });
-
   it("ArrowUp moves to the previous choice and wraps from the first to the last", () => {
     toggle().click();
     const event = pressKey(choice("attach-library"), "ArrowUp");
     expect(document.activeElement).toBe(choice("attach-camera"));
     expect(event.defaultPrevented).toBe(true);
   });
-
   it("Home and End move to the first and the last choice", () => {
     toggle().click();
     pressKey(choice("attach-library"), "End");
@@ -163,7 +165,9 @@ describe("the menu's keyboard", () => {
     pressKey(choice("attach-camera"), "Home");
     expect(document.activeElement).toBe(choice("attach-library"));
   });
+});
 
+describe("the menu's keyboard: leaving the menu", () => {
   it("leaves the arrow keys alone outside the menu", () => {
     toggle().click();
     const box = element<HTMLTextAreaElement>("textarea");
@@ -172,7 +176,6 @@ describe("the menu's keyboard", () => {
     expect(document.activeElement).toBe(box);
     expect(event.defaultPrevented).toBe(false);
   });
-
   it("Tab closes the menu and leaves the browser to move focus", () => {
     toggle().click();
     const event = pressKey(choice("attach-library"), "Tab");
@@ -180,7 +183,6 @@ describe("the menu's keyboard", () => {
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
     expect(event.defaultPrevented).toBe(false);
   });
-
   it("returns focus to the Attach button once a choice is activated", () => {
     // Enter and Space on a focused button dispatch the click that the choice handles.
     toggle().click();
@@ -217,7 +219,7 @@ describe("keepAttachState across a LiveView patch", () => {
     other.hidden = true;
 
     keepAttachState(choice("attach-library"), other);
-    keepAttachState(null as unknown as Element, other);
+    keepAttachState(asDouble<Element>(null), other);
 
     expect(other.hidden).toBe(true);
   });

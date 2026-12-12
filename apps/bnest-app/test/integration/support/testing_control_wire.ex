@@ -24,15 +24,18 @@ defmodule BnestApp.Test.TestingControlWire do
   @password "Synthetic!Pass1"
 
   @doc "The route prefix every testing-control request starts with."
+  @spec prefix() :: term()
   def prefix, do: @prefix
 
   @doc "The synthetic password every seeded account uses."
+  @spec password() :: term()
   def password, do: @password
 
   @doc """
   Sets a fresh random secret in the environment, as the runner does, and returns it. Every secret the run
   generates is kept in the application environment, so the end-of-run check can look for each of them on disk.
   """
+  @spec put_secret!() :: term()
   def put_secret! do
     secret = Base.encode16(:crypto.strong_rand_bytes(32), case: :lower)
     System.put_env(@secret_env, secret)
@@ -41,15 +44,18 @@ defmodule BnestApp.Test.TestingControlWire do
   end
 
   @doc "Every run secret this run has generated, for the end-of-run check that no file holds one."
+  @spec secrets() :: term()
   def secrets, do: Application.get_env(:bnest_app, @secrets_key, [])
 
   @doc "Unsets the secret, so the control is closed."
+  @spec clear_secret!() :: term()
   def clear_secret!, do: System.delete_env(@secret_env)
 
   @doc """
   The headers a well-formed client sends: `accept`, and the secret header when the environment
   holds a secret. A test that needs a different header list builds its own.
   """
+  @spec default_headers() :: term()
   def default_headers do
     case System.get_env(@secret_env) do
       nil -> [{"accept", "application/json"}]
@@ -67,6 +73,7 @@ defmodule BnestApp.Test.TestingControlWire do
     * `:headers` (default: `default_headers/0`)
     * `:remote_ip` (default: the test adapter's loopback peer)
   """
+  @spec send_request(term(), String.t(), term(), keyword()) :: term()
   def send_request(method, path, body \\ nil, opts \\ []) do
     headers = Keyword.get_lazy(opts, :headers, &default_headers/0)
 
@@ -125,17 +132,21 @@ defmodule BnestApp.Test.TestingControlWire do
   end
 
   @doc "Sends the same request to a route that does not exist, with the same headers and body."
+  @spec missing_route(term(), term(), keyword()) :: term()
   def missing_route(method, body \\ nil, opts \\ []) do
     method |> send_request(@prefix <> "/no-such-route", body, opts) |> summary()
   end
 
   @doc "The status, content type and body of a response: the parts a missing route also has."
+  @spec summary(Plug.Conn.t()) :: {non_neg_integer(), String.t() | nil, String.t()}
   def summary(conn), do: {conn.status, response_header(conn, "content-type"), conn.resp_body}
 
   @doc "The response body, decoded."
+  @spec json(Plug.Conn.t()) :: term()
   def json(conn), do: Jason.decode!(conn.resp_body)
 
   @doc "The first value of a response header, or nil."
+  @spec response_header(Plug.Conn.t(), String.t()) :: String.t() | nil
   def response_header(conn, name) do
     case Plug.Conn.get_resp_header(conn, name) do
       [value | _rest] -> value
@@ -147,6 +158,7 @@ defmodule BnestApp.Test.TestingControlWire do
   Everything a refused request must leave alone: the current instance, its directories, the
   storage pointer, the settings a switch changes, the backup configuration and the Records store.
   """
+  @spec snapshot() :: term()
   def snapshot do
     run = TestInstance.application_run!()
 
@@ -164,6 +176,7 @@ defmodule BnestApp.Test.TestingControlWire do
   end
 
   @doc "Drops the current instance, if any, and clears the wire state a test may have changed."
+  @spec cleanup!() :: term()
   def cleanup! do
     run = TestInstance.application_run!()
 
@@ -172,19 +185,21 @@ defmodule BnestApp.Test.TestingControlWire do
       instance -> :ok = TestInstance.drop!(instance)
     end
 
-    File.rm(Path.join([run.sqlite_path, "storage-config", "backup.json"]))
+    _ = File.rm(Path.join([run.sqlite_path, "storage-config", "backup.json"]))
     clear_secret!()
     Application.delete_env(:bnest_app, :testing_control_fail_after)
     :ok
   end
 
   @doc "The synthetic account usernames of an instance, which carry its short id."
+  @spec usernames(String.t()) :: term()
   def usernames(instance_id) do
     short = String.slice(instance_id, 0, 8)
     {"test-user-#{short}-admin", "test-user-#{short}-parent"}
   end
 
   @doc "The account seed an instance's admin and parent need, with synthetic passwords."
+  @spec account_seed(String.t()) :: term()
   def account_seed(instance_id) do
     {admin, parent} = usernames(instance_id)
 
@@ -197,12 +212,14 @@ defmodule BnestApp.Test.TestingControlWire do
   end
 
   @doc "Asserts a response is the stock not-found response, the same one a missing route gets."
+  @spec assert_not_found(Plug.Conn.t(), term()) :: true
   def assert_not_found(conn, missing) do
     assert summary(conn) == missing
     assert conn.status == 404
   end
 
   @doc "Asserts the stock JSON not-found body, for a request that asks for JSON."
+  @spec assert_json_not_found(Plug.Conn.t()) :: true
   def assert_json_not_found(conn) do
     assert conn.status == 404
     assert json(conn) == %{"errors" => %{"detail" => "Not Found"}}

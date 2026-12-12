@@ -11,7 +11,7 @@ defmodule BnestApp.Identity.Adapters.Argon2CredentialHasher do
   def hash(password), do: {:ok, Argon2.hash_pwd_salt(password)}
 
   @impl true
-  @spec verify(term(), term()) :: boolean()
+  @spec verify(String.t(), String.t()) :: boolean()
   def verify(password, verifier) when is_binary(password) and is_binary(verifier) do
     Argon2.verify_pass(password, verifier)
   rescue

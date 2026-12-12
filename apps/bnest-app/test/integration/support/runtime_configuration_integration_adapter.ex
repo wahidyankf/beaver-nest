@@ -10,12 +10,14 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
   alias BnestApp.CodexChat.Adapters.RepositoryImageFiles
   alias BnestApp.RuntimeSettings
 
+  @spec install(map()) :: map()
   def install(context) do
     context
     |> Map.put(:runtime_adapter, __MODULE__)
     |> Map.put(:runtime, %{})
   end
 
+  @spec release(map()) :: term()
   def release(context), do: context
 
   defp put_runtime(context, patch),
@@ -53,10 +55,12 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
   end
 
   # PORT + PHX_SERVER: bound via Config.Reader.read! under System.put_env.
+  @spec port_env(map(), term(), term()) :: term()
   def port_env(context, port_value, server_value) do
     put_runtime(context, %{port_value: port_value, server_value: server_value})
   end
 
+  @spec derive_runtime(map()) :: term()
   def derive_runtime(context) do
     %{port_value: port_value, server_value: server_value} = context.runtime
 
@@ -76,6 +80,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
   defp maybe_pair(acc, k, "(fixture)"), do: [{k, "fixture"} | acc]
   defp maybe_pair(acc, k, v), do: [{k, v} | acc]
 
+  @spec assert_port_server(map(), term(), term()) :: term()
   def assert_port_server(context, port, server) do
     %{port: actual_port, server: actual_server} = context.runtime
     got = if actual_server, do: "on", else: "off"
@@ -96,10 +101,12 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
   end
 
   # Production boot: bound via Config.Reader.read! env :prod with push doubles.
+  @spec prod_env(map(), term(), term()) :: term()
   def prod_env(context, secret, host) do
     put_runtime(context, %{secret: secret, host_value: host})
   end
 
+  @spec derive_prod(map()) :: term()
   def derive_prod(context) do
     %{secret: secret, host_value: host_value} = context.runtime
     {public_path, private_path} = temp_keys!()
@@ -123,7 +130,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
         e in RuntimeError -> {:error, Exception.message(e)}
       end
 
-    File.rm_rf!(Path.dirname(public_path))
+    _ = File.rm_rf!(Path.dirname(public_path))
     put_runtime(context, %{prod_outcome: outcome})
   end
 
@@ -137,6 +144,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
     {public, private}
   end
 
+  @spec assert_prod(map(), term(), term()) :: term()
   def assert_prod(context, boot, url_host) do
     case context.runtime.prod_outcome do
       {:ok, host, ip} ->
@@ -164,8 +172,10 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
   end
 
   # Runtime root: bound via Config.Reader.read! then a record under the root.
+  @spec root_env(map(), term()) :: term()
   def root_env(context, raw), do: put_runtime(context, %{root_raw: raw})
 
+  @spec derive_root(map(), term()) :: term()
   def derive_root(context, cwd) do
     %{root_raw: raw} = context.runtime
 
@@ -192,7 +202,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
       raise "no record under the configured root"
     end
 
-    File.rm_rf!(tmp)
+    _ = File.rm_rf!(tmp)
     configured
   end
 
@@ -208,6 +218,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
     end
   end
 
+  @spec assert_root(map(), term()) :: map()
   def assert_root(context, resolved) do
     %{root_raw: raw, cwd: cwd, root: actual} = context.runtime
 
@@ -239,10 +250,12 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
   end
 
   # Codex directories: bound via temp dirs + real file adapters.
+  @spec codex_env(map(), term(), term()) :: term()
   def codex_env(context, working_raw, home_raw) do
     put_runtime(context, %{working_raw: working_raw, home_raw: home_raw})
   end
 
+  @spec derive_codex(map()) :: term()
   def derive_codex(context) do
     %{working_raw: working_raw, home_raw: home_raw} = context.runtime
     base = Path.join(System.tmp_dir!(), "bnest-codex-#{:erlang.unique_integer([:positive])}")
@@ -264,7 +277,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
     repo_result = RepositoryImageFiles.read("a.png", 64)
 
     Application.put_env(:bnest_app, :codex, previous)
-    File.rm_rf!(base)
+    _ = File.rm_rf!(base)
 
     unless repo_result == {:ok, "bytes"} do
       raise "repo images are not served from the working directory"
@@ -273,6 +286,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
     put_runtime(context, %{working: working_raw, home: home_raw, proved: true})
   end
 
+  @spec assert_codex(map(), term(), term()) :: term()
   def assert_codex(context, working, home) do
     %{working_raw: working_raw, home_raw: home_raw} = context.runtime
 
@@ -291,10 +305,12 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
   end
 
   # Runners: bound via discover/1 + port session spawning the fixture script.
+  @spec runner_env(map(), term(), term()) :: term()
   def runner_env(context, runner, models_runner) do
     put_runtime(context, %{runner: runner, models_runner: models_runner})
   end
 
+  @spec derive_runners(map()) :: term()
   def derive_runners(context) do
     %{runner: runner, models_runner: models_runner} = context.runtime
     fixture_chat = Path.expand("../support/codex_fixture_runner.mjs", __DIR__)
@@ -346,6 +362,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
     })
   end
 
+  @spec assert_runners(map(), term(), term(), term()) :: term()
   def assert_runners(context, chat, models, session) do
     %{runner: runner, models_runner: models_runner} = context.runtime
 
@@ -381,6 +398,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
   defdelegate boolean_env(context, name, value), to: Unit
   defdelegate derive_boolean(context), to: Unit
 
+  @spec assert_boolean(map(), term()) :: term()
   def assert_boolean(context, outcome) do
     %{bool_name: name, bool_value: value} = context.runtime
 
@@ -436,12 +454,16 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
   end
 
   # Silence unused alias in rows that delegate fully.
+  @spec _model() :: term()
   def _model, do: Model
+  @spec _settings() :: term()
   def _settings, do: RuntimeSettings
   # Backup timeout: bound through Config.Reader.read! of the real runtime.exs, which calls the
   # pure setting function. A refused value is the RuntimeError the boot raises.
+  @spec backup_env(map(), term()) :: term()
   def backup_env(context, raw), do: put_runtime(context, %{backup_raw: raw})
 
+  @spec derive_backup_timeout(map()) :: term()
   def derive_backup_timeout(context) do
     %{backup_raw: raw} = context.runtime
     pairs = maybe_pair([], "BNEST_BACKUP_TIMEOUT_MS", raw)

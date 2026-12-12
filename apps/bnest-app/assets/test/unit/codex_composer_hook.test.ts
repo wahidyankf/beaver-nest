@@ -5,6 +5,7 @@
 // survive the clear. Each test drives the hook through the lifecycle LiveView calls, on a real textarea in happy-dom.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { asDouble, must } from "../support/boundary";
 import { ChatComposer, typedAfterSend } from "../../js/codex_composer_hook.js";
 
 interface Mounted {
@@ -34,9 +35,17 @@ function patch(serverValue: string | null): void {
 
 beforeEach(() => {
   document.body.innerHTML = `<form id="chat-composer-form"><textarea data-role="chat-composer"></textarea></form>`;
-  form = document.querySelector("form") as HTMLFormElement;
-  box = document.querySelector("textarea") as HTMLTextAreaElement;
-  hook = Object.assign(Object.create(ChatComposer), { el: box }) as Mounted;
+  form = must(
+    document.querySelector<HTMLFormElement>("form"),
+    "the composer form",
+  );
+  box = must(
+    document.querySelector<HTMLTextAreaElement>("textarea"),
+    "the composer box",
+  );
+  hook = asDouble<Mounted>(
+    Object.assign(Object.create(ChatComposer), { el: box }),
+  );
   hook.mounted();
 });
 
@@ -61,7 +70,7 @@ describe("typedAfterSend", () => {
   });
 });
 
-describe("ChatComposer across a send", () => {
+describe("ChatComposer across a send: the text after a send", () => {
   it("keeps the text typed after the send when the server clears the box", () => {
     box.value = "Keyboard send";
     form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -71,7 +80,6 @@ describe("ChatComposer across a send", () => {
 
     expect(box.value).toBe(" and more");
   });
-
   it("leaves the box empty when nothing was typed after the send", () => {
     box.value = "Keyboard send";
     form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -80,7 +88,6 @@ describe("ChatComposer across a send", () => {
 
     expect(box.value).toBe("");
   });
-
   it("does not touch the box on a patch that leaves its text in place", () => {
     box.value = "Keyboard send";
     form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -90,7 +97,9 @@ describe("ChatComposer across a send", () => {
 
     expect(box.value).toBe("Keyboard send and more");
   });
+});
 
+describe("ChatComposer across a send: the box and teardown", () => {
   it("restores nothing on a patch that clears a box the visitor never sent from", () => {
     box.value = "A draft";
 
@@ -98,7 +107,6 @@ describe("ChatComposer across a send", () => {
 
     expect(box.value).toBe("");
   });
-
   it("forgets the send once the clear has come, so text typed later is not overwritten", () => {
     box.value = "Keyboard send";
     form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -110,7 +118,6 @@ describe("ChatComposer across a send", () => {
 
     expect(box.value).toBe("Next question");
   });
-
   it("stops listening to the form when it is destroyed", () => {
     hook.destroyed();
     box.value = "Keyboard send";

@@ -1,3 +1,6 @@
+/* oxlint-disable eslint/max-lines -- one suite covers codex composer end to end, and its fixtures are shared across the cases; splitting it would scatter them */
+import { asDom, asDouble, fromJson, must } from "../support/boundary";
+import { fileURLToPath } from "node:url";
 // Step bindings for the Codex chat rules of specs/apps/bnest/app-fe/behaviours/chat.feature (tag `@fe-vitest-unit`):
 // the message box keys (ADR 005, decision 1), the Clear chat confirmation (decision 2), the raw or rendered view of a
 // visitor's message (decision 4), the single light appearance (decision 3), and the phone layout budget (owner
@@ -9,7 +12,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { Window } from "happy-dom";
 import {
   installComposerKeys,
@@ -45,6 +47,7 @@ import {
 } from "./support/appearance";
 import type { StepDefinition, StepHandler } from "./family_chat.steps";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(here, "../../..");
 const CHAT_TEMPLATE = path.resolve(
@@ -109,12 +112,12 @@ const view = {
     // Only the pointer queries are evaluated. Any other query is a width or a preference the double cannot answer, so it
     // throws rather than answering false and letting a width rule pass unseen.
     if (query === "(display-mode: standalone)")
-      return {
+      return asDouble<MediaQueryList>({
         matches: false,
         media: query,
         addEventListener() {},
         removeEventListener() {},
-      } as unknown as MediaQueryList;
+      });
     if (!/^\(pointer: (coarse|fine)\)$/u.test(query)) {
       throw new Error(`the matchMedia double does not evaluate ${query}`);
     }
@@ -128,38 +131,40 @@ const view = {
 };
 
 /** Builds the Codex message box and the Clear chat controls, markup as `chat_live.ex` renders them. */
-function openPage(): Page {
-  const window = new Window({ url: "http://localhost/chat" });
-  const document = window.document;
-  document.body.innerHTML = `
-    <main class="chat-shell">
-      <div class="chat-header">
-        <button type="button" class="chat-options-toggle" data-role="chat-options-toggle" aria-expanded="false" aria-controls="chat-options">Options</button>
-        <div id="chat-options" class="chat-actions" data-role="chat-options">
-          <div class="clear-chat" data-role="clear-chat-group">
-            <button type="button" class="clear-chat-button" data-role="clear-chat" aria-expanded="false" aria-controls="clear-chat-confirm">Clear chat</button>
-            <div id="clear-chat-confirm" class="clear-chat-confirm" role="alertdialog" aria-label="Confirm clearing the chat" aria-describedby="clear-chat-question" data-role="clear-chat-confirm" hidden>
-              <p id="clear-chat-question" class="clear-chat-question">Delete all messages?</p>
-              <button type="button" class="clear-chat-cancel" data-role="clear-chat-cancel">Cancel</button>
-              <button type="button" class="clear-chat-yes" data-role="clear-chat-yes">Yes, delete</button>
-            </div>
+const CHAT_PAGE_MARKUP = `
+  <main class="chat-shell">
+    <div class="chat-header">
+      <button type="button" class="chat-options-toggle" data-role="chat-options-toggle" aria-expanded="false" aria-controls="chat-options">Options</button>
+      <div id="chat-options" class="chat-actions" data-role="chat-options">
+        <div class="clear-chat" data-role="clear-chat-group">
+          <button type="button" class="clear-chat-button" data-role="clear-chat" aria-expanded="false" aria-controls="clear-chat-confirm">Clear chat</button>
+          <div id="clear-chat-confirm" class="clear-chat-confirm" role="alertdialog" aria-label="Confirm clearing the chat" aria-describedby="clear-chat-question" data-role="clear-chat-confirm" hidden>
+            <p id="clear-chat-question" class="clear-chat-question">Delete all messages?</p>
+            <button type="button" class="clear-chat-cancel" data-role="clear-chat-cancel">Cancel</button>
+            <button type="button" class="clear-chat-yes" data-role="clear-chat-yes">Yes, delete</button>
           </div>
         </div>
       </div>
-      <div id="chat-conversation" class="conversation"></div>
-      <form id="chat-composer-form" class="composer">
-        <textarea id="chat-composer" data-role="chat-composer" aria-describedby="chat-composer-hint" rows="1"></textarea>
-        <button type="submit" class="send-button">Send</button>
-        <p id="chat-composer-hint" class="composer-hint" data-role="composer-hint"><span class="hint-keyboard">Enter to send, Shift+Enter for a new line</span><span class="hint-touch">Shift+Enter to send</span></p>
-      </form>
-    </main>`;
-  const textarea = document.querySelector(
-    "textarea",
-  ) as unknown as HTMLTextAreaElement;
-  const form = document.querySelector("form") as unknown as HTMLFormElement;
+    </div>
+    <div id="chat-conversation" class="conversation"></div>
+    <form id="chat-composer-form" class="composer">
+      <textarea id="chat-composer" data-role="chat-composer" aria-describedby="chat-composer-hint" rows="1"></textarea>
+      <button type="submit" class="send-button">Send</button>
+      <p id="chat-composer-hint" class="composer-hint" data-role="composer-hint"><span class="hint-keyboard">Enter to send, Shift+Enter for a new line</span><span class="hint-touch">Shift+Enter to send</span></p>
+    </form>
+  </main>`;
+
+function openPage(): Page {
+  const window = new Window({ url: "http://localhost/chat" });
+  const document = window.document;
+  document.body.innerHTML = CHAT_PAGE_MARKUP;
+  const textarea = asDouble<HTMLTextAreaElement>(
+    document.querySelector("textarea"),
+  );
+  const form = asDouble<HTMLFormElement>(document.querySelector("form"));
   const built: Page = {
     window,
-    document: document as unknown as Document,
+    document: asDouble<Document>(document),
     textarea,
     form,
     submits: 0,
@@ -167,7 +172,12 @@ function openPage(): Page {
   };
   // The same hook app.js registers on the message box. It mounts before the submit model, so it records the sent text
   // first, as LiveView's own submit handling runs after the form's listeners.
-  const hook = Object.assign(Object.create(ChatComposer), { el: textarea });
+  const hook = asDouble<{
+    el: HTMLElement;
+    mounted(): void;
+    beforeUpdate(): void;
+    updated(): void;
+  }>(Object.assign(Object.create(ChatComposer), { el: textarea }));
   hook.mounted();
   built.hook = hook;
   form.addEventListener("submit", (event) => {
@@ -183,14 +193,14 @@ function openPage(): Page {
       built.clears += 1;
     });
   installComposerKeys(
-    window as unknown as Parameters<typeof installComposerKeys>[0],
-    view as unknown as Parameters<typeof installComposerKeys>[1],
+    asDouble<Parameters<typeof installComposerKeys>[0]>(window),
+    asDouble<Parameters<typeof installComposerKeys>[1]>(view),
   );
   // The same wiring as app.js: a pointer press on Send does not move keyboard focus off the box.
   keepFocusOnSendPress(
-    window as unknown as Parameters<typeof keepFocusOnSendPress>[0],
+    asDouble<Parameters<typeof keepFocusOnSendPress>[0]>(window),
   );
-  installChatControls(document as unknown as Document);
+  installChatControls(asDouble<Document>(document));
   return built;
 }
 
@@ -214,7 +224,7 @@ function press(
     bubbles: true,
     cancelable: true,
   });
-  target.dispatchEvent(down as unknown as Event);
+  target.dispatchEvent(asDouble<Event>(down));
   if (
     !down.defaultPrevented &&
     key === "Enter" &&
@@ -226,16 +236,16 @@ function press(
 }
 
 function click(selector: string): void {
-  const element = currentPage().document.querySelector(
-    selector,
-  ) as HTMLElement | null;
+  const element = currentPage().document.querySelector<HTMLElement>(selector);
   if (!element) throw new Error(`no element matches ${selector}`);
   element.click();
 }
 
 function focusedRole(): string | null {
-  const active = currentPage().document.activeElement;
-  return active?.getAttribute("data-role") ?? null;
+  const active = asDom<HTMLElement | null>(
+    currentPage().document.activeElement,
+  );
+  return active?.dataset["role"] ?? null;
 }
 
 function requireMessage(): void {
@@ -263,14 +273,17 @@ step("the Codex message box has keyboard focus", () => {
 // listeners run first, so the model reads whether the press was cancelled before it moves focus.
 step("the visitor presses Send with a pointer", () => {
   const built = currentPage();
-  const send = built.document.querySelector(".send-button") as HTMLElement;
+  const send = must(
+    built.document.querySelector<HTMLElement>(".send-button"),
+    "send",
+  );
   for (const type of ["pointerdown", "mousedown"]) {
-    const press = new built.window.Event(type, {
+    const keyPress = new built.window.Event(type, {
       bubbles: true,
       cancelable: true,
     });
-    send.dispatchEvent(press as unknown as Event);
-    if (!press.defaultPrevented) send.focus();
+    send.dispatchEvent(asDouble<Event>(keyPress));
+    if (!keyPress.defaultPrevented) send.focus();
   }
   send.click();
 });
@@ -425,7 +438,7 @@ step("the send shortcut hint takes no row", () => {
 
 step("the Codex conversation holds {string}", (text) => {
   const conversation =
-    currentPage().document.getElementById("chat-conversation");
+    currentPage().document.querySelector("#chat-conversation");
   if (!conversation) throw new Error("no conversation");
   conversation.innerHTML = `<p data-role="user-message">${text}</p>`;
 });
@@ -448,11 +461,13 @@ step("the visitor presses Escape", () => {
   const built = currentPage();
   const target = built.document.activeElement ?? built.document.body;
   target.dispatchEvent(
-    new built.window.KeyboardEvent("keydown", {
-      key: "Escape",
-      bubbles: true,
-      cancelable: true,
-    }) as unknown as Event,
+    asDouble<Event>(
+      new built.window.KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      }),
+    ),
   );
 });
 
@@ -467,7 +482,7 @@ step("the visitor tabs out of the confirmation", () => {
   const leaving = new built.window.FocusEvent("focusout", { bubbles: true });
   // The focus target is set on the event itself, as the browser sends it; the event class's init type does not take it.
   Object.defineProperty(leaving, "relatedTarget", { value: outside });
-  from.dispatchEvent(leaving as unknown as Event);
+  from.dispatchEvent(asDouble<Event>(leaving));
 });
 
 step("the visitor chooses Yes, delete", () => {
@@ -529,9 +544,9 @@ step("nothing is cleared yet", () => {
 });
 
 step("the confirmation is closed", () => {
-  const confirmation = currentPage().document.querySelector(
+  const confirmation = currentPage().document.querySelector<HTMLElement>(
     "[data-role='clear-chat-confirm']",
-  ) as HTMLElement | null;
+  );
   check(confirmation?.hidden === true, "the confirmation is still open");
 });
 
@@ -641,12 +656,13 @@ step("the confirmation stays inside the Codex card", () => {
 // visitor typed. `own_message_markup_fixture_test.exs` proves the committed file equals the shipped markup, so these rows read
 // the server's output and never a copy written here.
 const OWN_MESSAGE_FIXTURE = path.resolve(
+  // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
   path.dirname(fileURLToPath(import.meta.url)),
   "../../../test/support/own_message_markup.json",
 );
-const OWN_MESSAGES = JSON.parse(
-  readFileSync(OWN_MESSAGE_FIXTURE, "utf8"),
-) as Record<string, { input: string; markup: string }>;
+const OWN_MESSAGES = fromJson<
+  Record<string, { input: string; markup: string }>
+>(readFileSync(OWN_MESSAGE_FIXTURE, "utf8"));
 
 function ownMessageFixture(name: string): { input: string; markup: string } {
   const fixture = OWN_MESSAGES[name];
@@ -658,7 +674,7 @@ function ownMessageFixture(name: string): { input: string; markup: string } {
 function ownMessage(name: string): void {
   const fixture = ownMessageFixture(name);
   const built = currentPage();
-  const conversation = built.document.getElementById("chat-conversation");
+  const conversation = built.document.querySelector("#chat-conversation");
   if (!conversation) throw new Error("no conversation");
   conversation.innerHTML = `<article data-role="message">${fixture.markup}</article>`;
   // The Then compares the raw view with this recorded input, which comes from the server fixture.
@@ -686,10 +702,10 @@ step(
 );
 
 step("the visitor's message shows its Markdown rendered", () => {
-  const view = currentPage()
-    .document.querySelector("[data-role='own-message']")
-    ?.getAttribute("data-view");
-  check(view === "rendered", `the message shows its ${view} view`);
+  const viewName = currentPage().document.querySelector<HTMLElement>(
+    "[data-role='own-message']",
+  )?.dataset["view"];
+  check(viewName === "rendered", `the message shows its ${viewName} view`);
 });
 
 step(
@@ -724,10 +740,10 @@ step("the visitor chooses {string} on the visitor's message", (label) => {
     wanted !== null,
     `no own-message view is named ${JSON.stringify(label)}`,
   );
-  const shown = () =>
-    currentPage()
-      .document.querySelector("[data-role='own-message']")
-      ?.getAttribute("data-view");
+  const shown = (): string | undefined =>
+    currentPage().document.querySelector<HTMLElement>(
+      "[data-role='own-message']",
+    )?.dataset["view"];
   if (shown() !== wanted) click("[data-role='raw-toggle']");
   check(shown() === wanted, `the view is ${shown()} after choosing ${label}`);
 });
@@ -737,10 +753,10 @@ step("the visitor's message shows the exact typed text", () => {
   const built = currentPage();
   const message = built.document.querySelector("[data-role='own-message']");
   const raw =
-    built.document.querySelector("[data-role='user-message-raw']")
+    built.document.querySelector<HTMLElement>("[data-role='user-message-raw']")
       ?.textContent ?? "";
   check(
-    message?.getAttribute("data-view") === "raw",
+    asDom<HTMLElement | null>(message)?.dataset["view"] === "raw",
     "the raw view is not showing",
   );
   check(
@@ -752,19 +768,19 @@ step("the visitor's message shows the exact typed text", () => {
 step("the control reads {string}", (label) => {
   // The label is the span the shipped stylesheet leaves displayed for the message's current view, not a recomputed name.
   const env = laidOut();
-  const view = currentPage()
-    .document.querySelector("[data-role='own-message']")
-    ?.getAttribute("data-view");
+  const viewName = currentPage().document.querySelector<HTMLElement>(
+    "[data-role='own-message']",
+  )?.dataset["view"];
   const shownSpan = ["show", "hide"].find((name) => {
     const inView = declarationsFor(
-      `.own-message[data-view="${view}"] .own-raw-${name}`,
+      `.own-message[data-view="${viewName}"] .own-raw-${name}`,
       env,
     )["display"];
     const base = declarationsFor(`.own-raw-${name}`, env)["display"];
     return (inView ?? base) !== "none";
   });
   const shown = shownSpan === "show" ? "Show raw" : "Show rendered";
-  check(shown === label, `the control reads ${shown} in the ${view} view`);
+  check(shown === label, `the control reads ${shown} in the ${viewName} view`);
 });
 
 step("the visitor's message contains no script element", () => {
@@ -881,7 +897,10 @@ step(
       "model-badge",
     ].map((role) => source.indexOf(role));
     check(
-      at.every((index, i) => index >= 0 && (i === 0 || index > at[i - 1]!)),
+      at.every(
+        (index, i) =>
+          index >= 0 && (i === 0 || index > must(at[i - 1], "at[i - 1]")),
+      ),
       `the header source order is ${at.join(", ")}`,
     );
   },
@@ -1139,9 +1158,9 @@ function luminanceOf(hex: string): number {
 
 /** The contrast ratio of two `#rrggbb` colours, from 1 to 21. */
 function contrastOf(first: string, second: string): number {
-  const [light, dark] = [luminanceOf(first), luminanceOf(second)].toSorted(
-    (a, b) => b - a,
-  ) as [number, number];
+  const [light, dark] = asDouble<[number, number]>(
+    [luminanceOf(first), luminanceOf(second)].toSorted((a, b) => b - a),
+  );
   return (light + 0.05) / (dark + 0.05);
 }
 

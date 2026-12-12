@@ -36,8 +36,9 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   Installs the adapter for a scenario and the run secret the wire needs. The release hook drops whatever
   the scenario left current, so no instance outlives its scenario.
   """
+  @spec prepare(map()) :: map()
   def prepare(context) do
-    Wire.put_secret!()
+    _ = Wire.put_secret!()
 
     context
     |> Map.put(:isolation_adapter, __MODULE__)
@@ -48,12 +49,14 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   Clears the wire state and the run secret. The current instance is dropped by the fresh-database hook in
   `test/behaviour/support/integration.exs`, which runs for every integration scenario.
   """
+  @spec release(map()) :: map()
   def release(context) do
     Wire.cleanup!()
     context
   end
 
   @doc "The current instance's id and generation in this process, or nil."
+  @spec current(map()) :: term()
   def current(_context) do
     case TestInstance.state() do
       nil -> nil
@@ -62,6 +65,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   end
 
   @doc "What `GET /state` reports as the current instance."
+  @spec server_state(map()) :: term()
   def server_state(_context) do
     %{"instance" => instance} = Wire.json(Wire.send_request(:get, Wire.prefix() <> "/state"))
 
@@ -74,9 +78,11 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
     end
   end
 
+  @spec choose_instance_id(map()) :: map()
   def choose_instance_id(context),
     do: put_isolation(context, :instance_id, Fixtures.new_instance_id())
 
+  @spec inject_failure(map(), term()) :: map()
   def inject_failure(context, step), do: put_isolation(context, :fail_after, step)
 
   @doc """
@@ -84,6 +90,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   usernames the seed sends). A refusal or failure is answered as data, with its step and, for a seed,
   the invalid field.
   """
+  @spec spawn_instance(map(), keyword()) :: term()
   def spawn_instance(context, opts) do
     run = TestInstance.application_run!()
 
@@ -108,6 +115,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   end
 
   @doc "The previous test ends: its instance is dropped and the next test chooses its own id."
+  @spec end_test(map()) :: term()
   def end_test(context) do
     case TestInstance.state() do
       nil -> :ok
@@ -120,6 +128,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   end
 
   @doc "Deletes the current instance over the wire, then deletes it again. Answers the two statuses."
+  @spec delete_current(map()) :: map()
   def delete_current(context) do
     path = Wire.prefix() <> "/instances/" <> context.isolation.instance_id
     first = Wire.send_request(:delete, path)
@@ -134,6 +143,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   @seed_key "test-seed-once"
 
   @doc "Given a seeded current instance: spawns one when none is current, then seeds it under the test key."
+  @spec prepare_seeded(map()) :: map()
   def prepare_seeded(context) do
     context =
       if TestInstance.state() do
@@ -149,6 +159,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   A running scheduler task, so the switch sees the scheduler busy. The task is released when the test process
   exits, through `on_exit`, so no later scenario inherits it.
   """
+  @spec hold_scheduler_task(map()) :: term()
   def hold_scheduler_task(context) do
     {:ok, task} =
       Task.Supervisor.start_child(BnestApp.Scheduler.Tasks, fn ->
@@ -165,6 +176,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   A seed request under the test key over the wire. `:new_key` and `:same_body` send the first seed, `:other_body`
   another seed, and `:not_current` the first seed to an instance that is not current.
   """
+  @spec seed_request(map(), term()) :: term()
   def seed_request(context, mode) do
     target =
       cond do
@@ -198,6 +210,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   A spawn request over the wire. `:other_run` presents another run id, which the route refuses before anything
   else. `:plain` presents the run's own id, and is refused while a scheduler task runs or an instance is current.
   """
+  @spec spawn_request(map(), term()) :: term()
   def spawn_request(context, variant) do
     run = TestInstance.application_run!()
 
@@ -218,9 +231,11 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   end
 
   @doc "Whether the first account of the last seed logs in with the synthetic password."
+  @spec seed_account_login(map()) :: term()
   def seed_account_login(context), do: login(hd(context.seed_usernames), Fixtures.password())
 
   @doc "How many accounts of the last seed the current instance holds."
+  @spec seed_account_count(map()) :: non_neg_integer()
   def seed_account_count(context),
     do: Enum.count(context.seed_usernames, &account_present?(context, &1))
 
@@ -240,6 +255,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   `:non_loopback`. It is sent over the wire, and the same request to a missing route is recorded for
   comparison.
   """
+  @spec create_request(map(), term()) :: map()
   def create_request(context, variant) do
     run = TestInstance.application_run!()
     body = %{"runId" => run.run_id, "label" => "isolation"}
@@ -254,13 +270,16 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
     })
   end
 
+  @spec setup_open?(map()) :: boolean()
   def setup_open?(_context), do: get(build_conn(), "/setup").status == 200
 
+  @spec account_present?(map(), String.t()) :: boolean()
   def account_present?(_context, username) do
     store = Identity.adapter(:identity_store).new(Storage.active_store())
     match?({:ok, _record}, IdentityStore.read_username(store, username))
   end
 
+  @spec readiness_generation(map()) :: term()
   def readiness_generation(_context) do
     json_response(get(build_conn(), "/health/ready"), 200)["storageGeneration"]
   end
@@ -270,6 +289,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   measured, so only one database is ever current. The comparison names both fingerprints and the migration
   files the versions must equal.
   """
+  @spec compare_release_schema(map()) :: map()
   def compare_release_schema(context) do
     run = TestInstance.application_run!()
     instance = ReleaseSchema.observe()
@@ -283,6 +303,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   end
 
   @doc "The instance's schema equals the release build's, and both equal the committed schema golden."
+  @spec schema_identical?(map()) :: boolean()
   def schema_identical?(%{comparison: comparison}) do
     golden = SchemaGolden.committed()
 
@@ -291,12 +312,14 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   end
 
   @doc "Both databases hold exactly the committed migration files' versions, in order."
+  @spec versions_exact?(map()) :: boolean()
   def versions_exact?(%{comparison: comparison}) do
     comparison.instance.versions == comparison.files and
       comparison.release.versions == comparison.files
   end
 
   @doc "Records the build environment that the mount decision is taken for."
+  @spec set_build_environment(map(), term()) :: map()
   def set_build_environment(context, env), do: put_isolation(context, :env, env)
 
   @doc """
@@ -304,6 +327,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   builds. This layer runs only the test build, so it asks the same compile-time gate that the router asks,
   `BnestAppWeb.TestingRoutes.mounted?/2`, for each build environment.
   """
+  @spec decide_mounts(map()) :: map()
   def decide_mounts(context) do
     Map.put(context, :mount, %{
       decision: TestingRoutes.mounted?(context.isolation.env, true),
@@ -312,6 +336,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   end
 
   @doc "Whether the spawn finished its migrations and its seed: the state it returned with."
+  @spec spawn_completion(map()) :: term()
   def spawn_completion(context) do
     %{
       migrated: ReleaseSchema.applied_versions() == MigrationFiles.versions(),
@@ -320,6 +345,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   end
 
   @doc "Logs in as the first account the spawn listed, through the production login route."
+  @spec login_seeded(map()) :: term()
   def login_seeded(context) do
     {:ok, %{accounts: [username | _rest]}} = context.spawn
     login(username, Fixtures.password())
@@ -329,6 +355,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   The approved admin that `test_instances.feature` starts from: a fresh instance seeded with one admin, and
   that admin logged in through the production login route. A login the route refuses fails the Given.
   """
+  @spec establish_admin(map()) :: map()
   def establish_admin(context) do
     context = spawn_with_admin(context)
     {:ok, %{accounts: [username]}} = context.spawn
@@ -348,18 +375,21 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   is spawned. The dropped spawn is kept as `previous_spawn`, and the previous admin's credentials stay in the
   context for the refusal check.
   """
+  @spec replace_instance(map()) :: map()
   def replace_instance(context), do: context |> end_test() |> spawn_with_admin()
 
   @doc """
   Presents the previous admin's credentials to the production login route: `:ok` when it opens a session,
   `:error` when it refuses (a refusal redirects back to the login page with no identity cookie).
   """
+  @spec login_as_previous_admin(map()) :: term()
   def login_as_previous_admin(context) do
     %{username: username, password: password} = context.previous_admin
     login(username, password)
   end
 
   @doc "The instance directories, the storage pointer and the backup configuration that still name the instance."
+  @spec leftovers(map()) :: term()
   def leftovers(context) do
     paths = instance_paths(context)
 
@@ -368,6 +398,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
     |> Kernel.++(pointer_leftovers(paths))
   end
 
+  @spec instance_directories(map()) :: term()
   def instance_directories(context) do
     paths = instance_paths(context)
 
@@ -380,9 +411,11 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   same root the end-of-run audit checks, so an instance's files are never counted here: its teardown is
   proved by `leftovers/1`, which names its directories.
   """
+  @spec run_base_database_files(map()) :: term()
   def run_base_database_files(_context), do: TestInstance.base_database_files()
 
   @doc "The rows the current database holds in its record and Family Chat message tables."
+  @spec database_contents(map()) :: term()
   def database_contents(_context) do
     %{rows: [[records]]} = SqliteRepo.query!("SELECT count(*) FROM bnest_records")
     %{rows: [[messages]]} = SqliteRepo.query!("SELECT count(*) FROM family_chat_messages")

@@ -31,6 +31,7 @@ defmodule BnestAppWeb.ChatComponents do
 
   # The HTML is computed first and placed with `{@html}`, so the template holds no whitespace text
   # around the message: the wrapper is exactly `<div ...>` + the rendered reply + `</div>`.
+  @spec markdown_body(map()) :: Phoenix.LiveView.Rendered.t()
   def markdown_body(assigns) do
     assigns =
       assign(
@@ -69,6 +70,7 @@ defmodule BnestAppWeb.ChatComponents do
     default: [],
     doc: "the photos the message carries, each as `%{id, available?}`"
 
+  @spec own_message(map()) :: Phoenix.LiveView.Rendered.t()
   def own_message(assigns) do
     ~H"""
     <div class="own-message" data-role="own-message" data-view="rendered">
@@ -141,6 +143,7 @@ defmodule BnestAppWeb.ChatComponents do
   end
 
   @doc "The accessible name of a pending photo's remove button: its place among the photos and their count."
+  @spec attachment_remove_label(pos_integer(), pos_integer()) :: String.t()
   def attachment_remove_label(position, total), do: "Remove photo #{position} of #{total}"
 
   @doc """
@@ -197,6 +200,7 @@ defmodule BnestAppWeb.ChatComponents do
   attr :dismiss_role, :string, default: nil
   attr :dismiss, :any, default: nil
 
+  @spec inline_notice(map()) :: Phoenix.LiveView.Rendered.t()
   def inline_notice(assigns) do
     ~H"""
     <div class="inline-notice" data-role={@row_role}>

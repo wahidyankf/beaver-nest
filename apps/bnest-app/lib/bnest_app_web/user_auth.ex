@@ -14,6 +14,7 @@ defmodule BnestAppWeb.UserAuth do
     "migrationMode" => true
   }
 
+  @spec fetch_current_user(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
   def fetch_current_user(conn, _options) do
     conn = fetch_cookies(conn)
 
@@ -57,12 +58,15 @@ defmodule BnestAppWeb.UserAuth do
   end
 
   @doc false
+  @spec transition_user(boolean()) :: map() | nil
   def transition_user(false), do: @legacy_transition_user
   def transition_user(true), do: nil
 
   @doc false
+  @spec cutover_enabled?() :: boolean()
   def cutover_enabled?, do: Application.get_env(:bnest_app, :identity_cutover_enabled, false)
 
+  @spec require_authenticated_user(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
   def require_authenticated_user(%{assigns: %{current_user: user}} = conn, _options)
       when not is_nil(user),
       do: conn
@@ -80,10 +84,12 @@ defmodule BnestAppWeb.UserAuth do
   # carries `x-content-type-options: nosniff`, so a body without one is offered to the visitor as a
   # file download instead of being shown.
   @doc false
+  @spec not_found(Plug.Conn.t()) :: Plug.Conn.t()
   def not_found(conn) do
     conn |> put_resp_content_type("text/plain") |> send_resp(:not_found, "Not found") |> halt()
   end
 
+  @spec require_open_setup(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
   def require_open_setup(conn, _options) do
     case {cutover_enabled?(), Identity.setup_status()} do
       {true, :open} -> conn
@@ -91,12 +97,15 @@ defmodule BnestAppWeb.UserAuth do
     end
   end
 
+  @spec require_admin_role(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
   def require_admin_role(%{assigns: %{current_user: %{"roles" => roles}}} = conn, _options) do
     if "admin" in roles, do: conn, else: not_found(conn)
   end
 
   def require_admin_role(conn, _options), do: not_found(conn)
 
+  @spec on_mount(atom(), map(), map(), Phoenix.LiveView.Socket.t()) ::
+          {:cont | :halt, Phoenix.LiveView.Socket.t()}
   def on_mount(:require_authenticated_user, _params, session, socket) do
     case session["current_user"] do
       %{"userId" => _user_id} = user ->
@@ -122,6 +131,7 @@ defmodule BnestAppWeb.UserAuth do
     end
   end
 
+  @spec safe_return_path(term()) :: String.t()
   def safe_return_path(path) when is_binary(path) do
     uri = URI.parse(path)
 

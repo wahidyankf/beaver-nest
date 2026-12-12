@@ -21,6 +21,11 @@
 // Feel free to adjust this configuration however you need.
 {
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "isolatedModules": true,
+    "noImplicitOverride": true,
+    "verbatimModuleSyntax": true,
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,
     "checkJs": true,
@@ -54,5 +59,11 @@
     "target": "ES2023",
     "types": ["node"]
   },
-  "include": ["js/**/*", "types/**/*.d.ts", "test/**/*", "vitest.config.mts"]
+  "include": [
+    "js/**/*",
+    "types/**/*.d.ts",
+    "test/**/*",
+    "vitest.config.mts",
+    "vitest.integration.config.mts"
+  ]
 }

@@ -1,6 +1,7 @@
 defmodule BnestAppWeb.Pwa do
   @moduledoc false
 
+  @spec install_metadata() :: map()
   def install_metadata do
     %{
       manifest_path: "/manifest.webmanifest",

@@ -21,8 +21,10 @@ defmodule BnestAppWeb.OwnMessageMarkupFixture do
     "whitespace" => "first  line\n\n  indented **line**"
   }
 
+  @spec inputs() :: term()
   def inputs, do: @inputs
 
+  @spec own_message_html(String.t()) :: String.t()
   def own_message_html(content) do
     ChatComponents.own_message(%{id: "fixture", content: content})
     |> Phoenix.HTML.html_escape()
@@ -30,6 +32,7 @@ defmodule BnestAppWeb.OwnMessageMarkupFixture do
   end
 
   # The text inside the raw element, with the escapes HEEx writes undone (`&amp;` last).
+  @spec raw_text(String.t()) :: String.t()
   def raw_text(html) do
     [raw] =
       Regex.run(~r/data-role="user-message-raw"[^>]*>(.*?)<\/p>/s, html, capture: :all_but_first)

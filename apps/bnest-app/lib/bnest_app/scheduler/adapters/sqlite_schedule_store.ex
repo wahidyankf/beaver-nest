@@ -53,25 +53,26 @@ defmodule BnestApp.Scheduler.Adapters.SqliteScheduleStore do
       schedule = get_schedule!(schedule_key)
       now_iso = iso8601(now)
 
-      SqliteRepo.query!(
-        """
-        INSERT OR IGNORE INTO bnest_schedule_runs (
-          schedule_key, claim_key, claim_kind, scheduled_for, run_id, schedule_revision,
-          occurrence_number, attempt, state, lease_expires_at, next_attempt_at,
-          artifact_basename, artifact_sha256, artifact_bytes, failure_category,
-          started_at, finished_at
-        ) VALUES (?, ?, 'setup', NULL, ?, ?, NULL, 1, 'running', ?, NULL,
-                  NULL, NULL, NULL, NULL, ?, NULL)
-        """,
-        [
-          schedule_key,
-          claim_key,
-          run_id(),
-          schedule.revision,
-          iso8601(Policy.lease_until(now)),
-          now_iso
-        ]
-      )
+      _ =
+        SqliteRepo.query!(
+          """
+          INSERT OR IGNORE INTO bnest_schedule_runs (
+            schedule_key, claim_key, claim_kind, scheduled_for, run_id, schedule_revision,
+            occurrence_number, attempt, state, lease_expires_at, next_attempt_at,
+            artifact_basename, artifact_sha256, artifact_bytes, failure_category,
+            started_at, finished_at
+          ) VALUES (?, ?, 'setup', NULL, ?, ?, NULL, 1, 'running', ?, NULL,
+                    NULL, NULL, NULL, NULL, ?, NULL)
+          """,
+          [
+            schedule_key,
+            claim_key,
+            run_id(),
+            schedule.revision,
+            iso8601(Policy.lease_until(now)),
+            now_iso
+          ]
+        )
 
       get_run!(schedule_key, claim_key)
     end)
@@ -245,14 +246,15 @@ defmodule BnestApp.Scheduler.Adapters.SqliteScheduleStore do
   @impl true
   def converge_daily_time_if_pristine!(_store, schedule_key, daily_at_utc, %DateTime{} = now) do
     transaction(fn ->
-      SqliteRepo.query!(
-        """
-        UPDATE bnest_schedules
-        SET daily_at_utc = ?, next_run_at = ?, revision = revision + 1, updated_at = ?
-        WHERE schedule_key = ? AND revision = 1
-        """,
-        [daily_at_utc, iso8601(Policy.next_slot(daily_at_utc, now)), iso8601(now), schedule_key]
-      )
+      _ =
+        SqliteRepo.query!(
+          """
+          UPDATE bnest_schedules
+          SET daily_at_utc = ?, next_run_at = ?, revision = revision + 1, updated_at = ?
+          WHERE schedule_key = ? AND revision = 1
+          """,
+          [daily_at_utc, iso8601(Policy.next_slot(daily_at_utc, now)), iso8601(now), schedule_key]
+        )
 
       {:ok, get_schedule!(schedule_key)}
     end)
@@ -265,10 +267,11 @@ defmodule BnestApp.Scheduler.Adapters.SqliteScheduleStore do
   # edit (which always bumps revision) has touched the row.
   @impl true
   def activate_if_pristine!(_store, schedule_key, %DateTime{} = now) do
-    SqliteRepo.query!(
-      "UPDATE bnest_schedules SET enabled = 1, revision = revision + 1, updated_at = ? WHERE schedule_key = ? AND revision = 1",
-      [iso8601(now), schedule_key]
-    )
+    _ =
+      SqliteRepo.query!(
+        "UPDATE bnest_schedules SET enabled = 1, revision = revision + 1, updated_at = ? WHERE schedule_key = ? AND revision = 1",
+        [iso8601(now), schedule_key]
+      )
 
     :ok
   end
@@ -312,21 +315,22 @@ defmodule BnestApp.Scheduler.Adapters.SqliteScheduleStore do
           )
 
         if inserted.num_rows == 1 do
-          SqliteRepo.query!(
-            """
-            UPDATE bnest_schedules
-            SET claimed_occurrences = ?, expired_at = ?, next_run_at = ?, updated_at = ?
-            WHERE schedule_key = ? AND revision = ?
-            """,
-            [
-              claim.occurrence_number,
-              nullable_iso(claim.expired_at),
-              iso8601(claim.next_run_at),
-              iso8601(now),
-              schedule.schedule_key,
-              schedule.revision
-            ]
-          )
+          _ =
+            SqliteRepo.query!(
+              """
+              UPDATE bnest_schedules
+              SET claimed_occurrences = ?, expired_at = ?, next_run_at = ?, updated_at = ?
+              WHERE schedule_key = ? AND revision = ?
+              """,
+              [
+                claim.occurrence_number,
+                nullable_iso(claim.expired_at),
+                iso8601(claim.next_run_at),
+                iso8601(now),
+                schedule.schedule_key,
+                schedule.revision
+              ]
+            )
 
           [get_run!(schedule.schedule_key, claim.claim_key)]
         else
@@ -334,10 +338,11 @@ defmodule BnestApp.Scheduler.Adapters.SqliteScheduleStore do
         end
 
       :expire ->
-        SqliteRepo.query!(
-          "UPDATE bnest_schedules SET expired_at = ?, updated_at = ? WHERE schedule_key = ?",
-          [iso8601(now), iso8601(now), schedule.schedule_key]
-        )
+        _ =
+          SqliteRepo.query!(
+            "UPDATE bnest_schedules SET expired_at = ?, updated_at = ? WHERE schedule_key = ?",
+            [iso8601(now), iso8601(now), schedule.schedule_key]
+          )
 
         []
     end
@@ -361,33 +366,35 @@ defmodule BnestApp.Scheduler.Adapters.SqliteScheduleStore do
   defp recover_run(run, now) do
     case Policy.recovery(run) do
       :attempt_limit ->
-        SqliteRepo.query!(
-          """
-          UPDATE bnest_schedule_runs SET state = 'failed', lease_expires_at = NULL,
-            next_attempt_at = NULL, failure_category = 'attempt_limit', finished_at = ?
-          WHERE run_id = ?
-          """,
-          [iso8601(now), run.run_id]
-        )
+        _ =
+          SqliteRepo.query!(
+            """
+            UPDATE bnest_schedule_runs SET state = 'failed', lease_expires_at = NULL,
+              next_attempt_at = NULL, failure_category = 'attempt_limit', finished_at = ?
+            WHERE run_id = ?
+            """,
+            [iso8601(now), run.run_id]
+          )
 
         []
 
       {:run, next_attempt} ->
-        SqliteRepo.query!(
-          """
-          UPDATE bnest_schedule_runs SET state = 'running', attempt = ?, lease_expires_at = ?,
-            next_attempt_at = NULL, failure_category = NULL, started_at = ?, finished_at = NULL
-          WHERE run_id = ? AND attempt = ? AND state = ?
-          """,
-          [
-            next_attempt,
-            iso8601(Policy.lease_until(now)),
-            iso8601(now),
-            run.run_id,
-            run.attempt,
-            run.state
-          ]
-        )
+        _ =
+          SqliteRepo.query!(
+            """
+            UPDATE bnest_schedule_runs SET state = 'running', attempt = ?, lease_expires_at = ?,
+              next_attempt_at = NULL, failure_category = NULL, started_at = ?, finished_at = NULL
+            WHERE run_id = ? AND attempt = ? AND state = ?
+            """,
+            [
+              next_attempt,
+              iso8601(Policy.lease_until(now)),
+              iso8601(now),
+              run.run_id,
+              run.attempt,
+              run.state
+            ]
+          )
 
         [get_run_by_id!(run.run_id)]
     end
@@ -396,30 +403,32 @@ defmodule BnestApp.Scheduler.Adapters.SqliteScheduleStore do
   defp transition_failed_attempt(run, category, now) do
     case Policy.after_failure(run.attempt, now) do
       {:retryable, next_attempt, next_attempt_at} ->
-        SqliteRepo.query!(
-          """
-          UPDATE bnest_schedule_runs SET state = 'retryable', attempt = ?, lease_expires_at = NULL,
-            next_attempt_at = ?, failure_category = ?, finished_at = ? WHERE run_id = ?
-          """,
-          [
-            next_attempt,
-            nullable_iso(next_attempt_at),
-            Atom.to_string(category),
-            iso8601(now),
-            run.run_id
-          ]
-        )
+        _ =
+          SqliteRepo.query!(
+            """
+            UPDATE bnest_schedule_runs SET state = 'retryable', attempt = ?, lease_expires_at = NULL,
+              next_attempt_at = ?, failure_category = ?, finished_at = ? WHERE run_id = ?
+            """,
+            [
+              next_attempt,
+              nullable_iso(next_attempt_at),
+              Atom.to_string(category),
+              iso8601(now),
+              run.run_id
+            ]
+          )
 
         {:retryable, get_run_by_id!(run.run_id)}
 
       :failed ->
-        SqliteRepo.query!(
-          """
-          UPDATE bnest_schedule_runs SET state = 'failed', lease_expires_at = NULL,
-            next_attempt_at = NULL, failure_category = ?, finished_at = ? WHERE run_id = ?
-          """,
-          [Atom.to_string(category), iso8601(now), run.run_id]
-        )
+        _ =
+          SqliteRepo.query!(
+            """
+            UPDATE bnest_schedule_runs SET state = 'failed', lease_expires_at = NULL,
+              next_attempt_at = NULL, failure_category = ?, finished_at = ? WHERE run_id = ?
+            """,
+            [Atom.to_string(category), iso8601(now), run.run_id]
+          )
 
         {:failed, get_run_by_id!(run.run_id)}
     end

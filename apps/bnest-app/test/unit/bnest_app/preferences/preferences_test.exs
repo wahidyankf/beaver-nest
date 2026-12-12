@@ -23,6 +23,7 @@ defmodule BnestApp.Preferences.PreferencesUnitTest do
 
     alias BnestApp.Test.InMemory.PreferenceStore, as: InMemoryPreferenceStore
 
+    @spec wrap(term(), term()) :: term()
     def wrap(inner, read_result),
       do: %{adapter: __MODULE__, inner: inner, read_result: read_result}
 

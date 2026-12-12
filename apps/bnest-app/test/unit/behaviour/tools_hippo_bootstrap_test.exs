@@ -5,15 +5,19 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
   # itself; the harness cites prove the same branches run for real.
 
   # Mirrors hippo:35-37 (exact stable version gate, exit 125).
+  @spec version_valid?(term()) :: boolean()
   def version_valid?(version), do: version =~ ~r/^v\d+\.\d+\.\d+$/
 
   # Mirrors hippo:40-47 (40 lowercase hex commit, exit 125).
+  @spec commit_valid?(term()) :: boolean()
   def commit_valid?(commit), do: commit =~ ~r/^[0-9a-f]{40}$/
 
   # Mirrors hippo:69-78 (per-target 64 hex checksum, exit 125).
+  @spec checksum_valid?(term()) :: boolean()
   def checksum_valid?(checksum), do: checksum =~ ~r/^[0-9a-f]{64}$/
 
   # Mirrors hippo:51-65 (published goos/goarch matrix, exit 125 otherwise).
+  @spec platform_target(term(), term()) :: term()
   def platform_target(os, arch) do
     with {:ok, goos} <- goos(os),
          {:ok, goarch} <- goarch(arch) do
@@ -32,6 +36,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
   # Mirrors hippo:13 (no readable pin, exit 125 before any transport).
   # Mirrors hippo:20-31 (each key exactly once, exit 125).
   # Mirrors hippo:36,41,46,72,77 (invalid value messages, exit 125).
+  @spec pin_result(atom()) :: term()
   def pin_result(:no_lock), do: {:error, 125, "hippo has no pin at hippo.lock"}
 
   def pin_result({:duplicate, key}),
@@ -45,22 +50,26 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
 
   # Mirrors hippo:119-129 (cached payload must digest-match and report the
   # pinned identity; a mismatch rejects with 99 before execution).
+  @spec cached_verdict(atom()) :: term()
   def cached_verdict(:tampered_digest), do: {:refuse, 99}
   def cached_verdict(:tampered_identity), do: {:refuse, 99}
   def cached_verdict(:valid), do: :run
 
   # Mirrors hippo:505-516 (archive digest and embedded identity gates).
+  @spec download_verdict(atom()) :: term()
   def download_verdict(:digest_mismatch), do: {:refuse, 125}
   def download_verdict(:identity_mismatch), do: {:refuse, 125}
   def download_verdict(:ok), do: :install
 
   # Mirrors the download gate (hippo:504-517): only a verified payload runs.
+  @spec payload_executes?(term()) :: boolean()
   def payload_executes?(:install), do: true
   def payload_executes?({:refuse, _}), do: false
 
   # Mirrors reclaim_orphan_install_records (hippo:272-321) and
   # reclaim_legacy_install_lock (hippo:323-355): a record is reclaimed only when its
   # owner is positively stale, and an orphan also needs the 300 s expiry.
+  @spec preparation_reclaim(map()) :: term()
   def preparation_reclaim(%{kind: :legacy_lock, owner_stale: stale}),
     do: if(stale, do: :reclaim, else: :keep)
 
@@ -71,6 +80,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
 
   # Mirrors the contention outcomes (hippo:382-416, 783-830): one download, the live
   # owner keeps the install, and no owner record survives.
+  @spec contention_outcome(atom()) :: term()
   def contention_outcome(:cold_callers),
     do: %{downloads: 1, owner: :first_caller, owner_records: 0}
 
@@ -79,6 +89,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
 
   # Mirrors retention ranking (hippo:431-481): releases rank by real timestamp,
   # newest first, and the two most recent fallbacks are kept.
+  @spec retained_fallbacks(term()) :: term()
   def retained_fallbacks(releases) do
     releases
     |> Enum.sort_by(& &1.mtime, :desc)
@@ -89,20 +100,24 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
   # Mirrors the shared reservation ledger (resource-aware-development.md, Reservations
   # and Recovery): the queue admits one owner while the other waits, and each owner
   # makes exactly one attempt.
+  @spec admission_plan(atom()) :: term()
   def admission_plan(:queued_then_admitted),
     do: %{attempts_per_owner: 1, reservations: 2, retries: 0}
 
   # Mirrors the exit decision table (resource-aware-development.md): exit 125 means
   # HIPPO started nothing, so a protocol mismatch stops after one attempt.
+  @spec exit_decision(term(), atom()) :: term()
   def exit_decision(125, :protocol_mismatch),
     do: {:stop, 1, ["./hippo status", "drain or upgrade the incompatible client"]}
 
   # Mirrors the cold/warm shape in test-hippo-bootstrap.sh run_cold_then_warm.
+  @spec cache_plan(atom()) :: term()
   def cache_plan(:empty), do: {:download, 1}
   def cache_plan(:warm_valid), do: {:reuse, 0}
   def cache_plan(:tampered), do: {:refuse, 99}
 
   # Mirrors hippo:556-565 (run maps worker settings ahead of caller args).
+  @spec worker_argv(term()) :: term()
   def worker_argv(caller) do
     [
       "run",
@@ -116,6 +131,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
   end
 
   # Mirrors hippo:267-269,355-423 (live owner waits; dead or crashed takes over).
+  @spec wait_verdict(atom()) :: term()
   def wait_verdict(:live_intact), do: :wait
   def wait_verdict(:live_malformed), do: :wait
   def wait_verdict(:dead_pid), do: :takeover
@@ -124,37 +140,44 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
 
   # Mirrors hippo:210-251 (a claimed release is never a prune candidate).
   # Mirrors hippo:479 retention_idle_seconds=604800 and 517 (pinned stays).
+  @spec retention_keep?(term()) :: boolean()
   def retention_keep?(%{claimed: true}), do: true
   def retention_keep?(%{pinned: true}), do: true
   def retention_keep?(%{idle_seconds: s}) when is_integer(s) and s < 604_800, do: true
   def retention_keep?(_), do: false
 
   # Mirrors hippo:234-235 (guard wait that runs out exits 124).
+  @spec guard_wait_verdict(atom()) :: term()
   def guard_wait_verdict(:granted), do: :proceed
 
   def guard_wait_verdict(:timeout),
     do: {:error, 124, "hippo bootstrap timed out waiting for its install guard"}
 
   # Mirrors hippo:422-423 (lock wait that runs out exits 124).
+  @spec lock_wait_verdict(atom()) :: term()
   def lock_wait_verdict(:granted), do: :proceed
 
   def lock_wait_verdict(:timeout),
     do: {:error, 124, "hippo bootstrap timed out waiting for its install lock"}
 
   # Mirrors hippo:218 (Darwin needs lockf) and hippo:226 (Linux needs flock).
+  @spec lock_tool_error(String.t()) :: term()
   def lock_tool_error("Linux"), do: {:error, 125, "hippo bootstrap requires flock on Linux"}
   def lock_tool_error("Darwin"), do: {:error, 125, "hippo bootstrap requires lockf on Darwin"}
 
   # Mirrors hippo:540-551 (checkout-local wins, else primary, else default;
   # an explicit caller setting always wins).
+  @spec policy(atom(), term(), term(), term()) :: term()
   def policy(:caller, _checkout, _primary, caller), do: caller
   def policy(:checkout, checkout, _primary, _caller), do: checkout
   def policy(:primary, _checkout, primary, _caller), do: primary
   def policy(:default, _checkout, _primary, _caller), do: :default_path
 
+  @spec identity_path(String.t()) :: term()
   def identity_path(tool_dir), do: tool_dir <> "/hippo.identity.json"
 
   # Mirrors the BN-CFG-24 tier hand-off (each tier nests in the ceiling).
+  @spec tiers_nest?(term(), term()) :: boolean()
   def tiers_nest?(tiers, ceiling) do
     Enum.all?(tiers, fn %{cpu: cpu, memory: mem} ->
       cpu <= ceiling.cpu and mem <= ceiling.memory
@@ -164,6 +187,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
   # The install lock is one key in an in-memory store, holding the record its
   # owner published. Publication is create-if-absent, as the hard link at
   # hippo:408 is: a record already present means the caller must wait.
+  @spec acquire_install_lock(term(), String.t(), term()) :: term()
   def acquire_install_lock(store, path, record) do
     if Map.has_key?(store, path),
       do: {:busy, store},
@@ -172,10 +196,12 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
 
   # Stands for another consumer that reclaims a stale lock (hippo:355) and then
   # publishes its own record in the same create-if-absent step (hippo:408).
+  @spec replace_install_lock(term(), String.t(), term()) :: term()
   def replace_install_lock(store, path, record), do: Map.put(store, path, record)
 
   # Mirrors release_install_lock (hippo:245-258): the lock is removed only while
   # both its file identity and its record digest are still this consumer's own.
+  @spec release_install_lock(term(), String.t(), map()) :: term()
   def release_install_lock(store, path, %{identity: identity, digest: digest}) do
     case Map.fetch(store, path) do
       {:ok, %{identity: ^identity, digest: ^digest}} -> Map.delete(store, path)
@@ -185,10 +211,12 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
 
   # Mirrors acquire_install_guard (hippo:208-211): the guard file sits at the cache
   # root, so its path depends on the cache root alone and never on the release.
+  @spec install_guard_path(String.t(), term()) :: term()
   def install_guard_path(cache_root, _release), do: "#{cache_root}/.install-guard.lock"
 
   # One install takes the guard, then publishes the release directory. The guard
   # file outlives the install (release_install_guard, hippo:238-243).
+  @spec install_release(term(), String.t(), term()) :: term()
   def install_release(cache, cache_root, release) do
     cache
     |> Map.put_new(install_guard_path(cache_root, release), :guard)
@@ -197,6 +225,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
 
   # Stands for prune_cache (hippo:435-476) keeping only the current release. Release
   # directories are removed; the guard file is not a release directory and stays.
+  @spec prune_superseded(term(), String.t(), term()) :: term()
   def prune_superseded(cache, cache_root, current) do
     current_dir = "#{cache_root}/#{current}"
 

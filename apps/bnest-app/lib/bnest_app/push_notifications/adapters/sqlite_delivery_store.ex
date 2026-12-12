@@ -38,15 +38,16 @@ defmodule BnestApp.PushNotifications.Adapters.SqliteDeliveryStore do
           nil
 
         %{rows: [[id, message_id, subscription_id, attempt_count, created_at]]} ->
-          SqliteRepo.query!(
-            """
-            UPDATE family_chat_push_deliveries
-            SET state='claimed', attempt_count=?, lease_expires_at=?, next_attempt_at=NULL,
-                updated_at=?, updated_by='system:push-dispatcher'
-            WHERE id=?
-            """,
-            [attempt_count + 1, iso8601(lease_until), iso_now, id]
-          )
+          _ =
+            SqliteRepo.query!(
+              """
+              UPDATE family_chat_push_deliveries
+              SET state='claimed', attempt_count=?, lease_expires_at=?, next_attempt_at=NULL,
+                  updated_at=?, updated_by='system:push-dispatcher'
+              WHERE id=?
+              """,
+              [attempt_count + 1, iso8601(lease_until), iso_now, id]
+            )
 
           %{
             id: id,
@@ -61,30 +62,32 @@ defmodule BnestApp.PushNotifications.Adapters.SqliteDeliveryStore do
 
   @impl true
   def retry!(_store, delivery_id, next_attempt_at, now) do
-    SqliteRepo.query!(
-      """
-      UPDATE family_chat_push_deliveries
-      SET state='retryable', lease_expires_at=NULL, next_attempt_at=?, failure_category='retryable',
-          updated_at=?, updated_by='system:push-dispatcher'
-      WHERE id=?
-      """,
-      [iso8601(next_attempt_at), iso8601(now), delivery_id]
-    )
+    _ =
+      SqliteRepo.query!(
+        """
+        UPDATE family_chat_push_deliveries
+        SET state='retryable', lease_expires_at=NULL, next_attempt_at=?, failure_category='retryable',
+            updated_at=?, updated_by='system:push-dispatcher'
+        WHERE id=?
+        """,
+        [iso8601(next_attempt_at), iso8601(now), delivery_id]
+      )
 
     :ok
   end
 
   @impl true
   def finalize!(_store, delivery_id, state, failure_category, provider_accepted_at, now) do
-    SqliteRepo.query!(
-      """
-      UPDATE family_chat_push_deliveries
-      SET state=?, lease_expires_at=NULL, next_attempt_at=NULL, failure_category=?,
-          provider_accepted_at=?, updated_at=?, updated_by='system:push-dispatcher'
-      WHERE id=?
-      """,
-      [state, failure_category, iso8601_or_nil(provider_accepted_at), iso8601(now), delivery_id]
-    )
+    _ =
+      SqliteRepo.query!(
+        """
+        UPDATE family_chat_push_deliveries
+        SET state=?, lease_expires_at=NULL, next_attempt_at=NULL, failure_category=?,
+            provider_accepted_at=?, updated_at=?, updated_by='system:push-dispatcher'
+        WHERE id=?
+        """,
+        [state, failure_category, iso8601_or_nil(provider_accepted_at), iso8601(now), delivery_id]
+      )
 
     :ok
   end

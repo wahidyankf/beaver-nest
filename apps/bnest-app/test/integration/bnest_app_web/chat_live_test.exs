@@ -333,8 +333,10 @@ defmodule BnestAppWeb.ChatLiveTest do
       await import(process.argv[1]);
       """
 
+    # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
     assert {"", 0} =
              System.cmd(
+               # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
                System.find_executable("node"),
                ["--input-type=module", "--eval", probe, relocated_runner],
                stderr_to_stdout: true

@@ -8,15 +8,23 @@ import { describe, expect, it } from "vitest";
 import { createOutbox, STATUS } from "../../../js/family_chat/outbox.js";
 import { renderResumedPendingMessages } from "../../../js/family_chat/mount_browser_composer.js";
 import { createFakeClock } from "../../support/fake_clock";
+import { asDouble } from "../../support/boundary";
 
-function storeDouble() {
+function storeDouble(): {
+  calls: { kind: string; id: string; message?: { id: string } }[];
+  store: {
+    renderPending: (message: { clientMessageId: string }) => number;
+    updatePendingStatus: () => void;
+    reconcile: (id: string, message: { id: string }) => number;
+  };
+} {
   const calls: { kind: string; id: string; message?: { id: string } }[] = [];
   return {
     calls,
     store: {
       renderPending: (message: { clientMessageId: string }) =>
         calls.push({ kind: "pending", id: message.clientMessageId }),
-      updatePendingStatus: () => undefined,
+      updatePendingStatus: () => {},
       reconcile: (id: string, message: { id: string }) =>
         calls.push({ kind: "reconcile", id, message }),
     },
@@ -43,12 +51,12 @@ describe("rendering the sends a reopened room resumed", () => {
 
     const { calls, store } = storeDouble();
     renderResumedPendingMessages(
-      {
+      asDouble<never>({
         outbox,
         store,
-        history: { noteArrival: () => undefined },
-      } as never,
-      { outboxStatus: { textContent: "" } } as never,
+        history: { noteArrival: () => {} },
+      }),
+      asDouble<never>({ outboxStatus: { textContent: "" } }),
     );
 
     expect(calls).toEqual([

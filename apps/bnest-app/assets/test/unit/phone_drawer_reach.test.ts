@@ -1,3 +1,4 @@
+/* oxlint-disable no-restricted-imports -- reads shipped source: the scenario asserts on shipped chat CSS and markup, and the spec corpus names unit as its proof */
 // @vitest-environment happy-dom
 //
 // The unit layer of the chat.feature scenario "A phone visitor reaches the newest message and the composer from the
@@ -36,7 +37,7 @@ function el<T extends HTMLElement = HTMLElement>(selector: string): T {
   return found;
 }
 
-function click(selector: string) {
+function click(selector: string): void {
   el(selector).dispatchEvent(
     new MouseEvent("click", { bubbles: true, cancelable: true }),
   );
@@ -47,6 +48,77 @@ function templateIndex(template: string, fragment: string): number {
   const index = template.indexOf(fragment);
   expect(index, `chat_live.ex has no ${fragment}`).toBeGreaterThanOrEqual(0);
   return index;
+}
+
+/** One part of the phone drawer checks, kept apart so the test reads as its steps. */
+function expectChatsToggleIsTouchSized(): void {
+  // Then the Chats toggle is at least 44 pixels across and tall. The unit layer checks the declared size of the
+  // phone rule, 2.75rem (44 pixels); the rendered size is measured in Chromium by bnest-app-fe-e2e.
+  const toggle = declarationsFor(".conversations-toggle", PHONE);
+  expect(toggle["display"], "the Chats toggle is hidden on a phone").toBe(
+    "inline-flex",
+  );
+  expect(
+    lengthPx(resolveVars(toggle["min-width"] ?? ""), PHONE),
+    ".conversations-toggle is narrower than 2.75rem on a phone",
+  ).toBeGreaterThanOrEqual(lengthPx("2.75rem", PHONE));
+  expect(
+    lengthPx(resolveVars(toggle["min-height"] ?? ""), PHONE),
+    ".conversations-toggle is shorter than 2.75rem on a phone",
+  ).toBeGreaterThanOrEqual(lengthPx("2.75rem", PHONE));
+}
+
+/** One part of the phone drawer checks, kept apart so the test reads as its steps. */
+function expectComposerStaysInFlow(): void {
+  // Then the newest message is fully above the composer, and the Codex composer is at the bottom of the screen.
+  // Whether the newest message sits fully above the composer on screen is measured in Chromium by bnest-app-fe-e2e.
+  // Here the composer stays in the flow, and the header, conversation and composer come in that order in chat_live.ex.
+  const template = readFileSync(CODEX_TEMPLATE, "utf8");
+  const header = templateIndex(template, 'class="chat-header"');
+  const conversation = templateIndex(template, 'id="chat-conversation"');
+  const composer = templateIndex(template, 'class="composer"');
+  expect(
+    header < conversation && conversation < composer,
+    "the header, the conversation and the composer are not in that order",
+  ).toBe(true);
+  const composerPosition = declarationsFor(".composer", PHONE)["position"];
+  expect(
+    ["absolute", "fixed"],
+    "the composer is taken out of the flow, so it can cover the newest message",
+  ).not.toContain(composerPosition ?? "");
+  expect(
+    declarationsFor(".chat-panel", PHONE)["flex-direction"],
+    "the panel does not stack the conversation above the composer",
+  ).toBe("column");
+  expect(
+    declarationsFor(".composer", PHONE)["flex-shrink"],
+    "the composer can shrink below its height",
+  ).toBe("0");
+}
+
+/** One part of the phone drawer checks, kept apart so the test reads as its steps. */
+function expectPanelClipsThePage(): void {
+  // Then the page does not scroll. The panel's height is the window's height on a phone, and the panel clips.
+  // The rendered page is measured in Chromium by bnest-app-fe-e2e.
+  const panel = declarationsFor(".chat-panel", PHONE);
+  expect(
+    lengthPx(resolveVars(panel["height"] ?? ""), PHONE),
+    ".chat-panel is not the window's height",
+  ).toBe(PHONE.height);
+  expect(panel["overflow"], ".chat-panel lets the page scroll").toBe("hidden");
+  expect(panel["min-height"], ".chat-panel can be taller than the window").toBe(
+    "0",
+  );
+}
+
+/** One part of the phone drawer checks, kept apart so the test reads as its steps. */
+function expectConversationScrolls(): void {
+  // When the visitor scrolls the conversation to the newest message. The unit layer checks that the conversation
+  // declares a scrolling overflow-y; the scroll position reached is measured in Chromium by bnest-app-fe-e2e.
+  expect(
+    ["auto", "scroll"],
+    ".conversation does not allow scrolling its messages",
+  ).toContain(declarationsFor(".conversation", PHONE)["overflow-y"] ?? "");
 }
 
 describe("A phone visitor reaches the newest message and the composer from the drawer", () => {
@@ -74,66 +146,12 @@ describe("A phone visitor reaches the newest message and the composer from the d
       el("[data-role='conversation-rail']").classList.contains("is-open"),
     ).toBe(true);
 
-    // Then the Chats toggle is at least 44 pixels across and tall. The unit layer checks the declared size of the
-    // phone rule, 2.75rem (44 pixels); the rendered size is measured in Chromium by bnest-app-fe-e2e.
-    const toggle = declarationsFor(".conversations-toggle", PHONE);
-    expect(toggle["display"], "the Chats toggle is hidden on a phone").toBe(
-      "inline-flex",
-    );
-    expect(
-      lengthPx(resolveVars(toggle["min-width"] ?? ""), PHONE),
-      ".conversations-toggle is narrower than 2.75rem on a phone",
-    ).toBeGreaterThanOrEqual(lengthPx("2.75rem", PHONE));
-    expect(
-      lengthPx(resolveVars(toggle["min-height"] ?? ""), PHONE),
-      ".conversations-toggle is shorter than 2.75rem on a phone",
-    ).toBeGreaterThanOrEqual(lengthPx("2.75rem", PHONE));
+    expectChatsToggleIsTouchSized();
 
-    // Then the newest message is fully above the composer, and the Codex composer is at the bottom of the screen.
-    // Whether the newest message sits fully above the composer on screen is measured in Chromium by bnest-app-fe-e2e.
-    // Here the composer stays in the flow, and the header, conversation and composer come in that order in chat_live.ex.
-    const template = readFileSync(CODEX_TEMPLATE, "utf8");
-    const header = templateIndex(template, 'class="chat-header"');
-    const conversation = templateIndex(template, 'id="chat-conversation"');
-    const composer = templateIndex(template, 'class="composer"');
-    expect(
-      header < conversation && conversation < composer,
-      "the header, the conversation and the composer are not in that order",
-    ).toBe(true);
-    const composerPosition = declarationsFor(".composer", PHONE)["position"];
-    expect(
-      ["absolute", "fixed"],
-      "the composer is taken out of the flow, so it can cover the newest message",
-    ).not.toContain(composerPosition ?? "");
-    expect(
-      declarationsFor(".chat-panel", PHONE)["flex-direction"],
-      "the panel does not stack the conversation above the composer",
-    ).toBe("column");
-    expect(
-      declarationsFor(".composer", PHONE)["flex-shrink"],
-      "the composer can shrink below its height",
-    ).toBe("0");
+    expectComposerStaysInFlow();
 
-    // Then the page does not scroll. The panel's height is the window's height on a phone, and the panel clips.
-    // The rendered page is measured in Chromium by bnest-app-fe-e2e.
-    const panel = declarationsFor(".chat-panel", PHONE);
-    expect(
-      lengthPx(resolveVars(panel["height"] ?? ""), PHONE),
-      ".chat-panel is not the window's height",
-    ).toBe(PHONE.height);
-    expect(panel["overflow"], ".chat-panel lets the page scroll").toBe(
-      "hidden",
-    );
-    expect(
-      panel["min-height"],
-      ".chat-panel can be taller than the window",
-    ).toBe("0");
+    expectPanelClipsThePage();
 
-    // When the visitor scrolls the conversation to the newest message. The unit layer checks that the conversation
-    // declares a scrolling overflow-y; the scroll position reached is measured in Chromium by bnest-app-fe-e2e.
-    expect(
-      ["auto", "scroll"],
-      ".conversation does not allow scrolling its messages",
-    ).toContain(declarationsFor(".conversation", PHONE)["overflow-y"] ?? "");
+    expectConversationScrolls();
   });
 });

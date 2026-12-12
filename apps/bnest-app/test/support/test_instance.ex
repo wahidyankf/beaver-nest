@@ -349,6 +349,8 @@ defmodule BnestApp.TestInstance do
 
   # Rolls back, then raises. A rollback whose removal fails names the retained path instead, since
   # that leftover fails the run.
+  # Raises on purpose: the helper exists to stop the spawn with a typed error.
+  @dialyzer {:nowarn_function, fail!: 4}
   defp fail!(instance, original, step, detail) do
     # The wire answer names the step and nothing else, so this line is the only record of the cause.
     Logger.warning("test instance spawn failed at #{step}: #{inspect(detail)}")
@@ -443,6 +445,8 @@ defmodule BnestApp.TestInstance do
     end
   end
 
+  # Raises on purpose: the helper exists to stop the spawn with a typed error.
+  @dialyzer {:nowarn_function, refuse!: 1}
   defp refuse!(reason), do: raise(Error, reason: reason)
 
   defp current, do: Application.get_env(:bnest_app, @current_key)
@@ -533,7 +537,7 @@ defmodule BnestApp.TestInstance do
           :ok
 
         {:error, reason} ->
-          File.rm_rf(paths.sqlite_instance_root)
+          _ = File.rm_rf(paths.sqlite_instance_root)
           {:error, reason}
       end
     end
@@ -559,7 +563,7 @@ defmodule BnestApp.TestInstance do
           :ok
 
         {:error, reason} ->
-          File.rm_rf(root)
+          _ = File.rm_rf(root)
           {:error, reason}
       end
     end
@@ -777,8 +781,8 @@ defmodule BnestApp.TestInstance do
   # `rmdir` removes only an empty directory, so a sibling instance that is still present keeps its
   # `instances/` directory.
   defp remove_empty_instances_directories(paths) do
-    File.rmdir(Path.join(paths.sqlite_run_root, "instances"))
-    File.rmdir(Path.join(paths.flat_run_root, "instances"))
+    _ = File.rmdir(Path.join(paths.sqlite_run_root, "instances"))
+    _ = File.rmdir(Path.join(paths.flat_run_root, "instances"))
     :ok
   end
 end

@@ -69,7 +69,7 @@ defmodule Mix.Tasks.Bnest.Schema.Audit do
   end
 
   @doc "Raises the operator-facing refusal for an unreadable audit root."
-  @spec refuse(term()) :: no_return()
+  @spec refuse(String.t()) :: no_return()
   def refuse(reason) do
     Mix.raise("schema audit refused: #{reason}")
   end

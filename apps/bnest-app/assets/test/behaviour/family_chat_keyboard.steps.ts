@@ -1,3 +1,5 @@
+/* oxlint-disable eslint/max-lines -- one suite covers family chat keyboard end to end, and its fixtures are shared across the cases; splitting it would scatter them */
+import { fileURLToPath } from "node:url";
 // Step bindings for the Rules `Keyboard reach of message content` (FC-02) and `Keyboard reach of the message history`
 // of specs/apps/bnest/app-fe/behaviours/family_chat.feature (ADR 003, Decision 6).
 //
@@ -11,7 +13,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   activePage,
   declareScrollRegion,
@@ -28,7 +29,9 @@ import {
 import { recall, remember } from "./support/scenario_memory";
 import type { StepDefinition, StepHandler } from "./family_chat.steps";
 import { GAP } from "../../js/family_chat/menu_anchor.js";
+import { asDom } from "../support/boundary";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CSS_DIR = path.resolve(here, "../../css");
 
@@ -124,7 +127,7 @@ function isNamed(element: Element, name: string): boolean {
 function describeFocus(element: Element | null): string {
   if (element === null) return "nothing";
   return (
-    element.getAttribute("data-role") ??
+    asDom<HTMLElement>(element).dataset["role"] ??
     element.tagName.toLowerCase() +
       " " +
       (element.textContent ?? "").trim().slice(0, 40)
@@ -252,6 +255,7 @@ step(
     for (let press = 0; press < 8; press += 1) {
       const active = page.document.activeElement;
       if (active !== null && isNamed(active, name)) return;
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
       await pressAndRemember(key);
     }
     const active = page.document.activeElement;
@@ -299,7 +303,8 @@ step(
       const stops = stopsIn(activePage());
       if (stops.length === 1 && (stops[0]?.textContent ?? "").includes(text))
         return;
-      // eslint-disable-next-line no-await-in-loop -- each press moves focus before the next one is judged.
+
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
       await pressAndRemember(combo);
     }
     throw new Error(`the keyboard stop never reached ${JSON.stringify(text)}`);
@@ -312,7 +317,7 @@ step("the message {string} is the keyboard stop", (text) => {
   const stops = stopsIn(page);
   expect(
     stops.length === 1 && stops[0] === row,
-    `the keyboard stop is on ${stops.map(describeFocus).join(", ") || "no message"}, not ${JSON.stringify(text)}`,
+    `the keyboard stop is on ${stops.map((stop) => describeFocus(stop)).join(", ") || "no message"}, not ${JSON.stringify(text)}`,
   );
 });
 
@@ -380,7 +385,7 @@ step("the {string} is scrolled to the right", (name) => {
     !press.defaultPrevented,
     `the page cancelled ArrowRight on the ${name}`,
   );
-  const element = press.target as HTMLElement;
+  const element = asDom<HTMLElement>(press.target);
   expect(
     element.scrollWidth > element.clientWidth,
     `the ${name} is not wider than its box, so it has nothing to scroll`,
@@ -404,7 +409,7 @@ step("the {string} shows a visible focus ring", (name) => {
 const CSS_TEXT = ["chat_shared.css", "diagrams.css", "app.css"]
   .map((file) => readFileSync(path.resolve(CSS_DIR, file), "utf8"))
   .join("\n")
-  .replace(/\/\*[\s\S]*?\*\//gu, "");
+  .replaceAll(/\/\*[\s\S]*?\*\//gu, "");
 
 /**
  * Whether a rule that ends in `suffix` (a `:focus-visible` selector) declares an outline other than `none`. A nested
@@ -455,7 +460,7 @@ step("the history is laid out on the screen", () => {
 
 step("the visitor presses {string} {int} times", async (combo, count) => {
   for (let press = 0; press < Number(count); press += 1) {
-    // eslint-disable-next-line no-await-in-loop -- each press moves focus before the next one is judged.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
     await pressAndRemember(combo);
   }
 });
@@ -495,13 +500,13 @@ step("the focused message is not the newest message", () => {
   // Proves the arrow presses moved focus away from the newest message, so a later End press is what brings it back.
   const page = activePage();
   const rows = messageRows(page);
-  const newest = rows[rows.length - 1];
+  const newest = rows.at(-1);
   const focused = focusedElement(page);
   expect(
     newest !== undefined &&
       rows.length > 1 &&
       focused !== newest &&
-      rows.includes(focused as HTMLElement),
+      rows.includes(asDom<HTMLElement>(focused)),
     `keyboard focus is on the newest of ${rows.length} messages, or on no message`,
   );
 });
@@ -550,6 +555,7 @@ step(
     );
     if (!message) throw new Error("the history has no tab stop");
     if (!host) throw new Error("no action menu is open");
+    // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat reads the number in a CSS length such as "12px"; Number would reject the unit
     const top = Number.parseFloat(host.style.getPropertyValue("--fc-menu-top"));
     const box = message.getBoundingClientRect();
     expect(

@@ -71,7 +71,7 @@ defmodule Mix.Tasks.Bnest.Storage.PurgeTestData do
   end
 
   @doc "Raises the operator-facing refusal for a refused cleanup."
-  @spec refuse(term()) :: no_return()
+  @spec refuse(String.t()) :: no_return()
   def refuse(reason) do
     Mix.raise("legacy test data cleanup refused: #{reason}")
   end

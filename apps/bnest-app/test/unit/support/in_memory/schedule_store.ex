@@ -19,6 +19,7 @@ defmodule BnestApp.Test.InMemory.ScheduleStore do
   @schedule_times [:expires_at, :expired_at, :next_run_at, :inserted_at, :updated_at]
 
   @doc "A fresh store with no schedule, linked to the calling test."
+  @spec start() :: term()
   def start do
     {:ok, pid} = Agent.start_link(&empty/0)
     %{adapter: __MODULE__, pid: pid}
@@ -28,6 +29,7 @@ defmodule BnestApp.Test.InMemory.ScheduleStore do
   Starts a fresh store under the calling test's supervisor as the store `new/0` serves,
   replacing one this test installed before, and returns its handle.
   """
+  @spec install() :: term()
   def install do
     if GenServer.whereis(__MODULE__), do: ExUnit.Callbacks.stop_supervised!(__MODULE__)
 
@@ -56,6 +58,7 @@ defmodule BnestApp.Test.InMemory.ScheduleStore do
   end
 
   @doc "Stores `schedule` as is, replacing the schedule with its key; its runs stay."
+  @spec put_schedule(map(), term()) :: term()
   def put_schedule(%{pid: pid}, schedule) do
     schedule = Enum.reduce(@schedule_times, schedule, &Map.update!(&2, &1, fn t -> second(t) end))
 
@@ -67,6 +70,7 @@ defmodule BnestApp.Test.InMemory.ScheduleStore do
   test seam: it puts the ledger into the state a scenario's Given describes (a verified run
   of an earlier night, a failed one) instead of claiming and completing one.
   """
+  @spec put_run(map(), term()) :: term()
   def put_run(%{pid: pid}, run) do
     run =
       Enum.reduce(
@@ -84,6 +88,8 @@ defmodule BnestApp.Test.InMemory.ScheduleStore do
   seeds and `BnestApp.Test.Seeds.Schedules` put one; `fields` replaces any of its fields.
   The daily time defaults to 19:00 UTC.
   """
+  @spec put_daily_schedule(map(), String.t(), String.t(), String.t(), DateTime.t(), map()) ::
+          term()
   def put_daily_schedule(store, key, handler_key, context, %DateTime{} = now, fields \\ %{}) do
     daily_at_utc = Map.get(fields, :daily_at_utc, "19:00")
 
@@ -113,6 +119,7 @@ defmodule BnestApp.Test.InMemory.ScheduleStore do
   end
 
   @doc "Every run the store holds, oldest claim first."
+  @spec runs(map()) :: term()
   def runs(%{pid: pid}), do: Agent.get(pid, &Enum.reverse(&1.runs))
 
   @impl true

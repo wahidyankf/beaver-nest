@@ -5,28 +5,37 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesModel do
 
   # Mirrors apps/rhino-consumer/project.json test:repo (pre-push surface
   # over the checkout with HEAD and the zero object id).
+  @spec repo_surface() :: term()
   def repo_surface, do: "pre-push"
+  @spec repo_args() :: term()
   def repo_args, do: ["--surface", "pre-push", "--push-updates-stdin"]
+  @spec repo_ref() :: term()
   def repo_ref, do: "refs/heads/test-repo"
+  @spec zero_id() :: term()
   def zero_id, do: String.duplicate("0", 40)
 
+  @spec repo_push_line(term()) :: term()
   def repo_push_line(head) do
     "HEAD #{head} #{repo_ref()} #{zero_id()}"
   end
 
+  @spec repo_inputs() :: term()
   def repo_inputs do
     ["rhino", "rhino.lock", "repo-config.yml", "governed content"]
   end
 
   # Mirrors apps/rhino-consumer/project.json test:integration (the RHINO
   # bootstrap proofs own the bootstrap corpus whole-file).
+  @spec bootstrap_script() :: term()
   def bootstrap_script, do: ".github/scripts/test-rhino-bootstrap.sh"
 
+  @spec bootstrap_inputs() :: term()
   def bootstrap_inputs do
     ["rhino", "rhino.lock", ".github/scripts/test-rhino-bootstrap.sh", "rhino-consumer features"]
   end
 
   # Mirrors repo-config.yml entries named in the pre-push outline (10 rows).
+  @spec pre_push_entries() :: term()
   def pre_push_entries do
     [
       "public-safety-tree",
@@ -42,10 +51,12 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesModel do
     ]
   end
 
+  @spec entry_refuses?(term(), atom()) :: boolean()
   def entry_refuses?(_entry, :fail), do: true
   def entry_refuses?(_entry, :pass), do: false
 
   # Mirrors test-pr-quality-routing.sh route_path (lines 25-48).
+  @spec route(String.t()) :: term()
   def route(path) do
     %{
       governed: governed?(path),
@@ -73,6 +84,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesModel do
 
   # Mirrors scripts/check-commit-message.sh with commitlint conventional
   # config; a missing message requires the gate message value.
+  @spec commit_verdict(String.t()) :: term()
   def commit_verdict("(missing message)"), do: {:refused, "RHINO_GATE_MESSAGE is required"}
   def commit_verdict(""), do: {:refused, "RHINO_GATE_MESSAGE is required"}
 
@@ -86,6 +98,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesModel do
 
   # Mirrors the coverage proof rows (bound corpus exits 0, one unbound
   # names the scenario, unit layer refuses file/system reach).
+  @spec coverage_exit(atom()) :: term()
   def coverage_exit(:all_bound), do: {:ok, 0}
   def coverage_exit(:one_unbound), do: {:error, "non-zero naming that scenario"}
   def coverage_exit(:unit_reaches_out), do: {:error, "refused by the boundary policy"}

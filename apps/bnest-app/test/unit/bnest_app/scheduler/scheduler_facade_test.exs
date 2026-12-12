@@ -90,12 +90,16 @@ defmodule BnestApp.Scheduler.FacadeTest do
     # names, then refuses the lease renewal by raising and the failure's bookkeeping by
     # raising or, for the run ID "exiting", by exiting.
 
+    @spec new() :: term()
     def new, do: %{adapter: __MODULE__}
 
+    @spec get_schedule(term(), String.t()) :: term()
     def get_schedule(_store, schedule_key), do: %{handler_key: schedule_key}
 
+    @spec renew_lease(term(), term(), term(), term()) :: term()
     def renew_lease(_store, _run_id, _attempt, _now), do: raise("repository unavailable")
 
+    @spec fail_attempt(term(), String.t(), term(), term(), term()) :: term()
     def fail_attempt(_store, "exiting", _attempt, _category, _now),
       do: exit(:repository_unavailable)
 

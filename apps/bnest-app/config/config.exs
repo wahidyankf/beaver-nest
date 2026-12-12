@@ -147,7 +147,9 @@ config :bnest_app, BnestApp.Identity,
   identity_store: BnestApp.Identity.Adapters.RecordIdentityStore,
   credential_hasher: BnestApp.Identity.Adapters.Argon2CredentialHasher,
   session_notifier: BnestApp.Identity.Adapters.EndpointSessionNotifier,
-  subscription_revoker: BnestApp.Identity.Adapters.PushSubscriptionRevoker
+  subscription_revoker: BnestApp.Identity.Adapters.PushSubscriptionRevoker,
+  # The web endpoint that carries live connections; the session notifier broadcasts to it.
+  endpoint: BnestAppWeb.Endpoint
 
 # One adapter per Preferences port.
 config :bnest_app, BnestApp.Preferences,
@@ -172,7 +174,9 @@ config :bnest_app, BnestApp.CodexChat,
 # One adapter per Family Chat port.
 config :bnest_app, BnestApp.FamilyChat,
   room_store: BnestApp.FamilyChat.Adapters.SqliteRoomStore,
-  message_publisher: BnestApp.FamilyChat.Adapters.AbsintheMessagePublisher
+  message_publisher: BnestApp.FamilyChat.Adapters.AbsintheMessagePublisher,
+  # The web endpoint that carries the message subscriptions.
+  endpoint: BnestAppWeb.Endpoint
 
 # One adapter per Push Notifications port. The Web Push sender's allowlist names only the
 # production push services.

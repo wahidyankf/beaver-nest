@@ -9,12 +9,14 @@ defmodule BnestApp.Test.InMemory.PreferenceStore do
   @behaviour BnestApp.Preferences.Ports.PreferenceStore
 
   @doc "A fresh, empty store linked to the calling test."
+  @spec start() :: term()
   def start do
     {:ok, pid} = Agent.start_link(fn -> %{} end)
     %{adapter: __MODULE__, pid: pid}
   end
 
   @doc "Every stored preference, keyed by owner."
+  @spec snapshot(map()) :: term()
   def snapshot(%{pid: pid}), do: Agent.get(pid, & &1)
 
   # The in-memory store has no records the running application serves, so it must never be

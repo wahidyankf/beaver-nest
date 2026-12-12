@@ -1,3 +1,6 @@
+/* oxlint-disable eslint/max-lines -- one suite covers browser room end to end, and its fixtures are shared across the cases; splitting it would scatter them */
+import { asDom, asDouble, fromJson } from "../../support/boundary";
+import { fileURLToPath } from "node:url";
 // The browser the frontend Gherkin scenarios of
 // specs/apps/bnest/app-fe/behaviours/family_chat.feature run in.
 //
@@ -32,7 +35,6 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { Window } from "happy-dom";
 import { vi } from "vitest";
 import { findElements } from "../../../js/family_chat/elements.js";
@@ -54,6 +56,7 @@ import type { WorkerHarness } from "../../support/service_worker";
 export type { Member, PostOptions, ServerMessage };
 export type FamilyChatElements = ReturnType<typeof findElements>;
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS = path.resolve(here, "../../..");
 const ROOM_TEMPLATE = path.resolve(
@@ -160,7 +163,21 @@ function rowOffset(layout: Layout, row: Element): number {
   return offset;
 }
 
-function rect(top: number, height: number, width: number) {
+function rect(
+  top: number,
+  height: number,
+  width: number,
+): {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  toJSON: () => { top: number; height: number; width: number };
+} {
   return {
     top,
     bottom: top + height,
@@ -174,7 +191,20 @@ function rect(top: number, height: number, width: number) {
   };
 }
 
-function layoutRect(layout: Layout, element: Element) {
+function layoutRect(
+  layout: Layout,
+  element: Element,
+): {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  toJSON: () => { top: number; height: number; width: number };
+} | null {
   const width = layout.page.device.viewport.width;
   if (element === layout.history) {
     return rect(HISTORY_TOP_PX, HISTORY_HEIGHT_PX, width);
@@ -201,21 +231,21 @@ function setScrollTop(layout: Layout, value: number): void {
     layout.scrollEventQueued = false;
     whenActive(layout.page, () =>
       layout.history.dispatchEvent(
-        new layout.page.window.Event("scroll") as unknown as Event,
+        asDouble<Event>(new layout.page.window.Event("scroll")),
       ),
     );
   }, 0);
 }
 
 function patchLayoutPrototype(win: Window): void {
-  const prototype = (
-    win as unknown as { HTMLElement: { prototype: Record<string, unknown> } }
-  ).HTMLElement.prototype;
+  const prototype = asDouble<{
+    HTMLElement: { prototype: Record<string, unknown> };
+  }>(win).HTMLElement.prototype;
   if (patchedPrototypes.has(prototype)) return;
   patchedPrototypes.add(prototype);
-  const original = prototype["getBoundingClientRect"] as (
-    this: Element,
-  ) => unknown;
+  const original = asDouble<(this: Element) => unknown>(
+    prototype["getBoundingClientRect"],
+  );
   prototype["getBoundingClientRect"] = function getBoundingClientRect(
     this: Element,
   ) {
@@ -231,7 +261,7 @@ function patchLayoutPrototype(win: Window): void {
     const row = rowOf(layout, this);
     if (!row) return;
     layout.page.scrolledTo.push(
-      (row as HTMLElement).dataset["messageId"] ?? "",
+      asDom<HTMLElement>(row).dataset["messageId"] ?? "",
     );
     const offset = rowOffset(layout, row);
     const height = heightOfRow(row);
@@ -284,19 +314,21 @@ function inheritedGetter(
   for (
     let node: object | null = prototype;
     node;
-    node = Object.getPrototypeOf(node)
+    node = asDouble<object | null>(Object.getPrototypeOf(node))
   ) {
     const descriptor = Object.getOwnPropertyDescriptor(node, measure);
-    if (descriptor?.get) return descriptor.get as (this: Element) => number;
+    if (descriptor?.get)
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- the getter is returned unbound; the caller binds it to each element it measures
+      return asDouble<(this: Element) => number>(descriptor.get);
   }
   return undefined;
 }
 
 function patchScrollPrototype(win: Window): void {
-  const { Element, HTMLElement } = win as unknown as {
+  const { Element, HTMLElement } = asDouble<{
     Element: { prototype: object };
     HTMLElement: { prototype: object };
-  };
+  }>(win);
   for (const prototype of [Element.prototype, HTMLElement.prototype]) {
     if (patchedScrollPrototypes.has(prototype)) continue;
     patchedScrollPrototypes.add(prototype);
@@ -471,7 +503,7 @@ const RENDERED_BODIES = path.resolve(
   ASSETS,
   "test/support/family_chat_rendered_bodies.json",
 );
-const RENDERED_BODY_HTML: Record<string, string> = JSON.parse(
+const RENDERED_BODY_HTML = fromJson<Record<string, string>>(
   readFileSync(RENDERED_BODIES, "utf8"),
 );
 
@@ -488,7 +520,7 @@ interface PreviousRevision {
   rolledBackSlot: { schema: SchemaSnapshot };
 }
 
-const PREVIOUS_REVISION: PreviousRevision = JSON.parse(
+const PREVIOUS_REVISION = fromJson<PreviousRevision>(
   readFileSync(
     path.resolve(ASSETS, "test/support/family_chat_previous_revision.json"),
     "utf8",
@@ -508,38 +540,54 @@ export interface PersistedRow extends Record<string, unknown> {
   clientMessageId: string;
 }
 
+type DevicePersistenceShape = {
+  rows: Map<string, PersistedRow>;
+  rowsFor: (namespace: string) => PersistedRow[];
+  seed(namespace: string, row: Record<string, unknown>): void;
+  loadAll(
+    namespace: string,
+  ): Promise<
+    { timerHandle: undefined; namespace: string; clientMessageId: string }[]
+  >;
+  save(namespace: string, message: Record<string, unknown>): void;
+  remove(namespace: string, clientMessageId: string): void;
+  clear(namespace: string): void;
+  clearUser(userId: string): Promise<void>;
+};
+
+const keyOf = (namespace: string, clientMessageId: string): string =>
+  `${namespace}::${clientMessageId}`;
+
 /**
  * The device's IndexedDB outbox store, holding rows in the shape
  * `persistence_indexeddb.js` writes them (`toRow`: no timer handle, no
  * `replyToMessageId` key unless there is a target), for every user who has
  * used this device.
  */
-export function createDevicePersistence() {
+export function createDevicePersistence(): DevicePersistenceShape {
   const rows = new Map<string, PersistedRow>();
-  const keyOf = (namespace: string, clientMessageId: string) =>
-    `${namespace}::${clientMessageId}`;
   return {
     rows,
     rowsFor: (namespace: string): PersistedRow[] =>
       [...rows.values()].filter((row) => row.namespace === namespace),
     /** What a tab closed earlier left behind. */
     seed(namespace: string, row: Record<string, unknown>): void {
-      const stored = JSON.parse(
+      const stored = fromJson<PersistedRow>(
         JSON.stringify({ ...row, namespace }),
-      ) as PersistedRow;
+      );
       rows.set(keyOf(namespace, stored.clientMessageId), stored);
     },
     async loadAll(namespace: string) {
       await Promise.resolve();
       return [...rows.values()]
         .filter((row) => row.namespace === namespace)
-        .map((row) => ({ ...row, timerHandle: undefined }));
+        .map((row) => Object.assign({}, row, { timerHandle: undefined }));
     },
     save(namespace: string, message: Record<string, unknown>): void {
       const { timerHandle: _timer, ...row } = message;
-      const stored = JSON.parse(
+      const stored = fromJson<PersistedRow>(
         JSON.stringify({ ...row, namespace }),
-      ) as PersistedRow;
+      );
       rows.set(keyOf(namespace, stored.clientMessageId), stored);
     },
     remove(namespace: string, clientMessageId: string): void {
@@ -609,7 +657,11 @@ export function createDevice(): Device {
   };
 }
 
-function storageOf(map: Map<string, string>) {
+function storageOf(map: Map<string, string>): {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => undefined;
+  removeItem: (key: string) => undefined;
+} {
   return {
     getItem: (key: string) => map.get(key) ?? null,
     setItem: (key: string, value: string) => void map.set(key, value),
@@ -750,7 +802,9 @@ function whenActive(page: Page, task: () => void): void {
 
 function untilActive(page: Page): Promise<void> {
   if (world?.active === page) return Promise.resolve();
-  return new Promise((resolve) => page.activationWaiters.push(resolve));
+  return new Promise((resolve) => {
+    page.activationWaiters.push(resolve);
+  });
 }
 
 // Everything production modules reach for on the ambient global rather than
@@ -788,53 +842,84 @@ const WINDOW_GLOBALS = [
   "innerHeight",
 ] as const;
 
-function pushGlobals(page: Page): Record<string, unknown> {
-  const device = page.device;
-  const subscription = {
+function grantPermission(): string {
+  return "granted";
+}
+
+function PushManager(): void {}
+
+/** The push subscription a page gets from its service worker registration. */
+type PushSubscriptionDouble = {
+  endpoint: string;
+  toJSON: () => { keys: { p256dh: string; auth: string } };
+  unsubscribe: () => boolean;
+};
+
+/** The registration whose push manager hands out the device's one subscription. */
+function pushRegistration(page: Page): {
+  pushManager: {
+    subscribe: () => PushSubscriptionDouble;
+    getSubscription: () => PushSubscriptionDouble;
+  };
+} {
+  const clientDevice = page.device;
+  const subscription: PushSubscriptionDouble = {
     endpoint: `https://push.example.test/${page.member.id}`,
     toJSON: () => ({ keys: { p256dh: "test-p256dh", auth: "test-auth" } }),
-    unsubscribe: async () => {
-      device.pushUnsubscribes += 1;
+    unsubscribe: () => {
+      clientDevice.pushUnsubscribes += 1;
       return true;
     },
   };
-  const registration = {
+  return {
     pushManager: {
-      subscribe: async () => subscription,
-      getSubscription: async () => subscription,
+      subscribe: () => subscription,
+      getSubscription: () => subscription,
     },
   };
-  const supported =
-    device.push === "available, not yet decided" ||
-    device.push === "permission denied" ||
-    device.push === "subscription active";
-  const permission =
-    device.push === "permission denied"
-      ? "denied"
-      : device.push === "subscription active"
-        ? "granted"
-        : "default";
+}
+
+/** The navigator a page sees: its user agent, clipboard, and whether it is online. */
+function pushNavigator(clientDevice: Page["device"]): Record<string, unknown> {
   const navigator: Record<string, unknown> = {
     userAgent:
-      device.push === "requires installation"
+      clientDevice.push === "requires installation"
         ? IPHONE_USER_AGENT
         : DESKTOP_USER_AGENT,
     clipboard: {
       writeText: async (text: string): Promise<void> => {
         await Promise.resolve();
-        if (device.clipboard.refuse) {
+        if (clientDevice.clipboard.refuse) {
           throw new Error("clipboard write refused");
         }
-        device.clipboard.writes.push(text);
+        clientDevice.clipboard.writes.push(text);
       },
     },
   };
   Object.defineProperty(navigator, "onLine", {
     enumerable: true,
-    get: () => device.online,
+    get: () => clientDevice.online,
   });
+  return navigator;
+}
+
+function pushGlobals(page: Page): Record<string, unknown> {
+  const clientDevice = page.device;
+  const supported =
+    clientDevice.push === "available, not yet decided" ||
+    clientDevice.push === "permission denied" ||
+    clientDevice.push === "subscription active";
+  const permission =
+    clientDevice.push === "permission denied"
+      ? "denied"
+      : clientDevice.push === "subscription active"
+        ? "granted"
+        : "default";
+  const navigator = pushNavigator(clientDevice);
   if (supported) {
-    navigator["serviceWorker"] = { ready: Promise.resolve(registration) };
+    navigator["serviceWorker"] = {
+      ready: Promise.resolve(pushRegistration(page)),
+    };
   }
   return {
     navigator,
@@ -842,17 +927,17 @@ function pushGlobals(page: Page): Record<string, unknown> {
       ? {
           Notification: {
             permission,
-            requestPermission: async () => "granted",
+            requestPermission: grantPermission,
           },
-          PushManager: class PushManager {},
+          PushManager,
         }
       : {}),
   };
 }
 
 function installGlobals(page: Page): () => void {
-  const source = page.window as unknown as Record<string, unknown>;
-  const target = globalThis as unknown as Record<string, unknown>;
+  const source = asDouble<Record<string, unknown>>(page.window);
+  const target = asDouble<Record<string, unknown>>(globalThis);
   const saved: { key: string; present: boolean; value: unknown }[] = [];
 
   function define(key: string, value: unknown): void {
@@ -869,7 +954,7 @@ function installGlobals(page: Page): () => void {
     define(
       key,
       typeof value === "function" && /^[a-z]/u.test(key)
-        ? (value as (...args: unknown[]) => unknown).bind(page.window)
+        ? asDouble<(...args: unknown[]) => unknown>(value).bind(page.window)
         : value,
     );
   }
@@ -887,7 +972,7 @@ function installGlobals(page: Page): () => void {
   }
 
   return () => {
-    for (const entry of saved.reverse()) {
+    for (const entry of saved.toReversed()) {
       if (entry.present) {
         Object.defineProperty(globalThis, entry.key, {
           value: entry.value,
@@ -916,7 +1001,7 @@ export function activate(page: Page): void {
   for (const task of page.pending.splice(0)) task();
 }
 
-function createWindow(device: Device, pathname: string): Window {
+function createWindow(clientDevice: Device, pathname: string): Window {
   return new Window({
     url: `${ORIGIN}${pathname}`,
     settings: {
@@ -925,12 +1010,14 @@ function createWindow(device: Device, pathname: string): Window {
       disableCSSFileLoading: true,
       navigation: { disableMainFrameNavigation: true },
       device: {
-        prefersReducedMotion: device.reducedMotion ? "reduce" : "no-preference",
+        prefersReducedMotion: clientDevice.reducedMotion
+          ? "reduce"
+          : "no-preference",
       },
       viewport: {
-        width: device.viewport.width,
-        height: device.viewport.height,
-        devicePixelRatio: device.viewport.deviceScaleFactor,
+        width: clientDevice.viewport.width,
+        height: clientDevice.viewport.height,
+        devicePixelRatio: clientDevice.viewport.deviceScaleFactor,
       },
     },
   });
@@ -952,26 +1039,19 @@ function runZeroDelayTimers(page: Page): void {
   };
 }
 
-function newPage(
-  kind: Page["kind"],
-  member: Member,
-  device: Device,
-  pathname: string,
-  body: string,
-): Page {
-  pageSequence += 1;
-  const win = createWindow(device, pathname);
+/** The pointer media queries the device answers, which the family pointer steps set (ADR 005, decision 1). */
+function pointerMediaQueries(): Window["matchMedia"] {
   // The pointer the device reports is the one the family pointer steps set (ADR 005, decision 1): a touch pointer
   // sends on Shift+Enter, a fine pointer on Enter. The room reads it at each key press, never the window size.
-  win.matchMedia = ((query: string) => {
+  return asDouble<Window["matchMedia"]>((query: string) => {
     // Only the pointer queries are evaluated; any other query throws rather than answering false (round 3).
     if (query === "(display-mode: standalone)")
-      return {
+      return asDouble<MediaQueryList>({
         matches: false,
         media: query,
         addEventListener() {},
         removeEventListener() {},
-      } as unknown as MediaQueryList;
+      });
     if (!/^\(pointer: (coarse|fine)\)$/u.test(query)) {
       throw new Error(`the matchMedia double does not evaluate ${query}`);
     }
@@ -981,8 +1061,11 @@ function newPage(
       addEventListener() {},
       removeEventListener() {},
     };
-  }) as unknown as Window["matchMedia"];
-  const document = win.document as unknown as Document;
+  });
+}
+
+/** The style and the diagram-engine address the root layout renders into every page. */
+function appendPageHead(document: Document): void {
   const style = document.createElement("style");
   style.textContent = APP_CSS_TEXT;
   document.head.append(style);
@@ -994,32 +1077,14 @@ function newPage(
     diagramEngineAvailable ? FAKE_DIAGRAM_ENGINE : MISSING_DIAGRAM_ENGINE,
   );
   document.head.append(engine);
-  document.body.innerHTML = body;
-  const page: Page = {
-    id: pageSequence,
-    kind,
-    member,
-    device,
-    window: win,
-    document,
-    clock: createFakeClock(pageSequence, device.now),
-    room: null,
-    elements: undefined as unknown as FamilyChatElements,
-    sockets: [],
-    scrolledTo: [],
-    visibility: "visible",
-    inflight: 0,
-    bundle: "current",
-    sentDocuments: [],
-    closed: false,
-    navigatedTo: null,
-    dialogs: [],
-    confirmAnswer: true,
-    pending: [],
-    activationWaiters: [],
-    restoreGlobals: null,
-  };
-  runZeroDelayTimers(page);
+}
+
+/** The browser dialog and visibility state a page reads, bound to the page the member answers for. */
+function bindPageState(
+  win: ReturnType<typeof createWindow>,
+  document: Document,
+  page: Page,
+): void {
   // The browser's modal dialog, answered by the member: the page sees only
   // the answer, as it would in a browser.
   Object.defineProperty(win, "confirm", {
@@ -1037,6 +1102,47 @@ function newPage(
     configurable: true,
     get: () => page.visibility === "hidden",
   });
+}
+
+function newPage(
+  kind: Page["kind"],
+  member: Member,
+  clientDevice: Device,
+  pathname: string,
+  body: string,
+): Page {
+  pageSequence += 1;
+  const win = createWindow(clientDevice, pathname);
+  win.matchMedia = pointerMediaQueries();
+  const document = asDouble<Document>(win.document);
+  appendPageHead(document);
+  document.body.innerHTML = body;
+  const page: Page = {
+    id: pageSequence,
+    kind,
+    member,
+    device: clientDevice,
+    window: win,
+    document,
+    clock: createFakeClock(pageSequence, clientDevice.now),
+    room: null,
+    elements: asDouble<FamilyChatElements>(),
+    sockets: [],
+    scrolledTo: [],
+    visibility: "visible",
+    inflight: 0,
+    bundle: "current",
+    sentDocuments: [],
+    closed: false,
+    navigatedTo: null,
+    dialogs: [],
+    confirmAnswer: true,
+    pending: [],
+    activationWaiters: [],
+    restoreGlobals: null,
+  };
+  runZeroDelayTimers(page);
+  bindPageState(win, document, page);
   requireWorld().pages.push(page);
   return page;
 }
@@ -1093,7 +1199,9 @@ function requestFor(page: Page) {
       // Offline, nothing the member sends gets anywhere; what the page
       // already loaded (and loads from the same document) still renders.
       if (!page.device.online && query.includes("mutation")) {
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => {
+          setTimeout(resolve, 0);
+        });
         throw new TypeError("Failed to fetch");
       }
       const { sent, receipt } = sentFrames(page, "http", query, variables);
@@ -1132,7 +1240,7 @@ const wantsConnection = new WeakSet<FakeSocket>();
 function socketFor(page: Page) {
   const client = requireWorld().server.clientFor(page.member);
   return async (socketPath: string) => {
-    const raw = (await client.connectSocket(socketPath)) as FakeSocket;
+    const raw = asDouble<FakeSocket>(await client.connectSocket(socketPath));
     page.sockets.push(raw);
     function connect(): void {
       wantsConnection.add(raw);
@@ -1147,7 +1255,7 @@ function socketFor(page: Page) {
         raw.disconnect(callback);
       },
       channel: (topic: string, params: unknown) => {
-        const channel = raw.channel(topic, params) as unknown as RawChannel;
+        const channel = asDouble<RawChannel>(raw.channel(topic, params));
         return {
           join: () => channel.join(),
           push: (event: string, payload: Record<string, unknown>) => {
@@ -1178,18 +1286,21 @@ function sentSubscription(
     page,
     "socket",
     String(payload["query"]),
-    (payload["variables"] ?? {}) as Record<string, unknown>,
+    asDouble<Record<string, unknown>>(payload["variables"] ?? {}),
   );
   return { payload: { ...payload, ...sent }, receipt };
 }
 
 /** Waits until nothing this page asked for is still on the wire. */
 export async function settle(page: Page = activePage()): Promise<void> {
-  const server = requireWorld().server;
+  const graphqlServer = requireWorld().server;
   let quietTurns = 0;
   for (let turn = 0; turn < 2000; turn += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 1));
-    const busy = page.inflight - server.heldFor(page.member.id) > 0;
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
+    await new Promise((resolve) => {
+      setTimeout(resolve, 1);
+    });
+    const busy = page.inflight - graphqlServer.heldFor(page.member.id) > 0;
     quietTurns = busy ? 0 : quietTurns + 1;
     if (quietTurns >= 3) return;
   }
@@ -1208,7 +1319,10 @@ export async function waitFor(
 ): Promise<void> {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     if (predicate()) return;
-    await new Promise((resolve) => setTimeout(resolve, 1));
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
+    await new Promise((resolve) => {
+      setTimeout(resolve, 1);
+    });
   }
   throw new Error(`timed out waiting for ${describe}`);
 }
@@ -1227,31 +1341,36 @@ export async function openRoomPage(
 ): Promise<Page> {
   const current = requireWorld();
   const member = options.member ?? current.visitor;
-  const device = options.device ?? current.device;
+  const clientDevice = options.device ?? current.device;
   const pathname = options.pathname ?? ROOM_PATH;
-  const worker = device.serviceWorker;
+  const worker = clientDevice.serviceWorker;
   if (worker) {
     await worker.fetch(pathname, { mode: "navigate" });
     await worker.fetch("/assets/css/app.css");
     await worker.fetch("/assets/js/app.js");
   }
-  const page = newPage("room", member, device, pathname, renderRoom(member));
+  const page = newPage(
+    "room",
+    member,
+    clientDevice,
+    pathname,
+    renderRoom(member),
+  );
   page.bundle = options.bundle ?? "current";
   activate(page);
   installLayout(page);
   page.elements = findElements();
   vi.resetModules();
-  const { initRoomFromDocument } = (await import(
-    /* @vite-ignore */ ROOM_MODULE
-  )) as {
+  const { initRoomFromDocument } = asDouble<{
     initRoomFromDocument: (
       collaborators: Record<string, unknown>,
     ) => Promise<Record<string, unknown> | null>;
-  };
+    // oxlint-disable-next-line eslint/no-inline-comments -- the vite magic comment has to sit inside import()
+  }>(await import(/* @vite-ignore */ ROOM_MODULE));
   page.room = await initRoomFromDocument({
     clock: page.clock,
-    persistence: device.persistence,
-    readStorage: storageOf(device.readStorage),
+    persistence: clientDevice.persistence,
+    readStorage: storageOf(clientDevice.readStorage),
     request: requestFor(page),
     connectSocket: socketFor(page),
   });
@@ -1269,7 +1388,10 @@ export async function openRoomPage(
 async function drainEventLoop(page: Page): Promise<void> {
   if (world?.active !== page) return;
   for (let turn = 0; turn < 3; turn += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 1));
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
+    await new Promise((resolve) => {
+      setTimeout(resolve, 1);
+    });
   }
 }
 
@@ -1311,11 +1433,11 @@ export async function openHomePage(
 ): Promise<Page> {
   const current = requireWorld();
   const member = options.member ?? current.visitor;
-  const device = options.device ?? current.device;
+  const clientDevice = options.device ?? current.device;
   const page = newPage(
     "home",
     member,
-    device,
+    clientDevice,
     "/",
     `<main class="home-shell">${renderLogoutForm(member)}</main>`,
   );
@@ -1332,12 +1454,11 @@ export async function openHomePage(
     },
   });
   vi.resetModules();
-  const { wireLogoutQueueClearing } = (await import(
-    /* @vite-ignore */ LOGOUT_MODULE
-  )) as {
+  const { wireLogoutQueueClearing } = asDouble<{
     wireLogoutQueueClearing: (collaborators: Record<string, unknown>) => void;
-  };
-  wireLogoutQueueClearing({ persistence: device.persistence });
+    // oxlint-disable-next-line eslint/no-inline-comments -- the vite magic comment has to sit inside import()
+  }>(await import(/* @vite-ignore */ LOGOUT_MODULE));
+  wireLogoutQueueClearing({ persistence: clientDevice.persistence });
   return page;
 }
 
@@ -1350,6 +1471,7 @@ export async function closeWorld(): Promise<void> {
       page.closed = true;
       page.restoreGlobals?.();
       page.restoreGlobals = null;
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
       await page.window.happyDOM.close();
     }
   }
@@ -1364,11 +1486,11 @@ export async function closeWorld(): Promise<void> {
  * socket on it drops without a close frame, and on the way back phoenix's
  * own reconnect opens each one again.
  */
-export function setDeviceOnline(device: Device, online: boolean): void {
+export function setDeviceOnline(clientDevice: Device, online: boolean): void {
   const current = requireWorld();
-  device.online = online;
+  clientDevice.online = online;
   for (const page of current.pages) {
-    if (page.closed || page.device !== device) continue;
+    if (page.closed || page.device !== clientDevice) continue;
     whenActive(page, () =>
       page.window.dispatchEvent(
         new page.window.Event(online ? "online" : "offline"),
@@ -1399,7 +1521,7 @@ export function setVisibility(
   page.visibility = visibility;
   whenActive(page, () =>
     page.document.dispatchEvent(
-      new page.window.Event("visibilitychange") as unknown as Event,
+      asDouble<Event>(new page.window.Event("visibilitychange")),
     ),
   );
 }
@@ -1411,7 +1533,7 @@ const FOCUSABLE =
   "a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]";
 
 function isDisabled(element: Element): boolean {
-  return (element as HTMLButtonElement).disabled === true;
+  return asDom<HTMLButtonElement>(element).disabled === true;
 }
 
 /**
@@ -1422,8 +1544,8 @@ function isDisabled(element: Element): boolean {
  * clears that cache.
  */
 export function computedStyleOf(element: Element): CSSStyleDeclaration {
-  element.setAttribute("data-harness-restyle", "");
-  element.removeAttribute("data-harness-restyle");
+  asDom<HTMLElement>(element).dataset["harnessRestyle"] = "";
+  delete asDom<HTMLElement>(element).dataset["harnessRestyle"];
   const win = element.ownerDocument.defaultView;
   if (!win) throw new Error("the element is not in a page");
   return win.getComputedStyle(element);
@@ -1433,7 +1555,7 @@ export function computedStyleOf(element: Element): CSSStyleDeclaration {
 export function isRendered(element: Element): boolean {
   const win = element.ownerDocument.defaultView;
   for (let node: Element | null = element; node; node = node.parentElement) {
-    if ((node as HTMLElement).hidden) return false;
+    if (asDom<HTMLElement>(node).hidden) return false;
     const style = win?.getComputedStyle(node);
     if (style?.display === "none" || style?.visibility === "hidden") {
       return false;
@@ -1445,7 +1567,7 @@ export function isRendered(element: Element): boolean {
 function focusableAncestor(element: Element | null): HTMLElement | null {
   for (let node = element; node; node = node.parentElement) {
     if (node.matches(FOCUSABLE) && !isDisabled(node))
-      return node as HTMLElement;
+      return asDom<HTMLElement>(node);
   }
   return null;
 }
@@ -1460,7 +1582,7 @@ export function tabOrder(document: Document): HTMLElement[] {
   );
   const positive = candidates
     .filter((element) => element.tabIndex > 0)
-    .sort((a, b) => a.tabIndex - b.tabIndex);
+    .toSorted((a, b) => a.tabIndex - b.tabIndex);
   return [
     ...positive,
     ...candidates.filter((element) => element.tabIndex === 0),
@@ -1471,7 +1593,7 @@ function moveFocusByTab(document: Document, backwards: boolean): void {
   const order = tabOrder(document);
   if (order.length === 0) return;
   const active = document.activeElement;
-  let index = order.indexOf(active as HTMLElement);
+  let index = order.indexOf(asDom<HTMLElement>(active));
   if (index === -1 && active && active !== document.body) {
     // Focus sits on something Tab would skip (a roving item that is not
     // the stop, say): continue from where it is in the document.
@@ -1498,7 +1620,7 @@ function keyboardEvent(
   isComposing = false,
   repeat = false,
   keyCode?: number,
-) {
+): InstanceType<Page["window"]["KeyboardEvent"]> {
   const event = new page.window.KeyboardEvent(type, {
     key,
     shiftKey,
@@ -1520,6 +1642,47 @@ function keyboardEvent(
  * for it unless the page cancelled the keydown. `repeat` marks a held key's
  * repeated keydown; `keyCode` is the legacy code (229 for a Safari composition).
  */
+/** The browser's default for a key the page did not cancel: focus movement, text entry, a disclosure, or a click. */
+function applyKeyDefault(
+  page: ReturnType<typeof activePage>,
+  target: HTMLElement,
+  key: string,
+  options: {
+    shiftKey: boolean;
+    isComposing: boolean;
+    keyCode: number | undefined;
+  },
+): void {
+  const disclosure = target.parentElement;
+  if (key === "Tab") {
+    moveFocusByTab(page.document, options.shiftKey);
+  } else if (
+    key === "Enter" &&
+    target.tagName === "TEXTAREA" &&
+    !options.isComposing &&
+    options.keyCode !== 229
+  ) {
+    asDom<HTMLTextAreaElement>(target).value += "\n";
+    target.dispatchEvent(
+      asDouble<Event>(new page.window.Event("input", { bubbles: true })),
+    );
+  } else if (
+    (key === "Enter" || key === " ") &&
+    target.tagName === "SUMMARY" &&
+    disclosure?.tagName === "DETAILS"
+  ) {
+    // A browser's native default for a disclosure summary: it flips the details and reports a `toggle`.
+    disclosure.toggleAttribute("open");
+    disclosure.dispatchEvent(asDouble<Event>(new page.window.Event("toggle")));
+  } else if (
+    (key === "Enter" || key === " ") &&
+    target.matches("button, a[href]") &&
+    !isDisabled(target)
+  ) {
+    target.click();
+  }
+}
+
 export async function pressKey(
   key: string,
   options: {
@@ -1531,7 +1694,7 @@ export async function pressKey(
 ): Promise<{ defaultPrevented: boolean }> {
   const page = activePage();
   const document = page.document;
-  const target = (document.activeElement ?? document.body) as HTMLElement;
+  const target = asDom<HTMLElement>(document.activeElement ?? document.body);
   const shiftKey = options.shiftKey ?? false;
   const isComposing = options.isComposing ?? false;
   const down = keyboardEvent(
@@ -1543,56 +1706,33 @@ export async function pressKey(
     options.repeat ?? false,
     options.keyCode,
   );
-  target.dispatchEvent(down as unknown as Event);
+  target.dispatchEvent(asDouble<Event>(down));
   if (!down.defaultPrevented) {
-    const disclosure = target.parentElement;
-    if (key === "Tab") {
-      moveFocusByTab(document, shiftKey);
-    } else if (
-      key === "Enter" &&
-      target.tagName === "TEXTAREA" &&
-      !isComposing &&
-      options.keyCode !== 229
-    ) {
-      (target as HTMLTextAreaElement).value += "\n";
-      target.dispatchEvent(
-        new page.window.Event("input", { bubbles: true }) as unknown as Event,
-      );
-    } else if (
-      (key === "Enter" || key === " ") &&
-      target.tagName === "SUMMARY" &&
-      disclosure?.tagName === "DETAILS"
-    ) {
-      // A browser's native default for a disclosure summary: it flips the details and reports a `toggle`.
-      disclosure.toggleAttribute("open");
-      disclosure.dispatchEvent(
-        new page.window.Event("toggle") as unknown as Event,
-      );
-    } else if (
-      (key === "Enter" || key === " ") &&
-      target.matches("button, a[href]") &&
-      !isDisabled(target)
-    ) {
-      target.click();
-    }
+    applyKeyDefault(page, target, key, {
+      shiftKey,
+      isComposing,
+      keyCode: options.keyCode,
+    });
   }
   target.dispatchEvent(
-    keyboardEvent(page, "keyup", key, shiftKey) as unknown as Event,
+    asDouble<Event>(keyboardEvent(page, "keyup", key, shiftKey)),
   );
-  await new Promise((resolve) => setTimeout(resolve, 1));
+  await new Promise((resolve) => {
+    setTimeout(resolve, 1);
+  });
   return { defaultPrevented: down.defaultPrevented };
 }
 
 /** Typing into whatever holds focus. */
 export function typeText(text: string): void {
   const page = activePage();
-  const target = page.document.activeElement as HTMLTextAreaElement | null;
+  const target = asDom<HTMLTextAreaElement | null>(page.document.activeElement);
   if (!target || !("value" in target)) {
     throw new Error("nothing that takes text holds focus");
   }
   target.value += text;
   target.dispatchEvent(
-    new page.window.Event("input", { bubbles: true }) as unknown as Event,
+    asDouble<Event>(new page.window.Event("input", { bubbles: true })),
   );
 }
 
@@ -1600,7 +1740,7 @@ function pointerEvent(
   page: Page,
   type: string,
   init: { clientX?: number; clientY?: number } = {},
-) {
+): InstanceType<Page["window"]["PointerEvent"]> {
   return new page.window.PointerEvent(type, {
     bubbles: true,
     cancelable: true,
@@ -1622,7 +1762,7 @@ export function pointerDown(
 ): { focusMoved: boolean } {
   const page = activePage();
   const down = pointerEvent(page, "pointerdown", init);
-  target.dispatchEvent(down as unknown as Event);
+  target.dispatchEvent(asDouble<Event>(down));
   if (down.defaultPrevented) return { focusMoved: false };
   const mouse = new page.window.MouseEvent("mousedown", {
     bubbles: true,
@@ -1630,12 +1770,12 @@ export function pointerDown(
     clientX: init.clientX ?? 40,
     clientY: init.clientY ?? 80,
   });
-  target.dispatchEvent(mouse as unknown as Event);
+  target.dispatchEvent(asDouble<Event>(mouse));
   if (mouse.defaultPrevented) return { focusMoved: false };
   const before = page.document.activeElement;
   const focusable = focusableAncestor(target);
   if (focusable) focusable.focus();
-  else (page.document.activeElement as HTMLElement | null)?.blur?.();
+  else asDom<HTMLElement | null>(page.document.activeElement)?.blur?.();
   return { focusMoved: page.document.activeElement !== before };
 }
 
@@ -1645,17 +1785,19 @@ export function pointerMove(
 ): void {
   const page = activePage();
   target.dispatchEvent(
-    pointerEvent(page, "pointermove", init) as unknown as Event,
+    asDouble<Event>(pointerEvent(page, "pointermove", init)),
   );
 }
 
 export function pointerUp(target: Element): void {
   const page = activePage();
-  target.dispatchEvent(pointerEvent(page, "pointerup") as unknown as Event);
+  target.dispatchEvent(asDouble<Event>(pointerEvent(page, "pointerup")));
   target.dispatchEvent(
-    new page.window.MouseEvent("mouseup", {
-      bubbles: true,
-    }) as unknown as Event,
+    asDouble<Event>(
+      new page.window.MouseEvent("mouseup", {
+        bubbles: true,
+      }),
+    ),
   );
 }
 
@@ -1665,8 +1807,10 @@ export async function clickOn(
 ): Promise<{ focusMoved: boolean }> {
   const pressed = pointerDown(target);
   pointerUp(target);
-  (target as HTMLElement).click();
-  await new Promise((resolve) => setTimeout(resolve, 1));
+  asDom<HTMLElement>(target).click();
+  await new Promise((resolve) => {
+    setTimeout(resolve, 1);
+  });
   return pressed;
 }
 
@@ -1769,7 +1913,7 @@ export function watchPendingRows(page: Page = activePage()): string[] {
   const observer = new page.window.MutationObserver((records) => {
     for (const record of records) {
       for (const node of record.addedNodes) {
-        const row = node as unknown as HTMLElement;
+        const row = asDouble<HTMLElement>(node);
         if (
           row.dataset?.["role"] === "family-chat-message" &&
           row.dataset["deliveryState"] !== "committed"
@@ -1779,7 +1923,7 @@ export function watchPendingRows(page: Page = activePage()): string[] {
       }
     }
   });
-  observer.observe(page.elements.list as unknown as never, { childList: true });
+  observer.observe(asDouble<never>(page.elements.list), { childList: true });
   return seen;
 }
 

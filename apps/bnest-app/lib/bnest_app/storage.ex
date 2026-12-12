@@ -11,7 +11,7 @@ defmodule BnestApp.Storage do
   use Boundary,
     top_level?: true,
     type: :strict,
-    deps: [Jason],
+    deps: [Jason, BnestApp.Clock],
     exports: [Records, {Domain, []}, {Ports, []}]
 
   alias BnestApp.Storage.Domain.Location
@@ -44,7 +44,7 @@ defmodule BnestApp.Storage do
 
   @doc "The current UTC time as a record timestamp."
   @spec now() :: String.t()
-  def now, do: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+  def now, do: BnestApp.Clock.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
   # Database lifecycle
 

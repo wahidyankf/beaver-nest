@@ -41,7 +41,7 @@ defmodule BnestApp.Storage.Adapters.ScratchCopy do
   @spec close(map()) :: :ok
   def close(%{directory: directory, previous_pointer: previous}) do
     put_pointer_setting(previous)
-    File.rm_rf!(directory)
+    _ = File.rm_rf!(directory)
     :ok
   end
 

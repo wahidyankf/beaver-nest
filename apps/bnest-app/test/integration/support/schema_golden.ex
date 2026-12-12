@@ -19,6 +19,7 @@ defmodule BnestApp.Test.SchemaGolden do
   @fixture Path.expand("../../fixtures/test_instance_schema_golden.json", __DIR__)
 
   @doc "The normalized schema of the current database: its tables, its indexes, and the applied versions."
+  @spec current() :: term()
   def current do
     tables = Enum.map(table_names(), &table/1)
 
@@ -30,9 +31,11 @@ defmodule BnestApp.Test.SchemaGolden do
   end
 
   @doc "The dump committed in the fixture file, decoded."
+  @spec committed() :: term()
   def committed, do: @fixture |> File.read!() |> Jason.decode!()
 
   @doc "Writes the dump to the fixture file. Called only when the schema changes on purpose."
+  @spec write!(term()) :: term()
   def write!(dump) do
     File.write!(@fixture, [Jason.encode_to_iodata!(dump, pretty: true), "\n"])
   end

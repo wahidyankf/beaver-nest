@@ -16,7 +16,9 @@ defmodule BnestApp.Behaviour.ToolsRepositoryGatesRoutingIntegrationTest do
     root = Path.expand("../..", File.cwd!())
     script = Path.join(root, ".github/scripts/test-pr-quality-routing.sh")
 
+    # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
     {output, status} = System.cmd(script, [], cd: root, stderr_to_stdout: true)
+    # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
     assert status == 0
     assert output =~ "PR quality routing: 13 passed, 0 failed"
   end

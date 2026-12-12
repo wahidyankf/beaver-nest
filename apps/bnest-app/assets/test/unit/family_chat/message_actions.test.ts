@@ -38,7 +38,7 @@ const QUEUED = {
   senderDisplayName: "You",
 };
 
-describe("createHoldGesture", () => {
+describe("createHoldGesture: the press", () => {
   it("opens once the hold reaches the full duration", () => {
     const clock = createFakeClock();
     const onHold = vi.fn();
@@ -49,7 +49,6 @@ describe("createHoldGesture", () => {
 
     expect(onHold).toHaveBeenCalledTimes(1);
   });
-
   it("does not open when the pointer is released early", () => {
     const clock = createFakeClock();
     const onHold = vi.fn();
@@ -62,7 +61,9 @@ describe("createHoldGesture", () => {
 
     expect(onHold).not.toHaveBeenCalled();
   });
+});
 
+describe("createHoldGesture: movement and cancel", () => {
   it("does not open when the pointer moves past the tolerance", () => {
     const clock = createFakeClock();
     const onHold = vi.fn();
@@ -74,7 +75,6 @@ describe("createHoldGesture", () => {
 
     expect(onHold).not.toHaveBeenCalled();
   });
-
   it("tolerates movement within the threshold -- a hold is never perfectly still", () => {
     const clock = createFakeClock();
     const onHold = vi.fn();
@@ -86,7 +86,6 @@ describe("createHoldGesture", () => {
 
     expect(onHold).toHaveBeenCalledTimes(1);
   });
-
   it("measures movement from where the press began, not from the last move", () => {
     const clock = createFakeClock();
     const onHold = vi.fn();
@@ -100,7 +99,6 @@ describe("createHoldGesture", () => {
 
     expect(onHold).not.toHaveBeenCalled();
   });
-
   it("cancels on pointercancel, the way an interrupting scroll arrives", () => {
     const clock = createFakeClock();
     const onHold = vi.fn();
@@ -114,14 +112,13 @@ describe("createHoldGesture", () => {
   });
 });
 
-describe("createMenuState", () => {
+describe("createMenuState: opening", () => {
   it("starts closed", () => {
     const menu = createMenuState();
 
     expect(menu.openFor()).toBeNull();
     expect(menu.isOpen()).toBe(false);
   });
-
   it("reaches one open function from every trigger", () => {
     const clock = createFakeClock();
     const menu = createMenuState();
@@ -139,13 +136,15 @@ describe("createMenuState", () => {
     // 2. the browser context menu, 3. the actions control, 4. Enter on the
     // focused message -- all three are a direct call, which is the point:
     // there is one entry point, and the bindings differ only in the event.
-    for (const _trigger of ["contextmenu", "actions-control", "keyboard"]) {
+    for (const trigger of ["contextmenu", "actions-control", "keyboard"]) {
       menu.open(COMMITTED);
-      expect(menu.isOpen()).toBe(true);
+      expect(menu.isOpen(), trigger).toBe(true);
       menu.close();
     }
   });
+});
 
+describe("createMenuState: focus and listeners", () => {
   it("holds only one message open at a time", () => {
     const menu = createMenuState();
 
@@ -154,7 +153,6 @@ describe("createMenuState", () => {
 
     expect(menu.openFor()).toEqual(QUEUED);
   });
-
   it("remembers the message to return focus to, and forgets it on close", () => {
     const menu = createMenuState();
 
@@ -165,7 +163,6 @@ describe("createMenuState", () => {
     expect(menu.openFor()).toBeNull();
     expect(menu.returnFocusTo()).toEqual(COMMITTED);
   });
-
   it("notifies listeners on open and on close", () => {
     const menu = createMenuState();
     const seen: (ActionableMessage | null)[] = [];
@@ -234,6 +231,7 @@ describe("runCopyAction", () => {
     const long = { ...COMMITTED, body: "a".repeat(400) };
 
     await runCopyAction(long, {
+      // eslint-disable-next-line @typescript-eslint/require-await -- the clipboard contract returns a Promise
       writeText: async (text: string) => {
         written.push(text);
       },
@@ -248,7 +246,7 @@ describe("runCopyAction", () => {
     const announce = vi.fn();
 
     await runCopyAction(COMMITTED, {
-      writeText: async () => {
+      writeText: () => {
         throw new Error("NotAllowedError");
       },
       announce,
@@ -268,7 +266,7 @@ describe("runCopyAction", () => {
   it("resolves rather than rejecting, so a caller never sees an unhandled rejection", async () => {
     await expect(
       runCopyAction(COMMITTED, {
-        writeText: async () => {
+        writeText: () => {
           throw new Error("NotAllowedError");
         },
         announce: () => {},

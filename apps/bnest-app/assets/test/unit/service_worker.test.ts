@@ -1,9 +1,11 @@
+/* oxlint-disable no-restricted-imports -- loads the shipped service worker source: the scenario asserts on that shipped source, and the spec corpus names unit as its proof */
 // The shipped service worker (`priv/static/service-worker.js`) never puts an
 // authenticated response into Cache Storage, and never serves one from it.
 // The worker runs from disk against an in-memory worker global
 // (`test/support/service_worker.ts`).
 
-import { describe, expect, it } from "vitest";
+/* oxlint-disable eslint/max-lines -- one suite covers service worker end to end, and its fixtures are shared across the cases; splitting it would scatter them */
+import { describe, expect, it, afterEach, beforeEach, vi } from "vitest";
 import {
   AUTHENTICATED_MARKER,
   ORIGIN,
@@ -19,7 +21,7 @@ function isStaticPath(pathname: string): boolean {
   );
 }
 
-async function installed() {
+async function installed(): Promise<WorkerHarness> {
   const worker = loadServiceWorker();
   await worker.install();
   await worker.activate();
@@ -39,14 +41,21 @@ function chunkPaths(from: number, to: number): string[] {
 }
 
 /** Each fetch finishes before the next starts, so Cache Storage sees them in order. */
-async function fetchInOrder(worker: WorkerHarness, paths: string[]) {
+async function fetchInOrder(
+  worker: WorkerHarness,
+  paths: string[],
+): Promise<void> {
   for (const path of paths) {
-    // eslint-disable-next-line no-await-in-loop -- the cache's write order is the age order under test.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each result is recorded in order and feeds the next step
     await worker.fetch(path);
   }
 }
 
-async function fetchChunks(worker: WorkerHarness, from: number, to: number) {
+async function fetchChunks(
+  worker: WorkerHarness,
+  from: number,
+  to: number,
+): Promise<void> {
   await fetchInOrder(worker, chunkPaths(from, to));
 }
 
@@ -55,11 +64,17 @@ function diagramChunks(worker: WorkerHarness): string[] {
 }
 
 /** Lets the worker's background `put` and trim settle before asserting. */
-function settle(): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
+async function settle(): Promise<void> {
+  await vi.advanceTimersByTimeAsync(0);
 }
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("service worker install", () => {
   it("precaches only static files, never a page", async () => {
@@ -85,14 +100,14 @@ describe("service worker install", () => {
     await worker.activate();
 
     expect([...worker.caches.keys()]).toEqual(["beaver-nest-shell-v2"]);
-    expect(worker.cachedPathnames().sort()).toEqual(
+    expect(worker.cachedPathnames().toSorted()).toEqual(
       [
         "/assets/css/app.css",
         "/assets/js/app.js",
         "/images/beaver-nest-192.png",
         "/images/beaver-nest-512.png",
         "/manifest.webmanifest",
-      ].sort(),
+      ].toSorted(),
     );
     expect(worker.cachedPathnames()).not.toContain("/");
   });

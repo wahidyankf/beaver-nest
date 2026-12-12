@@ -18,7 +18,7 @@ defmodule BnestApp.CodexChat do
   use Boundary,
     top_level?: true,
     type: :strict,
-    deps: [Logger],
+    deps: [Logger, BnestApp.Clock, BnestApp.Entropy],
     exports: [{Domain, []}, {Ports, []}]
 
   alias BnestApp.CodexChat.Domain.{
@@ -208,8 +208,7 @@ defmodule BnestApp.CodexChat do
     attachment_store(options).prune(owner_id, kept, min_age)
   end
 
-  defp orphan_grace_seconds,
-    do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(:orphan_grace_seconds)
+  defp orphan_grace_seconds, do: adapter(:orphan_grace_seconds)
 
   defp attachment_store(options),
     do: Keyword.get_lazy(options, :attachment_store, fn -> adapter(:attachment_store) end)
@@ -255,7 +254,7 @@ defmodule BnestApp.CodexChat do
           {:ok, map()} | {:error, Transcript.t()} | :error
   def save_transcript(owner_id, transcript, previous, options \\ []) do
     with {:ok, snapshot} <- Transcript.snapshot(transcript) do
-      now = Keyword.get_lazy(options, :now, &DateTime.utc_now/0)
+      now = Keyword.get_lazy(options, :now, &BnestApp.Clock.utc_now/0)
 
       case TranscriptStore.write(
              store(options),
@@ -280,10 +279,10 @@ defmodule BnestApp.CodexChat do
   @spec load_conversations(String.t(), [option()]) ::
           {:ok, Conversations.t(), map()} | {:error, atom()}
   def load_conversations(owner_id, options \\ []) do
-    now = Keyword.get_lazy(options, :now, &DateTime.utc_now/0)
+    now = Keyword.get_lazy(options, :now, &BnestApp.Clock.utc_now/0)
 
     with {:ok, record} <- TranscriptStore.read(store(options), owner_id) do
-      case Conversations.restore(record["state"], now) do
+      case Conversations.restore(record["state"], now, id: BnestApp.Entropy.hex_id()) do
         {:ok, conversations} -> {:ok, conversations, record}
         :error -> {:error, :unrestorable}
       end
@@ -304,7 +303,7 @@ defmodule BnestApp.CodexChat do
           {:ok, map()} | {:error, Conversations.t()} | :error
   def save_conversations(owner_id, conversations, previous, options \\ []) do
     with {:ok, snapshot} <- Conversations.snapshot(conversations) do
-      now = Keyword.get_lazy(options, :now, &DateTime.utc_now/0)
+      now = Keyword.get_lazy(options, :now, &BnestApp.Clock.utc_now/0)
 
       case TranscriptStore.write(
              store(options),
@@ -332,7 +331,7 @@ defmodule BnestApp.CodexChat do
   @spec create_conversation(Conversations.t(), keyword()) ::
           {:ok, String.t(), Conversations.t()} | {:error, :too_many}
   def create_conversation(conversations, options \\ []),
-    do: Conversations.create(conversations, with_now(options))
+    do: Conversations.create(conversations, with_now(with_id(options)))
 
   @doc "Selects the conversation `id` in `conversations`."
   @spec select_conversation(Conversations.t(), String.t()) ::
@@ -346,7 +345,16 @@ defmodule BnestApp.CodexChat do
   @spec delete_conversation(Conversations.t(), String.t(), keyword()) ::
           {:ok, Conversations.t()} | {:error, :unknown_conversation}
   def delete_conversation(conversations, id, options \\ []),
-    do: Conversations.delete(conversations, id, with_now(options))
+    do: Conversations.delete(conversations, id, with_now(with_id(options)))
+
+  @doc "Restores a browser snapshot of conversations stamped with `now`, drawing an id for a legacy transcript."
+  @spec restore_conversations(map(), DateTime.t()) :: {:ok, Conversations.t()} | :error
+  def restore_conversations(snapshot, now),
+    do: Conversations.restore(snapshot, now, id: BnestApp.Entropy.hex_id())
+
+  @doc "A fresh conversation set with one selected conversation, with a new id unless `id:` is given."
+  @spec new_conversations(keyword()) :: Conversations.t()
+  def new_conversations(options), do: Conversations.new(with_id(options))
 
   @doc "Renames the conversation `id` in `conversations`."
   @spec rename_conversation(Conversations.t(), String.t(), String.t(), keyword()) ::
@@ -502,7 +510,9 @@ defmodule BnestApp.CodexChat do
     failed
   end
 
-  defp with_now(options), do: Keyword.put_new_lazy(options, :now, &DateTime.utc_now/0)
+  defp with_now(options), do: Keyword.put_new_lazy(options, :now, &BnestApp.Clock.utc_now/0)
+
+  defp with_id(options), do: Keyword.put_new_lazy(options, :id, &BnestApp.Entropy.hex_id/0)
 
   defp agent_session(options),
     do: Keyword.get_lazy(options, :agent_session, fn -> adapter(:agent_session) end)

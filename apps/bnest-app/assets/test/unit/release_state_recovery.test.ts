@@ -8,6 +8,7 @@
 // explicit clear event, never by the reconnect itself.
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { asDouble, fromJson } from "../support/boundary";
 
 const doubles = vi.hoisted(() => {
   const constructed: unknown[] = [];
@@ -15,28 +16,28 @@ const doubles = vi.hoisted(() => {
   return {
     constructed,
     connected,
-    Socket: class {
-      constructor(...args: unknown[]) {
-        constructed.push(args);
-      }
+    Socket: function Socket(...args: unknown[]) {
+      constructed.push(args);
     },
-    LiveSocket: class {
-      readonly args: unknown[];
-      constructor(...args: unknown[]) {
-        this.args = args;
-        constructed.push(args);
-      }
-      connect(): void {
+    LiveSocket: function LiveSocket(
+      this: { args: unknown[]; connect(): void },
+      ...args: unknown[]
+    ) {
+      this.args = args;
+      constructed.push(args);
+      this.connect = () => {
         connected.push(this);
-      }
+      };
     },
     colocatedHooks: {},
     topbar: { config: vi.fn(), show: vi.fn(), hide: vi.fn() },
   };
 });
 
+// eslint-disable-next-line @typescript-eslint/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
 vi.mock("phoenix", () => ({ Socket: doubles.Socket }));
 vi.mock("phoenix_html", () => ({}));
+// eslint-disable-next-line @typescript-eslint/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
 vi.mock("phoenix_live_view", () => ({ LiveSocket: doubles.LiveSocket }));
 vi.mock("phoenix-colocated/bnest_app", () => ({
   hooks: doubles.colocatedHooks,
@@ -48,8 +49,10 @@ const ACKNOWLEDGED_REPLY = "Fixture response complete.";
 const UNSENT_DRAFT = "Unsent draft before rollout";
 
 function reconnectParams(): Record<string, unknown> {
-  const last = doubles.constructed[doubles.constructed.length - 1] as unknown[];
-  const options = last?.[2] as { params?: () => Record<string, unknown> };
+  const last = asDouble<unknown[]>(doubles.constructed.at(-1));
+  const options = asDouble<{ params?: () => Record<string, unknown> }>(
+    last?.[2],
+  );
   if (typeof options?.params !== "function")
     throw new Error("the LiveSocket has no reconnect params");
   return options.params();
@@ -62,11 +65,11 @@ function reconnectedChat(): {
 } {
   const raw = reconnectParams()["chat"];
   expect(typeof raw, "the reconnect carries no chat snapshot").toBe("string");
-  return JSON.parse(raw as string) as {
+  return fromJson<{
     acknowledged: string;
     reply: string;
     draft: string;
-  };
+  }>(asDouble<string>(raw));
 }
 
 // @scenario specs/apps/bnest/app-fe/behaviours/sqlite_storage.feature: A connected user keeps their state across a compatible release

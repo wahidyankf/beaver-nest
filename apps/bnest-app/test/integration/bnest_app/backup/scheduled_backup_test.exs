@@ -153,6 +153,7 @@ defmodule BnestApp.ScheduledBackupTest do
 
   # The refusal a busy database gives a read or a send: "busy", or Exqlite's "database is locked".
   @doc false
+  @spec busy_refusal?(String.t()) :: boolean()
   def busy_refusal?(message) when is_binary(message), do: message =~ ~r/busy|database is locked/
 
   defp family_chat_probe_rounds(count) do
@@ -617,6 +618,7 @@ defmodule BnestApp.ScheduledBackupTest do
   end
 
   @doc false
+  @spec forward_integrity(term(), map(), map(), term()) :: term()
   def forward_integrity(_event, measurements, metadata, pid),
     do: send(pid, {:integrity, measurements, metadata})
 
@@ -660,7 +662,9 @@ defmodule BnestApp.ScheduledBackupTest do
   end
 
   defp canonical_temporary_root do
+    # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
     {resolved, 0} = System.cmd("realpath", [System.tmp_dir!()])
+    # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
     String.trim(resolved)
   end
 end

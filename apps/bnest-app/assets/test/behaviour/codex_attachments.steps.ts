@@ -3,6 +3,7 @@
 // attribute run the shipped hook `js/chat_attach.js` (`installChatAttach`) on a happy-dom page whose markup mirrors
 // the attach control of `chat_live.ex`.
 
+import { asDom, asDouble, must } from "../support/boundary";
 import { Window } from "happy-dom";
 import type { StepDefinition, StepHandler } from "./family_chat.steps";
 
@@ -47,7 +48,7 @@ function attachPage(): AttachPage {
   if (page !== null) return page;
 
   const window = new Window();
-  const document = window.document as unknown as Document;
+  const document = asDouble<Document>(window.document);
   document.body.innerHTML = `
     <form id="chat-composer-form">
       <button type="button" data-role="attach-toggle" aria-haspopup="menu" aria-expanded="false">Attach</button>
@@ -87,16 +88,20 @@ function describeFocus(element: Element | null): string {
 
 step("the visitor opens the attach menu", async () => {
   const { document } = await attachPageWithHook();
-  const toggle = document.querySelector(
-    "[data-role=attach-toggle]",
-  ) as HTMLElement;
+  const toggle = must(
+    document.querySelector<HTMLElement>("[data-role=attach-toggle]"),
+    "toggle",
+  );
   toggle.click();
   check(
     toggle.getAttribute("aria-expanded") === "true",
     "the attach control does not report an open menu",
   );
   check(
-    !(document.querySelector("[data-role=attach-menu]") as HTMLElement).hidden,
+    !must(
+      document.querySelector<HTMLElement>("[data-role=attach-menu]"),
+      "the attach menu",
+    ).hidden,
     "the attach menu stays hidden after the attach control opens it",
   );
 });
@@ -116,7 +121,7 @@ step("the visitor chooses {string} in the attach menu", (choice) => {
     (element) => element.textContent?.trim() === choice,
   );
   check(item !== undefined, `the attach menu has no ${choice} choice`);
-  (item as HTMLElement).click();
+  asDom<HTMLElement>(item).click();
 });
 
 // A key goes to the element keyboard focus is on, as a browser sends it; the hook's document listener sees it bubble.
@@ -124,8 +129,9 @@ step("the visitor presses {string} in the attach menu", (key) => {
   const { window, document } = attachPage();
   const target = document.activeElement ?? document.body;
   // happy-dom's own event class: the page is not the global document, so its events come from its window.
-  const KeyboardEventClass =
-    window.KeyboardEvent as unknown as typeof KeyboardEvent;
+  const KeyboardEventClass = asDouble<typeof KeyboardEvent>(
+    window.KeyboardEvent,
+  );
   target.dispatchEvent(
     new KeyboardEventClass("keydown", {
       key,
@@ -154,7 +160,10 @@ step("the focus is on the {string} button", (name) => {
 
 step("the attach menu is closed", () => {
   const { document } = attachPage();
-  const menu = document.querySelector("[data-role=attach-menu]") as HTMLElement;
+  const menu = must(
+    document.querySelector<HTMLElement>("[data-role=attach-menu]"),
+    "menu",
+  );
   const toggle = document.querySelector("[data-role=attach-toggle]");
   check(menu.hidden === true, "the attach menu is still open");
   check(

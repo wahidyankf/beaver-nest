@@ -46,7 +46,9 @@ function overflowing(
 // A resize observer the test calls by hand: the callback of the one observer a placement creates.
 class FakeResizeObserver {
   static instances: FakeResizeObserver[] = [];
-  constructor(readonly callback: () => void) {
+  readonly callback: () => void;
+  constructor(callback: () => void) {
+    this.callback = callback;
     FakeResizeObserver.instances.push(this);
   }
   observe(): void {}
@@ -59,7 +61,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("place a figure", () => {
+describe("place a figure: the closed source and the canvas", () => {
   it("gives a copy of a figure on the page a closed source", () => {
     const original = figureOf(true);
     document.body.append(original);
@@ -78,7 +80,6 @@ describe("place a figure", () => {
     expect(copy?.querySelector("details")?.open).toBe(false);
     expect(originalDetails.open).toBe(true);
   });
-
   it("makes a canvas a keyboard stop only while its picture overflows", () => {
     const fitting = figureOf(true);
     overflowing(canvasOf(fitting), 200, 200);
@@ -95,7 +96,9 @@ describe("place a figure", () => {
     expect(canvasOf(fitting).tabIndex).toBe(-1);
     expect(canvasOf(overflowingFigure).tabIndex).toBe(0);
   });
+});
 
+describe("place a figure: focus", () => {
   it("places a figure that left the page, the cached one, with its source closed", () => {
     // The figure came off the page with its source open (LiveView removed its message); the cache holds it.
     const cached = figureOf(true);
@@ -110,7 +113,6 @@ describe("place a figure", () => {
 
     expect(cached.querySelector("details")?.open).toBe(false);
   });
-
   it("hands focus from a source marker that held it to the picture that replaces it", () => {
     const pre = document.createElement("pre");
     pre.tabIndex = 0;
@@ -122,7 +124,9 @@ describe("place a figure", () => {
 
     expect(document.activeElement).toBe(canvasOf(figure));
   });
+});
 
+describe("place a figure: measuring", () => {
   it("leaves focus where it is when the source marker did not hold it", () => {
     const other = document.createElement("button");
     document.body.append(other);
@@ -134,7 +138,6 @@ describe("place a figure", () => {
 
     expect(document.activeElement).toBe(other);
   });
-
   it("measures a picture again when its box is resized after it was placed", () => {
     vi.stubGlobal("ResizeObserver", FakeResizeObserver);
     const figure = figureOf(true);

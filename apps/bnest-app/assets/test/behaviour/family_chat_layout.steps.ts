@@ -6,6 +6,8 @@
 // viewport (`support/shipped_css.ts`), and the composer's height is the value the real wiring writes. The rendered
 // boxes are measured in Chromium by `bnest-app-fe-e2e`, which owns the same step texts.
 
+/* oxlint-disable eslint/max-lines -- one suite covers family chat layout end to end, and its fixtures are shared across the cases; splitting it would scatter them */
+import { asDouble } from "../support/boundary";
 import { readFileSync } from "node:fs";
 import { expect } from "vitest";
 import { activePage, device, isRendered } from "./support/browser_room";
@@ -112,6 +114,7 @@ step("the message takes at least 80 percent of the viewport width", () => {
   const env = environment();
   const message =
     declarationsFor(".family-chat-message", env)["max-width"] ?? "";
+  // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat reads the number in a CSS length such as "12px"; Number would reject the unit
   const percent = Number.parseFloat(message);
   expect(
     message.endsWith("%") && percent > 0,
@@ -187,12 +190,13 @@ step(
       (_unused, index) => `line ${index + 1}`,
     ).join("\n");
     input.dispatchEvent(
-      new page.window.Event("input", { bubbles: true }) as unknown as Event,
+      asDouble<Event>(new page.window.Event("input", { bubbles: true })),
     );
   },
 );
 
 function composerHeight(): number {
+  // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat reads the number in a CSS length such as "12px"; Number would reject the unit
   const height = Number.parseFloat(activePage().elements.input.style.height);
   if (!Number.isFinite(height))
     throw new Error("the composer has no height set by the page");

@@ -35,17 +35,21 @@ defmodule BnestApp.Test.ChatPhotoBackups do
   ]
 
   @doc "The Given states this module prepares."
+  @spec prepares() :: term()
   def prepares, do: @prepares
 
   @doc "The When actions this module performs."
+  @spec performs() :: term()
   def performs, do: @performs
 
   @doc "The Then checks this module answers."
+  @spec outcomes() :: term()
   def outcomes, do: @outcomes
 
   # The unit layer reaches the backup through the Backup facade, not the scheduled task (an adapter the unit
   # layer may not name; the integration layer runs the real task). The result maps as the Scheduler records it:
   # a retryable failure is its category, and a success is the receipt the run records.
+  @spec run_backup(map(), DateTime.t()) :: term()
   def run_backup(context, now) do
     location = context.backup_location
 
@@ -60,6 +64,7 @@ defmodule BnestApp.Test.ChatPhotoBackups do
   # ---------------------------------------------------------------------------------------
 
   # Two live photos, one for each owner, for the backup to copy.
+  @spec prepare(map(), atom(), [term()]) :: map()
   def prepare(context, :two_chat_photos, [_now]),
     do: Map.put(context, :chat_photos, Enum.map(@owners, &put_live_photo!/1))
 
@@ -93,6 +98,7 @@ defmodule BnestApp.Test.ChatPhotoBackups do
   # ---------------------------------------------------------------------------------------
 
   # The retention the Scheduler runs after a backup: what the owned backups keep is read back below.
+  @spec perform(map(), atom(), [term()]) :: map()
   def perform(context, :retain_backups, [_now]) do
     {:ok, kept} = Backup.retain_owned(context.backup_location.directory)
     Map.put(context, :kept_run_ids, kept)
@@ -102,6 +108,7 @@ defmodule BnestApp.Test.ChatPhotoBackups do
   # Then
   # ---------------------------------------------------------------------------------------
 
+  @spec outcome?(map(), atom(), [term()]) :: boolean()
   def outcome?(context, :backup_holds_chat_photos, []) do
     folder = Receipt.attachments_path(artifact_path(context))
     Enum.all?(context.chat_photos, &exists?(copy_path(folder, &1)))

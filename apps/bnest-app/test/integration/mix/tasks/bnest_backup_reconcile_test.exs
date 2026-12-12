@@ -513,7 +513,9 @@ defmodule BnestApp.BackupReconcileTaskTest do
   defp restore_environment(name, value), do: System.put_env(name, value)
 
   defp canonical_temporary_root do
+    # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
     {resolved, 0} = System.cmd("realpath", [System.tmp_dir!()])
+    # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
     String.trim(resolved)
   end
 end

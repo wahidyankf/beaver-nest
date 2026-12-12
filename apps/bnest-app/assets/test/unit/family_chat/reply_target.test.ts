@@ -24,14 +24,13 @@ const BUNDA = {
   bodyPreview: "Oke, aku siapin",
 };
 
-describe("createReplyTarget", () => {
+describe("createReplyTarget: selecting", () => {
   it("starts with nothing selected", () => {
     const target = createReplyTarget();
 
     expect(target.current()).toBeNull();
     expect(target.isSet()).toBe(false);
   });
-
   it("holds the selected message's id, sender, and preview", () => {
     const target = createReplyTarget();
 
@@ -40,7 +39,6 @@ describe("createReplyTarget", () => {
     expect(target.isSet()).toBe(true);
     expect(target.current()).toEqual(AYAH);
   });
-
   it("replaces rather than stacks when another message is selected", () => {
     const target = createReplyTarget();
 
@@ -49,7 +47,6 @@ describe("createReplyTarget", () => {
 
     expect(target.current()).toEqual(BUNDA);
   });
-
   it("clears on request", () => {
     const target = createReplyTarget();
 
@@ -58,7 +55,9 @@ describe("createReplyTarget", () => {
 
     expect(target.current()).toBeNull();
   });
+});
 
+describe("createReplyTarget: announcing, refusing and notifying", () => {
   it("announces a selection once, and a cancellation once", () => {
     const announced: string[] = [];
     const target = createReplyTarget({
@@ -70,7 +69,6 @@ describe("createReplyTarget", () => {
 
     expect(announced).toEqual(["Replying to Ayah.", "Reply cancelled"]);
   });
-
   it("stays silent when clearing something already clear", () => {
     const announced: string[] = [];
     const target = createReplyTarget({
@@ -81,7 +79,6 @@ describe("createReplyTarget", () => {
 
     expect(announced).toEqual([]);
   });
-
   it("refuses a message with no server id, and says why", () => {
     const target = createReplyTarget();
 
@@ -95,7 +92,6 @@ describe("createReplyTarget", () => {
     expect(result.reason).toBe(REPLY_UNAVAILABLE_REASON);
     expect(target.current()).toBeNull();
   });
-
   it("notifies a subscriber on every change, and stops once unsubscribed", () => {
     const seen: (ReplyTargetSelection | null)[] = [];
     const target = createReplyTarget();

@@ -17,7 +17,7 @@ defmodule BnestApp.Scheduler do
   use Boundary,
     top_level?: true,
     type: :strict,
-    deps: [],
+    deps: [BnestApp.Clock],
     exports: [{Domain, []}, {Ports, []}]
 
   use GenServer
@@ -34,7 +34,11 @@ defmodule BnestApp.Scheduler do
   tasks by handler key) or `:tick_handlers` (`{module, function, arguments}` run each tick).
   """
   @spec configuration(atom()) :: term()
-  def configuration(key),
+  def configuration(key), do: adapter(key)
+
+  @doc "The configured value under `key`: the one seam that reads this context's configuration."
+  @spec adapter(atom()) :: term()
+  def adapter(key),
     do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(key)
 
   @doc "A handle over the configured schedule store."
@@ -70,7 +74,7 @@ defmodule BnestApp.Scheduler do
       store(),
       schedule_key,
       daily_at_utc,
-      DateTime.utc_now()
+      BnestApp.Clock.utc_now()
     )
   end
 
@@ -199,11 +203,11 @@ defmodule BnestApp.Scheduler do
   def run_now(claim) do
     case Process.whereis(BnestApp.Scheduler.Tasks) do
       nil ->
-        Task.start(fn -> execute(claim, DateTime.utc_now()) end)
+        Task.start(fn -> execute(claim, BnestApp.Clock.utc_now()) end)
 
       _pid ->
         Task.Supervisor.start_child(BnestApp.Scheduler.Tasks, fn ->
-          execute(claim, DateTime.utc_now())
+          execute(claim, BnestApp.Clock.utc_now())
         end)
     end
   end
@@ -211,7 +215,7 @@ defmodule BnestApp.Scheduler do
   @impl GenServer
   def init(options) do
     state = %{
-      clock: Keyword.get(options, :clock, &DateTime.utc_now/0),
+      clock: Keyword.get(options, :clock, &BnestApp.Clock.utc_now/0),
       automatic?: Keyword.get(options, :automatic?, true)
     }
 
@@ -228,7 +232,7 @@ defmodule BnestApp.Scheduler do
   @impl GenServer
   def handle_info({:tick, origin}, state) do
     dispatch(state.clock.(), dispatch_push?: origin != :boot)
-    if state.automatic?, do: Process.send_after(self(), {:tick, :interval}, @tick_ms)
+    _ = if state.automatic?, do: Process.send_after(self(), {:tick, :interval}, @tick_ms)
     {:noreply, state}
   end
 

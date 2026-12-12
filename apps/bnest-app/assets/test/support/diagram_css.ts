@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // The diagram stylesheet (`css/diagrams.css`), read as text for the Vitest adapters of both chat rooms.
 //
 // happy-dom has no layout engine, and a computed style cannot show a `var()` expression, so a binding checks the
@@ -6,8 +7,8 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIAGRAM_CSS_TEXT = readFileSync(
   path.resolve(here, "../../css/diagrams.css"),
@@ -33,7 +34,7 @@ export function declaredDiagramBlock(selector: string): string {
   );
   if (!match) throw new Error(`diagrams.css declares no ${selector} block`);
   return (match[1] ?? "")
-    .replace(/\s+/gu, " ")
-    .replace(/\(\s/gu, "(")
-    .replace(/\s\)/gu, ")");
+    .replaceAll(/\s+/gu, " ")
+    .replaceAll(/\(\s/gu, "(")
+    .replaceAll(/\s\)/gu, ")");
 }

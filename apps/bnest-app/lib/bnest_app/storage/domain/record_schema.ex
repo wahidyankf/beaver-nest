@@ -30,7 +30,7 @@ defmodule BnestApp.Storage.Domain.RecordSchema do
   @spec envelope_fields() :: [String.t()]
   def envelope_fields, do: @envelope
 
-  @spec structural_projection(map()) :: map()
+  @spec structural_projection(map()) :: term()
   def structural_projection(record) when is_map(record) do
     %{
       "recordType" => record["recordType"],

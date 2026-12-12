@@ -38,9 +38,15 @@ defmodule BnestApp.TestInstance.PathsParityTest do
   end
 
   defp expected(%{"expect" => %{"ok" => false, "error" => error}}) do
+    # Test-only: the names come from this repository's own sources or fixtures, a closed set, so
+    # runtime input never creates atoms.
     {:error, String.to_atom(error)}
+    # credo:disable-for-previous-line Credo.Check.Warning.UnsafeToAtom
   end
 
   # The fixture names keys in camelCase (`sqliteInstanceRoot`); `Paths` uses snake_case atoms.
+  # Test-only: the names come from this repository's own sources or fixtures, a closed set, so runtime
+  # input never creates atoms.
   defp snake_case_key(key), do: key |> Macro.underscore() |> String.to_atom()
+  # credo:disable-for-previous-line Credo.Check.Warning.UnsafeToAtom
 end

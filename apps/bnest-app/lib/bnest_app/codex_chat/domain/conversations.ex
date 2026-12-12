@@ -40,7 +40,7 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
   @spec new(keyword()) :: t()
   def new(options \\ []) do
     now = Keyword.fetch!(options, :now)
-    id = Keyword.get_lazy(options, :id, &random_id/0)
+    id = Keyword.fetch!(options, :id)
     title = options |> Keyword.get(:title, @placeholder_title) |> new_title()
 
     %{selected_id: nil, conversations: %{}}
@@ -61,7 +61,7 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
     if map_size(conversations) >= @max_conversations do
       {:error, :too_many}
     else
-      id = Keyword.get_lazy(options, :id, &random_id/0)
+      id = Keyword.fetch!(options, :id)
       now = Keyword.fetch!(options, :now)
 
       {:ok, id,
@@ -89,7 +89,7 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
       next =
         cond do
           map_size(remaining) == 0 ->
-            fresh_id = Keyword.get_lazy(options, :id, &random_id/0)
+            fresh_id = Keyword.fetch!(options, :id)
             now = Keyword.fetch!(options, :now)
 
             put_entry(
@@ -215,14 +215,16 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
   @doc """
   Restores a serialized set. A snapshot without a conversations map is a single
   transcript written before conversations existed, which restores into one
-  conversation titled from its first visitor message.
+  conversation titled from its first visitor message. The legacy form needs the id option,
+  the new conversation's id, because the domain draws no ids.
   """
-  @spec restore(map(), DateTime.t() | nil) :: {:ok, t()} | :error
-  def restore(snapshot, now \\ nil)
+  @spec restore(map(), DateTime.t() | nil, keyword()) :: {:ok, t()} | :error
+  def restore(snapshot, now \\ nil, options \\ [])
 
   def restore(
         %{"version" => @state_version, "selected_id" => selected_id, "conversations" => entries},
-        _now
+        _now,
+        _options
       )
       when is_map(entries) do
     with true <- is_binary(selected_id) and Map.has_key?(entries, selected_id),
@@ -234,10 +236,10 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
     end
   end
 
-  def restore(%{"messages" => _messages} = legacy, %DateTime{} = now) do
+  def restore(%{"messages" => _messages} = legacy, %DateTime{} = now, options) do
     case Transcript.restore(legacy) do
       {:ok, transcript} ->
-        id = random_id()
+        id = Keyword.fetch!(options, :id)
 
         {:ok,
          %{selected_id: nil, conversations: %{}}
@@ -249,9 +251,9 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
     end
   end
 
-  def restore(%{"messages" => _messages}, _now), do: :error
+  def restore(%{"messages" => _messages}, _now, _options), do: :error
 
-  def restore(_snapshot, _now), do: :error
+  def restore(_snapshot, _now, _options), do: :error
 
   defp put_entry(state, id, transcript, title, now) do
     %{
@@ -371,6 +373,4 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
 
   defp valid_id?(id) when is_binary(id), do: byte_size(id) in 1..@max_id_bytes
   defp valid_id?(_id), do: false
-
-  defp random_id, do: :crypto.strong_rand_bytes(16) |> Base.encode16(case: :lower)
 end

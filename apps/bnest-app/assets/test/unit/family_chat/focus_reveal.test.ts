@@ -4,18 +4,25 @@
 // The function reads only `getBoundingClientRect()` and `scrollTop`, so the fakes below are the whole contract. A
 // real layout is FE_E2E's (`family-chat-history-scroll.steps.ts`), which proves the same rows in Chromium.
 
+import { asDouble } from "../../support/boundary";
 import { describe, expect, it } from "vitest";
 import { revealInHistory } from "../../../js/family_chat/focus_reveal.js";
 
 // The history's window: 100 to 500 on screen, 400 px tall.
 const FRAME = { top: 100, bottom: 500, height: 400 };
 
-function rect(top: number, height: number) {
+function rect(
+  top: number,
+  height: number,
+): { top: number; bottom: number; height: number } {
   return { top, bottom: top + height, height };
 }
 
 /** A scroller whose frame is `FRAME` and whose content is scrolled to `scrollTop`. */
-function scroller(scrollTop: number) {
+function scroller(scrollTop: number): {
+  scrollTop: number;
+  getBoundingClientRect: () => { top: number; bottom: number; height: number };
+} {
   return {
     scrollTop,
     getBoundingClientRect: () => rect(FRAME.top, FRAME.height),
@@ -23,7 +30,12 @@ function scroller(scrollTop: number) {
 }
 
 /** A message at a given screen position, measured by its own rectangle. */
-function message(top: number, height: number) {
+function message(
+  top: number,
+  height: number,
+): {
+  getBoundingClientRect: () => { top: number; bottom: number; height: number };
+} {
   return { getBoundingClientRect: () => rect(top, height) };
 }
 
@@ -34,8 +46,8 @@ function revealed(
 ): number {
   const history = scroller(scrollTop);
   revealInHistory(
-    message(row.top, row.height) as unknown as HTMLElement,
-    history as unknown as HTMLElement,
+    asDouble<HTMLElement>(message(row.top, row.height)),
+    asDouble<HTMLElement>(history),
   );
   return history.scrollTop;
 }

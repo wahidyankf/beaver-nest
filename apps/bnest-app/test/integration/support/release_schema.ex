@@ -21,6 +21,7 @@ defmodule BnestApp.Test.ReleaseSchema do
   alias BnestApp.TestInstance.Switch
 
   @doc "The schema fingerprint, normalized schema, applied versions, release schedule keys and rooms of the current database."
+  @spec observe() :: term()
   def observe do
     %{
       fingerprint: Fingerprint.current(),
@@ -32,6 +33,7 @@ defmodule BnestApp.Test.ReleaseSchema do
   end
 
   @doc "The migration versions the current database has applied, in order."
+  @spec applied_versions() :: term()
   def applied_versions do
     %{rows: rows} = SqliteRepo.query!("SELECT version FROM schema_migrations ORDER BY version")
     Enum.map(rows, fn [version] -> version end)
@@ -41,6 +43,7 @@ defmodule BnestApp.Test.ReleaseSchema do
   Builds the release database, calls `fun` while it is current, then restores the state the call found
   and removes the scratch directory. No other database may be current when this is called.
   """
+  @spec with_release_build(term(), (-> term())) :: term()
   def with_release_build(run, fun) do
     original = Switch.snapshot()
     {:ok, scratch} = TestInstance.create_dirs(run, random_instance_id(), :sqlite_primary)

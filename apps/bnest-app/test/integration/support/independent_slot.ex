@@ -50,6 +50,7 @@ defmodule BnestApp.Test.IndependentSlot do
   # --- in the peer ---
 
   @doc false
+  @spec boot(term()) :: term()
   def boot(topics) do
     {:ok, _apps} = Application.ensure_all_started(:phoenix_pubsub)
     booting = self()
@@ -72,9 +73,11 @@ defmodule BnestApp.Test.IndependentSlot do
   end
 
   @doc false
+  @spec listener_received() :: term()
   def listener_received, do: ask_listener(:received)
 
   @doc false
+  @spec own_broadcast_heard?(term()) :: boolean()
   def own_broadcast_heard?(topic) do
     control = {:independent_slot_control, make_ref()}
     :ok = Phoenix.PubSub.broadcast(@pubsub, topic, control)

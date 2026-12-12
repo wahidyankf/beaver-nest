@@ -10,6 +10,7 @@ defmodule BnestAppWeb.AttachmentRefusals do
   @limit 2
 
   @doc "The refusals to show, in order: identical messages once, the first occurrence kept, the newest at most two."
+  @spec visible([map()]) :: [map()]
   def visible(refusals) when is_list(refusals) do
     refusals
     |> Enum.uniq_by(& &1.message)

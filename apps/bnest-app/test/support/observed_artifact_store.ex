@@ -33,7 +33,7 @@ defmodule BnestApp.Test.ObservedArtifactStore do
   @spec install!(keyword()) :: :ok
   def install!(options \\ []) do
     previous_backup = Application.fetch_env!(:bnest_app, Backup)
-    :ets.new(@table, [:named_table, :public, :duplicate_bag])
+    _ = :ets.new(@table, [:named_table, :public, :duplicate_bag])
 
     Application.put_env(:bnest_app, __MODULE__,
       wrapped: Keyword.fetch!(previous_backup, :artifact_store),

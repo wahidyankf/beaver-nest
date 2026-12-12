@@ -22,7 +22,7 @@ defmodule BnestApp.PushNotifications do
   use Boundary,
     top_level?: true,
     type: :strict,
-    deps: [BnestApp.FamilyChat],
+    deps: [BnestApp.FamilyChat, BnestApp.Clock],
     exports: [{Domain, []}, {Ports, []}]
 
   alias BnestApp.FamilyChat
@@ -88,7 +88,7 @@ defmodule BnestApp.PushNotifications do
             user_id,
             digest_session(session_key),
             binding,
-            DateTime.utc_now()
+            BnestApp.Clock.utc_now()
           )
 
         {:ok, %{enabled: true, expiration_time: nil}}
@@ -110,7 +110,7 @@ defmodule BnestApp.PushNotifications do
         subscriptions(),
         user_id,
         digest_session(session_key),
-        DateTime.utc_now()
+        BnestApp.Clock.utc_now()
       )
 
     {:ok, %{enabled: false}}
@@ -118,7 +118,7 @@ defmodule BnestApp.PushNotifications do
 
   @doc "Drains every currently-due delivery via `Dispatcher.attempt/1`, one row at a time, until none remain. The real production dispatch trigger (see `BnestApp.Scheduler`'s tick, which calls this once per 60s tick alongside the daily-cadence sweep). Takes the sweep time as `now` so unit tests stamp their stores with the same test-owned time instead of the system clock; production callers omit it."
   @spec dispatch_all_due!(DateTime.t()) :: :ok
-  def dispatch_all_due!(now \\ DateTime.utc_now()) do
+  def dispatch_all_due!(now \\ BnestApp.Clock.utc_now()) do
     case Dispatcher.attempt(now) do
       {:ok, _transition} -> dispatch_all_due!(now)
       {:error, :no_due_delivery} -> :ok

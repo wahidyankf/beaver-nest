@@ -21,7 +21,7 @@ defmodule BnestApp.FamilyChat do
   use Boundary,
     top_level?: true,
     type: :strict,
-    deps: [BnestApp.Scheduler],
+    deps: [BnestApp.Scheduler, BnestApp.Clock],
     exports: [{Domain, []}, {Ports, []}]
 
   alias BnestApp.FamilyChat.Domain.{Cursor, Message, Policy}
@@ -74,7 +74,7 @@ defmodule BnestApp.FamilyChat do
   """
   @spec converge_after_drain!() :: :ok
   def converge_after_drain! do
-    Scheduler.activate_if_pristine!(@retention_schedule_key, DateTime.utc_now())
+    Scheduler.activate_if_pristine!(@retention_schedule_key, BnestApp.Clock.utc_now())
     {:ok, _schedule} = Scheduler.converge_backup_time!(@backup_schedule_key, "18:00")
     :ok
   end

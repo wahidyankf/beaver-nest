@@ -99,10 +99,6 @@ defmodule BnestApp.CodexChat.Domain.Attachment do
   def valid_id?(id) when is_binary(id), do: Regex.match?(@id_pattern, id)
   def valid_id?(_id), do: false
 
-  @doc "A new photo id, from the system's random source."
-  @spec new_id() :: String.t()
-  def new_id, do: :crypto.strong_rand_bytes(16) |> Base.encode16(case: :lower)
-
   @doc "The message a visitor reads for a refused upload."
   @spec refusal_message(refusal()) :: String.t()
   def refusal_message(:unsupported), do: "Only PNG, JPEG, GIF or WebP photos can be attached."

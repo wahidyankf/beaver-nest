@@ -24,5 +24,9 @@ defmodule BnestApp.Operations.Adapters.SystemReleaseEnvironment do
 
   @impl true
   def peer_reachable?(_environment, peer),
+    # Node.ping/1 needs a node atom. The peer is operator configuration (BNEST_DEPLOY_PEER), not
+    # request input; to_existing_atom would raise for an unseen peer instead of returning false.
+    # Reported, not changed.
+    # credo:disable-for-next-line Credo.Check.Warning.UnsafeToAtom
     do: Node.alive?() and Node.ping(String.to_atom(peer)) == :pong
 end

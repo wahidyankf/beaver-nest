@@ -6,7 +6,6 @@ defmodule BnestAppWeb.ChatAttachmentControllerTest do
 
   alias BnestApp.CodexChat
   alias BnestApp.CodexChat.Adapters.AttachmentFiles
-  alias BnestApp.CodexChat.Domain.Attachment
 
   @png <<0x89, "PNG\r\n", 0x1A, "\n">> <> "synthetic"
   @jpeg <<0xFF, 0xD8, 0xFF, 0xE0>> <> "synthetic"
@@ -47,7 +46,7 @@ defmodule BnestAppWeb.ChatAttachmentControllerTest do
     {_other, other_conn} = signed_in_owner(other_conn)
     other = get(recycle(other_conn), "/chat/attachments/#{photo.id}")
 
-    missing = conn |> recycle() |> get("/chat/attachments/#{Attachment.new_id()}")
+    missing = conn |> recycle() |> get("/chat/attachments/#{BnestApp.Entropy.hex_id()}")
     malformed = conn |> recycle() |> get("/chat/attachments/not-an-id")
 
     for refused <- [other, missing, malformed] do
@@ -60,7 +59,7 @@ defmodule BnestAppWeb.ChatAttachmentControllerTest do
   end
 
   test "a signed-out request is sent to log in first" do
-    conn = get(build_conn(), "/chat/attachments/#{Attachment.new_id()}")
+    conn = get(build_conn(), "/chat/attachments/#{BnestApp.Entropy.hex_id()}")
 
     assert redirected_to(conn) =~ "/"
   end

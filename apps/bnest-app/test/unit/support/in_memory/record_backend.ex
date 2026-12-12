@@ -11,13 +11,16 @@ defmodule BnestApp.Test.InMemory.RecordBackend do
 
   @behaviour BnestApp.Storage.Ports.RecordBackend
 
+  @spec start(term()) :: term()
   def start(observer \\ nil) do
     {:ok, pid} = Agent.start_link(fn -> %{} end)
     %{backend: __MODULE__, pid: pid, observer: observer}
   end
 
+  @spec snapshot(map()) :: term()
   def snapshot(%{pid: pid}), do: Agent.get(pid, & &1)
 
+  @spec fail_next_write(map()) :: term()
   def fail_next_write(%{pid: pid}) do
     Agent.update(pid, &Map.put(&1, :fail_next_write, true))
   end

@@ -6,6 +6,6 @@ defmodule BnestAppWeb.DevRoutes do
   builds leave it unset, so neither compiles those routes (tech-doc 008).
   """
 
-  @spec mounted?(term()) :: boolean()
+  @spec mounted?(boolean() | nil) :: boolean()
   def mounted?(dev_routes_flag), do: dev_routes_flag not in [nil, false]
 end

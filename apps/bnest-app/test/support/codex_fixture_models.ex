@@ -59,6 +59,7 @@ defmodule BnestApp.Test.CodexFixtureModels do
     }
   ]
 
+  @spec all() :: term()
   def all do
     Enum.map(@models, fn model ->
       model
@@ -69,11 +70,13 @@ defmodule BnestApp.Test.CodexFixtureModels do
   @impl true
   def discover(_options), do: {:ok, all()}
 
+  @spec fetch_by_display_name!(String.t()) :: map()
   def fetch_by_display_name!(display_name) do
     Enum.find(@models, &(&1.display_name == display_name)) ||
       raise ArgumentError, "unknown fixture model: #{inspect(display_name)}"
   end
 
+  @spec fetch_by_id!(String.t()) :: map()
   def fetch_by_id!(id) do
     Enum.find(@models, &(&1.id == id)) ||
       raise ArgumentError, "unknown fixture model: #{inspect(id)}"

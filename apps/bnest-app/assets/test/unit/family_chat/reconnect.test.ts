@@ -4,6 +4,7 @@
 // socket client it closes and the callbacks it pauses, resubscribes, fetches,
 // merges and resumes through.
 
+import { asDouble } from "../../support/boundary";
 import { describe, expect, it } from "vitest";
 import {
   createReconnect,
@@ -11,7 +12,7 @@ import {
   resumeFromBackground,
 } from "../../../js/family_chat/reconnect.js";
 
-describe("createReconnect / promoteSlot", () => {
+describe("createReconnect / promoteSlot: promotions", () => {
   it("closes the bound socket client once per promotion", async () => {
     let closeCalls = 0;
     const reconnect = createReconnect({
@@ -22,7 +23,25 @@ describe("createReconnect / promoteSlot", () => {
 
     expect(closeCalls).toBe(1);
   });
+  it("runs a promotion with no socket client and no bound callbacks", async () => {
+    const reconnect = createReconnect();
 
+    await promoteSlot(reconnect);
+
+    expect(reconnect.generation()).toBe(1);
+  });
+  it("advances the generation counter once per promotion", async () => {
+    const reconnect = createReconnect();
+
+    expect(reconnect.generation()).toBe(0);
+    await promoteSlot(reconnect);
+    expect(reconnect.generation()).toBe(1);
+    await promoteSlot(reconnect);
+    expect(reconnect.generation()).toBe(2);
+  });
+});
+
+describe("createReconnect / promoteSlot: bound callbacks", () => {
   it("runs every bound browser callback, in order, during one promotion", async () => {
     const calls: string[] = [];
     const reconnect = createReconnect({
@@ -30,13 +49,16 @@ describe("createReconnect / promoteSlot", () => {
     });
 
     reconnect.bindBrowserCallbacks({
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       resubscribe: async () => {
         calls.push("resubscribe");
       },
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       fetchMissed: async (afterId: unknown) => {
-        calls.push(`fetchMissed:${afterId}`);
+        calls.push(`fetchMissed:${asDouble<string>(afterId)}`);
         return [{ id: "server-1" }, { id: "server-2" }];
       },
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       mergeMessages: async (messages: unknown[]) => {
         calls.push(`mergeMessages:${messages.length}`);
       },
@@ -56,21 +78,17 @@ describe("createReconnect / promoteSlot", () => {
       "onResume",
     ]);
   });
+});
 
-  it("runs a promotion with no socket client and no bound callbacks", async () => {
-    const reconnect = createReconnect();
-
-    await promoteSlot(reconnect);
-
-    expect(reconnect.generation()).toBe(1);
-  });
-
+describe("createReconnect / promoteSlot: catch-up and committed ids", () => {
   it("never calls mergeMessages when the catch-up query found nothing to merge", async () => {
     const reconnect = createReconnect();
     let mergeCalls = 0;
 
     reconnect.bindBrowserCallbacks({
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       fetchMissed: async () => [],
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       mergeMessages: async () => {
         mergeCalls += 1;
       },
@@ -79,12 +97,12 @@ describe("createReconnect / promoteSlot", () => {
     await promoteSlot(reconnect);
     expect(mergeCalls).toBe(0);
   });
-
   it("keeps the most recently reported committed ID across multiple updates", async () => {
     const reconnect = createReconnect();
     let fetchMissedArg: unknown;
 
     reconnect.bindBrowserCallbacks({
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       fetchMissed: async (afterId: unknown) => {
         fetchMissedArg = afterId;
         return [];
@@ -93,13 +111,16 @@ describe("createReconnect / promoteSlot", () => {
 
     reconnect.setHighestCommittedId("id-1");
     reconnect.setHighestCommittedId("id-2");
-    reconnect.setHighestCommittedId(null); // a null/undefined update never clobbers the last real ID
+    // a null/undefined update never clobbers the last real ID
+    reconnect.setHighestCommittedId(null);
     reconnect.setHighestCommittedId(undefined);
 
     await promoteSlot(reconnect);
     expect(fetchMissedArg).toBe("id-2");
   });
+});
 
+describe("createReconnect / promoteSlot: stale results", () => {
   it("discards a stale catch-up result once a newer generation has started", async () => {
     // Drives the internal steps directly rather than racing two
     // `promoteSlot()` calls on hand-counted microtask ticks: a second socket
@@ -114,31 +135,26 @@ describe("createReconnect / promoteSlot", () => {
         new Promise<unknown[]>((resolve) => {
           pending.resolve = resolve;
         }),
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       mergeMessages: async (messages: unknown[]) => {
         merged.push(messages);
       },
     });
 
-    await reconnect.recreateSocketStep(); // generation 0 -> 1
+    // generation 0 -> 1
+    reconnect.recreateSocketStep();
+    await Promise.resolve();
     const staleGeneration = reconnect.generation();
     const catchUpPromise = reconnect.catchUpQueryStep(staleGeneration);
 
-    await reconnect.recreateSocketStep(); // generation 1 -> 2
+    // generation 1 -> 2
+    reconnect.recreateSocketStep();
+    await Promise.resolve();
     pending.resolve?.([{ id: "late" }]);
     await catchUpPromise;
     await reconnect.mergeByServerIdStep();
 
     expect(merged).toEqual([]);
-  });
-
-  it("advances the generation counter once per promotion", async () => {
-    const reconnect = createReconnect();
-
-    expect(reconnect.generation()).toBe(0);
-    await promoteSlot(reconnect);
-    expect(reconnect.generation()).toBe(1);
-    await promoteSlot(reconnect);
-    expect(reconnect.generation()).toBe(2);
   });
 });
 

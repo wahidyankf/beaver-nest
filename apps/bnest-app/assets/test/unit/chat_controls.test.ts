@@ -4,6 +4,8 @@
 // confirmation and its focus, Escape, and the raw or rendered view of a visitor message. The listeners are delegated on
 // the document, so they are installed once and each test rebuilds only the page markup.
 
+/* oxlint-disable eslint/max-lines -- one suite covers chat controls end to end, and its fixtures are shared across the cases; splitting it would scatter them */
+import { asDom, asDouble } from "../support/boundary";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   installChatControls,
@@ -36,32 +38,50 @@ function el<T extends HTMLElement = HTMLElement>(selector: string): T {
   return found;
 }
 
-function click(selector: string) {
+function click(selector: string): void {
   el(selector).dispatchEvent(
     new MouseEvent("click", { bubbles: true, cancelable: true }),
   );
 }
 
-function pressKey(selector: string, key: string) {
+function pressKey(selector: string, key: string): void {
   el(selector).dispatchEvent(
     new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
   );
 }
 
-describe("installChatControls", () => {
-  beforeAll(() => {
-    installChatControls(document);
-  });
+function patched(
+  open: boolean,
+  expanded: string,
+): { panel: HTMLDivElement; toggle: HTMLButtonElement } {
+  const panel = document.createElement("div");
+  panel.dataset["role"] = "chat-options";
+  panel.className = open ? "chat-actions is-open" : "chat-actions";
+  const toggle = document.createElement("button");
+  toggle.dataset["role"] = "chat-options-toggle";
+  toggle.setAttribute("aria-expanded", expanded);
+  return { panel, toggle };
+}
 
+// The listeners live on the document, so the install runs once per file; the groups below share it.
+let chatControlsInstalled = false;
+function installChatControlsOnce(): void {
+  if (chatControlsInstalled) return;
+  chatControlsInstalled = true;
+  installChatControls(document);
+}
+
+describe("installChatControls: options panel, opening and taps", () => {
+  beforeAll(() => {
+    installChatControlsOnce();
+  });
   afterAll(() => {
     document.body.innerHTML = "";
   });
-
   beforeEach(() => {
     document.body.innerHTML = CODEX_PAGE;
   });
-
-  describe("options panel", () => {
+  describe("options panel: opening and taps", () => {
     it("opens and closes the panel and keeps aria-expanded in step", () => {
       click("[data-role='chat-options-toggle']");
       expect(
@@ -79,7 +99,6 @@ describe("installChatControls", () => {
         el("[data-role='chat-options-toggle']").getAttribute("aria-expanded"),
       ).toBe("false");
     });
-
     it("a tap outside the open panel closes it", () => {
       click("[data-role='chat-options-toggle']");
       document.body.insertAdjacentHTML(
@@ -95,7 +114,20 @@ describe("installChatControls", () => {
         el("[data-role='chat-options-toggle']").getAttribute("aria-expanded"),
       ).toBe("false");
     });
+  });
+});
 
+describe("installChatControls: options panel, taps inside and Escape", () => {
+  beforeAll(() => {
+    installChatControlsOnce();
+  });
+  afterAll(() => {
+    document.body.innerHTML = "";
+  });
+  beforeEach(() => {
+    document.body.innerHTML = CODEX_PAGE;
+  });
+  describe("options panel: taps inside and Escape from the message box", () => {
     it("a tap inside the open panel leaves it open", () => {
       click("[data-role='chat-options-toggle']");
       click("[data-role='chat-options'] p");
@@ -104,12 +136,11 @@ describe("installChatControls", () => {
         el("[data-role='chat-options']").classList.contains("is-open"),
       ).toBe(true);
     });
-
     it("Escape from the message box closes the panel and leaves focus in the message box", () => {
       click("[data-role='chat-options-toggle']");
       const box = document.createElement("textarea");
-      box.setAttribute("data-role", "chat-composer");
-      document.body.appendChild(box);
+      box.dataset["role"] = "chat-composer";
+      document.body.append(box);
       box.focus();
       pressKey("[data-role='chat-composer']", "Escape");
 
@@ -118,7 +149,20 @@ describe("installChatControls", () => {
       ).toBe(false);
       expect(document.activeElement).toBe(box);
     });
+  });
+});
 
+describe("installChatControls: options panel, Escape", () => {
+  beforeAll(() => {
+    installChatControlsOnce();
+  });
+  afterAll(() => {
+    document.body.innerHTML = "";
+  });
+  beforeEach(() => {
+    document.body.innerHTML = CODEX_PAGE;
+  });
+  describe("options panel: Escape", () => {
     it("Escape closes an open panel, returns focus to its toggle, and stops the default", () => {
       click("[data-role='chat-options-toggle']");
       const escape = new KeyboardEvent("keydown", {
@@ -136,7 +180,6 @@ describe("installChatControls", () => {
         el("[data-role='chat-options-toggle']"),
       );
     });
-
     it("Escape does nothing when the panel is already closed", () => {
       const escape = new KeyboardEvent("keydown", {
         key: "Escape",
@@ -148,8 +191,19 @@ describe("installChatControls", () => {
       expect(escape.defaultPrevented).toBe(false);
     });
   });
+});
 
-  describe("Clear chat confirmation", () => {
+describe("installChatControls: Clear chat confirmation, opening and answering", () => {
+  beforeAll(() => {
+    installChatControlsOnce();
+  });
+  afterAll(() => {
+    document.body.innerHTML = "";
+  });
+  beforeEach(() => {
+    document.body.innerHTML = CODEX_PAGE;
+  });
+  describe("Clear chat confirmation: opening and answering", () => {
     it("opens the confirmation and moves focus to Cancel, the safe choice", () => {
       click("[data-role='clear-chat']");
 
@@ -161,7 +215,6 @@ describe("installChatControls", () => {
         el("[data-role='clear-chat-cancel']"),
       );
     });
-
     it("Cancel closes the confirmation and returns focus to the Clear chat button", () => {
       click("[data-role='clear-chat']");
       click("[data-role='clear-chat-cancel']");
@@ -172,14 +225,26 @@ describe("installChatControls", () => {
       );
       expect(document.activeElement).toBe(el("[data-role='clear-chat']"));
     });
-
     it("Yes, delete closes the confirmation so the LiveView clear event can run", () => {
       click("[data-role='clear-chat']");
       click("[data-role='clear-chat-yes']");
 
       expect(el("[data-role='clear-chat-confirm']").hidden).toBe(true);
     });
+  });
+});
 
+describe("installChatControls: Clear chat confirmation, Escape and other keys", () => {
+  beforeAll(() => {
+    installChatControlsOnce();
+  });
+  afterAll(() => {
+    document.body.innerHTML = "";
+  });
+  beforeEach(() => {
+    document.body.innerHTML = CODEX_PAGE;
+  });
+  describe("Clear chat confirmation: Escape and other keys", () => {
     it("Escape closes an open confirmation, keeps the conversation, and stops the default", () => {
       click("[data-role='clear-chat']");
       el("[data-role='clear-chat-cancel']").focus();
@@ -195,7 +260,6 @@ describe("installChatControls", () => {
       expect(escape.defaultPrevented).toBe(true);
       expect(document.activeElement).toBe(el("[data-role='clear-chat']"));
     });
-
     it("Escape does nothing when the confirmation is already closed", () => {
       const escape = new KeyboardEvent("keydown", {
         key: "Escape",
@@ -207,7 +271,6 @@ describe("installChatControls", () => {
       expect(el("[data-role='clear-chat-confirm']").hidden).toBe(true);
       expect(escape.defaultPrevented).toBe(false);
     });
-
     it("other keys leave an open confirmation open", () => {
       click("[data-role='clear-chat']");
       pressKey("[data-role='clear-chat-cancel']", "Enter");
@@ -215,7 +278,18 @@ describe("installChatControls", () => {
       expect(el("[data-role='clear-chat-confirm']").hidden).toBe(false);
     });
   });
+});
 
+describe("installChatControls: the raw or rendered view", () => {
+  beforeAll(() => {
+    installChatControlsOnce();
+  });
+  afterAll(() => {
+    document.body.innerHTML = "";
+  });
+  beforeEach(() => {
+    document.body.innerHTML = CODEX_PAGE;
+  });
   describe("raw or rendered view of a visitor message", () => {
     it("switches a Markdown message to its raw text and back", () => {
       const message = el("[data-role='own-message']");
@@ -241,20 +315,21 @@ describe("installChatControls", () => {
       expect(el("[data-role='own-message']").dataset["view"]).toBe("rendered");
     });
   });
+});
 
+describe("installChatControls: state kept, an open panel", () => {
+  beforeAll(() => {
+    installChatControlsOnce();
+  });
+  afterAll(() => {
+    document.body.innerHTML = "";
+  });
+  beforeEach(() => {
+    document.body.innerHTML = CODEX_PAGE;
+  });
   // LiveView rebuilds the server-rendered attributes on every patch, which would close an open panel. The DOM hook
   // carries the open state from the old element to the new one (app.js, LiveSocket `dom.onBeforeElUpdated`).
-  describe("state kept across a LiveView patch", () => {
-    function patched(open: boolean, expanded: string) {
-      const panel = document.createElement("div");
-      panel.setAttribute("data-role", "chat-options");
-      panel.className = open ? "chat-actions is-open" : "chat-actions";
-      const toggle = document.createElement("button");
-      toggle.setAttribute("data-role", "chat-options-toggle");
-      toggle.setAttribute("aria-expanded", expanded);
-      return { panel, toggle };
-    }
-
+  describe("state kept across a LiveView patch: an open panel", () => {
     it("keeps an open panel open after a patch that rendered it closed", () => {
       const from = patched(true, "true");
       const to = patched(false, "false");
@@ -263,7 +338,6 @@ describe("installChatControls", () => {
 
       expect(to.panel.classList.contains("is-open")).toBe(true);
     });
-
     it("keeps the toggle's aria-expanded in step with the open panel", () => {
       const from = patched(true, "true");
       const to = patched(false, "false");
@@ -272,7 +346,20 @@ describe("installChatControls", () => {
 
       expect(to.toggle.getAttribute("aria-expanded")).toBe("true");
     });
+  });
+});
 
+describe("installChatControls: state kept, a closed panel and other elements", () => {
+  beforeAll(() => {
+    installChatControlsOnce();
+  });
+  afterAll(() => {
+    document.body.innerHTML = "";
+  });
+  beforeEach(() => {
+    document.body.innerHTML = CODEX_PAGE;
+  });
+  describe("state kept across a LiveView patch: a closed panel and other elements", () => {
     it("leaves a closed panel closed", () => {
       const from = patched(false, "false");
       const to = patched(false, "false");
@@ -283,7 +370,6 @@ describe("installChatControls", () => {
       expect(to.panel.classList.contains("is-open")).toBe(false);
       expect(to.toggle.getAttribute("aria-expanded")).toBe("false");
     });
-
     it("ignores elements that carry no options state", () => {
       const from = document.createElement("p");
       const to = document.createElement("p");
@@ -323,11 +409,29 @@ const DRAWER_PAGE = `
   </div>
   <textarea data-role="chat-composer"></textarea>`;
 
-describe("the conversation drawer", () => {
+/** The toggle, scrim and drawer of the conversation drawer, with a close button inside the drawer. */
+function drawerElements(): {
+  toggle: HTMLButtonElement;
+  scrim: HTMLDivElement;
+  drawer: HTMLElement;
+} {
+  const toggle = document.createElement("button");
+  toggle.dataset["role"] = "conversations-toggle";
+  toggle.setAttribute("aria-expanded", "false");
+  const scrim = document.createElement("div");
+  scrim.dataset["role"] = "conversation-scrim";
+  const close = document.createElement("button");
+  close.dataset["role"] = "conversation-close";
+  const drawer = document.createElement("aside");
+  drawer.dataset["role"] = "conversation-rail";
+  drawer.append(close);
+  return { toggle, scrim, drawer };
+}
+
+describe("the conversation drawer: opening and closing", () => {
   beforeEach(() => {
     document.body.innerHTML = DRAWER_PAGE;
   });
-
   it("the Chats toggle opens the drawer, reports it open, and moves focus inside", () => {
     click("[data-role='conversations-toggle']");
 
@@ -342,7 +446,6 @@ describe("the conversation drawer", () => {
     ).toBe(true);
     expect(document.activeElement).toBe(el("[data-role='conversation-close']"));
   });
-
   // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor opens and closes the conversation drawer
   it("the Chats toggle closes the drawer and returns focus to the toggle", () => {
     click("[data-role='conversations-toggle']");
@@ -358,7 +461,12 @@ describe("the conversation drawer", () => {
       el("[data-role='conversations-toggle']"),
     );
   });
+});
 
+describe("the conversation drawer: the scrim, a new chat and rename", () => {
+  beforeEach(() => {
+    document.body.innerHTML = DRAWER_PAGE;
+  });
   it("the close button closes the drawer and returns focus to the toggle", () => {
     click("[data-role='conversations-toggle']");
     click("[data-role='conversation-close']");
@@ -370,7 +478,6 @@ describe("the conversation drawer", () => {
       el("[data-role='conversations-toggle']"),
     );
   });
-
   it("a tap on the scrim closes the drawer", () => {
     click("[data-role='conversations-toggle']");
     click("[data-role='conversation-scrim']");
@@ -382,7 +489,6 @@ describe("the conversation drawer", () => {
       el("[data-role='conversations-toggle']"),
     );
   });
-
   // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Opening a conversation from the drawer closes the drawer
   it("opening a conversation closes the drawer and returns focus to the toggle", () => {
     click("[data-role='conversations-toggle']");
@@ -395,7 +501,12 @@ describe("the conversation drawer", () => {
       el("[data-role='conversations-toggle']"),
     );
   });
+});
 
+describe("the conversation drawer: Escape", () => {
+  beforeEach(() => {
+    document.body.innerHTML = DRAWER_PAGE;
+  });
   it("starting a new chat closes the drawer", () => {
     click("[data-role='conversations-toggle']");
     click("[data-role='new-conversation']");
@@ -404,7 +515,6 @@ describe("the conversation drawer", () => {
       el("[data-role='conversation-rail']").classList.contains("is-open"),
     ).toBe(false);
   });
-
   it("the rename toggle leaves the drawer open", () => {
     click("[data-role='conversations-toggle']");
     click("[data-role='rename-toggle']");
@@ -413,7 +523,6 @@ describe("the conversation drawer", () => {
       el("[data-role='conversation-rail']").classList.contains("is-open"),
     ).toBe(true);
   });
-
   it("Escape from inside the drawer closes it, returns focus to the toggle, and stops the default", () => {
     click("[data-role='conversations-toggle']");
     el("[data-role='conversation-close']").focus();
@@ -432,7 +541,12 @@ describe("the conversation drawer", () => {
       el("[data-role='conversations-toggle']"),
     );
   });
+});
 
+describe("the conversation drawer: Escape layers", () => {
+  beforeEach(() => {
+    document.body.innerHTML = DRAWER_PAGE;
+  });
   it("Escape from the message box closes the drawer but leaves focus in the message box", () => {
     click("[data-role='conversations-toggle']");
     const box = el("[data-role='chat-composer']");
@@ -444,7 +558,6 @@ describe("the conversation drawer", () => {
     ).toBe(false);
     expect(document.activeElement).toBe(box);
   });
-
   it("Escape does nothing when the drawer is already closed", () => {
     const escape = new KeyboardEvent("keydown", {
       key: "Escape",
@@ -455,7 +568,6 @@ describe("the conversation drawer", () => {
 
     expect(escape.defaultPrevented).toBe(false);
   });
-
   it("Escape closes an open confirmation before the drawer", () => {
     click("[data-role='conversations-toggle']");
     click("[data-role='clear-chat']");
@@ -466,46 +578,46 @@ describe("the conversation drawer", () => {
       el("[data-role='conversation-rail']").classList.contains("is-open"),
     ).toBe(true);
   });
+});
 
+describe("the conversation drawer: LiveView patches", () => {
+  beforeEach(() => {
+    document.body.innerHTML = DRAWER_PAGE;
+  });
   it("a LiveView patch keeps the open drawer and its toggle in step", () => {
     click("[data-role='conversations-toggle']");
     const drawer = el("[data-role='conversation-rail']");
-    const replacement = drawer.cloneNode(false) as HTMLElement;
+    const replacement = asDom<HTMLElement>(drawer.cloneNode(false));
     keepConversationDrawerState(drawer, replacement);
 
     expect(replacement.classList.contains("is-open")).toBe(true);
 
     const toggle = el("[data-role='conversations-toggle']");
-    const toggleReplacement = toggle.cloneNode(false) as HTMLElement;
+    const toggleReplacement = asDom<HTMLElement>(toggle.cloneNode(false));
     keepConversationDrawerState(toggle, toggleReplacement);
 
     expect(toggleReplacement.getAttribute("aria-expanded")).toBe("true");
   });
-
   it("a LiveView patch leaves a closed drawer closed", () => {
     const drawer = el("[data-role='conversation-rail']");
-    const replacement = drawer.cloneNode(false) as HTMLElement;
+    const replacement = asDom<HTMLElement>(drawer.cloneNode(false));
     keepConversationDrawerState(drawer, replacement);
 
     expect(replacement.classList.contains("is-open")).toBe(false);
   });
+});
 
+describe("the conversation drawer: the desktop width", () => {
+  beforeEach(() => {
+    document.body.innerHTML = DRAWER_PAGE;
+  });
   it("reaching the desktop width closes the drawer through its media query", () => {
-    const toggle = document.createElement("button");
-    toggle.setAttribute("data-role", "conversations-toggle");
-    toggle.setAttribute("aria-expanded", "false");
-    const scrim = document.createElement("div");
-    scrim.setAttribute("data-role", "conversation-scrim");
-    const close = document.createElement("button");
-    close.setAttribute("data-role", "conversation-close");
-    const drawer = document.createElement("aside");
-    drawer.setAttribute("data-role", "conversation-rail");
-    drawer.appendChild(close);
+    const { toggle, scrim, drawer } = drawerElements();
     const listenerHost: { current: (() => void) | null } = { current: null };
     const query = {
       matches: false,
       addEventListener: (...args: unknown[]) => {
-        listenerHost.current = args[1] as () => void;
+        listenerHost.current = asDouble<() => void>(args[1]);
       },
     };
     let observedQuery = "";
@@ -524,11 +636,11 @@ describe("the conversation drawer", () => {
       },
       addEventListener: () => {},
     };
-    installChatControls(fakeDocument as unknown as Document);
+    installChatControls(asDouble<Document>(fakeDocument));
 
     expect(observedQuery).toBe("(min-width: 42rem)");
 
-    setConversationDrawer(fakeDocument as unknown as Document, true, {
+    setConversationDrawer(asDouble<Document>(fakeDocument), true, {
       keepFocus: true,
     });
     expect(drawer.classList.contains("is-open")).toBe(true);
@@ -546,13 +658,13 @@ describe("the conversation drawer", () => {
 
 // --- The Clear chat confirmation with the options panel (round 3, F1) ---------------------------------------------
 
-function openConfirmation() {
+function openConfirmation(): void {
   click("[data-role='chat-options-toggle']");
   click("[data-role='clear-chat']");
   expect(el("[data-role='clear-chat-confirm']").hidden).toBe(false);
 }
 
-function tapOutside() {
+function tapOutside(): void {
   document.body.insertAdjacentHTML(
     "beforeend",
     "<p data-role='conversation'>Conversation</p>",
@@ -576,11 +688,10 @@ const PANEL_PAGE = `
     <div data-role="markdown-body">Rendered</div>
   </div>`;
 
-describe("the Clear chat confirmation follows the options panel", () => {
+describe("the Clear chat confirmation follows the options panel: closing", () => {
   beforeEach(() => {
     document.body.innerHTML = PANEL_PAGE;
   });
-
   it("a tap outside the panel closes the panel and the confirmation together", () => {
     openConfirmation();
     tapOutside();
@@ -590,14 +701,12 @@ describe("the Clear chat confirmation follows the options panel", () => {
     );
     expect(el("[data-role='clear-chat-confirm']").hidden).toBe(true);
   });
-
   it("the toggle closing the panel also closes the confirmation", () => {
     openConfirmation();
     click("[data-role='chat-options-toggle']");
 
     expect(el("[data-role='clear-chat-confirm']").hidden).toBe(true);
   });
-
   it("reopening the panel shows no stale confirmation", () => {
     openConfirmation();
     tapOutside();
@@ -605,7 +714,6 @@ describe("the Clear chat confirmation follows the options panel", () => {
 
     expect(el("[data-role='clear-chat-confirm']").hidden).toBe(true);
   });
-
   it("Escape closes an open confirmation even when focus is outside its group", () => {
     document.body.insertAdjacentHTML(
       "beforeend",
@@ -627,7 +735,12 @@ describe("the Clear chat confirmation follows the options panel", () => {
     expect(escape.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(outside);
   });
+});
 
+describe("the Clear chat confirmation follows the options panel: focus", () => {
+  beforeEach(() => {
+    document.body.innerHTML = PANEL_PAGE;
+  });
   it("focus leaving the confirmation group closes it without moving focus", () => {
     openConfirmation();
     document.body.insertAdjacentHTML(
@@ -643,7 +756,6 @@ describe("the Clear chat confirmation follows the options panel", () => {
     expect(el("[data-role='clear-chat-confirm']").hidden).toBe(true);
     expect(document.activeElement).toBe(outside);
   });
-
   it("focus moving between the confirmation's own buttons keeps it open", () => {
     openConfirmation();
     el("[data-role='clear-chat-cancel']").dispatchEvent(
@@ -655,7 +767,12 @@ describe("the Clear chat confirmation follows the options panel", () => {
 
     expect(el("[data-role='clear-chat-confirm']").hidden).toBe(false);
   });
+});
 
+describe("the Clear chat confirmation follows the options panel: presses", () => {
+  beforeEach(() => {
+    document.body.innerHTML = PANEL_PAGE;
+  });
   it("a press that starts on Yes keeps the confirmation open when the browser releases focus", () => {
     openConfirmation();
     const yes = el("[data-role='clear-chat-yes']");
@@ -668,7 +785,6 @@ describe("the Clear chat confirmation follows the options panel", () => {
     expect(el("[data-role='clear-chat-confirm']").hidden).toBe(false);
     yes.dispatchEvent(new Event("pointerup", { bubbles: true }));
   });
-
   it("a press that starts outside the group still closes the confirmation when focus is released", () => {
     openConfirmation();
     document.body.insertAdjacentHTML(

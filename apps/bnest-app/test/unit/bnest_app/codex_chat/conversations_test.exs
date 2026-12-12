@@ -202,7 +202,7 @@ defmodule BnestApp.CodexChat.ConversationsTest do
     {:ok, chat} = Transcript.submit(Transcript.new(), "Legacy topic")
     {:ok, snapshot} = Transcript.snapshot(chat)
 
-    assert {:ok, state} = Conversations.restore(snapshot, @now)
+    assert {:ok, state} = Conversations.restore(snapshot, @now, id: "chat-legacy")
     assert {:ok, %{title: "Legacy topic", transcript: restored}} = Conversations.selected(state)
     assert restored.messages == chat.messages
     assert [%{updated_at: @now}] = Conversations.list(state)
@@ -211,7 +211,7 @@ defmodule BnestApp.CodexChat.ConversationsTest do
   test "restore gives a legacy transcript without messages the placeholder title" do
     {:ok, snapshot} = Transcript.snapshot(Transcript.new())
 
-    assert {:ok, state} = Conversations.restore(snapshot, @now)
+    assert {:ok, state} = Conversations.restore(snapshot, @now, id: "chat-legacy")
     assert {:ok, %{title: "New chat"}} = Conversations.selected(state)
   end
 

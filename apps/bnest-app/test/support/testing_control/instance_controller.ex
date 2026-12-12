@@ -31,6 +31,7 @@ defmodule BnestAppWeb.TestingControl.InstanceController do
 
   @seed_key "spawn"
 
+  @spec state(Plug.Conn.t(), term()) :: Plug.Conn.t()
   def state(conn, _params) do
     run = TestInstance.application_run!()
 
@@ -41,6 +42,7 @@ defmodule BnestAppWeb.TestingControl.InstanceController do
     })
   end
 
+  @spec create(Plug.Conn.t(), term()) :: Plug.Conn.t()
   def create(conn, _params) do
     run = TestInstance.application_run!()
 
@@ -53,6 +55,7 @@ defmodule BnestAppWeb.TestingControl.InstanceController do
     end
   end
 
+  @spec seed(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def seed(conn, %{"id" => id}) do
     with :ok <- envelope(conn),
          {:ok, body} <- Request.seed_body(conn.body_params) do
@@ -62,6 +65,7 @@ defmodule BnestAppWeb.TestingControl.InstanceController do
     end
   end
 
+  @spec delete(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def delete(conn, %{"id" => id}) do
     guarded(conn, fn ->
       case TestInstance.state() do

@@ -14,7 +14,7 @@ defmodule BnestApp.Identity do
   use Boundary,
     top_level?: true,
     type: :strict,
-    deps: [BnestApp.Storage, Jason],
+    deps: [BnestApp.Storage, Jason, BnestApp.Clock, BnestApp.Entropy],
     exports: [{Domain, []}, {Ports, []}]
 
   use GenServer
@@ -46,15 +46,17 @@ defmodule BnestApp.Identity do
     end
   end
 
+  @spec bootstrap([map()], GenServer.server()) :: {:ok, term()} | {:error, term()}
   def bootstrap(accounts, server \\ __MODULE__),
     do: GenServer.call(server, {:bootstrap, accounts}, :infinity)
 
+  @spec setup_status(GenServer.server()) :: :open | :closed | :invalid
   def setup_status(server \\ __MODULE__), do: GenServer.call(server, :setup_status)
 
-  @spec login(term(), term()) :: {:ok, String.t()} | {:error, atom()}
+  @spec login(String.t(), String.t()) :: {:ok, String.t()} | {:error, atom()}
   def login(username, password), do: Login.authenticate(active_store(), username, password)
 
-  @spec current_user(term()) :: {:ok, map()} | {:error, :unauthenticated}
+  @spec current_user(String.t() | nil) :: {:ok, map()} | {:error, :unauthenticated}
   def current_user(token), do: Sessions.current_user(active_store(), token)
 
   @doc """
@@ -62,7 +64,7 @@ defmodule BnestApp.Identity do
   session and disconnects its live connections. A failed deactivation raises before the
   session is revoked, so the user can retry. Idempotent for an unknown or revoked token.
   """
-  @spec logout(term()) :: :ok
+  @spec logout(String.t() | nil) :: :ok
   def logout(token) do
     with {:ok, %{"userId" => user_id}} <- Sessions.current_user(active_store(), token) do
       adapter(:subscription_revoker).revoke(user_id, Session.digest(token))
@@ -118,7 +120,7 @@ defmodule BnestApp.Identity do
   hold a store handle and must not depend on ambient configuration.
   """
 
-  @spec session_active?(term(), IdentityStore.handle()) :: boolean()
+  @spec session_active?(String.t(), IdentityStore.handle()) :: boolean()
   def session_active?(digest, store) when is_binary(digest) do
     case IdentityStore.read_session(store, digest) do
       {:ok, %{"revokedAt" => nil}} -> true

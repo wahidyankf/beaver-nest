@@ -5,6 +5,8 @@
 // non-numeric id, and the monotonicity rule that keeps a late catch-up page
 // from dragging the position backwards.
 
+import { asDouble } from "../../support/boundary";
+import type { ReadMarkerStorage } from "../../../js/family_chat/read_marker.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createMemoryReadStorage,
@@ -12,7 +14,16 @@ import {
   resolveReadStorage,
 } from "../../../js/family_chat/read_marker.js";
 
-function markerWithMemory() {
+type MarkerWithMemoryResult = {
+  storage: ReadMarkerStorage;
+  marker: {
+    lastReadId: () => string | null;
+    remember(messageId: string | null): void;
+    forget(): void;
+  };
+};
+
+function markerWithMemory(): MarkerWithMemoryResult {
   const storage = createMemoryReadStorage();
   return {
     storage,
@@ -24,28 +35,25 @@ function markerWithMemory() {
   };
 }
 
-describe("createReadMarker", () => {
+describe("createReadMarker: comparing and forgetting", () => {
   it("has no position until one is remembered", () => {
     const { marker } = markerWithMemory();
     expect(marker.lastReadId()).toBeNull();
     marker.remember("12");
     expect(marker.lastReadId()).toBe("12");
   });
-
   it("never moves the position backwards", () => {
     const { marker } = markerWithMemory();
     marker.remember("40");
     marker.remember("9");
     expect(marker.lastReadId()).toBe("40");
   });
-
   it("compares ids numerically rather than lexicographically", () => {
     const { marker } = markerWithMemory();
     marker.remember("9");
     marker.remember("10");
     expect(marker.lastReadId()).toBe("10");
   });
-
   it("ignores an absent id and forgets on request", () => {
     const { marker } = markerWithMemory();
     marker.remember("7");
@@ -55,7 +63,6 @@ describe("createReadMarker", () => {
     marker.forget();
     expect(marker.lastReadId()).toBeNull();
   });
-
   it("takes the newer id when either side is not a number", () => {
     const { marker, storage } = markerWithMemory();
     storage.setItem(
@@ -65,7 +72,9 @@ describe("createReadMarker", () => {
     marker.remember("3");
     expect(marker.lastReadId()).toBe("3");
   });
+});
 
+describe("createReadMarker: separate positions and degrading", () => {
   it("keeps separate positions per member and per room", () => {
     const storage = createMemoryReadStorage();
     const mine = createReadMarker({
@@ -81,7 +90,6 @@ describe("createReadMarker", () => {
     mine.remember("31");
     expect(theirs.lastReadId()).toBeNull();
   });
-
   it("degrades to an in-memory store when Web Storage refuses", () => {
     const hostile = {
       getItem() {
@@ -105,7 +113,9 @@ describe("createReadMarker", () => {
     expect(marker.lastReadId()).toBeNull();
     marker.forget();
   });
+});
 
+describe("createReadMarker: choosing storage", () => {
   it("falls back to memory when the environment has no localStorage", () => {
     // Node has none, which is exactly the "no Web Storage here" branch.
     const resolved = resolveReadStorage();
@@ -114,16 +124,15 @@ describe("createReadMarker", () => {
     resolved.removeItem("probe");
     expect(resolved.getItem("probe")).toBeNull();
   });
-
   it("prefers a storage the caller supplied", () => {
     const supplied = createMemoryReadStorage();
     expect(resolveReadStorage(supplied)).toBe(supplied);
   });
-
   it("uses the real localStorage when the probe read succeeds", () => {
     const entries = new Map();
     vi.stubGlobal("localStorage", {
-      getItem: (key: string) => entries.get(key) ?? null,
+      getItem: (key: string) =>
+        asDouble<string | null>(entries.get(key) ?? null),
       setItem: (key: string, value: string) => {
         entries.set(key, value);
       },
@@ -135,7 +144,6 @@ describe("createReadMarker", () => {
     resolved.setItem("k", "v");
     expect(resolved.getItem("k")).toBe("v");
   });
-
   it("falls back to memory when the probe read throws", () => {
     vi.stubGlobal("localStorage", {
       getItem: () => {

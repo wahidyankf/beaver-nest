@@ -20,7 +20,7 @@ defmodule BnestApp.Storage.Adapters.SqliteCoordinator do
 
   @impl true
   def migrate_schema! do
-    Ecto.Migrator.run(SqliteRepo, migrations_path(), :up, all: true)
+    _ = Ecto.Migrator.run(SqliteRepo, migrations_path(), :up, all: true)
     :ok
   end
 

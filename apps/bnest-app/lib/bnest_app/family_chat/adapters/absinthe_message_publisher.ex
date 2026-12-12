@@ -12,13 +12,12 @@ defmodule BnestApp.FamilyChat.Adapters.AbsintheMessagePublisher do
 
   @impl true
   def publish(message, topic) do
-    Absinthe.Subscription.publish(
-      BnestAppWeb.Endpoint,
-      message,
-      family_chat_message_committed: topic
-    )
-
+    publish_to(endpoint(), message, topic)
     :ok
+  end
+
+  defp publish_to(endpoint, message, topic) do
+    Absinthe.Subscription.publish(endpoint, message, family_chat_message_committed: topic)
   rescue
     # The subscription pipeline (Absinthe.Subscription supervisor) is not
     # started outside the full Phoenix endpoint (e.g. a bare direct-store
@@ -26,4 +25,8 @@ defmodule BnestApp.FamilyChat.Adapters.AbsintheMessagePublisher do
     # requirement for the commit itself.
     _not_started -> :ok
   end
+
+  # The web endpoint comes from the composition root, so this adapter names no web module.
+  defp endpoint,
+    do: :bnest_app |> Application.fetch_env!(BnestApp.FamilyChat) |> Keyword.fetch!(:endpoint)
 end

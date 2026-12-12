@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // Plain Vitest unit coverage for the focus ring of a keyboard stop inside an own (dark) message bubble (ADR 003,
 // Decision 6, rule 8; ADR 004, Decision 6, task 2). The coral ring is about 2.3:1 against the own bubble, below the 3:1
 // a non-text indicator needs (WCAG 1.4.11). Every stop kind draws its ring with `--chat-focus-ring`, and the own bubble
@@ -6,15 +7,16 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { asDouble } from "../../support/boundary";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CSS_DIR = path.resolve(here, "../../../css");
 const stylesheet = ["chat_shared.css", "diagrams.css", "app.css"]
   .map((file) => readFileSync(path.resolve(CSS_DIR, file), "utf8"))
   .join("\n")
-  .replace(/\/\*[\s\S]*?\*\//gu, "");
+  .replaceAll(/\/\*[\s\S]*?\*\//gu, "");
 
 /** The colour a token declares in the shared token layer. */
 function tokenValue(name: string): string {
@@ -47,16 +49,18 @@ function luminance(hex: string): number {
   const channels = [1, 3, 5].map(
     (offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255,
   );
-  const [red, green, blue] = channels.map((value) =>
-    value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
-  ) as [number, number, number];
+  const [red, green, blue] = asDouble<[number, number, number]>(
+    channels.map((value) =>
+      value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
+    ),
+  );
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
 function contrast(first: string, second: string): number {
-  const [lighter, darker] = [luminance(first), luminance(second)].sort(
-    (a, b) => b - a,
-  ) as [number, number];
+  const [lighter, darker] = asDouble<[number, number]>(
+    [luminance(first), luminance(second)].toSorted((a, b) => b - a),
+  );
   return (lighter + 0.05) / (darker + 0.05);
 }
 

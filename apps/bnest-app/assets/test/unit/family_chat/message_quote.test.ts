@@ -10,6 +10,7 @@
 // the way the attribute says is FE_E2E's.
 
 import { beforeEach, describe, expect, it } from "vitest";
+import { asDouble, must } from "../../support/boundary";
 import { messageNode } from "../../../js/family_chat/message_render.js";
 import { createRealStore } from "../../../js/family_chat/real_store.js";
 
@@ -33,27 +34,25 @@ function reply(overrides: Record<string, unknown> = {}): RenderableMessage {
     senderId: "u-bunda",
     replyTo: AYAH_QUOTE,
     ...overrides,
-  } as RenderableMessage;
+  };
 }
 
 function render(message: RenderableMessage): HTMLElement {
   return messageNode(message, { pending: false, currentUserId: "u-me" });
 }
 
-describe("messageNode quote rendering", () => {
+describe("messageNode quote rendering: the card", () => {
   it("renders a quote card for a message that answers another", () => {
     const quote = render(reply()).querySelector(QUOTE);
 
     expect(quote).not.toBeNull();
   });
-
   it("renders no quote for an ordinary message", () => {
     expect(
       render(reply({ replyTo: undefined })).querySelector(QUOTE),
     ).toBeNull();
     expect(render(reply({ replyTo: null })).querySelector(QUOTE)).toBeNull();
   });
-
   it("shows the quoted sender and the server's own preview", () => {
     const node = render(reply());
 
@@ -66,7 +65,6 @@ describe("messageNode quote rendering", () => {
         ?.textContent,
     ).toBe("Nanti aku jemput jam 5");
   });
-
   it("composes the accessible name: relationship, content, then affordance", () => {
     const quote = render(reply()).querySelector(QUOTE);
 
@@ -74,26 +72,28 @@ describe("messageNode quote rendering", () => {
       "Reply to Ayah: Nanti aku jemput jam 5. Go to that message.",
     );
   });
+});
 
+describe("messageNode quote rendering: the button and the jump", () => {
   it("is a button, because activating it acts in place rather than navigating", () => {
-    const quote = render(reply()).querySelector(QUOTE) as HTMLButtonElement;
+    const quote = must(
+      render(reply()).querySelector<HTMLButtonElement>(QUOTE),
+      "quote",
+    );
 
     expect(quote.tagName).toBe("BUTTON");
     expect(quote.type).toBe("button");
   });
-
   it("starts out outside the tab order: the history raises it only when its reply is the stop", () => {
     const quote = render(reply()).querySelector<HTMLElement>(QUOTE);
 
     expect(quote?.tabIndex).toBe(-1);
   });
-
   it("carries the target's id, which is what the jump needs", () => {
     const quote = render(reply()).querySelector<HTMLElement>(QUOTE);
 
     expect(quote?.dataset["targetMessageId"]).toBe("1042");
   });
-
   it("names a system message's quoted sender as System", () => {
     const node = render(
       reply({ replyTo: { ...AYAH_QUOTE, senderKind: "system" } }),
@@ -104,7 +104,9 @@ describe("messageNode quote rendering", () => {
         ?.textContent,
     ).toBe("System");
   });
+});
 
+describe("messageNode quote rendering: escaping and nesting", () => {
   it("escapes the quoted text rather than interpreting it", () => {
     const node = render(
       reply({
@@ -118,7 +120,6 @@ describe("messageNode quote rendering", () => {
         ?.textContent,
     ).toBe("<img src=x onerror=1>");
   });
-
   it("never nests a quote inside a quote, whatever the payload carries", () => {
     // The GraphQL type makes this unrepresentable; the renderer takes no
     // nesting parameter either, so a payload that somehow carried one still
@@ -133,32 +134,31 @@ describe("messageNode quote rendering", () => {
   });
 });
 
-describe("every window path renders the same quote", () => {
-  let elements: Record<string, HTMLElement>;
-
-  beforeEach(() => {
-    document.body.innerHTML = `
-      <div data-role="family-chat-history">
-        <button data-role="family-chat-load-older"></button>
-        <p data-role="family-chat-empty"></p>
-        <ol data-role="family-chat-message-list"></ol>
-        <span data-role="family-chat-scroll-anchor"></span>
-      </div>
-      <button data-role="family-chat-new-messages"></button>
-      <p data-role="family-chat-live-region"></p>
-    `;
-    elements = Object.fromEntries(
-      [
-        "history",
-        "loadOlder",
-        "empty",
-        "list",
-        "scrollAnchor",
-        "newMessages",
-        "liveRegion",
-      ].map((name) => [
-        name,
-        document.querySelector(
+/** Lays out the history fixture on the page and returns its elements by name. */
+function mountHistoryElements(): Record<string, HTMLElement> {
+  document.body.innerHTML = `
+    <div data-role="family-chat-history">
+      <button data-role="family-chat-load-older"></button>
+      <p data-role="family-chat-empty"></p>
+      <ol data-role="family-chat-message-list"></ol>
+      <span data-role="family-chat-scroll-anchor"></span>
+    </div>
+    <button data-role="family-chat-new-messages"></button>
+    <p data-role="family-chat-live-region"></p>
+  `;
+  const elements: Record<string, HTMLElement> = Object.fromEntries(
+    [
+      "history",
+      "loadOlder",
+      "empty",
+      "list",
+      "scrollAnchor",
+      "newMessages",
+      "liveRegion",
+    ].map((name) => [
+      name,
+      must(
+        document.querySelector<HTMLElement>(
           `[data-role="family-chat-${
             {
               history: "history",
@@ -170,20 +170,28 @@ describe("every window path renders the same quote", () => {
               liveRegion: "live-region",
             }[name]
           }"]`,
-        ) as HTMLElement,
-      ]),
-    );
-  });
+        ),
+        name,
+      ),
+    ]),
+  );
+  return elements;
+}
 
-  function store() {
+describe("every window path renders the same quote: the initial, older and resumed pages", () => {
+  let elements: Record<string, HTMLElement>;
+  beforeEach(() => {
+    elements = mountHistoryElements();
+  });
+  function store(): ReturnType<typeof createRealStore> {
     return createRealStore({
       roomSlug: "ruang-keluarga",
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the real shape is the template's; this fixture carries the fields the store reads.
-      elements: elements as any,
+      // the real shape is the template's; this fixture carries the fields the store reads.
+      elements:
+        asDouble<Parameters<typeof createRealStore>[0]["elements"]>(elements),
       currentUserId: "u-me",
     });
   }
-
   function quoteText(): string | null {
     return (
       document.querySelector(
@@ -191,17 +199,14 @@ describe("every window path renders the same quote", () => {
       )?.textContent ?? null
     );
   }
-
   it("renders the quote on the initial page", () => {
     store().renderInitial([reply()], false);
 
     expect(quoteText()).toBe("Nanti aku jemput jam 5");
   });
-
   it("reports an empty store before anything renders", () => {
     expect(store().empty()).toBe(true);
   });
-
   it("renders the quote on an older page", () => {
     const real = store();
     real.renderInitial([reply({ id: "2000", replyTo: undefined })], true);
@@ -209,7 +214,29 @@ describe("every window path renders the same quote", () => {
 
     expect(quoteText()).toBe("Nanti aku jemput jam 5");
   });
+});
 
+describe("every window path renders the same quote: newer pages and live arrivals", () => {
+  let elements: Record<string, HTMLElement>;
+  beforeEach(() => {
+    elements = mountHistoryElements();
+  });
+  function store(): ReturnType<typeof createRealStore> {
+    return createRealStore({
+      roomSlug: "ruang-keluarga",
+      // the real shape is the template's; this fixture carries the fields the store reads.
+      elements:
+        asDouble<Parameters<typeof createRealStore>[0]["elements"]>(elements),
+      currentUserId: "u-me",
+    });
+  }
+  function quoteText(): string | null {
+    return (
+      document.querySelector(
+        `${QUOTE} [data-role="family-chat-message-quote-preview"]`,
+      )?.textContent ?? null
+    );
+  }
   it("renders the quote on a resumed window", () => {
     store().renderResumed({
       contextNodes: [],
@@ -220,7 +247,6 @@ describe("every window path renders the same quote", () => {
 
     expect(quoteText()).toBe("Nanti aku jemput jam 5");
   });
-
   it("renders the quote on an appended newer page", () => {
     const real = store();
     real.renderInitial([reply({ id: "2000", replyTo: undefined })], false);
@@ -228,7 +254,29 @@ describe("every window path renders the same quote", () => {
 
     expect(quoteText()).toBe("Nanti aku jemput jam 5");
   });
+});
 
+describe("every window path renders the same quote: reconciled sends", () => {
+  let elements: Record<string, HTMLElement>;
+  beforeEach(() => {
+    elements = mountHistoryElements();
+  });
+  function store(): ReturnType<typeof createRealStore> {
+    return createRealStore({
+      roomSlug: "ruang-keluarga",
+      // the real shape is the template's; this fixture carries the fields the store reads.
+      elements:
+        asDouble<Parameters<typeof createRealStore>[0]["elements"]>(elements),
+      currentUserId: "u-me",
+    });
+  }
+  function quoteText(): string | null {
+    return (
+      document.querySelector(
+        `${QUOTE} [data-role="family-chat-message-quote-preview"]`,
+      )?.textContent ?? null
+    );
+  }
   it("renders the quote when the visitor's own send is reconciled", () => {
     const real = store();
     real.renderPending({ clientMessageId: "c-1", body: "Oke, aku siap" });
@@ -238,7 +286,6 @@ describe("every window path renders the same quote", () => {
 
     expect(quoteText()).toBe("Nanti aku jemput jam 5");
   });
-
   it("renders the quote when a remote arrival lands live", async () => {
     const real = store();
     real.renderInitial([reply({ id: "2000", replyTo: undefined })], false);

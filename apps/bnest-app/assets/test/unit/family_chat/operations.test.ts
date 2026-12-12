@@ -17,7 +17,7 @@ import {
   sendFamilyChatMessageMutation,
 } from "../../../js/family_chat/operations.js";
 
-const documents = () => [
+const documents = (): string[] => [
   familyChatMessagesQuery(),
   sendFamilyChatMessageMutation(),
   familyChatMessageCommittedSubscription(),
@@ -34,7 +34,7 @@ describe("messageFields", () => {
   it("asks for a flat quote, never a nested one", () => {
     // One `replyTo` in the field list. A second would mean the quote had
     // been given a quote of its own, which the schema cannot serve.
-    const occurrences = messageFields().match(/replyTo/g);
+    const occurrences = messageFields().match(/replyTo/gu);
 
     expect(occurrences).toHaveLength(1);
   });

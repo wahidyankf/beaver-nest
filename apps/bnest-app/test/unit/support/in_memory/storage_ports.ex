@@ -53,12 +53,15 @@ defmodule BnestApp.Test.InMemory.StoragePorts do
   def calls, do: Agent.get(__MODULE__, &Enum.reverse(&1.calls))
 
   @doc false
+  @spec record(term()) :: term()
   def record(call), do: Agent.update(__MODULE__, &%{&1 | calls: [call | &1.calls]})
 
   @doc false
+  @spec get(term(), term()) :: term()
   def get(key, default), do: Agent.get(__MODULE__, &Map.get(&1.values, key, default))
 
   @doc false
+  @spec put(term(), term()) :: term()
   def put(key, value), do: Agent.update(__MODULE__, &put_in(&1.values[key], value))
 end
 
@@ -440,8 +443,10 @@ defmodule BnestApp.Test.InMemory.StoragePorts.FlatSource do
 
   alias BnestApp.Test.InMemory.StoragePorts
 
+  @spec put_files(String.t(), term()) :: term()
   def put_files(flat_root, files), do: StoragePorts.put({:flat_files, flat_root}, files)
 
+  @spec files(String.t()) :: term()
   def files(flat_root), do: StoragePorts.get({:flat_files, flat_root}, [])
 
   @impl true
@@ -474,14 +479,17 @@ defmodule BnestApp.Test.InMemory.StoragePorts.MigrationLedger do
   @empty %{runs: [], items: %{}, recovery: %{}, writes: []}
 
   @doc "The ledger, with its writes oldest first."
+  @spec state() :: term()
   def state, do: Map.update!(ledger(), :writes, &Enum.reverse/1)
 
   @doc """
   Lets `count` more record writes through, then fails every later one as an interrupted
   process would, until `resume/0`.
   """
+  @spec interrupt_after(non_neg_integer()) :: term()
   def interrupt_after(count), do: StoragePorts.put(:record_write_budget, count)
 
+  @spec resume() :: term()
   def resume, do: StoragePorts.put(:record_write_budget, :unlimited)
 
   @impl true
@@ -539,13 +547,14 @@ defmodule BnestApp.Test.InMemory.StoragePorts.MigrationLedger do
     store = sqlite_store()
     identity = FlatMigration.identity_of(classification)
 
-    case RecordBackend.replace(store, classification.type, identity, record) do
-      {:ok, _replaced} ->
-        :ok
+    _ =
+      case RecordBackend.replace(store, classification.type, identity, record) do
+        {:ok, _replaced} ->
+          :ok
 
-      {:error, :missing} ->
-        {:ok, _new} = RecordBackend.put_new(store, classification.type, identity, record)
-    end
+        {:error, :missing} ->
+          {:ok, _new} = RecordBackend.put_new(store, classification.type, identity, record)
+      end
 
     update({:put_record, classification.type, identity}, & &1)
   end

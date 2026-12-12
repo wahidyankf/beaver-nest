@@ -33,6 +33,7 @@ defmodule BnestApp.CodexChat.ModelCatalog do
           is_default: boolean()
         }
 
+  @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(options) do
     case Keyword.get(options, :name, __MODULE__) do
       nil -> GenServer.start_link(__MODULE__, options)
@@ -41,12 +42,15 @@ defmodule BnestApp.CodexChat.ModelCatalog do
   end
 
   @spec all() :: [model()]
+  @spec all(GenServer.server()) :: [model()]
   def all(server \\ __MODULE__), do: GenServer.call(server, :all)
 
   @spec fetch(String.t()) :: {:ok, model()} | :error
+  @spec fetch(String.t(), GenServer.server()) :: {:ok, model()} | :error
   def fetch(id, server \\ __MODULE__), do: GenServer.call(server, {:fetch, id})
 
   @spec default() :: model()
+  @spec default(GenServer.server()) :: model()
   def default(server \\ __MODULE__), do: GenServer.call(server, :default)
 
   @impl GenServer

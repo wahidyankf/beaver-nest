@@ -4,6 +4,7 @@
 // swipe past the threshold reports its direction, and anything else reports
 // nothing.
 
+import { asDouble } from "../support/boundary";
 import { afterEach, describe, expect, it } from "vitest";
 import { SifatSwipe } from "../../js/sifat_swipe.js";
 
@@ -20,19 +21,20 @@ function mounted(): { hook: Hook; pushed: Array<{ direction: string }> } {
   const el = document.createElement("div");
   el.dataset["swipeEvent"] = "swipe-study";
   document.body.replaceChildren(el);
-  const hook = {
+  const hook = asDouble<Hook>({
     el,
     pushEvent: (_event: string, payload: { direction: string }) => {
       pushed.push(payload);
     },
-  } as Hook;
+  });
   for (const target of [el]) {
     target.setPointerCapture = () => {};
     target.releasePointerCapture = () => {};
     target.hasPointerCapture = () => true;
   }
-  const onMount = SifatSwipe.mounted as unknown as
-    ((this: Hook) => void) | undefined;
+  const onMount = asDouble<((this: Hook) => void) | undefined>(
+    SifatSwipe.mounted,
+  );
   if (!onMount) throw new Error("no mounted hook");
   onMount.call(hook);
   return { hook, pushed };
@@ -42,7 +44,7 @@ function pointer(
   type: string,
   init: PointerEventInit & { pointerId: number },
 ): PointerEvent {
-  const event = new Event(type) as PointerEvent;
+  const event = asDouble<PointerEvent>(new Event(type));
   Object.assign(event, { isPrimary: true, clientX: 0, clientY: 0, ...init });
   return event;
 }
@@ -51,7 +53,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("SifatSwipe", () => {
+describe("SifatSwipe: directions", () => {
   it("reports a left swipe past the threshold", () => {
     const { hook, pushed } = mounted();
     hook.onPointerDown?.(
@@ -62,7 +64,6 @@ describe("SifatSwipe", () => {
     );
     expect(pushed).toEqual([{ direction: "left" }]);
   });
-
   it("reports a right swipe past the threshold", () => {
     const { hook, pushed } = mounted();
     hook.onPointerDown?.(
@@ -73,7 +74,9 @@ describe("SifatSwipe", () => {
     );
     expect(pushed).toEqual([{ direction: "right" }]);
   });
+});
 
+describe("SifatSwipe: ignoring gestures and teardown", () => {
   it("ignores short, vertical, non-primary, and interactive swipes", () => {
     const { hook, pushed } = mounted();
     hook.onPointerDown?.(
@@ -101,7 +104,6 @@ describe("SifatSwipe", () => {
     );
     expect(pushed).toEqual([]);
   });
-
   it("cancelling clears the swipe and removes listeners on destroy", () => {
     const { hook, pushed } = mounted();
     hook.onPointerDown?.(
@@ -114,8 +116,9 @@ describe("SifatSwipe", () => {
       pointer("pointerup", { pointerId: 9, clientX: 0, clientY: 100 }),
     );
     expect(pushed).toEqual([]);
-    const onDestroy = SifatSwipe.destroyed as unknown as
-      ((this: Hook) => void) | undefined;
+    const onDestroy = asDouble<((this: Hook) => void) | undefined>(
+      SifatSwipe.destroyed,
+    );
     if (!onDestroy) throw new Error("no destroyed hook");
     onDestroy.call(hook);
   });

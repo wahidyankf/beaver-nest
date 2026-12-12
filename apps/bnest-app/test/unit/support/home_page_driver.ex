@@ -2246,7 +2246,7 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
 
     interrupted? =
       try do
-        Storage.migrate(@in_memory_flat_root, false)
+        _ = Storage.migrate(@in_memory_flat_root, false)
         false
       rescue
         _interruption in RuntimeError -> true
@@ -2399,7 +2399,7 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   # (02:00 WIB), so a refused save can keep it. The mount reads the store, so the
   # schedule is seeded and saved before the socket is built.
   def prepare_behaviour(context, :schedules_saved_opened, _args) do
-    ensure_scheduler_tasks!()
+    _ = ensure_scheduler_tasks!()
 
     key = "prod-sqlite-backup-daily"
     :ok = put_schedule!(key, "prod_sqlite_backup", "admin_system")
@@ -2422,7 +2422,7 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
 
   # BN-ADMIN-06: the schedules page with no save attempted yet.
   def prepare_behaviour(context, :schedules_opened, _args) do
-    ensure_scheduler_tasks!()
+    _ = ensure_scheduler_tasks!()
     :ok = put_schedule!("prod-sqlite-backup-daily", "prod_sqlite_backup", "admin_system")
     {:ok, socket} = AdminScheduleSettingsLive.mount(%{}, %{}, schedules_admin_socket())
 
@@ -5563,8 +5563,9 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   end
 
   defp dispatch_request(method, path, token, params \\ %{}, previous \\ nil) do
-    if is_nil(GenServer.whereis(BnestAppWeb.Endpoint)),
-      do: ExUnit.Callbacks.start_supervised!(BnestAppWeb.Endpoint)
+    _ =
+      if is_nil(GenServer.whereis(BnestAppWeb.Endpoint)),
+        do: ExUnit.Callbacks.start_supervised!(BnestAppWeb.Endpoint)
 
     Plug.CSRFProtection.delete_csrf_token()
     csrf_token = Plug.CSRFProtection.get_csrf_token()
@@ -5653,7 +5654,7 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
     ExUnit.Callbacks.on_exit(fn -> StoragePorts.restore(previous) end)
     store = InMemoryRecordBackend.start(self())
     ExUnit.Callbacks.start_supervised!({Records, store: store})
-    unless GenServer.whereis(Identity), do: ExUnit.Callbacks.start_supervised!(Identity)
+    _ = unless GenServer.whereis(Identity), do: ExUnit.Callbacks.start_supervised!(Identity)
     Map.put(context, :request_store, store)
   end
 
@@ -5966,8 +5967,9 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
   defp mount_schedules_page do
     :ok = put_schedule!("prod-sqlite-backup-daily", "prod_sqlite_backup", "admin_system")
 
-    if is_nil(GenServer.whereis(BnestApp.Scheduler.Tasks)),
-      do: ExUnit.Callbacks.start_supervised!({Task.Supervisor, name: BnestApp.Scheduler.Tasks})
+    _ =
+      if is_nil(GenServer.whereis(BnestApp.Scheduler.Tasks)),
+        do: ExUnit.Callbacks.start_supervised!({Task.Supervisor, name: BnestApp.Scheduler.Tasks})
 
     socket = %Socket{
       view: AdminScheduleSettingsLive,

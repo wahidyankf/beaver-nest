@@ -110,6 +110,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
   end
 
   @doc "Installs the HTTP scenario state in the scenario context."
+  @spec install(map()) :: map()
   def install(context) do
     Map.put(context, :http, %{
       conn: context[:conn] || build_conn(),
@@ -123,10 +124,12 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
   end
 
   @doc "Nothing to release: the scenario context is discarded with the test."
+  @spec release(map()) :: term()
   def release(context), do: context
 
   # Liveness reports its status, revision, and slot (BN-HTTP-01).
 
+  @spec set_release(map(), String.t(), String.t()) :: map()
   def set_release(context, "(unset)", "(unset)") do
     delete_environment("BNEST_RELEASE_REVISION")
     delete_environment("BNEST_DEPLOY_SLOT")
@@ -139,6 +142,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     context
   end
 
+  @spec fetch_liveness(map()) :: term()
   def fetch_liveness(context) do
     {context, answer} = request(context, :get, "/health/live")
 
@@ -148,11 +152,13 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     })
   end
 
+  @spec assert_liveness(map(), term(), term()) :: map()
   def assert_liveness(context, revision, slot) do
     assert context.http.liveness == %{"status" => "live", "revision" => revision, "slot" => slot}
     context
   end
 
+  @spec assert_liveness_header(map(), term()) :: map()
   def assert_liveness_header(context, reported) do
     assert context.http.revision_header == reported
     context
@@ -161,8 +167,10 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
   # A theme change is saved or refused as invalid (BN-HTTP-10), and refused
   # for a user without write rights or when the store rejects it.
 
+  @spec sign_in_owner(map()) :: term()
   def sign_in_owner(context), do: context
 
+  @spec sign_in_roles(map(), term()) :: map()
   def sign_in_roles(context, roles_string) do
     roles = parse_roles(roles_string)
     {previous_identity, real_store} = identity_before_roles_swap()
@@ -183,6 +191,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     context
   end
 
+  @spec seed_theme(map(), String.t()) :: map()
   def seed_theme(context, "(none)") do
     assert Preferences.clear_theme(context.http.owner) == :ok
     context
@@ -193,6 +202,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     context
   end
 
+  @spec set_store(map(), String.t()) :: map()
   def set_store(context, "accepts writes") do
     Application.put_env(:bnest_app, BnestApp.Preferences, context.http.prefs)
     context
@@ -209,6 +219,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     context
   end
 
+  @spec save_theme(map(), String.t()) :: term()
   def save_theme(context, "(empty)"), do: save_theme(context, "")
 
   def save_theme(context, theme) do
@@ -216,6 +227,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     put_http(context, %{answer: answer})
   end
 
+  @spec assert_theme_answer(map(), atom(), String.t()) :: term()
   def assert_theme_answer(context, status, "(empty)"),
     do: assert_theme_answer(context, status, "")
 
@@ -225,6 +237,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     context
   end
 
+  @spec assert_stored_theme(map(), term()) :: map()
   def assert_stored_theme(context, expected) do
     assert Preferences.theme(context.http.owner) == expected
     context
@@ -232,15 +245,18 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
 
   # A public static file is served without signing in (BN-HTTP-23).
 
+  @spec sign_out(map()) :: term()
   def sign_out(context) do
     put_http(context, %{conn: build_conn()})
   end
 
+  @spec fetch_static(map(), String.t()) :: term()
   def fetch_static(context, path) do
     answer = build_conn() |> Phoenix.ConnTest.dispatch(Endpoint, :get, path)
     put_http(context, %{answer: answer})
   end
 
+  @spec assert_static(map(), term()) :: map()
   def assert_static(context, media) do
     answer = context.http.answer
     assert answer.status == 200
@@ -261,8 +277,10 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
 
   # An unknown path gets the stock not found page, as HTML or JSON (BN-HTTP-24).
 
+  @spec ask_for(map(), term()) :: term()
   def ask_for(context, media), do: put_http(context, %{media: media})
 
+  @spec open_unknown_path(map()) :: term()
   def open_unknown_path(context) do
     answer =
       build_conn()
@@ -272,6 +290,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     put_http(context, %{answer: answer})
   end
 
+  @spec assert_unknown_path(map(), String.t()) :: map()
   def assert_unknown_path(context, "HTML") do
     assert context.http.answer.status == 404
 
@@ -283,10 +302,14 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
 
   def assert_unknown_path(context, "JSON") do
     assert context.http.answer.status == 404
-    assert %{"errors" => %{"detail" => _detail}} = Jason.decode!(context.http.answer.resp_body)
+
+    _ =
+      assert %{"errors" => %{"detail" => _detail}} = Jason.decode!(context.http.answer.resp_body)
+
     context
   end
 
+  @spec assert_unknown_detail(map(), term()) :: term()
   def assert_unknown_detail(context, detail) do
     case context.http.media do
       "text/html" ->

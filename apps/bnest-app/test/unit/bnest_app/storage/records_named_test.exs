@@ -7,11 +7,13 @@ defmodule BnestApp.Storage.RecordsNamedTest do
 
   defmodule PassthroughLock do
     @moduledoc false
+    @spec with_shared((-> term())) :: term()
     def with_shared(fun), do: fun.()
   end
 
   defmodule DirectCoordinator do
     @moduledoc false
+    @spec active_backend(term()) :: term()
     def active_backend(store), do: {InMemoryRecordBackend, store}
   end
 
