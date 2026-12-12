@@ -56,10 +56,10 @@ defmodule BnestApp.CodexChat.AttachmentTest do
   end
 
   test "a photo id is 32 lowercase hexadecimal characters from the random source" do
-    id = Attachment.new_id()
+    id = BnestApp.Entropy.hex_id()
 
     assert Attachment.valid_id?(id)
-    assert id != Attachment.new_id()
+    assert id != BnestApp.Entropy.hex_id()
     refute Attachment.valid_id?(String.upcase(id))
     refute Attachment.valid_id?("../" <> String.slice(id, 3..-1//1))
     refute Attachment.valid_id?(id <> "0")
@@ -79,7 +79,7 @@ defmodule BnestApp.CodexChat.AttachmentTest do
   end
 
   test "a stored attachment entry needs a photo id, a supported type and a size in range" do
-    id = Attachment.new_id()
+    id = BnestApp.Entropy.hex_id()
 
     assert Attachment.valid_attachment?(%{id: id, content_type: "image/png", bytes: 10})
     refute Attachment.valid_attachment?(%{id: "bad", content_type: "image/png", bytes: 10})

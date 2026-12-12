@@ -21,7 +21,7 @@ defmodule BnestApp.Backup do
   use Boundary,
     top_level?: true,
     type: :strict,
-    deps: [Jason],
+    deps: [Jason, BnestApp.Clock, BnestApp.Entropy],
     exports: [{Domain, []}, {Ports, []}]
 
   alias BnestApp.Backup.Domain.CapacityPolicy
@@ -70,7 +70,7 @@ defmodule BnestApp.Backup do
   @spec destination() :: {:ok, location()} | {:error, atom()}
   def destination do
     with {:ok, directory} <- configured_directory() do
-      ensure(directory, DateTime.utc_now())
+      ensure(directory, BnestApp.Clock.utc_now())
     end
   end
 
@@ -95,7 +95,7 @@ defmodule BnestApp.Backup do
   """
   @spec save_destination(term()) :: {:ok, location()} | {:error, atom()}
   def save_destination(directory) do
-    now = DateTime.utc_now()
+    now = BnestApp.Clock.utc_now()
 
     with {:ok, location} <- ensure(directory, now),
          :ok <- ConfigStore.write(config_store(), Location.config_document(location.directory)) do
@@ -127,9 +127,14 @@ defmodule BnestApp.Backup do
   @spec run(keyword()) ::
           {:ok, map()} | {:error, {:retryable, atom(), artifact() | nil}} | {:error, atom()}
   def run(opts \\ []) do
-    now = Keyword.get(opts, :deadline, DateTime.utc_now())
-    started_at = System.monotonic_time(:millisecond)
-    :telemetry.execute([:bnest_app, :backup, :start], %{system_time: System.system_time()}, %{})
+    now = Keyword.get(opts, :deadline, BnestApp.Clock.utc_now())
+    started_at = BnestApp.Clock.monotonic_ms()
+
+    :telemetry.execute(
+      [:bnest_app, :backup, :start],
+      %{system_time: BnestApp.Clock.system_time()},
+      %{}
+    )
 
     result =
       with {:ok, directory} <- resolve_directory(opts),
@@ -139,7 +144,7 @@ defmodule BnestApp.Backup do
 
     :telemetry.execute(
       [:bnest_app, :backup, :stop],
-      %{duration_ms: System.monotonic_time(:millisecond) - started_at},
+      %{duration_ms: BnestApp.Clock.monotonic_ms() - started_at},
       %{outcome: outcome_tag(result)}
     )
 
@@ -358,7 +363,7 @@ defmodule BnestApp.Backup do
     artifacts = artifact_store()
     snapshot = database_snapshot()
     timestamp = Calendar.strftime(now, "%Y%m%dT%H%M%SZ")
-    run_id = Base.url_encode64(:crypto.strong_rand_bytes(15), padding: false)
+    run_id = BnestApp.Entropy.url_token(15)
     artifact_basename = "bnest-prod-#{timestamp}-#{run_id}.sqlite3"
     artifact_path = Path.join(directory, artifact_basename)
     partial_path = artifact_path <> ".partial"
@@ -395,7 +400,7 @@ defmodule BnestApp.Backup do
     final = Receipt.attachments_path(artifact_path)
     partial = final <> ".partial"
     _stale = AttachmentArchive.remove(archive, partial, directory)
-    deadline = System.monotonic_time(:millisecond) + timeout_ms()
+    deadline = BnestApp.Clock.monotonic_ms() + timeout_ms()
 
     with {:ok, counts} <-
            AttachmentArchive.stage(archive, partial, previous_photos(directory), deadline),
@@ -664,7 +669,7 @@ defmodule BnestApp.Backup do
   defp outcome_tag({:error, {:retryable, category, _artifact}}), do: category
   defp outcome_tag({:error, category}), do: category
 
-  defp random_id(bytes), do: Base.url_encode64(:crypto.strong_rand_bytes(bytes), padding: false)
+  defp random_id(bytes), do: BnestApp.Entropy.url_token(bytes)
 
   defp config_store, do: adapter(:config_store).new()
   defp artifact_store, do: adapter(:artifact_store).new()

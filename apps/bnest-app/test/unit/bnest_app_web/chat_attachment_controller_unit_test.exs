@@ -8,7 +8,6 @@ defmodule BnestAppWeb.ChatAttachmentControllerUnitTest do
   import Plug.Test
 
   alias BnestApp.CodexChat
-  alias BnestApp.CodexChat.Domain.Attachment
   alias BnestApp.Test.InMemory.AttachmentStore, as: InMemoryAttachmentStore
   alias BnestAppWeb.ChatAttachmentController
 
@@ -41,7 +40,7 @@ defmodule BnestAppWeb.ChatAttachmentControllerUnitTest do
 
     for {owner, id, params} <- [
           {@other, photo.id, %{"id" => photo.id}},
-          {@owner, Attachment.new_id(), %{"id" => Attachment.new_id()}},
+          {@owner, BnestApp.Entropy.hex_id(), %{"id" => BnestApp.Entropy.hex_id()}},
           {@owner, photo.id, %{}}
         ] do
       conn = ChatAttachmentController.show(signed_in(owner, id), params)

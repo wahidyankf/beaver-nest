@@ -4633,7 +4633,9 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   defp await_push_event(_view, "clear-chat-storage") do
     user_id = Process.get(:bnest_behaviour_user_id)
     {:ok, record} = Records.read(:chat, user_id)
-    {:ok, conversations} = Conversations.restore(record["state"], DateTime.utc_now())
+
+    {:ok, conversations} =
+      Conversations.restore(record["state"], DateTime.utc_now(), id: BnestApp.Entropy.hex_id())
 
     {:ok, %{transcript: %{messages: []}}} =
       BnestApp.CodexChat.selected_conversation(conversations)

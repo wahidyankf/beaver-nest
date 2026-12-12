@@ -1,6 +1,6 @@
 defmodule BnestApp.ArchitectureScan do
   @moduledoc """
-  Static layering scan behind `BnestApp.HexagonalLayeringTest`, the rules L1 to L4 of the
+  Static layering scan behind `BnestApp.HexagonalLayeringTest`, the rules L1 to L6 of the
   hexagonal architecture standard.
 
   `boundary` checks references between boundaries and to infrastructure applications. It
@@ -15,28 +15,70 @@ defmodule BnestApp.ArchitectureScan do
 
   @lib_root Path.expand("../../../lib", __DIR__)
 
+  # Randomness is an effect: a value drawn in the domain or a facade differs on every run, so
+  # an adapter draws it and the caller passes it in. Hashing (`:crypto.hash/2`) is pure and
+  # deterministic, so it stays allowed.
+  @random_modules [:rand]
+  @random_functions [
+    {:crypto, :strong_rand_bytes},
+    {:crypto, :rand_bytes},
+    {System, :unique_integer},
+    {:erlang, :unique_integer},
+    {:erlang, :make_ref}
+  ]
+
   # L1: effects belong in adapters.
   @effect_modules [
-    File,
-    Port,
-    :os,
-    :file,
-    Req,
-    Ecto.Adapters.SQL,
-    Ecto.Migrator,
-    Ecto.UUID,
-    Exqlite
-  ]
+                    File,
+                    Port,
+                    :os,
+                    :file,
+                    Req,
+                    Ecto.Adapters.SQL,
+                    Ecto.Migrator,
+                    Ecto.UUID,
+                    Exqlite
+                  ] ++ @random_modules
   @effect_functions [
-    {System, :cmd},
-    {System, :get_env},
-    {System, :fetch_env},
-    {System, :fetch_env!}
-  ]
+                      {System, :cmd},
+                      {System, :get_env},
+                      {System, :fetch_env},
+                      {System, :fetch_env!}
+                    ] ++ @random_functions
 
   # L2: the domain is pure, so it also may not read the clock or touch processes.
   @impure_modules @effect_modules ++ [Process, GenServer, Phoenix, Logger]
   @impure_functions @effect_functions ++ [{DateTime, :utc_now}, {System, :monotonic_time}]
+
+  # L6: a context facade reads no app env and no clock. Its `adapter/1` wiring is the one
+  # place it names configuration, and a clock comes from an adapter behind a port.
+  @facade_config_functions [
+    {Application, :get_env},
+    {Application, :fetch_env},
+    {Application, :fetch_env!},
+    {Application, :get_all_env}
+  ]
+  @facade_clock_functions [
+    {DateTime, :utc_now},
+    {NaiveDateTime, :utc_now},
+    {Date, :utc_today},
+    {System, :os_time},
+    {System, :system_time},
+    {System, :monotonic_time}
+  ]
+
+  # L6 waivers, one read each, with the reason it stays for now. Each is a top-level application key
+  # that runtime configuration or the test suite sets directly; moving it behind a port is a follow-up.
+  @config_waivers [
+    {BnestApp.Backup, Application, :get_env,
+     "the backup timeout is a top-level key that runtime.exs and the test suite set"},
+    {BnestApp.Storage, Application, :get_env,
+     "the storage profile is a top-level key the test suite switches per run"},
+    {BnestApp.Storage, Application, :fetch_env!,
+     "the record kinds come from this context's own keyword, read with a default when absent"},
+    {BnestApp.PushNotifications, Application, :get_env,
+     "the web_push library owns the vapid key, and availability reads the same key it signs with"}
+  ]
 
   # Infrastructure entry points that L1 exempts besides the `*.Adapters.*` modules.
   @effect_owners [
@@ -51,7 +93,7 @@ defmodule BnestApp.ArchitectureScan do
   @core_owners [BnestApp.SqliteRepo, BnestApp.Application, BnestApp.Release, BnestApp.Mailer]
 
   @type violation :: %{
-          rule: :l1 | :l2 | :l3 | :l4,
+          rule: :l1 | :l2 | :l3 | :l4 | :l5 | :l6,
           module: module(),
           ref: module() | atom() | nil,
           fun: atom() | nil,
@@ -59,11 +101,13 @@ defmodule BnestApp.ArchitectureScan do
           line: non_neg_integer()
         }
 
-  @doc "Every L1, L2, L3 and L4 violation under `lib/`."
+  @doc "Every L1 to L6 violation under `lib/`."
   @spec violations() :: [violation()]
   def violations do
     sources = sources()
-    reference_violations(sources) ++ unclassified(sources)
+    contexts = contexts(sources)
+
+    reference_violations(sources) ++ unclassified(sources) ++ facade_violations(sources, contexts)
   end
 
   @doc "Formats violations one per line for an assertion message."
@@ -129,11 +173,42 @@ defmodule BnestApp.ArchitectureScan do
     strict?
   end
 
+  # L6: a facade's own body reads no app env and no clock. The `adapter/1` wiring is set aside.
+  defp facade_violations(sources, contexts) do
+    for {file, ast} <- sources,
+        {module, body, _line} <- modules(ast, nil),
+        module in contexts,
+        ref <- body_references(without_wiring(body), module),
+        facade_breach?(module, ref) do
+      %{rule: :l6, module: module, ref: ref.module, fun: ref.fun, file: file, line: ref.line}
+    end
+  end
+
+  defp facade_breach?(module, ref) do
+    cond do
+      waived?(module, ref) -> false
+      effect?(ref, [], @facade_config_functions) -> true
+      effect?(ref, [], @facade_clock_functions) -> true
+      true -> false
+    end
+  end
+
+  defp waived?(module, %{module: ref, fun: fun}),
+    do: Enum.any?(@config_waivers, &match?({^module, ^ref, ^fun, _reason}, &1))
+
+  defp without_wiring(body) do
+    Macro.prewalk(body, fn
+      {:def, _, [{:adapter, _, _} | _]} -> nil
+      node -> node
+    end)
+  end
+
   defp broken_rules(module, ref) do
     [
       {:l1, l1?(module) and effect?(ref, @effect_modules, @effect_functions)},
       {:l2, domain?(module) and effect?(ref, @impure_modules, @impure_functions)},
-      {:l4, inbound?(module) and internal?(ref.module)}
+      {:l4, inbound?(module) and internal?(ref.module)},
+      {:l5, adapter?(module) and within?(ref.module, BnestAppWeb)}
     ]
     |> Enum.filter(fn {_rule, broken?} -> broken? end)
     |> Enum.map(fn {rule, _} -> rule end)
@@ -145,6 +220,8 @@ defmodule BnestApp.ArchitectureScan do
   end
 
   defp domain?(module), do: segment?(module, "Domain")
+
+  defp adapter?(module), do: segment?(module, "Adapters")
 
   defp inbound?(module), do: within?(module, BnestAppWeb) or within?(module, Mix.Tasks.Bnest)
 

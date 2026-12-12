@@ -8,6 +8,6 @@ defmodule BnestApp.CodexChat.Adapters do
   use Boundary,
     top_level?: true,
     type: :strict,
-    deps: [BnestApp.CodexChat, BnestApp.Storage, Jason],
+    deps: [BnestApp.CodexChat, BnestApp.Storage, BnestApp.Clock, BnestApp.Entropy, Jason],
     exports: :all
 end

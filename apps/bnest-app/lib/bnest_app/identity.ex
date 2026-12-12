@@ -14,7 +14,7 @@ defmodule BnestApp.Identity do
   use Boundary,
     top_level?: true,
     type: :strict,
-    deps: [BnestApp.Storage, Jason],
+    deps: [BnestApp.Storage, Jason, BnestApp.Clock, BnestApp.Entropy],
     exports: [{Domain, []}, {Ports, []}]
 
   use GenServer
