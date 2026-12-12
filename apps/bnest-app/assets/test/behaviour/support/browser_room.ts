@@ -848,9 +848,22 @@ function grantPermission(): string {
 
 function PushManager(): void {}
 
-function pushGlobals(page: Page): Record<string, unknown> {
+/** The push subscription a page gets from its service worker registration. */
+type PushSubscriptionDouble = {
+  endpoint: string;
+  toJSON: () => { keys: { p256dh: string; auth: string } };
+  unsubscribe: () => boolean;
+};
+
+/** The registration whose push manager hands out the device's one subscription. */
+function pushRegistration(page: Page): {
+  pushManager: {
+    subscribe: () => PushSubscriptionDouble;
+    getSubscription: () => PushSubscriptionDouble;
+  };
+} {
   const clientDevice = page.device;
-  const subscription = {
+  const subscription: PushSubscriptionDouble = {
     endpoint: `https://push.example.test/${page.member.id}`,
     toJSON: () => ({ keys: { p256dh: "test-p256dh", auth: "test-auth" } }),
     unsubscribe: () => {
@@ -858,22 +871,16 @@ function pushGlobals(page: Page): Record<string, unknown> {
       return true;
     },
   };
-  const registration = {
+  return {
     pushManager: {
       subscribe: () => subscription,
       getSubscription: () => subscription,
     },
   };
-  const supported =
-    clientDevice.push === "available, not yet decided" ||
-    clientDevice.push === "permission denied" ||
-    clientDevice.push === "subscription active";
-  const permission =
-    clientDevice.push === "permission denied"
-      ? "denied"
-      : clientDevice.push === "subscription active"
-        ? "granted"
-        : "default";
+}
+
+/** The navigator a page sees: its user agent, clipboard, and whether it is online. */
+function pushNavigator(clientDevice: Page["device"]): Record<string, unknown> {
   const navigator: Record<string, unknown> = {
     userAgent:
       clientDevice.push === "requires installation"
@@ -893,8 +900,26 @@ function pushGlobals(page: Page): Record<string, unknown> {
     enumerable: true,
     get: () => clientDevice.online,
   });
+  return navigator;
+}
+
+function pushGlobals(page: Page): Record<string, unknown> {
+  const clientDevice = page.device;
+  const supported =
+    clientDevice.push === "available, not yet decided" ||
+    clientDevice.push === "permission denied" ||
+    clientDevice.push === "subscription active";
+  const permission =
+    clientDevice.push === "permission denied"
+      ? "denied"
+      : clientDevice.push === "subscription active"
+        ? "granted"
+        : "default";
+  const navigator = pushNavigator(clientDevice);
   if (supported) {
-    navigator["serviceWorker"] = { ready: Promise.resolve(registration) };
+    navigator["serviceWorker"] = {
+      ready: Promise.resolve(pushRegistration(page)),
+    };
   }
   return {
     navigator,
@@ -1014,18 +1039,11 @@ function runZeroDelayTimers(page: Page): void {
   };
 }
 
-function newPage(
-  kind: Page["kind"],
-  member: Member,
-  clientDevice: Device,
-  pathname: string,
-  body: string,
-): Page {
-  pageSequence += 1;
-  const win = createWindow(clientDevice, pathname);
+/** The pointer media queries the device answers, which the family pointer steps set (ADR 005, decision 1). */
+function pointerMediaQueries(): Window["matchMedia"] {
   // The pointer the device reports is the one the family pointer steps set (ADR 005, decision 1): a touch pointer
   // sends on Shift+Enter, a fine pointer on Enter. The room reads it at each key press, never the window size.
-  win.matchMedia = asDouble<Window["matchMedia"]>((query: string) => {
+  return asDouble<Window["matchMedia"]>((query: string) => {
     // Only the pointer queries are evaluated; any other query throws rather than answering false (round 3).
     if (query === "(display-mode: standalone)")
       return asDouble<MediaQueryList>({
@@ -1044,7 +1062,10 @@ function newPage(
       removeEventListener() {},
     };
   });
-  const document = asDouble<Document>(win.document);
+}
+
+/** The style and the diagram-engine address the root layout renders into every page. */
+function appendPageHead(document: Document): void {
   const style = document.createElement("style");
   style.textContent = APP_CSS_TEXT;
   document.head.append(style);
@@ -1056,6 +1077,45 @@ function newPage(
     diagramEngineAvailable ? FAKE_DIAGRAM_ENGINE : MISSING_DIAGRAM_ENGINE,
   );
   document.head.append(engine);
+}
+
+/** The browser dialog and visibility state a page reads, bound to the page the member answers for. */
+function bindPageState(
+  win: ReturnType<typeof createWindow>,
+  document: Document,
+  page: Page,
+): void {
+  // The browser's modal dialog, answered by the member: the page sees only
+  // the answer, as it would in a browser.
+  Object.defineProperty(win, "confirm", {
+    configurable: true,
+    value: (message: string) => {
+      page.dialogs.push(String(message));
+      return page.confirmAnswer;
+    },
+  });
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    get: () => page.visibility,
+  });
+  Object.defineProperty(document, "hidden", {
+    configurable: true,
+    get: () => page.visibility === "hidden",
+  });
+}
+
+function newPage(
+  kind: Page["kind"],
+  member: Member,
+  clientDevice: Device,
+  pathname: string,
+  body: string,
+): Page {
+  pageSequence += 1;
+  const win = createWindow(clientDevice, pathname);
+  win.matchMedia = pointerMediaQueries();
+  const document = asDouble<Document>(win.document);
+  appendPageHead(document);
   document.body.innerHTML = body;
   const page: Page = {
     id: pageSequence,
@@ -1082,23 +1142,7 @@ function newPage(
     restoreGlobals: null,
   };
   runZeroDelayTimers(page);
-  // The browser's modal dialog, answered by the member: the page sees only
-  // the answer, as it would in a browser.
-  Object.defineProperty(win, "confirm", {
-    configurable: true,
-    value: (message: string) => {
-      page.dialogs.push(String(message));
-      return page.confirmAnswer;
-    },
-  });
-  Object.defineProperty(document, "visibilityState", {
-    configurable: true,
-    get: () => page.visibility,
-  });
-  Object.defineProperty(document, "hidden", {
-    configurable: true,
-    get: () => page.visibility === "hidden",
-  });
+  bindPageState(win, document, page);
   requireWorld().pages.push(page);
   return page;
 }
@@ -1598,6 +1642,47 @@ function keyboardEvent(
  * for it unless the page cancelled the keydown. `repeat` marks a held key's
  * repeated keydown; `keyCode` is the legacy code (229 for a Safari composition).
  */
+/** The browser's default for a key the page did not cancel: focus movement, text entry, a disclosure, or a click. */
+function applyKeyDefault(
+  page: ReturnType<typeof activePage>,
+  target: HTMLElement,
+  key: string,
+  options: {
+    shiftKey: boolean;
+    isComposing: boolean;
+    keyCode: number | undefined;
+  },
+): void {
+  const disclosure = target.parentElement;
+  if (key === "Tab") {
+    moveFocusByTab(page.document, options.shiftKey);
+  } else if (
+    key === "Enter" &&
+    target.tagName === "TEXTAREA" &&
+    !options.isComposing &&
+    options.keyCode !== 229
+  ) {
+    asDom<HTMLTextAreaElement>(target).value += "\n";
+    target.dispatchEvent(
+      asDouble<Event>(new page.window.Event("input", { bubbles: true })),
+    );
+  } else if (
+    (key === "Enter" || key === " ") &&
+    target.tagName === "SUMMARY" &&
+    disclosure?.tagName === "DETAILS"
+  ) {
+    // A browser's native default for a disclosure summary: it flips the details and reports a `toggle`.
+    disclosure.toggleAttribute("open");
+    disclosure.dispatchEvent(asDouble<Event>(new page.window.Event("toggle")));
+  } else if (
+    (key === "Enter" || key === " ") &&
+    target.matches("button, a[href]") &&
+    !isDisabled(target)
+  ) {
+    target.click();
+  }
+}
+
 export async function pressKey(
   key: string,
   options: {
@@ -1623,36 +1708,11 @@ export async function pressKey(
   );
   target.dispatchEvent(asDouble<Event>(down));
   if (!down.defaultPrevented) {
-    const disclosure = target.parentElement;
-    if (key === "Tab") {
-      moveFocusByTab(document, shiftKey);
-    } else if (
-      key === "Enter" &&
-      target.tagName === "TEXTAREA" &&
-      !isComposing &&
-      options.keyCode !== 229
-    ) {
-      asDom<HTMLTextAreaElement>(target).value += "\n";
-      target.dispatchEvent(
-        asDouble<Event>(new page.window.Event("input", { bubbles: true })),
-      );
-    } else if (
-      (key === "Enter" || key === " ") &&
-      target.tagName === "SUMMARY" &&
-      disclosure?.tagName === "DETAILS"
-    ) {
-      // A browser's native default for a disclosure summary: it flips the details and reports a `toggle`.
-      disclosure.toggleAttribute("open");
-      disclosure.dispatchEvent(
-        asDouble<Event>(new page.window.Event("toggle")),
-      );
-    } else if (
-      (key === "Enter" || key === " ") &&
-      target.matches("button, a[href]") &&
-      !isDisabled(target)
-    ) {
-      target.click();
-    }
+    applyKeyDefault(page, target, key, {
+      shiftKey,
+      isComposing,
+      keyCode: options.keyCode,
+    });
   }
   target.dispatchEvent(
     asDouble<Event>(keyboardEvent(page, "keyup", key, shiftKey)),
