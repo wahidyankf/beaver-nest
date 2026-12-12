@@ -233,12 +233,12 @@ liveness only through its release-environment port, so unit tests and scenarios 
 variables or dial a peer. The supervisor builds the flat store, so `BnestApp.Storage.Records` never opens a path itself.
 
 The layering scan in `test/integration/support/architecture_scan.ex` enforces six rules. Effects (files, processes,
-HTTP, random bytes, the environment) belong in adapters (L1). The domain reads no clock and draws no randomness (L2).
-A core module belongs to a context (L3). An inbound web module reaches no port, adapter or table (L4). An adapter
-reaches no web module (L5). A context facade reads no application environment or clock outside its `adapter/1` wiring
-(L6). The current time comes from `BnestApp.Clock` and random bytes from `BnestApp.Entropy`, two shared technical
-kernels whose effects sit only in their `Adapters` namespace. The Family Chat and Identity adapters take their web endpoint from
-their context's configuration. Four configuration reads stay waived in the scan, each with its reason in the scan source.
+HTTP, random bytes, the environment) belong in adapters (L1). The domain reads no clock and draws no randomness (L2). A
+core module belongs to a context (L3). An inbound web module reaches no port, adapter or table (L4). An adapter reaches
+no web module (L5). A context facade reads no application environment or clock outside its `adapter/1` wiring (L6). The
+current time comes from `BnestApp.Clock` and random bytes from `BnestApp.Entropy`, two shared technical kernels whose
+effects sit only in their `Adapters` namespace. The Family Chat and Identity adapters take their web endpoint from their
+context's configuration. Four configuration reads stay waived in the scan, each with its reason in the scan source.
 
 Type checking treats Elixir compiler warnings as errors, runs Dialyzer through Dialyxir, and strictly checks browser
 JavaScript without emitting files. Linting checks formatting, runs Credo in strict mode, runs Oxlint on browser
