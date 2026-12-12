@@ -22,8 +22,8 @@ const THEME = { primaryColor: "rgb(216, 241, 236)" };
 const SOURCE = "flowchart TD\n  A --> B";
 
 /** A render that draws into the body the way Mermaid does, with its temporary element. */
-function rendersInBody(svg: string) {
-  mermaid.render.mockImplementation(async (id: string) => {
+function rendersInBody(svg: string): void {
+  mermaid.render.mockImplementation((id: string) => {
     const holder = document.createElement("div");
     holder.id = `d${id}`;
     holder.innerHTML = svg;
@@ -153,7 +153,7 @@ describe("renderDiagram failures", () => {
   });
 
   it("removes the temporary element even when the render fails", async () => {
-    mermaid.render.mockImplementation(async (id: string) => {
+    mermaid.render.mockImplementation((id: string) => {
       const holder = document.createElement("div");
       holder.id = `d${id}`;
       document.body.append(holder);
@@ -181,7 +181,7 @@ describe("renderDiagram cleanup", () => {
 
   it("removes the temporary element of a render that fails", async () => {
     mermaid.parse.mockResolvedValue({ diagramType: "flowchart" });
-    mermaid.render.mockReset().mockImplementation(async (id: string) => {
+    mermaid.render.mockReset().mockImplementation((id: string) => {
       const holder = document.createElement("div");
       holder.id = `d${id}`;
       document.body.append(holder);

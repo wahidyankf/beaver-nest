@@ -724,7 +724,7 @@ step("the visitor chooses {string} on the visitor's message", (label) => {
     wanted !== null,
     `no own-message view is named ${JSON.stringify(label)}`,
   );
-  const shown = () =>
+  const shown = (): string | undefined =>
     currentPage().document.querySelector<HTMLElement>(
       "[data-role='own-message']",
     )?.dataset["view"];

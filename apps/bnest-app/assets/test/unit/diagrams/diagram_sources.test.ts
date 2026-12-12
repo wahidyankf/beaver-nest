@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 // written, and they cover each file the directory holds, so a new module is checked as well.
 
 import { readFileSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
+import path, { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const DIAGRAMS_DIR = resolve(

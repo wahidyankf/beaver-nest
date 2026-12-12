@@ -195,7 +195,7 @@ step("a visitor opens {string} with no messages", async (pathname) => {
   );
 });
 
-step("the room shows {string}", async (text) => {
+step("the room shows {string}", (text) => {
   const notice = activePage().elements.empty;
   expect(!hidden(notice), "the empty state notice is hidden");
   expect(

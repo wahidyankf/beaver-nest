@@ -126,6 +126,7 @@ function dependencies(state: Scene): RendererDeps {
     },
   };
   return {
+    // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
     importEngine: async () => {
       state.importCount += 1;
       if (!state.engineAvailable)
@@ -271,7 +272,7 @@ function latestFigure(state: Scene): Element {
 }
 
 function bindMarked(prompt: string, index = 0): StepHandler {
-  return async (context) => {
+  return (context) => {
     const state = ensureScene();
     addReply(state, [markedBlock(sourceOf(prompt, index))]);
     return context;
@@ -297,12 +298,12 @@ const step = (expression: string, handler: StepHandler): StepDefinition => ({
 export function codexDiagramSteps(): StepDefinition[] {
   return [
     // Given
-    step("the diagram engine cannot be loaded", async (context) => {
+    step("the diagram engine cannot be loaded", (context) => {
       ensureScene().engineAvailable = false;
       return context;
     }),
     // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A Codex diagram draws after the diagram engine starts on a later try
-    step("the first start of the diagram engine fails", async (context) => {
+    step("the first start of the diagram engine fails", (context) => {
       ensureScene().engineFailuresLeft = 1;
       return context;
     }),
@@ -314,19 +315,16 @@ export function codexDiagramSteps(): StepDefinition[] {
       "a completed Codex reply marks a flowchart with a syntax error for drawing",
       bindMarked("Show a broken diagram"),
     ),
-    step(
-      "a completed Codex reply holds hostile diagram text",
-      async (context) => {
-        const state = ensureScene();
-        // Mermaid escapes the diagram text, so this engine stands in for one that let markup through. The renderer's
-        // SVG check (the real svgToImage) must refuse the picture, and the text stays as text.
-        state.hostileSvg = HOSTILE_SVG;
-        // The reply is what the server renders for the hostile fixture: the labels fence marked, the click and the
-        // shape-data fences refused with their notes. Removing the shape-data gate on the server changes this output.
-        addReply(state, renderedReply("Show hostile diagram text"));
-        return context;
-      },
-    ),
+    step("a completed Codex reply holds hostile diagram text", (context) => {
+      const state = ensureScene();
+      // Mermaid escapes the diagram text, so this engine stands in for one that let markup through. The renderer's
+      // SVG check (the real svgToImage) must refuse the picture, and the text stays as text.
+      state.hostileSvg = HOSTILE_SVG;
+      // The reply is what the server renders for the hostile fixture: the labels fence marked, the click and the
+      // shape-data fences refused with their notes. Removing the shape-data gate on the server changes this output.
+      addReply(state, renderedReply("Show hostile diagram text"));
+      return context;
+    }),
     step(
       "a completed Codex reply shows a drawn flowchart with its source open",
       async (context) => {
@@ -346,7 +344,7 @@ export function codexDiagramSteps(): StepDefinition[] {
     ),
     step(
       "a completed Codex reply marks the largest allowed flowchart for drawing",
-      async (context) => {
+      (context) => {
         const state = ensureScene();
         const source = sourceOf("Show the largest allowed flowchart");
         state.largest = source;
@@ -355,7 +353,7 @@ export function codexDiagramSteps(): StepDefinition[] {
       },
     ),
     // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A Codex chat without a diagram does not load the diagram engine
-    step("a completed Codex reply has no diagram", async (context) => {
+    step("a completed Codex reply has no diagram", (context) => {
       addReply(ensureScene(), [
         paragraph("Here is a plain answer. It has no diagram."),
       ]);
@@ -377,7 +375,7 @@ export function codexDiagramSteps(): StepDefinition[] {
       return context;
     }),
     // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Clearing the Codex chat removes its diagrams and the next reply draws again
-    step("the visitor clears the chat in the browser", async (context) => {
+    step("the visitor clears the chat in the browser", (context) => {
       ensureScene().root.replaceChildren();
       return context;
     }),
@@ -387,11 +385,11 @@ export function codexDiagramSteps(): StepDefinition[] {
       await settle(state);
       return context;
     }),
-    step("the diagram engine retry window has passed", async (context) => {
+    step("the diagram engine retry window has passed", (context) => {
       ensureScene().clockOffset += LIMITS.engineRetryMs;
       return context;
     }),
-    step("the network is cut", async (context) => {
+    step("the network is cut", (context) => {
       // The engine is already in memory after its first load, so cutting the network must not stop a draw.
       ensureScene().engineAvailable = false;
       return context;
@@ -409,7 +407,7 @@ export function codexDiagramSteps(): StepDefinition[] {
     }),
 
     // Then
-    step("the picture is labelled {string}", async (context, label: string) => {
+    step("the picture is labelled {string}", (context, label: string) => {
       const canvas = latestFigure(ensureScene()).querySelector(
         ".bnest-diagram-canvas",
       );
@@ -421,7 +419,7 @@ export function codexDiagramSteps(): StepDefinition[] {
     }),
     step(
       "the diagram source {string} is kept as text",
-      async (context, source: string) => {
+      (context, source: string) => {
         const texts = [
           ...ensureScene().root.querySelectorAll("figure pre code"),
         ].map((code) => code.textContent ?? "");
@@ -431,7 +429,7 @@ export function codexDiagramSteps(): StepDefinition[] {
     ),
     // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A Codex flowchart is drawn as a picture
     // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Hostile Codex diagram text is inert
-    step("the picture loads nothing from another origin", async (context) => {
+    step("the picture loads nothing from another origin", (context) => {
       const state = ensureScene();
       // A figure must exist before the loop, so an empty page cannot pass. Each picture is decoded and checked.
       const figures = [...state.root.querySelectorAll("figure.bnest-diagram")];
@@ -458,32 +456,26 @@ export function codexDiagramSteps(): StepDefinition[] {
       }
       return context;
     }),
-    step(
-      "the diagram shows the note {string}",
-      async (context, note: string) => {
-        const notes = [
-          ...ensureScene().root.querySelectorAll("figure p.bnest-diagram-note"),
-        ];
-        expect(notes.map((element) => element.textContent)).toContain(note);
-        return context;
-      },
-    ),
-    step(
-      "no script or event handler from the diagram text runs",
-      async (context) => {
-        const state = ensureScene();
-        expect(state.root.querySelector("script")).toBeNull();
-        for (const element of state.root.querySelectorAll("*")) {
-          for (const attribute of element.getAttributeNames()) {
-            expect(attribute.startsWith("on")).toBe(false);
-          }
+    step("the diagram shows the note {string}", (context, note: string) => {
+      const notes = [
+        ...ensureScene().root.querySelectorAll("figure p.bnest-diagram-note"),
+      ];
+      expect(notes.map((element) => element.textContent)).toContain(note);
+      return context;
+    }),
+    step("no script or event handler from the diagram text runs", (context) => {
+      const state = ensureScene();
+      expect(state.root.querySelector("script")).toBeNull();
+      for (const element of state.root.querySelectorAll("*")) {
+        for (const attribute of element.getAttributeNames()) {
+          expect(attribute.startsWith("on")).toBe(false);
         }
-        return context;
-      },
-    ),
+      }
+      return context;
+    }),
     step(
       "the diagram with shape data is not drawn and shows the note that settings are not allowed",
-      async (context) => {
+      (context) => {
         const root = ensureScene().root;
         const shape = [...root.querySelectorAll("code.language-mermaid")].find(
           (code) => (code.textContent ?? "").includes("imageSquare"),
@@ -501,7 +493,7 @@ export function codexDiagramSteps(): StepDefinition[] {
         return context;
       },
     ),
-    step("the diagram text shows as text only", async (context) => {
+    step("the diagram text shows as text only", (context) => {
       // The hostile picture is refused by the SVG check, so its figure is the note with the source as text.
       const figure = ensureScene().root.querySelector(
         'figure.bnest-diagram[data-reason="unsafe"]',
@@ -514,13 +506,13 @@ export function codexDiagramSteps(): StepDefinition[] {
       return context;
     }),
     // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A drawn diagram stays drawn and keeps its source open when the conversation grows
-    step("the picture is still shown and not redrawn", async (context) => {
+    step("the picture is still shown and not redrawn", (context) => {
       const state = ensureScene();
       expect(state.figure).not.toBeNull();
       expect(state.root.querySelector("figure")).toBe(state.figure);
       return context;
     }),
-    step("the diagram source is still open", async (context) => {
+    step("the diagram source is still open", (context) => {
       const state = ensureScene();
       expect(state.figure?.querySelector("details")?.hasAttribute("open")).toBe(
         true,
@@ -529,19 +521,19 @@ export function codexDiagramSteps(): StepDefinition[] {
     }),
     step(
       "the conversation holds {int} flowchart picture(s)",
-      async (context, count: string) => {
+      (context, count: string) => {
         expect(drawnFigures(ensureScene())).toHaveLength(Number(count));
         return context;
       },
     ),
-    step("no diagram picture remains", async (context) => {
+    step("no diagram picture remains", (context) => {
       expect(
         ensureScene().root.querySelectorAll("figure.bnest-diagram"),
       ).toHaveLength(0);
       return context;
     }),
     // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A narrow Codex diagram fits a 320 pixel bubble
-    step("the picture fits its own box at 320 pixels", async (context) => {
+    step("the picture fits its own box at 320 pixels", (context) => {
       // The width of a narrow picture is its natural width, so the declared rule keeps it inside its box (the
       // layout itself is measured in Chromium by bnest-app-fe-e2e).
       const figure = latestFigure(ensureScene());
@@ -559,7 +551,7 @@ export function codexDiagramSteps(): StepDefinition[] {
       return context;
     }),
     // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A wide Codex diagram keeps a readable size and scrolls inside its own box
-    step("the picture keeps a readable size at 320 pixels", async (context) => {
+    step("the picture keeps a readable size at 320 pixels", (context) => {
       // The picture is never narrower than 0.75 of its natural width or 30rem: a 16 px label stays at 12 px or more.
       const picture = declaredDiagramBlock(PICTURE_SELECTOR);
       expect(
@@ -572,56 +564,53 @@ export function codexDiagramSteps(): StepDefinition[] {
       ).toBe(false);
       return context;
     }),
-    step(
-      "the picture scrolls inside its own box at 320 pixels",
-      async (context) => {
-        // The layout is measured in Chromium. Here: the picture is a focusable image box that declares its own
-        // natural width, which the stylesheet keeps at its readable width and scrolls beyond the bubble.
-        const figure = latestFigure(ensureScene());
-        const canvas = figure.querySelector(".bnest-diagram-canvas");
-        const img = figure.querySelector("img");
-        // happy-dom has no layout: the canvas is given a wider picture than its box, then the product's own focus rule
-        // runs again. The overflow itself is measured in Chromium (codex_diagrams_layout.steps.ts).
-        if (canvas instanceof HTMLElement) {
-          Object.defineProperty(canvas, "scrollWidth", {
-            configurable: true,
-            value: 900,
-          });
-          Object.defineProperty(canvas, "clientWidth", {
-            configurable: true,
-            value: 320,
-          });
-        }
-        if (!(figure instanceof HTMLElement))
-          throw new Error("the latest figure is not an element");
-        setFocusable(figure, true);
-        expect(canvas?.getAttribute("tabindex")).toBe("0");
-        expect(img?.getAttribute("width")).not.toBeNull();
-        expect(img?.style.getPropertyValue("--bnest-diagram-width")).toBe(
-          `${img?.getAttribute("width")}px`,
-        );
-        expect(
-          declaredDiagramBlock(CANVAS_SELECTOR).includes("overflow-x: auto;"),
-        ).toBe(true);
-        expect(
-          declaredDiagramBlock(PICTURE_SELECTOR).includes(PICTURE_WIDTH_RULE),
-        ).toBe(true);
-        return context;
-      },
-    ),
-    step("the diagram engine stays available", async (context) => {
+    step("the picture scrolls inside its own box at 320 pixels", (context) => {
+      // The layout is measured in Chromium. Here: the picture is a focusable image box that declares its own
+      // natural width, which the stylesheet keeps at its readable width and scrolls beyond the bubble.
+      const figure = latestFigure(ensureScene());
+      const canvas = figure.querySelector(".bnest-diagram-canvas");
+      const img = figure.querySelector("img");
+      // happy-dom has no layout: the canvas is given a wider picture than its box, then the product's own focus rule
+      // runs again. The overflow itself is measured in Chromium (codex_diagrams_layout.steps.ts).
+      if (canvas instanceof HTMLElement) {
+        Object.defineProperty(canvas, "scrollWidth", {
+          configurable: true,
+          value: 900,
+        });
+        Object.defineProperty(canvas, "clientWidth", {
+          configurable: true,
+          value: 320,
+        });
+      }
+      if (!(figure instanceof HTMLElement))
+        throw new Error("the latest figure is not an element");
+      setFocusable(figure, true);
+      expect(canvas?.getAttribute("tabindex")).toBe("0");
+      expect(img?.getAttribute("width")).not.toBeNull();
+      expect(img?.style.getPropertyValue("--bnest-diagram-width")).toBe(
+        `${img?.getAttribute("width")}px`,
+      );
+      expect(
+        declaredDiagramBlock(CANVAS_SELECTOR).includes("overflow-x: auto;"),
+      ).toBe(true);
+      expect(
+        declaredDiagramBlock(PICTURE_SELECTOR).includes(PICTURE_WIDTH_RULE),
+      ).toBe(true);
+      return context;
+    }),
+    step("the diagram engine stays available", (context) => {
       const state = ensureScene();
       expect(state.importCount).toBe(1);
       expect(drawnFigures(state).length).toBeGreaterThan(0);
       return context;
     }),
-    step("the diagram engine was not requested", async (context) => {
+    step("the diagram engine was not requested", (context) => {
       expect(ensureScene().importCount).toBe(0);
       return context;
     }),
     step(
       "the largest allowed flowchart is drawn within the draw time limit",
-      async (context) => {
+      (context) => {
         // The time is measured and bounded in Chromium (bnest-app-fe-e2e). Here the source must pass the limits the
         // server and the browser share, and the renderer must draw it.
         const state = ensureScene();

@@ -54,12 +54,21 @@ class FakeRequest {
 }
 
 class FakeCursor {
+  private readonly request: FakeRequest;
+  private readonly keys: string[];
+  readonly primaryKey: string;
+  private readonly store: FakeStore;
   constructor(
-    private readonly request: FakeRequest,
-    private readonly keys: string[],
-    readonly primaryKey: string,
-    private readonly store: FakeStore,
-  ) {}
+    request: FakeRequest,
+    keys: string[],
+    primaryKey: string,
+    store: FakeStore,
+  ) {
+    this.request = request;
+    this.keys = keys;
+    this.primaryKey = primaryKey;
+    this.store = store;
+  }
 
   continue(): void {
     const next = this.keys.shift();
@@ -171,7 +180,7 @@ class FakeDatabase {
 }
 
 function installIdb(db: FakeDatabase): void {
-  const openRequest = () => {
+  const openRequest = (): FakeRequest => {
     const request = new FakeRequest();
     request.result = db;
     request.fire("upgradeneeded");
@@ -275,6 +284,7 @@ describe("indexeddb persistence", () => {
   it("resolves an injected persistence without touching indexeddb", async () => {
     const loaded: string[] = [];
     const injected = {
+      // eslint-disable-next-line @typescript-eslint/require-await -- the persistence contract returns a Promise
       loadAll: async (namespace: string) => {
         loaded.push(namespace);
         return [];

@@ -234,6 +234,7 @@ describe("runCopyAction", () => {
     const long = { ...COMMITTED, body: "a".repeat(400) };
 
     await runCopyAction(long, {
+      // eslint-disable-next-line @typescript-eslint/require-await -- the clipboard contract returns a Promise
       writeText: async (text: string) => {
         written.push(text);
       },
@@ -248,7 +249,7 @@ describe("runCopyAction", () => {
     const announce = vi.fn();
 
     await runCopyAction(COMMITTED, {
-      writeText: async () => {
+      writeText: () => {
         throw new Error("NotAllowedError");
       },
       announce,
@@ -268,7 +269,7 @@ describe("runCopyAction", () => {
   it("resolves rather than rejecting, so a caller never sees an unhandled rejection", async () => {
     await expect(
       runCopyAction(COMMITTED, {
-        writeText: async () => {
+        writeText: () => {
           throw new Error("NotAllowedError");
         },
         announce: () => {},

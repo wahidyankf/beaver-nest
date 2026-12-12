@@ -11,9 +11,17 @@ const { MockSocket } = vi.hoisted(() => {
     readonly listeners = new Set<string>();
     private static subscriptions = 0;
 
-    constructor(readonly topic: string) {}
+    readonly topic: string;
+    constructor(topic: string) {
+      this.topic = topic;
+    }
 
-    join() {
+    join(): {
+      receive: (
+        status: string,
+        callback: () => void,
+      ) => { receive: () => void };
+    } {
       return {
         receive: (status: string, callback: () => void) => {
           if (status === "ok") callback();
@@ -49,7 +57,9 @@ const { MockSocket } = vi.hoisted(() => {
     static instances: MockSocket[] = [];
     readonly channels: Channel[] = [];
 
-    constructor(readonly path: string) {
+    readonly path: string;
+    constructor(path: string) {
+      this.path = path;
       MockSocket.instances.push(this);
     }
 
@@ -86,9 +96,9 @@ describe("request", () => {
   it("posts the query with the CSRF token from the page", async () => {
     document.head.innerHTML = `<meta name="csrf-token" content="token-123">`;
     const calls: Array<{ url: string; init: RequestInit }> = [];
-    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
       calls.push({ url, init });
-      return { json: async () => ({ data: { ok: true } }) };
+      return { json: () => ({ data: { ok: true } }) };
     });
 
     const result = await request("query { ok }", { room: "ruang-keluarga" });
@@ -107,8 +117,8 @@ describe("request", () => {
   });
 
   it("sends an empty CSRF token when the page has no meta tag", async () => {
-    vi.stubGlobal("fetch", async () => ({
-      json: async () => ({ data: null }),
+    vi.stubGlobal("fetch", () => ({
+      json: () => ({ data: null }),
     }));
     await request("query { ok }", {});
     expect(document.querySelector("meta[name='csrf-token']")).toBeNull();

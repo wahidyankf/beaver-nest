@@ -334,14 +334,20 @@ export class FakeSocket {
   private readonly openCallbacks: (() => void)[] = [];
   private readonly joined = new Set<string>();
 
+  private readonly server: {
+    subscribe: (entry: SubscriptionEntry) => string;
+    dropSocket: (socket: FakeSocket) => void;
+    refuse: Refuse;
+  };
   constructor(
     member: Member,
-    private readonly server: {
+    server: {
       subscribe: (entry: SubscriptionEntry) => string;
       dropSocket: (socket: FakeSocket) => void;
       refuse: Refuse;
     },
   ) {
+    this.server = server;
     this.record = {
       member: member.id,
       connects: 0,
@@ -464,6 +470,7 @@ function createSocketServer(refuse: Refuse): SocketServer {
       }
     },
     connectorFor(member) {
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       return async () => {
         const socket = new FakeSocket(member, server);
         sockets.add(socket);

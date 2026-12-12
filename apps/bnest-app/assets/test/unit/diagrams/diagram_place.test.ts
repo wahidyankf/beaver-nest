@@ -46,7 +46,9 @@ function overflowing(
 // A resize observer the test calls by hand: the callback of the one observer a placement creates.
 class FakeResizeObserver {
   static instances: FakeResizeObserver[] = [];
-  constructor(readonly callback: () => void) {
+  readonly callback: () => void;
+  constructor(callback: () => void) {
+    this.callback = callback;
     FakeResizeObserver.instances.push(this);
   }
   observe(): void {}

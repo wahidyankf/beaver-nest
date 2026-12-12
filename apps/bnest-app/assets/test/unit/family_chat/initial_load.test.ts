@@ -10,7 +10,17 @@ import {
 } from "../../../js/family_chat/mount_browser_sync.js";
 import { createFakeClock, type FakeClock } from "../../support/fake_clock";
 
-function roomDouble(clock: FakeClock, failures: number) {
+function roomDouble(
+  clock: FakeClock,
+  failures: number,
+): {
+  room: {
+    clock: FakeClock;
+    history: { loadInitial: () => Promise<{ mode: string; newestId: string }> };
+    reconnect: { setHighestCommittedId: (id: string) => void };
+  };
+  state: { attempts: number; highest: string | null };
+} {
   const state = { attempts: 0, highest: null as string | null };
   const room = {
     clock,

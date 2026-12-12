@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 // a palette change that breaks contrast fails here.
 
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import path, { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   THEME_TOKENS,
@@ -127,7 +127,10 @@ function rgbOf(token: string): string {
 }
 
 /** A resolver that answers from app.css, the way the browser answers from the page. */
-const cssResolver = (token: string, property: "color" | "font-family") =>
+const cssResolver = (
+  token: string,
+  property: "color" | "font-family",
+): string =>
   property === "font-family"
     ? "ui-sans-serif, system-ui, sans-serif"
     : rgbOf(token);

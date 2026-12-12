@@ -22,7 +22,7 @@ let namespaceCounter = 0;
 // Each outbox namespace is module-scoped and persists across calls (by
 // design, so a real reopen resumes draining); a fresh userId per test keeps
 // this file's specs from leaking state into each other.
-function uniqueIdentity() {
+function uniqueIdentity(): { userId: string; roomSlug: string } {
   namespaceCounter += 1;
   return {
     userId: `test-user-${namespaceCounter}`,
@@ -191,6 +191,7 @@ describe("createOutbox", () => {
       userId,
       roomSlug,
       clock,
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       transport: async () => ({ ok: false, authExpired: true }),
       onAuthExpired: () => {
         authExpiredCalls += 1;
@@ -215,6 +216,7 @@ describe("createOutbox", () => {
       userId,
       roomSlug,
       clock,
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       transport: async () => {
         attempts += 1;
         return attempts === 1
@@ -269,6 +271,7 @@ describe("createOutbox", () => {
       userId,
       roomSlug,
       clock,
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       transport: async () => {
         attempts += 1;
         return attempts === 1
@@ -304,6 +307,7 @@ describe("a message that couldn't send", () => {
       roomSlug,
       clock,
       persistence: {
+        // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
         loadAll: async () => [],
         save: (_ns, message) => {
           rows.set(message.clientMessageId, { ...message });
@@ -313,6 +317,7 @@ describe("a message that couldn't send", () => {
         },
         clear: () => rows.clear(),
       },
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       transport: async ({ clientMessageId }) => {
         sent.push(clientMessageId);
         return outcome.ok
@@ -362,6 +367,7 @@ describe("a message that couldn't send", () => {
       userId,
       roomSlug,
       clock,
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       transport: async () => {
         throw new Error("network down");
       },
@@ -436,6 +442,7 @@ describe("queuing a reply", () => {
       userId,
       roomSlug,
       clock,
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       transport: async (message) => {
         seen.push(message.replyToMessageId);
         return { ok: true, message: { id: "server-1" } };
@@ -453,6 +460,7 @@ describe("queuing a reply", () => {
     const clock = createFakeClock();
     const rows = new Map<string, Record<string, unknown>>();
     const persistence: Persistence = {
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       loadAll: async () => Array.from(rows.values()) as never,
       save: (_ns, message) => {
         rows.set(message.clientMessageId, { ...message });
@@ -498,6 +506,7 @@ describe("queuing a reply", () => {
     };
 
     const persistence = {
+      // eslint-disable-next-line @typescript-eslint/require-await -- the persistence contract returns a Promise
       loadAll: async () => [legacy],
       save: () => {},
       remove: () => {},
@@ -513,6 +522,7 @@ describe("queuing a reply", () => {
       roomSlug,
       clock,
       persistence,
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       transport: async (message: {
         body: string;
         replyToMessageId?: string;

@@ -8,9 +8,13 @@ import {
 
 const ENGINE_URL = "/assets/js/diagrams/engine.js";
 
-function engineModule() {
+function engineModule(): {
+  ENGINE_API: number;
+  loadEngine: () => Promise<{ renderDiagram: () => Promise<{ svg: string }> }>;
+} {
   return {
     ENGINE_API: 1,
+    // eslint-disable-next-line @typescript-eslint/require-await -- the engine contract returns Promises
     loadEngine: async () => ({ renderDiagram: async () => ({ svg: "" }) }),
   };
 }
@@ -20,6 +24,7 @@ describe("createEngineImporter", () => {
     const requested: string[] = [];
     const importer = createEngineImporter({
       readUrl: () => ENGINE_URL,
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       importModule: async (address) => {
         requested.push(address);
         return engineModule();
@@ -36,6 +41,7 @@ describe("createEngineImporter", () => {
     const requested: string[] = [];
     const importer = createEngineImporter({
       readUrl: () => ENGINE_URL,
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       importModule: async (address) => {
         requested.push(address);
         if (requested.length === 1)
@@ -54,6 +60,7 @@ describe("createEngineImporter", () => {
   it("refuses to draw when the engine address is missing", async () => {
     const importer = createEngineImporter({
       readUrl: () => {},
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       importModule: async () => {
         throw new Error("no import is expected without an address");
       },

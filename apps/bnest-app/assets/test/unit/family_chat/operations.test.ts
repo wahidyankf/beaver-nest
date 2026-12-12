@@ -17,7 +17,7 @@ import {
   sendFamilyChatMessageMutation,
 } from "../../../js/family_chat/operations.js";
 
-const documents = () => [
+const documents = (): string[] => [
   familyChatMessagesQuery(),
   sendFamilyChatMessageMutation(),
   familyChatMessageCommittedSubscription(),

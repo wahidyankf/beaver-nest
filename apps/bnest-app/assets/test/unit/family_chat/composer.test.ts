@@ -22,6 +22,7 @@ function composerWith(sendResult: string | null) {
   const replyTarget = createReplyTarget();
   const composer = createComposer({
     outbox: {
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       send: async (body: string, opts: { replyToMessageId?: string } = {}) => {
         sent.push({ body, ...opts });
         return sendResult;
@@ -33,7 +34,7 @@ function composerWith(sendResult: string | null) {
   return { composer, sent, state, replyTarget, bodies: sent };
 }
 
-function bodiesOf(sent: { body: string }[]) {
+function bodiesOf(sent: { body: string }[]): string[] {
   return sent.map((message) => message.body);
 }
 
@@ -178,6 +179,7 @@ describe("composing a reply", () => {
     const state = { remediationMessage: null as string | null };
     const replyTarget = createReplyTarget();
     const composer = createComposer({
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       outbox: { send: async () => "client-id" },
       state,
       replyTarget,
@@ -197,6 +199,7 @@ describe("composing a reply", () => {
     const sent: { body: string; replyToMessageId?: string }[] = [];
     const composer = createComposer({
       outbox: {
+        // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
         send: async (
           body: string,
           opts: { replyToMessageId?: string } = {},

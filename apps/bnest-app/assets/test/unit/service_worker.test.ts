@@ -19,7 +19,7 @@ function isStaticPath(pathname: string): boolean {
   );
 }
 
-async function installed() {
+async function installed(): Promise<WorkerHarness> {
   const worker = loadServiceWorker();
   await worker.install();
   await worker.activate();
@@ -39,14 +39,21 @@ function chunkPaths(from: number, to: number): string[] {
 }
 
 /** Each fetch finishes before the next starts, so Cache Storage sees them in order. */
-async function fetchInOrder(worker: WorkerHarness, paths: string[]) {
+async function fetchInOrder(
+  worker: WorkerHarness,
+  paths: string[],
+): Promise<void> {
   for (const path of paths) {
     // eslint-disable-next-line no-await-in-loop -- the cache's write order is the age order under test.
     await worker.fetch(path);
   }
 }
 
-async function fetchChunks(worker: WorkerHarness, from: number, to: number) {
+async function fetchChunks(
+  worker: WorkerHarness,
+  from: number,
+  to: number,
+): Promise<void> {
   await fetchInOrder(worker, chunkPaths(from, to));
 }
 

@@ -19,7 +19,12 @@ import {
 const menu = { height: 100, width: 160 };
 const viewport = { height: 900, width: 1440 };
 
-function message(overrides: Record<string, number> = {}) {
+function message(overrides: Record<string, number> = {}): {
+  bottom: number;
+  left: number;
+  right: number;
+  top: number;
+} {
   return { bottom: 350, left: 700, right: 1070, top: 270, ...overrides };
 }
 
@@ -107,7 +112,7 @@ describe("anchorMenu", () => {
   // sheet rule and strand the menu at stale desktop coordinates, so the
   // placement is published as custom properties and the cascade decides
   // which one applies.
-  function room() {
+  function room(): { host: HTMLElement; list: HTMLElement } {
     document.body.innerHTML = `
       <ol>
         <li data-role="family-chat-message" data-message-id="7"
@@ -142,7 +147,7 @@ describe("anchorMenu", () => {
 });
 
 describe("bindReanchor", () => {
-  function openMenu() {
+  function openMenu(): HTMLElement {
     document.body.innerHTML = `
       <ol>
         <li data-role="family-chat-message" data-message-id="7"

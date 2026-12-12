@@ -36,7 +36,7 @@ function el<T extends HTMLElement = HTMLElement>(selector: string): T {
   return found;
 }
 
-function click(selector: string) {
+function click(selector: string): void {
   el(selector).dispatchEvent(
     new MouseEvent("click", { bubbles: true, cancelable: true }),
   );

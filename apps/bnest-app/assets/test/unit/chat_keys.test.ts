@@ -261,7 +261,10 @@ describe("installComposerKeys on a page", () => {
   });
 
   // The listener lives on the document, so it is installed once per test file; a second install would send twice.
-  function page(value: string, view: Window) {
+  function page(
+    value: string,
+    view: Window,
+  ): { box: HTMLTextAreaElement; view: Window } {
     document.body.innerHTML = `
       <form id="form"><textarea id="box" data-role="chat-composer"></textarea></form>
       <textarea id="other" data-role="other"></textarea>`;
@@ -279,7 +282,7 @@ describe("installComposerKeys on a page", () => {
   function press(
     box: HTMLTextAreaElement,
     init: { key: string; shiftKey?: boolean; isComposing?: boolean },
-  ) {
+  ): void {
     box.dispatchEvent(
       new KeyboardEvent("keydown", {
         ...init,
@@ -457,7 +460,11 @@ describe("keepFocusOnSendPress on a page", () => {
     document.body.innerHTML = "";
   });
 
-  function sendPage() {
+  function sendPage(): {
+    send: HTMLElement;
+    box: HTMLElement;
+    options: HTMLElement;
+  } {
     document.body.innerHTML = `
       <form id="chat-composer-form">
         <textarea data-role="chat-composer"></textarea>

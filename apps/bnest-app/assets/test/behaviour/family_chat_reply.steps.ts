@@ -1030,7 +1030,7 @@ step(
     const page = activePage();
     const trail: HTMLElement[] = [];
     remember("focusTrail", trail);
-    const isMessage = () =>
+    const isMessage = (): boolean =>
       (page.document.activeElement as HTMLElement | null)?.dataset?.["role"] ===
       "family-chat-message";
     for (let press = 0; press < 20 && !isMessage(); press += 1) {
@@ -1148,7 +1148,7 @@ step(
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Tab does not walk through every message in the room
 step("focus enters the history exactly once", async () => {
   const page = activePage();
-  const inHistory = () =>
+  const inHistory = (): boolean =>
     page.elements.list.contains(page.document.activeElement);
   expect(inHistory(), "Tab did not enter the history");
   expect(

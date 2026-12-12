@@ -7,6 +7,7 @@ import { createQueue, enqueue } from "../../../js/diagrams/diagram_queue.js";
 function failingQueue() {
   return createQueue({
     drawer: {
+      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       draw: async () => {
         throw new Error("engine unavailable");
       },

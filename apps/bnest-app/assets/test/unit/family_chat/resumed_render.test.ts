@@ -9,7 +9,14 @@ import { createOutbox, STATUS } from "../../../js/family_chat/outbox.js";
 import { renderResumedPendingMessages } from "../../../js/family_chat/mount_browser_composer.js";
 import { createFakeClock } from "../../support/fake_clock";
 
-function storeDouble() {
+function storeDouble(): {
+  calls: { kind: string; id: string; message?: { id: string } }[];
+  store: {
+    renderPending: (message: { clientMessageId: string }) => number;
+    updatePendingStatus: () => void;
+    reconcile: (id: string, message: { id: string }) => number;
+  };
+} {
   const calls: { kind: string; id: string; message?: { id: string } }[] = [];
   return {
     calls,

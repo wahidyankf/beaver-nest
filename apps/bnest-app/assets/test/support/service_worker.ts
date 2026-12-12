@@ -73,7 +73,10 @@ function pathnameOf(input: Input): string {
  * cookie rides along unless the request omits credentials), and a plain
  * static body for everything else.
  */
-function serverResponse(pathname: string, credentials: RequestCredentials) {
+function serverResponse(
+  pathname: string,
+  credentials: RequestCredentials,
+): Response {
   if (pathname.startsWith("/assets/") || pathname.startsWith("/images/")) {
     return new Response(`static ${pathname}`, { status: 200 });
   }
@@ -94,7 +97,11 @@ function serverResponse(pathname: string, credentials: RequestCredentials) {
  * an existing key replaces the entry and makes it the newest. A `Map` keeps
  * the first position on `set`, so the old entry is removed first.
  */
-function store(cache: Map<string, Response>, key: string, response: Response) {
+function store(
+  cache: Map<string, Response>,
+  key: string,
+  response: Response,
+): void {
   cache.delete(key);
   cache.set(key, response);
 }
@@ -103,8 +110,27 @@ function createCacheStorage(
   stored: Map<string, Map<string, Response>>,
   network: (input: Input) => Promise<Response>,
   faults: { cacheDelete: boolean },
-) {
-  function open(name: string) {
+): {
+  open: (
+    name: string,
+  ) => Promise<{
+    put(request: Input, response: Response): Promise<void>;
+    addAll(requests: Input[]): Promise<void>;
+    match(request: Input): Promise<Response | undefined>;
+    keys(): Promise<Request[]>;
+    delete(request: Input): Promise<boolean>;
+  }>;
+  keys: () => Promise<string[]>;
+  delete: (name: string) => Promise<boolean>;
+  match: (request: Input) => Promise<Response | undefined>;
+} {
+  function open(name: string): {
+    put(request: Input, response: Response): Promise<void>;
+    addAll(requests: Input[]): Promise<void>;
+    match(request: Input): Promise<Response | undefined>;
+    keys(): Promise<Request[]>;
+    delete(request: Input): Promise<boolean>;
+  } {
     let entries = stored.get(name);
     if (!entries) {
       entries = new Map();
@@ -112,6 +138,7 @@ function createCacheStorage(
     }
     const cache = entries;
     return {
+      // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
       async put(request: Input, response: Response) {
         store(cache, pathnameOf(request), response);
       },
@@ -121,12 +148,15 @@ function createCacheStorage(
           store(cache, pathnameOf(request), response);
         }
       },
+      // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
       async match(request: Input) {
         return cache.get(pathnameOf(request))?.clone();
       },
+      // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
       async keys() {
         return [...cache.keys()].map((key) => new Request(`${ORIGIN}${key}`));
       },
+      // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
       async delete(request: Input) {
         if (faults.cacheDelete) throw new Error("injected delete failure");
         return cache.delete(pathnameOf(request));
@@ -135,9 +165,13 @@ function createCacheStorage(
   }
 
   return {
+    // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
     open: async (name: string) => open(name),
+    // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
     keys: async () => [...stored.keys()],
+    // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
     delete: async (name: string) => stored.delete(name),
+    // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
     match: async (request: Input) => {
       for (const entries of stored.values()) {
         const hit = entries.get(pathnameOf(request));
@@ -174,6 +208,7 @@ export function loadServiceWorker(
     faults,
   } as WorkerHarness;
 
+  // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
   async function network(input: Input): Promise<Response> {
     const credentials = isRequestLike(input)
       ? input.credentials

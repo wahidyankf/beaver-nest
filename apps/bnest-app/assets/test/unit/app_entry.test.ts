@@ -67,7 +67,7 @@ describe("app bundle entry", () => {
       expect(liveParams()()["chat"]).toBe("");
       expect(liveParams()()["sifat_allah"]).toBe("");
 
-      const throwing = () => {
+      const throwing = (): never => {
         throw new Error("denied");
       };
       const realSession = window.sessionStorage;

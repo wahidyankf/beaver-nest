@@ -11,7 +11,24 @@ function idOf(message: RenderableMessage): string {
   return message.id ?? message.clientMessageId ?? "";
 }
 
-export function createHistoryStore() {
+export interface HistoryStore {
+  renderInitial(messages: RenderableMessage[], older?: boolean): void;
+  renderResumed(page: ResumedPage): void;
+  prependOlder(messages: RenderableMessage[], older?: boolean): void;
+  appendNewer(messages: RenderableMessage[], newer?: boolean): void;
+  scrolledToBottom(): void;
+  newestId: () => string | null;
+  oldestId: () => string | null;
+  hasNewer: () => boolean;
+  hasOlder: () => boolean;
+  isAtBottom: () => boolean;
+  hasRendered: (id: string) => boolean;
+  firstMessageInViewId: () => string | null;
+  unreadDividerBeforeId: () => string | null;
+  contextCount: () => number;
+}
+
+export function createHistoryStore(): HistoryStore {
   let ids: string[] = [];
   let contextCount = 0;
   let dividerBeforeId: string | null = null;

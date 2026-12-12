@@ -18,6 +18,7 @@ const CONFIG = {
 };
 
 function requestFor(responses: Record<string, unknown>) {
+  // eslint-disable-next-line @typescript-eslint/require-await -- the GraphQL request contract returns a Promise
   return async (query: string) => {
     if (query.includes("webPushConfiguration")) return CONFIG;
     if (query.includes("currentWebPushSubscription")) {
@@ -48,12 +49,12 @@ function deviceWith(subscribeResult: {
   const subscription = {
     endpoint: subscribeResult.endpoint,
     toJSON: () => ({ keys: subscribeResult.keys }),
-    unsubscribe: vi.fn(async () => true),
+    unsubscribe: vi.fn(() => true),
   };
   const registration = {
     pushManager: {
-      subscribe: vi.fn(async () => subscription),
-      getSubscription: vi.fn(async () => subscription),
+      subscribe: vi.fn(() => subscription),
+      getSubscription: vi.fn(() => subscription),
     },
   };
   Object.defineProperty(window.navigator, "serviceWorker", {
@@ -61,7 +62,7 @@ function deviceWith(subscribeResult: {
     value: { ready: Promise.resolve(registration) },
   });
   vi.stubGlobal("Notification", {
-    requestPermission: vi.fn(async () => "granted"),
+    requestPermission: vi.fn(() => "granted"),
   });
   return { registration, subscription };
 }
@@ -81,7 +82,7 @@ describe("fetchCurrentSubscriptionActive", () => {
   });
 
   it("reports false when the request fails", async () => {
-    const active = await fetchCurrentSubscriptionActive(async () => {
+    const active = await fetchCurrentSubscriptionActive(() => {
       throw new Error("down");
     });
     expect(active).toBe(false);
@@ -113,7 +114,7 @@ describe("attemptPushSubscribe", () => {
       keys: { p256dh: "p", auth: "a" },
     });
     vi.stubGlobal("Notification", {
-      requestPermission: vi.fn(async () => "denied"),
+      requestPermission: vi.fn(() => "denied"),
     });
     const enabled = await attemptPushSubscribe(requestFor({}));
     expect(enabled).toBe(false);

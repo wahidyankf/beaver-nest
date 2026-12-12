@@ -27,6 +27,7 @@ function trackSubmit(form: HTMLFormElement, events: string[]): void {
   };
 }
 
+// eslint-disable-next-line @typescript-eslint/require-await -- the declared return type is a Promise
 async function submit(form: HTMLFormElement): Promise<boolean> {
   const event = new Event("submit", { bubbles: true, cancelable: true });
   form.dispatchEvent(event);

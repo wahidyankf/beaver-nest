@@ -10,12 +10,18 @@ import { revealInHistory } from "../../../js/family_chat/focus_reveal.js";
 // The history's window: 100 to 500 on screen, 400 px tall.
 const FRAME = { top: 100, bottom: 500, height: 400 };
 
-function rect(top: number, height: number) {
+function rect(
+  top: number,
+  height: number,
+): { top: number; bottom: number; height: number } {
   return { top, bottom: top + height, height };
 }
 
 /** A scroller whose frame is `FRAME` and whose content is scrolled to `scrollTop`. */
-function scroller(scrollTop: number) {
+function scroller(scrollTop: number): {
+  scrollTop: number;
+  getBoundingClientRect: () => { top: number; bottom: number; height: number };
+} {
   return {
     scrollTop,
     getBoundingClientRect: () => rect(FRAME.top, FRAME.height),
@@ -23,7 +29,12 @@ function scroller(scrollTop: number) {
 }
 
 /** A message at a given screen position, measured by its own rectangle. */
-function message(top: number, height: number) {
+function message(
+  top: number,
+  height: number,
+): {
+  getBoundingClientRect: () => { top: number; bottom: number; height: number };
+} {
   return { getBoundingClientRect: () => rect(top, height) };
 }
 

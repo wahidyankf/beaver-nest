@@ -160,7 +160,21 @@ function rowOffset(layout: Layout, row: Element): number {
   return offset;
 }
 
-function rect(top: number, height: number, width: number) {
+function rect(
+  top: number,
+  height: number,
+  width: number,
+): {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  toJSON: () => { top: number; height: number; width: number };
+} {
   return {
     top,
     bottom: top + height,
@@ -174,7 +188,20 @@ function rect(top: number, height: number, width: number) {
   };
 }
 
-function layoutRect(layout: Layout, element: Element) {
+function layoutRect(
+  layout: Layout,
+  element: Element,
+): {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  toJSON: () => { top: number; height: number; width: number };
+} | null {
   const width = layout.page.device.viewport.width;
   if (element === layout.history) {
     return rect(HISTORY_TOP_PX, HISTORY_HEIGHT_PX, width);
@@ -516,7 +543,7 @@ export interface PersistedRow extends Record<string, unknown> {
  */
 export function createDevicePersistence() {
   const rows = new Map<string, PersistedRow>();
-  const keyOf = (namespace: string, clientMessageId: string) =>
+  const keyOf = (namespace: string, clientMessageId: string): string =>
     `${namespace}::${clientMessageId}`;
   return {
     rows,
@@ -609,7 +636,11 @@ export function createDevice(): Device {
   };
 }
 
-function storageOf(map: Map<string, string>) {
+function storageOf(map: Map<string, string>): {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => undefined;
+  removeItem: (key: string) => undefined;
+} {
   return {
     getItem: (key: string) => map.get(key) ?? null,
     setItem: (key: string, value: string) => void map.set(key, value),
@@ -793,15 +824,15 @@ function pushGlobals(page: Page): Record<string, unknown> {
   const subscription = {
     endpoint: `https://push.example.test/${page.member.id}`,
     toJSON: () => ({ keys: { p256dh: "test-p256dh", auth: "test-auth" } }),
-    unsubscribe: async () => {
+    unsubscribe: () => {
       device.pushUnsubscribes += 1;
       return true;
     },
   };
   const registration = {
     pushManager: {
-      subscribe: async () => subscription,
-      getSubscription: async () => subscription,
+      subscribe: () => subscription,
+      getSubscription: () => subscription,
     },
   };
   const supported =
@@ -842,7 +873,7 @@ function pushGlobals(page: Page): Record<string, unknown> {
       ? {
           Notification: {
             permission,
-            requestPermission: async () => "granted",
+            requestPermission: () => "granted",
           },
           PushManager: class PushManager {},
         }

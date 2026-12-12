@@ -36,13 +36,13 @@ function el<T extends HTMLElement = HTMLElement>(selector: string): T {
   return found;
 }
 
-function click(selector: string) {
+function click(selector: string): void {
   el(selector).dispatchEvent(
     new MouseEvent("click", { bubbles: true, cancelable: true }),
   );
 }
 
-function pressKey(selector: string, key: string) {
+function pressKey(selector: string, key: string): void {
   el(selector).dispatchEvent(
     new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
   );
@@ -245,7 +245,10 @@ describe("installChatControls", () => {
   // LiveView rebuilds the server-rendered attributes on every patch, which would close an open panel. The DOM hook
   // carries the open state from the old element to the new one (app.js, LiveSocket `dom.onBeforeElUpdated`).
   describe("state kept across a LiveView patch", () => {
-    function patched(open: boolean, expanded: string) {
+    function patched(
+      open: boolean,
+      expanded: string,
+    ): { panel: HTMLDivElement; toggle: HTMLButtonElement } {
       const panel = document.createElement("div");
       panel.dataset["role"] = "chat-options";
       panel.className = open ? "chat-actions is-open" : "chat-actions";
@@ -546,13 +549,13 @@ describe("the conversation drawer", () => {
 
 // --- The Clear chat confirmation with the options panel (round 3, F1) ---------------------------------------------
 
-function openConfirmation() {
+function openConfirmation(): void {
   click("[data-role='chat-options-toggle']");
   click("[data-role='clear-chat']");
   expect(el("[data-role='clear-chat-confirm']").hidden).toBe(false);
 }
 
-function tapOutside() {
+function tapOutside(): void {
   document.body.insertAdjacentHTML(
     "beforeend",
     "<p data-role='conversation'>Conversation</p>",

@@ -24,10 +24,13 @@ function element<T extends Element>(selector: string): T {
   return found as T;
 }
 
-const toggle = () => element<HTMLButtonElement>("[data-role='attach-toggle']");
-const menu = () => element<HTMLElement>("[data-role='attach-menu']");
-const input = () => element<HTMLInputElement>("[data-role='attach-input']");
-const choice = (role: string) =>
+const toggle = (): HTMLButtonElement =>
+  element<HTMLButtonElement>("[data-role='attach-toggle']");
+const menu = (): HTMLElement =>
+  element<HTMLElement>("[data-role='attach-menu']");
+const input = (): HTMLInputElement =>
+  element<HTMLInputElement>("[data-role='attach-input']");
+const choice = (role: string): HTMLButtonElement =>
   element<HTMLButtonElement>(`[data-role='${role}']`);
 
 function pressEscape(target: Element): void {

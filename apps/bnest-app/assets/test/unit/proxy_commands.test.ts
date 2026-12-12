@@ -37,7 +37,11 @@ interface StatusEvidence {
   httpStatus: string | null;
 }
 
-function runDriver(script: string, args: string[], deployRoot: string) {
+function runDriver(
+  script: string,
+  args: string[],
+  deployRoot: string,
+): { status: number | null; stdout: string; stderr: string } {
   // env replaces the child's PATH, so the Node binary comes from the vitest config
   // (inject), not from PATH.
   const result = spawnSync(
@@ -142,7 +146,10 @@ describe("proxy deployment commands", () => {
         "tool.printStatus();",
         "process.exit(process.exitCode || 0);",
       ].join("\n");
-      const route = (probe: { status: number | null; stdout: string }) => {
+      const route = (probe: {
+        status: number | null;
+        stdout: string;
+      }): { status: number | null; evidence: StatusEvidence } => {
         const run = runDriver(script, [toolUrl, JSON.stringify(probe)], root);
         expect(run.stderr).toBe("");
         return {

@@ -24,7 +24,7 @@ function messageWith(
   id: string,
   bodyHtml: string,
   replyTo?: { id: string; senderDisplayName: string; bodyPreview: string },
-) {
+): HTMLLIElement {
   return messageNode(
     {
       id,

@@ -27,8 +27,10 @@ const frame = vi.hoisted(() => {
           clearTimer: (h: unknown) => void;
         },
         accept: (value: unknown) => boolean,
+        // eslint-disable-next-line @typescript-eslint/require-await -- the frame and engine doubles implement Promise-returning contracts
       ) => {
         calls.push({ clock });
+        // eslint-disable-next-line @typescript-eslint/require-await -- the frame and engine doubles implement Promise-returning contracts
         const engine = { renderDiagram: async () => ({ svg: "<svg></svg>" }) };
         if (!accept(engine)) throw new Error("frame refused the engine");
         return engine;

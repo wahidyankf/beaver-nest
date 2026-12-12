@@ -29,10 +29,12 @@ function okReply(payload?: unknown): Receiver {
 class FakeChannel {
   readonly listeners = new Set<string>();
 
-  constructor(
-    readonly topic: string,
-    private readonly socket: FakeSocket,
-  ) {}
+  readonly topic: string;
+  private readonly socket: FakeSocket;
+  constructor(topic: string, socket: FakeSocket) {
+    this.topic = topic;
+    this.socket = socket;
+  }
 
   join(): Receiver {
     this.socket.joins.push(this.topic);
@@ -84,6 +86,7 @@ class FakeSocket {
 
 function clientOver(socket: FakeSocket) {
   return createSubscriptionClient({
+    // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
     connectSocket: async () => socket as never,
   });
 }

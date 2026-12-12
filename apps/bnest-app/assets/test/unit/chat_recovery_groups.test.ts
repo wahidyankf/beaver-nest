@@ -51,7 +51,11 @@ interface Snapshot {
 }
 
 /** One visitor's session store: a Map behind the Storage surface. */
-function visitorStore() {
+function visitorStore(): {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => void;
+  removeItem: (key: string) => void;
+} {
   const backing = new Map<string, string>();
   return {
     getItem: (key: string): string | null => backing.get(key) ?? null,

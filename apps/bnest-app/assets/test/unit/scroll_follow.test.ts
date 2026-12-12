@@ -107,7 +107,7 @@ describe("createBottomFollower: a reader who scrolled up", () => {
     expect(metrics.top).toBe(900);
   });
 
-  it("jumps to the newest content when the room asks it to pin, such as after the reader sends a message", async () => {
+  it("jumps to the newest content when the room asks it to pin, such as after the reader sends a message", () => {
     const { el, metrics } = regionOf(1000, 300);
     const follower = createBottomFollower(el);
     scrollTo(el, 100);

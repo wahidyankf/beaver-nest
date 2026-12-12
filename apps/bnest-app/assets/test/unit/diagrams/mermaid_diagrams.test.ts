@@ -66,9 +66,11 @@ function harness({
 
   const renderDiagram = vi.fn<
     (source: string, theme: Record<string, string>) => Promise<{ svg: string }>
+    // eslint-disable-next-line @typescript-eslint/require-await -- the renderer contract returns a Promise
   >(async () => ({ svg: OK_SVG }));
   const discard = vi.fn<() => void>();
   const engine = { ENGINE_API: 1, renderDiagram, discard };
+  // eslint-disable-next-line @typescript-eslint/require-await -- the importer contract returns a Promise
   const importEngine = vi.fn<() => Promise<unknown>>(async () => engine);
   const yieldTurn = vi.fn<() => Promise<void>>(async () => {});
   const clock = { now: 0 };
@@ -159,12 +161,13 @@ function marked(source: string): HTMLPreElement {
 }
 
 /** Lets every queued promise and mutation record run. */
-const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+const flush = (): Promise<void> =>
+  new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-const drawnIn = (root: ParentNode) =>
+const drawnIn = (root: ParentNode): number =>
   root.querySelectorAll('figure[data-bnest-diagram-state="drawn"]').length;
 
-const reasonIn = (root: ParentNode) =>
+const reasonIn = (root: ParentNode): string | null =>
   root.querySelector<HTMLElement>("figure[data-reason]")?.dataset["reason"] ??
   null;
 
@@ -611,6 +614,7 @@ describe("a timed-out engine", () => {
 
   it("is kept when a draw fails for another reason", async () => {
     const page = harness();
+    // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
     page.renderDiagram.mockImplementationOnce(async () => {
       throw new Error("the render broke");
     });

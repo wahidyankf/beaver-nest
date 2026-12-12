@@ -152,7 +152,7 @@ describe("attemptInitialSubscribe", () => {
       { roomSlug: "ruang-keluarga" } as never,
       roomElement as never,
       {
-        subscribe: async () => {
+        subscribe: () => {
           throw new Error("join failed");
         },
       } as never,

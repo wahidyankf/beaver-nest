@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 // with the focusable option the Codex chat needs. app.js must register the hook under its name.
 
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import path, { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 const observeDiagrams = vi.hoisted(() => vi.fn());
