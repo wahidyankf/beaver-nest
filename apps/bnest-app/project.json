@@ -232,7 +232,11 @@
             "forwardAllArgs": false
           },
           {
-            "command": "mix hex.audit",
+            "command": "mix hex.audit --check-unused-ignores",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "node --test tools/hex-audit-waivers.test.mjs",
             "forwardAllArgs": false
           },
           {

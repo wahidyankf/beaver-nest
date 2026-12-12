@@ -242,7 +242,8 @@ context's configuration. Four configuration reads stay waived in the scan, each 
 
 Type checking treats Elixir compiler warnings as errors, runs Dialyzer through Dialyxir, and strictly checks browser
 JavaScript without emitting files. Linting checks formatting, runs Credo in strict mode, runs Oxlint on browser
-JavaScript, and rejects unused locked dependencies without changing the lockfile.
+JavaScript, rejects unused locked dependencies without changing the lockfile, and audits locked dependencies (see
+[Dependency audit](#dependency-audit)).
 
 The development server defaults to [http://localhost:4020](http://localhost:4020) and may lease `4020`–`4029` through
 `BNEST_DEV_PORT`; production alone owns `4000`/`4001`, E2E owns `4010`–`4019`, and Caddy owns `4100`. Normal Elixir,
@@ -266,6 +267,37 @@ protects family data. There is no public registration or password-recovery flow.
 unshare the network, the script fails closed: it prints `DENIAL-UNAVAILABLE` and runs nothing. It compiles first,
 outside the denial, so precompiled NIFs can download. The shared details are in the
 [bnest-app-fe-e2e README](../bnest-app-fe-e2e/README.md).
+
+## Dependency audit
+
+`mix hex.audit --check-unused-ignores` runs in `lint` on the CI toolchain (Elixir 1.20.4, Hex 2.7). It fails on a
+retired locked package, on a locked version with a Hex security advisory, and on a waiver ID that matches nothing. `mix
+deps.audit` (mix_audit) runs in the same target and reported no vulnerabilities.
+
+The audit waives 48 advisories by ID in `hex: [ignore_advisories: [...]]` in `apps/bnest-app/mix.exs`. Each waived ID
+affects a version already locked on `origin/main`. The waiver is narrow: it names IDs, never packages or severities.
+
+| Locked package                                                       | Waived advisories |
+| -------------------------------------------------------------------- | ----------------- |
+| bandit 1.12.4                                                        | 16                |
+| mdex 0.14.6                                                          | 10                |
+| mint 1.9.3                                                           | 6                 |
+| phoenix 1.8.11                                                       | 3                 |
+| hpax 1.0.4                                                           | 3                 |
+| phoenix_live_view 1.2.9                                              | 2                 |
+| db_connection 2.10.2, decimal 3.1.1, ecto 3.14.2, idna 7.1.0         | 4 (1 each)        |
+| lazy_html 0.1.12, phoenix_html 4.3.0, plug 1.20.3, plug_crypto 2.2.0 | 4 (1 each)        |
+
+**Reason.** Moving these packages is the owner's decision. This change moves no dependency version, and `mix.lock` is
+unchanged.
+
+**Follow-up.** Upgrade the 14 packages above to releases that fix their advisories, in a separate change the owner
+approves. Then delete the IDs that no longer match. `--check-unused-ignores` fails on each stale ID, so the list cannot
+outlive its reason.
+
+**Proof.** [`tools/hex-audit-waivers.test.mjs`](tools/hex-audit-waivers.test.mjs) runs in `lint` right after the audit. It
+proves the list passes exactly, that removing a listed ID fails the audit, and that a non-matching ID fails it as stale.
+Hex 2.1.x on Elixir 1.18 reports only retirements and ignores the `hex` key, so run this audit on the CI toolchain.
 
 ## Test instances and fresh databases
 

@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+// Proves the Hex audit waiver list in mix.exs is exact: every listed ID must match a finding (no stale IDs),
+// and removing any listed ID, or adding an unmatched ID, must make `mix hex.audit` fail.
+const appRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+);
+const mixExs = readFileSync(path.join(appRoot, "mix.exs"), "utf8");
+const block = /ignore_advisories: \[([\s\S]*?)\]/.exec(mixExs);
+assert.ok(block, "mix.exs must declare hex: [ignore_advisories: [...]]");
+const waived = [...block[1].matchAll(/"(EEF-[A-Za-z0-9-]+)"/g)].map(
+  (match) => match[1],
+);
+assert.ok(waived.length > 0, "the waiver list must not be empty");
+assert.equal(
+  new Set(waived).size,
+  waived.length,
+  "the waiver list must not repeat an ID",
+);
+
+function hexAudit(ignore) {
+  const env = { ...process.env };
+  delete env.HEX_IGNORE_ADVISORIES;
+  if (ignore !== undefined) env.HEX_IGNORE_ADVISORIES = ignore.join(",");
+  const run = spawnSync("mix", ["hex.audit", "--check-unused-ignores"], {
+    cwd: appRoot,
+    env,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  assert.equal(run.error, undefined, "mix hex.audit must start");
+  return { status: run.status, output: `${run.stdout}${run.stderr}` };
+}
+
+test("the committed waiver list passes the audit exactly", () => {
+  const result = hexAudit(undefined);
+  assert.equal(result.status, 0, result.output);
+});
+
+test("an advisory whose ID is removed from the list fails the audit", () => {
+  const removed = waived[0];
+  const result = hexAudit(waived.slice(1));
+  assert.notEqual(result.status, 0, "removing a listed ID must fail the audit");
+  assert.match(
+    result.output.split("Ignored advisories:")[0],
+    new RegExp(removed),
+  );
+});
+
+test("a listed ID that matches no finding fails the audit as stale", () => {
+  const result = hexAudit([...waived, "EEF-CVE-2099-0001"]);
+  assert.notEqual(
+    result.status,
+    0,
+    "an unmatched ID must fail with --check-unused-ignores",
+  );
+  assert.match(result.output, /EEF-CVE-2099-0001/);
+});
