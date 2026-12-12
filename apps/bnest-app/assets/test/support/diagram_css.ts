@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIAGRAM_CSS_TEXT = readFileSync(
   path.resolve(here, "../../css/diagrams.css"),

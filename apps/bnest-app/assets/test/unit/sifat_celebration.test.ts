@@ -61,7 +61,7 @@ describe("celebrateSifatAnswer", () => {
     expect(container.childElementCount).toBe(14);
     for (const piece of container.children) {
       expect(piece.className).toMatch(
-        /sifat-confetti is-(star|dot|diamond|spark)/,
+        /sifat-confetti is-(star|dot|diamond|spark)/u,
       );
     }
     raf.forEach((cb) => cb(0));

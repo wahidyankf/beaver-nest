@@ -20,6 +20,7 @@ import type { StepDefinition, StepHandler } from "./family_chat.steps";
 import { device } from "./support/browser_room";
 import { recall, recallOr, remember } from "./support/scenario_memory";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP_JS = path.resolve(here, "../../js/app.js");
 

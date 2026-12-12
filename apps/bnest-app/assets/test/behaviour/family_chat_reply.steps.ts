@@ -761,7 +761,9 @@ step(
       pageLoad < 5 && rowFor(replyId) === null;
       pageLoad += 1
     ) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each step settles before the next one starts, so the page state is read in order
       await clickOn(page.elements.loadOlder);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each step settles before the next one starts, so the page state is read in order
       await settle();
     }
   },
@@ -1036,6 +1038,7 @@ step(
         "role"
       ] === "family-chat-message";
     for (let press = 0; press < 20 && !isMessage(); press += 1) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
       await pressAndRecord(trail, "Tab");
     }
     expect(isMessage(), "Tab never reached the history");
@@ -1044,6 +1047,7 @@ step(
       press < 5 && page.document.activeElement !== requireTarget();
       press += 1
     ) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
       await pressAndRecord(trail, "ArrowUp");
     }
     expect(
@@ -1056,6 +1060,7 @@ step(
       press < 5 && page.document.activeElement?.textContent !== label;
       press += 1
     ) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
       await pressAndRecord(trail, "Tab");
     }
     expect(

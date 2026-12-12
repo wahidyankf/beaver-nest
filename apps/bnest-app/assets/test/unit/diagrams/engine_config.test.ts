@@ -126,6 +126,7 @@ describe("mermaidConfig theme", () => {
 describe("the shared limits", () => {
   const source = readFileSync(
     path.resolve(
+      // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
       path.dirname(fileURLToPath(import.meta.url)),
       "../../../js/diagrams/engine_config.js",
     ),

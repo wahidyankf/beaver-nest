@@ -80,7 +80,9 @@ describe("ChatDiagrams hook, scroll region names", () => {
 
     // A LiveView patch of the reply resets attributes the server does not render, with no child change.
     table.removeAttribute("aria-label");
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((done) => {
+      setTimeout(done, 0);
+    });
 
     expect(table.getAttribute("aria-label")).toBe("Table, scrollable");
     hook.destroyed();
@@ -89,6 +91,7 @@ describe("ChatDiagrams hook, scroll region names", () => {
 
 describe("app.js registration", () => {
   const appJs = readFileSync(
+    // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
     resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../js/app.js"),
     "utf8",
   );

@@ -32,6 +32,7 @@ import type { StepDefinition, StepHandler } from "./family_chat.steps";
 import { CODEX_TEMPLATE } from "./support/send_hint";
 import { fromJson } from "../support/boundary";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_PATH = path.resolve(
   here,
@@ -773,8 +774,8 @@ function headerKeepsControlsOnRows(env: Environment): void {
 // The {int} values below are read here, from the shipped CSS and the window: the conversation's room is the panel less
 // the header and the composer, and the header and the composer take the pixels their declared rules give. Chromium
 // measures the rendered boxes in codex-phone-layout.steps.ts, which holds the same floors.
-function shareOfWindow(pixels: number, env: Environment): number {
-  return (pixels / env.height) * 100;
+function shareOfWindow(pixelCount: number, env: Environment): number {
+  return (pixelCount / env.height) * 100;
 }
 
 step(
@@ -1550,7 +1551,7 @@ step(
 
 step(
   "the conversation is at least {int} pixels tall with the pending photos",
-  (pixels) => {
+  (pixelCount) => {
     const env = laidOut();
     expect(
       composerModel().photos,
@@ -1561,6 +1562,6 @@ step(
     expect(
       parts.room,
       `the conversation is ${parts.room} px tall (panel ${parts.panel}, header ${parts.header}, composer ${parts.composer})`,
-    ).toBeGreaterThanOrEqual(Number(pixels));
+    ).toBeGreaterThanOrEqual(Number(pixelCount));
   },
 );

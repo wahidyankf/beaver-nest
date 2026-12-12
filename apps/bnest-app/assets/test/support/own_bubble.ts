@@ -100,7 +100,7 @@ function luminanceOf(colour: Rgb): number {
 
 function ratioOf(first: Rgb, second: Rgb): number {
   const [light, dark] = asDouble<[number, number]>(
-    [luminanceOf(first), luminanceOf(second)].sort((a, b) => b - a),
+    [luminanceOf(first), luminanceOf(second)].toSorted((a, b) => b - a),
   );
   return (light + 0.05) / (dark + 0.05);
 }

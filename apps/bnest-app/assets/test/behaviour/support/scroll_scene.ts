@@ -155,7 +155,9 @@ export function readerScrollsTo(top: number): void {
 
 /** Lets the observers' queued callbacks run. */
 export function settle(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
 }
 
 /**

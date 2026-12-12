@@ -139,9 +139,9 @@ describe("createMenuState", () => {
     // 2. the browser context menu, 3. the actions control, 4. Enter on the
     // focused message -- all three are a direct call, which is the point:
     // there is one entry point, and the bindings differ only in the event.
-    for (const _trigger of ["contextmenu", "actions-control", "keyboard"]) {
+    for (const trigger of ["contextmenu", "actions-control", "keyboard"]) {
       menu.open(COMMITTED);
-      expect(menu.isOpen()).toBe(true);
+      expect(menu.isOpen(), trigger).toBe(true);
       menu.close();
     }
   });

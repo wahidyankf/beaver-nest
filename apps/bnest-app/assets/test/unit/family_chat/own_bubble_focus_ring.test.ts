@@ -10,6 +10,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { asDouble } from "../../support/boundary";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CSS_DIR = path.resolve(here, "../../../css");
 const stylesheet = ["chat_shared.css", "diagrams.css", "app.css"]
@@ -58,7 +59,7 @@ function luminance(hex: string): number {
 
 function contrast(first: string, second: string): number {
   const [lighter, darker] = asDouble<[number, number]>(
-    [luminance(first), luminance(second)].sort((a, b) => b - a),
+    [luminance(first), luminance(second)].toSorted((a, b) => b - a),
   );
   return (lighter + 0.05) / (darker + 0.05);
 }

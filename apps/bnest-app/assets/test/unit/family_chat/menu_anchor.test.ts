@@ -29,6 +29,47 @@ function message(overrides: Record<string, number> = {}): {
   return { bottom: 350, left: 700, right: 1070, top: 270, ...overrides };
 }
 
+// The placement has to survive a viewport that crosses 600px while the
+// menu is open -- a tablet rotating to portrait, which is exactly the
+// household surface. An inline `top`/`left` would beat the stylesheet's
+// sheet rule and strand the menu at stale desktop coordinates, so the
+// placement is published as custom properties and the cascade decides
+// which one applies.
+function room(): { host: HTMLElement; list: HTMLElement } {
+  document.body.innerHTML = `
+    <ol>
+      <li data-role="family-chat-message" data-message-id="7"
+          class="family-chat-message family-chat-message--own"></li>
+    </ol>
+    <div data-role="family-chat-message-actions"></div>`;
+  const list = must(document.querySelector<HTMLElement>("ol"), "list");
+  const host = must(
+    document.querySelector<HTMLElement>(
+      '[data-role="family-chat-message-actions"]',
+    ),
+    "host",
+  );
+  return { host, list };
+}
+
+function openMenu(): HTMLElement {
+  document.body.innerHTML = `
+    <ol>
+      <li data-role="family-chat-message" data-message-id="7"
+          class="family-chat-message family-chat-message--own"></li>
+    </ol>
+    <div data-role="family-chat-message-actions" data-message-id="7"></div>`;
+  const list = must(document.querySelector<HTMLElement>("ol"), "list");
+  const host = must(
+    document.querySelector<HTMLElement>(
+      '[data-role="family-chat-message-actions"]',
+    ),
+    "host",
+  );
+  bindReanchor(host, list);
+  return host;
+}
+
 describe("menuPlacement", () => {
   it("sits just below the message it acts on", () => {
     expect(
@@ -107,29 +148,6 @@ describe("menuPlacement", () => {
 });
 
 describe("anchorMenu", () => {
-  // The placement has to survive a viewport that crosses 600px while the
-  // menu is open -- a tablet rotating to portrait, which is exactly the
-  // household surface. An inline `top`/`left` would beat the stylesheet's
-  // sheet rule and strand the menu at stale desktop coordinates, so the
-  // placement is published as custom properties and the cascade decides
-  // which one applies.
-  function room(): { host: HTMLElement; list: HTMLElement } {
-    document.body.innerHTML = `
-      <ol>
-        <li data-role="family-chat-message" data-message-id="7"
-            class="family-chat-message family-chat-message--own"></li>
-      </ol>
-      <div data-role="family-chat-message-actions"></div>`;
-    const list = must(document.querySelector<HTMLElement>("ol"), "list");
-    const host = must(
-      document.querySelector<HTMLElement>(
-        '[data-role="family-chat-message-actions"]',
-      ),
-      "host",
-    );
-    return { host, list };
-  }
-
   it("publishes the placement as custom properties, not as top and left", () => {
     const { host, list } = room();
 
@@ -151,24 +169,6 @@ describe("anchorMenu", () => {
 });
 
 describe("bindReanchor", () => {
-  function openMenu(): HTMLElement {
-    document.body.innerHTML = `
-      <ol>
-        <li data-role="family-chat-message" data-message-id="7"
-            class="family-chat-message family-chat-message--own"></li>
-      </ol>
-      <div data-role="family-chat-message-actions" data-message-id="7"></div>`;
-    const list = must(document.querySelector<HTMLElement>("ol"), "list");
-    const host = must(
-      document.querySelector<HTMLElement>(
-        '[data-role="family-chat-message-actions"]',
-      ),
-      "host",
-    );
-    bindReanchor(host, list);
-    return host;
-  }
-
   it("re-anchors the open menu when the viewport resizes", () => {
     const host = openMenu();
     host.hidden = false;

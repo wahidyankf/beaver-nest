@@ -35,7 +35,7 @@ describe("limits", () => {
 
 describe("diagram kinds", () => {
   it("accepts exactly the nine type words the server allows", () => {
-    expect(Object.keys(KINDS).sort()).toEqual(
+    expect(Object.keys(KINDS).toSorted()).toEqual(
       [
         "flowchart",
         "graph",
@@ -46,7 +46,7 @@ describe("diagram kinds", () => {
         "erDiagram",
         "pie",
         "gantt",
-      ].sort(),
+      ].toSorted(),
     );
   });
 
@@ -99,13 +99,19 @@ describe("checkSource size", () => {
   });
 
   it("accepts exactly 200 lines and refuses 201", () => {
-    const lines = ["flowchart TD", ...Array<string>(199).fill("A --> B")];
+    const lines = [
+      "flowchart TD",
+      ...Array.from({ length: 199 }, () => "A --> B"),
+    ];
     expect(checkSource(lines.join("\n"))).toBe(true);
     expect(checkSource([...lines, "C --> D"].join("\n"))).toBe(false);
   });
 
   it("does not count the trailing newline as a line", () => {
-    const lines = ["flowchart TD", ...Array<string>(199).fill("A --> B")];
+    const lines = [
+      "flowchart TD",
+      ...Array.from({ length: 199 }, () => "A --> B"),
+    ];
     expect(checkSource(`${lines.join("\n")}\n\n`)).toBe(true);
   });
 });
@@ -175,10 +181,12 @@ describe("checkSource type and settings", () => {
 
   // The lists the server's gate also uses (ChatMarkdown.diagram_limits/0); the Elixir drift test compares them.
   it("exports the words and tokens the server refuses", () => {
-    expect([...NOT_ALLOWED_WORDS].sort()).toEqual(
-      ["callback", "call", "click", "href", "link", "links"].sort(),
+    expect([...NOT_ALLOWED_WORDS].toSorted()).toEqual(
+      ["callback", "call", "click", "href", "link", "links"].toSorted(),
     );
-    expect([...NOT_ALLOWED_TOKENS].sort()).toEqual(["%%{", "@{"].sort());
+    expect([...NOT_ALLOWED_TOKENS].toSorted()).toEqual(
+      ["%%{", "@{"].toSorted(),
+    );
   });
 
   // Shape data (`A@{ ... }`) can make Mermaid fetch a picture (`img:`) while it draws, so the whole syntax is refused.

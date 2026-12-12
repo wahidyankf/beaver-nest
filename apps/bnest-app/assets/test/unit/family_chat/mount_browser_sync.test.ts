@@ -180,10 +180,12 @@ describe("the reconnect catch-up query meeting a failing server", () => {
 
     const missing = asDouble<FetchMissed>(fetchMissed)("10");
     let done = false;
+    const isDone = (): boolean => done;
     void missing.then(() => {
       done = true;
     });
-    for (let turn = 0; turn < 50 && !done; turn += 1) {
+    for (let turn = 0; turn < 50 && !isDone(); turn += 1) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
       await new Promise((resolve) => {
         setTimeout(resolve, 0);
       });

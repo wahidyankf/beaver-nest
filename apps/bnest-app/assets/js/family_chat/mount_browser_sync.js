@@ -71,6 +71,7 @@ async function fetchMissedMessages(room, afterId) {
   const missed = [];
   let cursor = afterId;
   for (;;) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each attempt waits for the one before it, so retries never overlap
     const result = await request(document, {
       roomSlug,
       afterId: cursor ?? undefined,
@@ -141,11 +142,13 @@ export const INITIAL_LOAD_ATTEMPTS = 4;
 async function retryWithBackoff(room, task) {
   for (let attempt = 1; ; attempt += 1) {
     try {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each attempt waits for the one before it, so retries never overlap
       return await task();
     } catch (error) {
       if (attempt >= INITIAL_LOAD_ATTEMPTS) throw error;
       const delayMs = computeBackoffDelayMs(attempt, room.clock.random);
 
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each attempt waits for the one before it, so retries never overlap
       await new Promise((resolve) => {
         room.clock.setTimer(() => resolve(null), delayMs);
       });

@@ -43,7 +43,7 @@ describe("the row the outbox stores", () => {
       timerHandle: null,
     });
 
-    expect(Object.keys(row).sort()).toEqual(
+    expect(Object.keys(row).toSorted()).toEqual(
       [
         "attempt",
         "body",
@@ -54,7 +54,7 @@ describe("the row the outbox stores", () => {
         "nextRetryAt",
         "retryCount",
         "status",
-      ].sort(),
+      ].toSorted(),
     );
   });
 });

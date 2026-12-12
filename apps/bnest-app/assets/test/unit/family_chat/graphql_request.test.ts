@@ -16,60 +16,65 @@ const { MockSocket } = vi.hoisted(() => {
       }
     | { receive: () => void };
 
-  class Channel {
-    readonly listeners = new Set<string>();
-    private static subscriptions = 0;
-
+  interface ChannelDouble {
     readonly topic: string;
-    constructor(topic: string) {
-      this.topic = topic;
-    }
-
+    readonly listeners: Set<string>;
     join(): {
       receive: (
         status: string,
         callback: () => void,
       ) => { receive: () => void };
-    } {
-      return {
-        receive: (status: string, callback: () => void) => {
-          if (status === "ok") callback();
-          return { receive: () => {} };
-        },
-      };
-    }
+    };
+    push(event: string): PushReply;
+    on(event: string): void;
+    off(event: string): void;
+  }
 
-    push(event: string): PushReply {
-      if (event === "doc") {
-        Channel.subscriptions += 1;
-        const subscriptionId = `subscription-${Channel.subscriptions}`;
+  let subscriptions = 0;
+
+  function createChannel(topic: string): ChannelDouble {
+    const listeners = new Set<string>();
+    return {
+      topic,
+      listeners,
+      join() {
         return {
-          receive: (status: string, callback: (payload: unknown) => void) => {
-            if (status === "ok") callback({ subscriptionId });
+          receive: (status: string, callback: () => void) => {
+            if (status === "ok") callback();
             return { receive: () => {} };
           },
         };
-      }
-      return { receive: () => {} };
-    }
-
-    on(event: string): void {
-      this.listeners.add(event);
-    }
-
-    off(event: string): void {
-      this.listeners.delete(event);
-    }
+      },
+      push(event: string): PushReply {
+        if (event === "doc") {
+          subscriptions += 1;
+          const subscriptionId = `subscription-${subscriptions}`;
+          return {
+            receive: (status: string, callback: (payload: unknown) => void) => {
+              if (status === "ok") callback({ subscriptionId });
+              return { receive: () => {} };
+            },
+          };
+        }
+        return { receive: () => {} };
+      },
+      on(event: string): void {
+        listeners.add(event);
+      },
+      off(event: string): void {
+        listeners.delete(event);
+      },
+    };
   }
 
-  class MockSocket {
-    static instances: MockSocket[] = [];
-    readonly channels: Channel[] = [];
+  class MockSocketDouble {
+    static instances: MockSocketDouble[] = [];
+    readonly channels: ChannelDouble[] = [];
 
     readonly path: string;
     constructor(path: string) {
       this.path = path;
-      MockSocket.instances.push(this);
+      MockSocketDouble.instances.push(this);
     }
 
     onOpen(): void {}
@@ -78,14 +83,14 @@ const { MockSocket } = vi.hoisted(() => {
 
     disconnect(): void {}
 
-    channel(topic: string): Channel {
-      const channel = new Channel(topic);
+    channel(topic: string): ChannelDouble {
+      const channel = createChannel(topic);
       this.channels.push(channel);
       return channel;
     }
   }
 
-  return { MockSocket };
+  return { MockSocket: MockSocketDouble };
 });
 
 vi.mock("phoenix", () => ({ Socket: MockSocket }));

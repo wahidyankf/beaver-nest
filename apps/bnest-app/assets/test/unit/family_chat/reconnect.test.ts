@@ -100,7 +100,8 @@ describe("createReconnect / promoteSlot", () => {
 
     reconnect.setHighestCommittedId("id-1");
     reconnect.setHighestCommittedId("id-2");
-    reconnect.setHighestCommittedId(null); // a null/undefined update never clobbers the last real ID
+    // a null/undefined update never clobbers the last real ID
+    reconnect.setHighestCommittedId(null);
     reconnect.setHighestCommittedId(undefined);
 
     await promoteSlot(reconnect);
@@ -127,12 +128,14 @@ describe("createReconnect / promoteSlot", () => {
       },
     });
 
-    reconnect.recreateSocketStep(); // generation 0 -> 1
+    // generation 0 -> 1
+    reconnect.recreateSocketStep();
     await Promise.resolve();
     const staleGeneration = reconnect.generation();
     const catchUpPromise = reconnect.catchUpQueryStep(staleGeneration);
 
-    reconnect.recreateSocketStep(); // generation 1 -> 2
+    // generation 1 -> 2
+    reconnect.recreateSocketStep();
     await Promise.resolve();
     pending.resolve?.([{ id: "late" }]);
     await catchUpPromise;

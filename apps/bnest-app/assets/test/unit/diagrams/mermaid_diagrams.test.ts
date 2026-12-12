@@ -162,7 +162,9 @@ function marked(source: string): HTMLPreElement {
 
 /** Lets every queued promise and mutation record run. */
 const flush = (): Promise<void> =>
-  new Promise<void>((resolve) => setTimeout(resolve, 0));
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
 
 const drawnIn = (root: ParentNode): number =>
   root.querySelectorAll('figure[data-bnest-diagram-state="drawn"]').length;
@@ -573,7 +575,10 @@ describe("the draw timeout", () => {
     const page = harness();
     let late: ((value: { svg: string }) => void) | undefined;
     page.renderDiagram.mockImplementationOnce(
-      () => new Promise((resolve) => (late = resolve)),
+      () =>
+        new Promise((resolve) => {
+          late = resolve;
+        }),
     );
     page.root.append(marked(SOURCE));
 
@@ -651,7 +656,10 @@ describe("removal and disconnect", () => {
     const page = harness();
     let finish: ((value: { svg: string }) => void) | undefined;
     page.renderDiagram.mockImplementationOnce(
-      () => new Promise((resolve) => (finish = resolve)),
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
     );
     const pre = marked(SOURCE);
     page.root.append(pre);

@@ -47,6 +47,7 @@ export async function jumpToMessage({ store, loadOlder }, messageId) {
     // for the next, and whether a next one is needed at all depends on what
     // this one rendered.
 
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each page's cursor comes from the page before, so the requests are sequential
     await loadOlder();
     if (store.hasRendered(messageId)) {
       return { found: true, pagesLoaded, remediation: null };

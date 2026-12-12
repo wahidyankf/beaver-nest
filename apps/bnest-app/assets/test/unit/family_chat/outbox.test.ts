@@ -97,13 +97,15 @@ describe("createOutbox", () => {
       userId,
       roomSlug,
       clock,
-      transport: () => new Promise(() => {}), // never resolves: keeps every message "active"
+      // never resolves: keeps every message "active"
+      transport: () => new Promise(() => {}),
       onQueueFull: () => {
         queueFullCalls += 1;
       },
     });
 
     for (let index = 0; index < MAX_QUEUED_PER_ROOM; index += 1) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- messages are queued in the order they are sent, and the outbox numbering depends on it
       expect(await outbox.send(`waiting ${index + 1}`)).not.toBeNull();
     }
     expect(queueFullCalls).toBe(0);

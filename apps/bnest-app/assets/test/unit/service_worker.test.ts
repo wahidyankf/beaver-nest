@@ -44,6 +44,7 @@ async function fetchInOrder(
   paths: string[],
 ): Promise<void> {
   for (const path of paths) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each result is recorded in order and feeds the next step
     await worker.fetch(path);
   }
 }
@@ -91,14 +92,14 @@ describe("service worker install", () => {
     await worker.activate();
 
     expect([...worker.caches.keys()]).toEqual(["beaver-nest-shell-v2"]);
-    expect(worker.cachedPathnames().sort()).toEqual(
+    expect(worker.cachedPathnames().toSorted()).toEqual(
       [
         "/assets/css/app.css",
         "/assets/js/app.js",
         "/images/beaver-nest-192.png",
         "/images/beaver-nest-512.png",
         "/manifest.webmanifest",
-      ].sort(),
+      ].toSorted(),
     );
     expect(worker.cachedPathnames()).not.toContain("/");
   });

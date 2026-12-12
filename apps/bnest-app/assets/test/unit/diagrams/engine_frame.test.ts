@@ -30,7 +30,7 @@ const frameElementBefore = Object.getOwnPropertyDescriptor(
 );
 
 /** Imports a fresh engine.js while the global `frameElement` is the given value, as a script in that realm sees it. */
-async function importEngine(
+async function importEngine( // oxlint-disable-line eslint/require-await -- callers await the import, which is itself a Promise
   owner: unknown,
 ): Promise<typeof import("../../../js/diagrams/engine.js")> {
   Object.defineProperty(globalThis, "frameElement", {
@@ -47,6 +47,9 @@ type FrameApiResult = { renderDiagram: Mock };
 function frameApi(renderDiagram = vi.fn()): FrameApiResult {
   return { renderDiagram };
 }
+
+/** A placeholder resolver, replaced when the test starts an attempt. */
+function ignoreCall(): void {}
 
 describe("engine.js in the page", () => {
   beforeEach(() => {
@@ -127,7 +130,7 @@ describe("engine.js in the page", () => {
   });
 
   it("shares one attempt among calls made while it is starting", async () => {
-    let finish: (api: unknown) => void = () => {};
+    let finish: (api: unknown) => void = ignoreCall;
     frame.loadEngineInFrame.mockReturnValue(
       new Promise((resolve) => {
         finish = resolve;

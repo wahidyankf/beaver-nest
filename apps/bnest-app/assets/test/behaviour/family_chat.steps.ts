@@ -298,6 +298,7 @@ step(
     // Offline, every message the member writes waits in the queue.
     setDeviceOnline(activePage().device, false);
     for (let index = 1; index <= Number(count); index += 1) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- messages are queued in the order they are sent, and the outbox numbering depends on it
       const id = await sendThroughComposer(`Waiting message ${index}`);
       expect(id !== null, `message ${index} was refused before the cap`);
     }
@@ -457,10 +458,12 @@ step("a queued message fails five times with a retryable result", async () => {
   expect(id !== null, "the room refused to queue the message");
   const waits: number[] = [];
   for (let failure = 1; failure <= 5; failure += 1) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each result is recorded in order and feeds the next step
     await waitFor(
       () => attemptsFor(id ?? "").length === failure,
       `attempt ${failure}`,
     );
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each result is recorded in order and feeds the next step
     await expectStatus(id ?? "", STATUS.RETRYING);
     const failedAt = attemptsFor(id ?? "").at(-1)?.at ?? 0;
     const due = page.clock.nextDueAt();
@@ -1038,6 +1041,7 @@ step("neither member sees a duplicate or lost message", async () => {
     .toSorted();
   for (const page of recall<Page[]>("members")) {
     activate(page);
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each step settles before the next one starts, so the page state is read in order
     await settle(page);
     const shown = messageRows(page)
       .map((row) => row.dataset["messageId"] ?? "")
@@ -1064,6 +1068,7 @@ function storedReadPosition(member: Member = visitor()): string | null {
 async function readDownToNewest(page: Page): Promise<void> {
   for (let pass = 0; pass < 20; pass += 1) {
     scrollHistoryTo(page, Number.MAX_SAFE_INTEGER);
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each step settles before the next one starts, so the page state is read in order
     await settle(page);
     const rows = messageRows(page);
     if (
@@ -1730,6 +1735,7 @@ function hasFocusRing(element: HTMLElement): boolean {
   const outline =
     style.outlineStyle !== "" &&
     style.outlineStyle !== "none" &&
+    // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat reads the number in a CSS length such as "12px"; Number would reject the unit
     Number.parseFloat(style.outlineWidth || "0") > 0;
   const shadow = style.boxShadow !== "" && style.boxShadow !== "none";
   return outline || shadow;
@@ -1750,6 +1756,7 @@ step(
     const reached = new Set<HTMLElement>();
     const order = tabOrder(page.document);
     for (let press = 0; press < order.length + 1; press += 1) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
       await pressKey("Tab");
       const focused = asDom<HTMLElement | null>(page.document.activeElement);
       if (!focused) continue;

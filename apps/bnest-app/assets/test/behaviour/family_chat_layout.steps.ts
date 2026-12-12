@@ -113,6 +113,7 @@ step("the message takes at least 80 percent of the viewport width", () => {
   const env = environment();
   const message =
     declarationsFor(".family-chat-message", env)["max-width"] ?? "";
+  // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat reads the number in a CSS length such as "12px"; Number would reject the unit
   const percent = Number.parseFloat(message);
   expect(
     message.endsWith("%") && percent > 0,
@@ -194,6 +195,7 @@ step(
 );
 
 function composerHeight(): number {
+  // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat reads the number in a CSS length such as "12px"; Number would reject the unit
   const height = Number.parseFloat(activePage().elements.input.style.height);
   if (!Number.isFinite(height))
     throw new Error("the composer has no height set by the page");

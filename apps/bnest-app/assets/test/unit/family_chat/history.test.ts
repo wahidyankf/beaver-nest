@@ -261,10 +261,12 @@ describe("jumping to a quoted message", () => {
       [MESSAGE_PAGE_SIZE * 12, "1"],
     ] as const) {
       const { history, store } = roomWith(messageCount, "5");
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each result is recorded in order and feeds the next step
       await history.loadInitial();
       const dividerBefore = store.unreadDividerBeforeId();
       const hasNewerBefore = store.hasNewer();
 
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each result is recorded in order and feeds the next step
       await history.jumpToMessage(target);
 
       // A jump is navigation, not reading: moving the divider would tell the

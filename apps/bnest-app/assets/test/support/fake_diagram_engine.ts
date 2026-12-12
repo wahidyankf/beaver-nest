@@ -49,8 +49,11 @@ function engineHold(): { current: EngineHold | null } {
   return host[HOLD_KEY];
 }
 
+/** The placeholder open, replaced by the held start promise. */
+function ignoreOpen(): void {}
+
 export function holdDiagramEngine(): void {
-  let open: () => void = () => {};
+  let open: () => void = ignoreOpen;
   const start = new Promise<void>((resolve) => {
     open = resolve;
   });

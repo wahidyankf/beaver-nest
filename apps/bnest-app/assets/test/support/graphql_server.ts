@@ -811,6 +811,7 @@ export function createGraphqlServer(options: {
     };
   }
 
+  // oxlint-disable-next-line require-await -- the server double answers through a Promise, as the network does
   async function answer(
     member: Member,
     query: string,

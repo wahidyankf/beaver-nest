@@ -13,6 +13,7 @@ import {
   type Environment,
 } from "../support/shipped_css";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const HOME_TEMPLATE = path.resolve(
   here,

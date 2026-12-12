@@ -20,6 +20,7 @@ const frame = vi.hoisted(() => {
     HOST_PROPERTY: "__bnest_test_engine_host__",
     loadEngineInFrame: vi.fn(
       async (
+        // oxlint-disable-line eslint/require-await -- the loader double implements the Promise-returning frame contract
         _document: unknown,
         _url: string,
         clock: {

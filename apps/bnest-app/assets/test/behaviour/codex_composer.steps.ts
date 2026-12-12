@@ -46,6 +46,7 @@ import {
 } from "./support/appearance";
 import type { StepDefinition, StepHandler } from "./family_chat.steps";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(here, "../../..");
 const CHAT_TEMPLATE = path.resolve(
@@ -274,12 +275,12 @@ step("the visitor presses Send with a pointer", () => {
     "send",
   );
   for (const type of ["pointerdown", "mousedown"]) {
-    const press = new built.window.Event(type, {
+    const keyPress = new built.window.Event(type, {
       bubbles: true,
       cancelable: true,
     });
-    send.dispatchEvent(asDouble<Event>(press));
-    if (!press.defaultPrevented) send.focus();
+    send.dispatchEvent(asDouble<Event>(keyPress));
+    if (!keyPress.defaultPrevented) send.focus();
   }
   send.click();
 });
@@ -652,6 +653,7 @@ step("the confirmation stays inside the Codex card", () => {
 // visitor typed. `own_message_markup_fixture_test.exs` proves the committed file equals the shipped markup, so these rows read
 // the server's output and never a copy written here.
 const OWN_MESSAGE_FIXTURE = path.resolve(
+  // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
   path.dirname(fileURLToPath(import.meta.url)),
   "../../../test/support/own_message_markup.json",
 );
@@ -697,10 +699,10 @@ step(
 );
 
 step("the visitor's message shows its Markdown rendered", () => {
-  const view = currentPage().document.querySelector<HTMLElement>(
+  const viewName = currentPage().document.querySelector<HTMLElement>(
     "[data-role='own-message']",
   )?.dataset["view"];
-  check(view === "rendered", `the message shows its ${view} view`);
+  check(viewName === "rendered", `the message shows its ${viewName} view`);
 });
 
 step(
@@ -763,19 +765,19 @@ step("the visitor's message shows the exact typed text", () => {
 step("the control reads {string}", (label) => {
   // The label is the span the shipped stylesheet leaves displayed for the message's current view, not a recomputed name.
   const env = laidOut();
-  const view = currentPage().document.querySelector<HTMLElement>(
+  const viewName = currentPage().document.querySelector<HTMLElement>(
     "[data-role='own-message']",
   )?.dataset["view"];
   const shownSpan = ["show", "hide"].find((name) => {
     const inView = declarationsFor(
-      `.own-message[data-view="${view}"] .own-raw-${name}`,
+      `.own-message[data-view="${viewName}"] .own-raw-${name}`,
       env,
     )["display"];
     const base = declarationsFor(`.own-raw-${name}`, env)["display"];
     return (inView ?? base) !== "none";
   });
   const shown = shownSpan === "show" ? "Show raw" : "Show rendered";
-  check(shown === label, `the control reads ${shown} in the ${view} view`);
+  check(shown === label, `the control reads ${shown} in the ${viewName} view`);
 });
 
 step("the visitor's message contains no script element", () => {

@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { asDouble } from "./boundary";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WORKER_PATH = path.resolve(
   here,
@@ -143,6 +144,7 @@ function createCacheStorage(
       },
       async addAll(requests: Input[]) {
         for (const request of requests) {
+          // oxlint-disable-next-line eslint/no-await-in-loop -- each result is recorded in order and feeds the next step
           const response = await network(request);
           store(cache, pathnameOf(request), response);
         }
@@ -172,11 +174,10 @@ function createCacheStorage(
     delete: async (name: string) => stored.delete(name),
     // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
     match: async (request: Input) => {
-      for (const entries of stored.values()) {
-        const hit = entries.get(pathnameOf(request));
-        if (hit) return hit.clone();
-      }
-      return;
+      const hit = [...stored.values()]
+        .map((entries) => entries.get(pathnameOf(request)))
+        .find((entry) => entry !== undefined);
+      return hit?.clone();
     },
   };
 }
@@ -268,15 +269,13 @@ export function loadServiceWorker(
     };
     let answer: Promise<Response> | null = null;
     lastFetchLifetimes = [];
+    const respondWith = (response: Promise<Response>): void => {
+      answer = response;
+    };
+    const waitUntil = (promise: Promise<unknown>): number =>
+      lastFetchLifetimes.push(promise);
     for (const listener of listeners.get("fetch") ?? []) {
-      listener({
-        request: eventRequest,
-        respondWith: (response: Promise<Response>) => {
-          answer = response;
-        },
-        waitUntil: (promise: Promise<unknown>) =>
-          lastFetchLifetimes.push(promise),
-      });
+      listener({ request: eventRequest, respondWith, waitUntil });
     }
     const response = answer === null ? null : await Promise.resolve(answer);
     // A browser keeps the worker running until these settle. The harness waits for them too, so a test reads
@@ -286,6 +285,6 @@ export function loadServiceWorker(
   };
   harness.fetchLifetimeCount = () => lastFetchLifetimes.length;
   harness.cachedPathnames = () =>
-    [...stored.values()].flatMap((entries) => [...entries.keys()]);
+    [...stored.values()].flatMap((entries) => Array.from(entries.keys()));
   return harness;
 }

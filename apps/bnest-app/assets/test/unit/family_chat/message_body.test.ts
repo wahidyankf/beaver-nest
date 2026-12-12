@@ -263,6 +263,7 @@ describe("the tab stop with formatted content", () => {
 // behaviour: it fails the moment a second module parses or writes HTML, which the rendering tests cannot see.
 describe("the only insertion of server HTML", () => {
   const familyChatDir = path.resolve(
+    // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
     path.dirname(fileURLToPath(import.meta.url)),
     "../../../js/family_chat",
   );
@@ -285,7 +286,7 @@ describe("the only insertion of server HTML", () => {
     const writers = sources
       .filter(({ text }) => markupWrite.test(text))
       .map(({ file }) => file)
-      .sort();
+      .toSorted();
 
     expect(writers).toEqual(["message_body.js", "message_render.js"]);
   });

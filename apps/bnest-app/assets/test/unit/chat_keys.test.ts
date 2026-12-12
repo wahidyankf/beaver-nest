@@ -103,6 +103,48 @@ function fakeBox(
 const TOUCH = true;
 const FINE = false;
 
+function press(
+  box: HTMLTextAreaElement,
+  init: { key: string; shiftKey?: boolean; isComposing?: boolean },
+): void {
+  box.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      ...init,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+}
+
+function sendPage(): {
+  send: HTMLElement;
+  box: HTMLElement;
+  options: HTMLElement;
+} {
+  document.body.innerHTML = `
+    <form id="chat-composer-form">
+      <textarea data-role="chat-composer"></textarea>
+      <button type="submit" class="send-button"><span>Send</span></button>
+    </form>
+    <button type="button" class="chat-options-toggle">Options</button>`;
+  return {
+    send: asDom<HTMLElement>(
+      document.querySelector<HTMLElement>(".send-button span"),
+    ),
+    box: asDom<HTMLElement>(document.querySelector<HTMLElement>("textarea")),
+    options: asDom<HTMLElement>(
+      document.querySelector<HTMLElement>(".chat-options-toggle"),
+    ),
+  };
+}
+
+// Dispatches one press and reports whether its default was cancelled, which is what keeps focus where it is.
+function pressDefaultCancelled(target: HTMLElement, type: string): boolean {
+  const keyPress = new Event(type, { bubbles: true, cancelable: true });
+  target.dispatchEvent(keyPress);
+  return keyPress.defaultPrevented;
+}
+
 describe("isTouchPointer", () => {
   it("reads the primary pointer only", () => {
     expect(isTouchPointer(viewOf({ coarse: TOUCH, width: 390 }))).toBe(true);
@@ -165,67 +207,67 @@ describe("keyIntent on a fine pointer", () => {
 describe("handleComposerKey", () => {
   it("sends a filled draft on Enter with a fine pointer, once, and stops the browser's newline", () => {
     const box = fakeBox("Hello");
-    const press = fakeKey({ key: "Enter" });
+    const keyPress = fakeKey({ key: "Enter" });
 
     handleComposerKey(
-      asDouble<KeyboardEvent>(press),
+      asDouble<KeyboardEvent>(keyPress),
       asDouble<HTMLTextAreaElement>(box),
       FINE,
     );
 
-    expect(press.preventDefault).toHaveBeenCalledOnce();
+    expect(keyPress.preventDefault).toHaveBeenCalledOnce();
     expect(box.form.requestSubmit).toHaveBeenCalledOnce();
   });
 
   it("sends a filled draft on Shift+Enter with a touch pointer, once", () => {
     const box = fakeBox("Hello");
-    const press = fakeKey({ key: "Enter", shiftKey: true });
+    const keyPress = fakeKey({ key: "Enter", shiftKey: true });
 
     handleComposerKey(
-      asDouble<KeyboardEvent>(press),
+      asDouble<KeyboardEvent>(keyPress),
       asDouble<HTMLTextAreaElement>(box),
       TOUCH,
     );
 
-    expect(press.preventDefault).toHaveBeenCalledOnce();
+    expect(keyPress.preventDefault).toHaveBeenCalledOnce();
     expect(box.form.requestSubmit).toHaveBeenCalledOnce();
   });
 
   it("leaves Enter alone on a touch pointer, so the browser inserts the new line", () => {
     const box = fakeBox("Hello");
-    const press = fakeKey({ key: "Enter" });
+    const keyPress = fakeKey({ key: "Enter" });
 
     handleComposerKey(
-      asDouble<KeyboardEvent>(press),
+      asDouble<KeyboardEvent>(keyPress),
       asDouble<HTMLTextAreaElement>(box),
       TOUCH,
     );
 
-    expect(press.preventDefault).not.toHaveBeenCalled();
+    expect(keyPress.preventDefault).not.toHaveBeenCalled();
     expect(box.form.requestSubmit).not.toHaveBeenCalled();
   });
 
   it("leaves Shift+Enter alone on a fine pointer, so the browser inserts the new line", () => {
     const box = fakeBox("Hello");
-    const press = fakeKey({ key: "Enter", shiftKey: true });
+    const keyPress = fakeKey({ key: "Enter", shiftKey: true });
 
     handleComposerKey(
-      asDouble<KeyboardEvent>(press),
+      asDouble<KeyboardEvent>(keyPress),
       asDouble<HTMLTextAreaElement>(box),
       FINE,
     );
 
-    expect(press.preventDefault).not.toHaveBeenCalled();
+    expect(keyPress.preventDefault).not.toHaveBeenCalled();
     expect(box.form.requestSubmit).not.toHaveBeenCalled();
   });
 
   it("does not send a blank draft, on either pointer", () => {
     for (const coarse of [TOUCH, FINE]) {
       const box = fakeBox("   ");
-      const press = fakeKey({ key: "Enter", shiftKey: coarse });
+      const keyPress = fakeKey({ key: "Enter", shiftKey: coarse });
 
       handleComposerKey(
-        asDouble<KeyboardEvent>(press),
+        asDouble<KeyboardEvent>(keyPress),
         asDouble<HTMLTextAreaElement>(box),
         coarse,
       );
@@ -237,10 +279,10 @@ describe("handleComposerKey", () => {
   it("does not send while the box is disabled (a reply is in progress), on either pointer", () => {
     for (const coarse of [TOUCH, FINE]) {
       const box = fakeBox("Hello", true);
-      const press = fakeKey({ key: "Enter", shiftKey: coarse });
+      const keyPress = fakeKey({ key: "Enter", shiftKey: coarse });
 
       handleComposerKey(
-        asDouble<KeyboardEvent>(press),
+        asDouble<KeyboardEvent>(keyPress),
         asDouble<HTMLTextAreaElement>(box),
         coarse,
       );
@@ -252,19 +294,19 @@ describe("handleComposerKey", () => {
   it("never sends on an IME composition, on either pointer, and keeps the draft", () => {
     for (const coarse of [TOUCH, FINE]) {
       const box = fakeBox("Compose");
-      const press = fakeKey({
+      const keyPress = fakeKey({
         key: "Enter",
         shiftKey: coarse,
         isComposing: true,
       });
 
       handleComposerKey(
-        asDouble<KeyboardEvent>(press),
+        asDouble<KeyboardEvent>(keyPress),
         asDouble<HTMLTextAreaElement>(box),
         coarse,
       );
 
-      expect(press.preventDefault).not.toHaveBeenCalled();
+      expect(keyPress.preventDefault).not.toHaveBeenCalled();
       expect(box.form.requestSubmit).not.toHaveBeenCalled();
     }
   });
@@ -299,19 +341,6 @@ describe("installComposerKeys on a page", () => {
       .querySelector("#form")
       ?.addEventListener("submit", (event) => submitted(event));
     return { box, view };
-  }
-
-  function press(
-    box: HTMLTextAreaElement,
-    init: { key: string; shiftKey?: boolean; isComposing?: boolean },
-  ): void {
-    box.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        ...init,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
   }
 
   it("follows the pointer at each key press: a switch from fine to touch changes what Enter does", () => {
@@ -396,6 +425,7 @@ describe("installComposerKeys on a page", () => {
 
 // --- Input methods, held keys, and the width rule (round 3) -------------------------------------------------------
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 describe("an input method's Enter (keyCode 229)", () => {
@@ -413,15 +443,15 @@ describe("an input method's Enter (keyCode 229)", () => {
 describe("a held Enter", () => {
   it("does not send again on a repeat, and still stops the browser's newline", () => {
     const box = fakeBox("Hello");
-    const press = fakeKey({ key: "Enter", repeat: true });
+    const keyPress = fakeKey({ key: "Enter", repeat: true });
 
     handleComposerKey(
-      asDouble<KeyboardEvent>(press),
+      asDouble<KeyboardEvent>(keyPress),
       asDouble<HTMLTextAreaElement>(box),
       FINE,
     );
 
-    expect(press.preventDefault).toHaveBeenCalledOnce();
+    expect(keyPress.preventDefault).toHaveBeenCalledOnce();
     expect(box.form.requestSubmit).not.toHaveBeenCalled();
   });
 });
@@ -430,12 +460,12 @@ describe("sendOnKey, the rule both message boxes share (Family Chat and Codex)",
   it("runs the send once on a send press and stops the browser's newline", () => {
     for (const coarse of [TOUCH, FINE]) {
       const send = vi.fn();
-      const press = fakeKey({ key: "Enter", shiftKey: coarse });
+      const keyPress = fakeKey({ key: "Enter", shiftKey: coarse });
 
-      const sent = sendOnKey(press, coarse, send);
+      const sent = sendOnKey(keyPress, coarse, send);
 
       expect(sent).toBe(true);
-      expect(press.preventDefault).toHaveBeenCalledOnce();
+      expect(keyPress.preventDefault).toHaveBeenCalledOnce();
       expect(send).toHaveBeenCalledOnce();
     }
   });
@@ -443,21 +473,25 @@ describe("sendOnKey, the rule both message boxes share (Family Chat and Codex)",
   it("does not run the send again for a held send key, and still stops the newline", () => {
     for (const coarse of [TOUCH, FINE]) {
       const send = vi.fn();
-      const press = fakeKey({ key: "Enter", shiftKey: coarse, repeat: true });
+      const keyPress = fakeKey({
+        key: "Enter",
+        shiftKey: coarse,
+        repeat: true,
+      });
 
-      sendOnKey(press, coarse, send);
+      sendOnKey(keyPress, coarse, send);
 
-      expect(press.preventDefault).toHaveBeenCalledOnce();
+      expect(keyPress.preventDefault).toHaveBeenCalledOnce();
       expect(send).not.toHaveBeenCalled();
     }
   });
 
   it("leaves a newline press alone, so the browser inserts the line", () => {
     const send = vi.fn();
-    const press = fakeKey({ key: "Enter" });
+    const keyPress = fakeKey({ key: "Enter" });
 
-    expect(sendOnKey(press, TOUCH, send)).toBe(false);
-    expect(press.preventDefault).not.toHaveBeenCalled();
+    expect(sendOnKey(keyPress, TOUCH, send)).toBe(false);
+    expect(keyPress.preventDefault).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
 });
@@ -466,10 +500,10 @@ describe("a read-only Codex box while a reply is in progress (U1)", () => {
   it("never sends from a read-only box, on either pointer, and keeps the draft", () => {
     for (const coarse of [TOUCH, FINE]) {
       const box = fakeBox("Next question", false, true);
-      const press = fakeKey({ key: "Enter", shiftKey: coarse });
+      const keyPress = fakeKey({ key: "Enter", shiftKey: coarse });
 
       handleComposerKey(
-        asDouble<KeyboardEvent>(press),
+        asDouble<KeyboardEvent>(keyPress),
         asDouble<HTMLTextAreaElement>(box),
         coarse,
       );
@@ -484,35 +518,6 @@ describe("keepFocusOnSendPress on a page", () => {
   afterEach(() => {
     document.body.innerHTML = "";
   });
-
-  function sendPage(): {
-    send: HTMLElement;
-    box: HTMLElement;
-    options: HTMLElement;
-  } {
-    document.body.innerHTML = `
-      <form id="chat-composer-form">
-        <textarea data-role="chat-composer"></textarea>
-        <button type="submit" class="send-button"><span>Send</span></button>
-      </form>
-      <button type="button" class="chat-options-toggle">Options</button>`;
-    return {
-      send: asDom<HTMLElement>(
-        document.querySelector<HTMLElement>(".send-button span"),
-      ),
-      box: asDom<HTMLElement>(document.querySelector<HTMLElement>("textarea")),
-      options: asDom<HTMLElement>(
-        document.querySelector<HTMLElement>(".chat-options-toggle"),
-      ),
-    };
-  }
-
-  // Dispatches one press and reports whether its default was cancelled, which is what keeps focus where it is.
-  function pressDefaultCancelled(target: HTMLElement, type: string): boolean {
-    const press = new Event(type, { bubbles: true, cancelable: true });
-    target.dispatchEvent(press);
-    return press.defaultPrevented;
-  }
 
   it("cancels the default of a pointer press and a mouse press on the Send button, so focus stays in the box", () => {
     const { send } = sendPage();
@@ -545,10 +550,10 @@ describe("the key rule and the screen width", () => {
 describe("a photo sends with a blank message", () => {
   it("sends a blank draft when the box says photos are attached", () => {
     const box = { ...fakeBox("  "), dataset: { hasAttachments: "true" } };
-    const press = fakeKey({ key: "Enter" });
+    const keyPress = fakeKey({ key: "Enter" });
 
     handleComposerKey(
-      asDouble<KeyboardEvent>(press),
+      asDouble<KeyboardEvent>(keyPress),
       asDouble<HTMLTextAreaElement>(box),
       FINE,
     );
@@ -558,10 +563,10 @@ describe("a photo sends with a blank message", () => {
 
   it("still does not send a blank draft when no photo is attached", () => {
     const box = { ...fakeBox("  "), dataset: { hasAttachments: "false" } };
-    const press = fakeKey({ key: "Enter" });
+    const keyPress = fakeKey({ key: "Enter" });
 
     handleComposerKey(
-      asDouble<KeyboardEvent>(press),
+      asDouble<KeyboardEvent>(keyPress),
       asDouble<HTMLTextAreaElement>(box),
       FINE,
     );

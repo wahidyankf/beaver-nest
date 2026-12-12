@@ -8,82 +8,10 @@
 import { describe, expect, it } from "vitest";
 import { createSubscriptionClient } from "../../../js/family_chat/graphql.js";
 import { asDouble } from "../../support/boundary";
+import { FakeSocket } from "../../support/fake_graphql_socket";
 
 const CONTROL_TOPIC = "__absinthe__:control";
 const QUERY = "subscription { familyMessageAdded { id } }";
-
-interface Receiver {
-  receive(status: string, callback: (payload?: unknown) => void): Receiver;
-}
-
-/** A push or join reply that answers "ok" with `payload` and ignores every other status. */
-function okReply(payload?: unknown): Receiver {
-  const reply: Receiver = {
-    receive(status, callback) {
-      if (status === "ok") callback(payload);
-      return reply;
-    },
-  };
-  return reply;
-}
-
-class FakeChannel {
-  readonly listeners = new Set<string>();
-
-  readonly topic: string;
-  private readonly socket: FakeSocket;
-  constructor(topic: string, socket: FakeSocket) {
-    this.topic = topic;
-    this.socket = socket;
-  }
-
-  join(): Receiver {
-    this.socket.joins.push(this.topic);
-    return okReply();
-  }
-
-  /** The control channel answers "doc" with a subscription id, one per call. */
-  push(event: string): Receiver {
-    if (event !== "doc") return okReply();
-    this.socket.subscriptions += 1;
-    const subscriptionId = `subscription-${this.socket.subscriptions}`;
-    return okReply({ subscriptionId });
-  }
-
-  on(event: string): void {
-    this.listeners.add(event);
-  }
-
-  off(event: string): void {
-    this.listeners.delete(event);
-  }
-}
-
-class FakeSocket {
-  readonly joins: string[] = [];
-  readonly channels: FakeChannel[] = [];
-  subscriptions = 0;
-  private readonly openListeners: Array<() => void> = [];
-
-  onOpen(callback: () => void): void {
-    this.openListeners.push(callback);
-  }
-
-  connect(): void {}
-
-  disconnect(): void {}
-
-  channel(topic: string): FakeChannel {
-    const channel = new FakeChannel(topic, this);
-    this.channels.push(channel);
-    return channel;
-  }
-
-  /** The transport opens, as phoenix does on the first connect and after every drop. */
-  open(): void {
-    for (const listener of this.openListeners) listener();
-  }
-}
 
 type ClientOverResult = {
   onReconnect(callback: () => void): () => void;
@@ -168,13 +96,13 @@ describe("createSubscriptionClient / unsubscribe", () => {
     const client = clientOver(socket);
 
     const { unsubscribe } = await client.subscribe(QUERY, {}, () => {});
-    const dataChannels = socket.channels.filter(
+    const dataChannel = socket.channels.find(
       (channel) => channel.topic !== CONTROL_TOPIC,
     );
-    expect(dataChannels[0]?.listeners.has("subscription:data")).toBe(true);
+    expect(dataChannel?.listeners.has("subscription:data")).toBe(true);
 
     unsubscribe();
 
-    expect(dataChannels[0]?.listeners.has("subscription:data")).toBe(false);
+    expect(dataChannel?.listeners.has("subscription:data")).toBe(false);
   });
 });

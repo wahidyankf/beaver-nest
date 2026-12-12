@@ -49,6 +49,19 @@ function pressKey(selector: string, key: string): void {
   );
 }
 
+function patched(
+  open: boolean,
+  expanded: string,
+): { panel: HTMLDivElement; toggle: HTMLButtonElement } {
+  const panel = document.createElement("div");
+  panel.dataset["role"] = "chat-options";
+  panel.className = open ? "chat-actions is-open" : "chat-actions";
+  const toggle = document.createElement("button");
+  toggle.dataset["role"] = "chat-options-toggle";
+  toggle.setAttribute("aria-expanded", expanded);
+  return { panel, toggle };
+}
+
 describe("installChatControls", () => {
   beforeAll(() => {
     installChatControls(document);
@@ -246,19 +259,6 @@ describe("installChatControls", () => {
   // LiveView rebuilds the server-rendered attributes on every patch, which would close an open panel. The DOM hook
   // carries the open state from the old element to the new one (app.js, LiveSocket `dom.onBeforeElUpdated`).
   describe("state kept across a LiveView patch", () => {
-    function patched(
-      open: boolean,
-      expanded: string,
-    ): { panel: HTMLDivElement; toggle: HTMLButtonElement } {
-      const panel = document.createElement("div");
-      panel.dataset["role"] = "chat-options";
-      panel.className = open ? "chat-actions is-open" : "chat-actions";
-      const toggle = document.createElement("button");
-      toggle.dataset["role"] = "chat-options-toggle";
-      toggle.setAttribute("aria-expanded", expanded);
-      return { panel, toggle };
-    }
-
     it("keeps an open panel open after a patch that rendered it closed", () => {
       const from = patched(true, "true");
       const to = patched(false, "false");

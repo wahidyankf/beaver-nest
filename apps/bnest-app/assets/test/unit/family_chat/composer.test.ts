@@ -34,9 +34,7 @@ type ComposerWithResult = {
 function composerWith(sendResult: string | null): ComposerWithResult {
   const sent: { body: string; replyToMessageId?: string }[] = [];
   const state = {
-    remediationMessage: /** @type {string | null} */ asDouble<string | null>(
-      null,
-    ),
+    remediationMessage: asDouble<string | null>(null),
   };
   const replyTarget = createReplyTarget();
   const composer = createComposer({

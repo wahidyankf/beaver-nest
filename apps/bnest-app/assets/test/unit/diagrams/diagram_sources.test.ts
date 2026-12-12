@@ -8,6 +8,7 @@ import path, { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const DIAGRAMS_DIR = resolve(
+  // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
   path.dirname(fileURLToPath(import.meta.url)),
   "../../../js/diagrams",
 );

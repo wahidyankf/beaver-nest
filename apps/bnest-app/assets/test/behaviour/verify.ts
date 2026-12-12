@@ -64,6 +64,7 @@ import {
 } from "./family_chat_follow.steps";
 import { must } from "../support/boundary";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const behaviours = path.resolve(here, "../../../../../specs/apps/bnest");
 
@@ -187,6 +188,7 @@ function verifyCorpus(corpus: Corpus): void {
                 ? expressionArgs
                 : [...expressionArgs, docString];
             try {
+              // oxlint-disable-next-line eslint/no-await-in-loop -- each result is recorded in order and feeds the next step
               context = await match.definition.handler(context, ...args);
             } catch (error) {
               // Names the failing step, so a failure (and a killed mutant)

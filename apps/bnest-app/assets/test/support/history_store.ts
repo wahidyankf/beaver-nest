@@ -39,7 +39,7 @@ export function createHistoryStore(): HistoryStore {
 
   return {
     renderInitial(messages: RenderableMessage[], older?: boolean): void {
-      ids = messages.map(idOf);
+      ids = messages.map((item) => idOf(item));
       contextCount = 0;
       dividerBeforeId = null;
       hasOlder = messages.length === 0 ? false : (older ?? true);
@@ -54,7 +54,7 @@ export function createHistoryStore(): HistoryStore {
       hasOlder: older,
       hasNewer: newer,
     }: ResumedPage): void {
-      ids = [...contextNodes, ...unreadNodes].map(idOf);
+      ids = [...contextNodes, ...unreadNodes].map((item) => idOf(item));
       contextCount = contextNodes.length;
       dividerBeforeId = unreadNodes[0] ? idOf(unreadNodes[0]) : null;
       hasOlder = older;
@@ -64,13 +64,13 @@ export function createHistoryStore(): HistoryStore {
     },
 
     prependOlder(messages: RenderableMessage[], older?: boolean): void {
-      ids = [...messages.map(idOf), ...ids];
+      ids = [...messages.map((item) => idOf(item)), ...ids];
       contextCount += messages.length;
       hasOlder = Boolean(older);
     },
 
     appendNewer(messages: RenderableMessage[], newer?: boolean): void {
-      ids = [...ids, ...messages.map(idOf)];
+      ids = [...ids, ...messages.map((item) => idOf(item))];
       hasNewer = Boolean(newer);
       atBottom = false;
     },

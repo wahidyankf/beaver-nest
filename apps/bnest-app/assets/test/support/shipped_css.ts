@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { asDouble } from "./boundary";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CSS_DIR = path.resolve(here, "../../css");
 // The files the page loads: app.css imports the other two (ADR 004, Decision 6; the shared chat rules).
@@ -327,7 +328,7 @@ function luminance(hex: string): number {
 /** The WCAG contrast ratio of two `#rrggbb` colours. */
 export function contrastRatio(first: string, second: string): number {
   const [light, dark] = asDouble<[number, number]>(
-    [luminance(first), luminance(second)].sort((a, b) => b - a),
+    [luminance(first), luminance(second)].toSorted((a, b) => b - a),
   );
   return (light + 0.05) / (dark + 0.05);
 }

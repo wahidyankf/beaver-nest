@@ -16,28 +16,28 @@ const doubles = vi.hoisted(() => {
   return {
     constructed,
     connected,
-    Socket: class {
-      constructor(...args: unknown[]) {
-        constructed.push(args);
-      }
+    Socket: function Socket(...args: unknown[]) {
+      constructed.push(args);
     },
-    LiveSocket: class {
-      readonly args: unknown[];
-      constructor(...args: unknown[]) {
-        this.args = args;
-        constructed.push(args);
-      }
-      connect(): void {
+    LiveSocket: function LiveSocket(
+      this: { args: unknown[]; connect(): void },
+      ...args: unknown[]
+    ) {
+      this.args = args;
+      constructed.push(args);
+      this.connect = () => {
         connected.push(this);
-      }
+      };
     },
     colocatedHooks: {},
     topbar: { config: vi.fn(), show: vi.fn(), hide: vi.fn() },
   };
 });
 
+// eslint-disable-next-line @typescript-eslint/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
 vi.mock("phoenix", () => ({ Socket: doubles.Socket }));
 vi.mock("phoenix_html", () => ({}));
+// eslint-disable-next-line @typescript-eslint/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
 vi.mock("phoenix_live_view", () => ({ LiveSocket: doubles.LiveSocket }));
 vi.mock("phoenix-colocated/bnest_app", () => ({
   hooks: doubles.colocatedHooks,

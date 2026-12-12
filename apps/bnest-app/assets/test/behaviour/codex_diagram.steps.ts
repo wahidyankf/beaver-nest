@@ -25,6 +25,7 @@ import {
 } from "../support/diagram_css";
 import { asDom, fromJson } from "../support/boundary";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_PATH = path.resolve(
   here,
@@ -120,6 +121,7 @@ function dependencies(state: Scene): RendererDeps {
   const engine = {
     ENGINE_API: 1,
     renderDiagram: async (source: string) => {
+      // oxlint-disable-line eslint/require-await -- the renderer contract returns a Promise
       state.renderCount += 1;
       if (state.hostileSvg !== null) return { svg: state.hostileSvg };
       return fakeRender(source);
@@ -145,7 +147,10 @@ function dependencies(state: Scene): RendererDeps {
     // No draw in these scenarios waits on the timeout, so the timer never needs to fire.
     setTimer: () => 0,
     clearTimer: () => {},
-    yieldTurn: () => new Promise((resolve) => setTimeout(resolve, 0)),
+    yieldTurn: () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      }),
     // No viewport observer: every marked diagram is drawn as soon as it is seen.
     createIntersectionObserver: () => null,
   };
@@ -251,7 +256,10 @@ async function drawMarked(state: Scene): Promise<void> {
 // Lets the renderer's queue run until no marked diagram is left in the page.
 async function settle(state: Scene): Promise<void> {
   for (let turn = 0; turn < 200; turn += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
     if (state.root.querySelector(MARKER) === null) return;
   }
   throw new Error("a marked diagram was never replaced");
@@ -484,7 +492,8 @@ export function codexDiagramSteps(): StepDefinition[] {
         );
         expect(shape).toBeDefined();
         const pre = shape?.closest("pre");
-        expect(pre?.hasAttribute("data-bnest-diagram")).toBe(false);
+        expect(pre).toBeTruthy();
+        expect(asDom<HTMLElement>(pre).dataset["bnestDiagram"]).toBeUndefined();
         // No element the server marked for drawing carries the shape-data text.
         for (const marked of root.querySelectorAll("[data-bnest-diagram]")) {
           expect(marked.textContent ?? "").not.toContain("imageSquare");

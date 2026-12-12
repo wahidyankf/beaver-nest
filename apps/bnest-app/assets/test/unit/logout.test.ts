@@ -37,6 +37,7 @@ async function submit(form: HTMLFormElement): Promise<boolean> {
 async function until(predicate: () => boolean): Promise<void> {
   for (let attempt = 0; attempt < 200; attempt += 1) {
     if (predicate()) return;
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
     await new Promise((resolve) => {
       setTimeout(resolve, 1);
     });

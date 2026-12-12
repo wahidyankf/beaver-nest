@@ -16,11 +16,13 @@ import { asDouble } from "../../support/boundary";
 
 // happy-dom replaces the global URL, so the path is built from the directory, not a URL object.
 const APP_CSS = resolve(
+  // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
   path.dirname(fileURLToPath(import.meta.url)),
   "../../../css/app.css",
 );
 // The Bnest tokens live in the shared chat stylesheet, which app.css imports (ADR 004, Decision 6).
 const CHAT_SHARED_CSS = resolve(
+  // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
   path.dirname(fileURLToPath(import.meta.url)),
   "../../../css/chat_shared.css",
 );
@@ -150,7 +152,7 @@ function luminance(rgb: string): number {
 
 function contrast(a: string, b: string): number {
   const [light, dark] = asDouble<[number, number]>(
-    [luminance(a), luminance(b)].sort((x, y) => y - x),
+    [luminance(a), luminance(b)].toSorted((x, y) => y - x),
   );
   return (light + 0.05) / (dark + 0.05);
 }

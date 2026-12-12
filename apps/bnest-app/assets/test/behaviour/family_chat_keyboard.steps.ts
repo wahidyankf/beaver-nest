@@ -30,6 +30,7 @@ import type { StepDefinition, StepHandler } from "./family_chat.steps";
 import { GAP } from "../../js/family_chat/menu_anchor.js";
 import { asDom } from "../support/boundary";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CSS_DIR = path.resolve(here, "../../css");
 
@@ -253,6 +254,7 @@ step(
     for (let press = 0; press < 8; press += 1) {
       const active = page.document.activeElement;
       if (active !== null && isNamed(active, name)) return;
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
       await pressAndRemember(key);
     }
     const active = page.document.activeElement;
@@ -301,6 +303,7 @@ step(
       if (stops.length === 1 && (stops[0]?.textContent ?? "").includes(text))
         return;
 
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
       await pressAndRemember(combo);
     }
     throw new Error(`the keyboard stop never reached ${JSON.stringify(text)}`);
@@ -313,7 +316,7 @@ step("the message {string} is the keyboard stop", (text) => {
   const stops = stopsIn(page);
   expect(
     stops.length === 1 && stops[0] === row,
-    `the keyboard stop is on ${stops.map(describeFocus).join(", ") || "no message"}, not ${JSON.stringify(text)}`,
+    `the keyboard stop is on ${stops.map((stop) => describeFocus(stop)).join(", ") || "no message"}, not ${JSON.stringify(text)}`,
   );
 });
 
@@ -456,6 +459,7 @@ step("the history is laid out on the screen", () => {
 
 step("the visitor presses {string} {int} times", async (combo, count) => {
   for (let press = 0; press < Number(count); press += 1) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
     await pressAndRemember(combo);
   }
 });
@@ -550,6 +554,7 @@ step(
     );
     if (!message) throw new Error("the history has no tab stop");
     if (!host) throw new Error("no action menu is open");
+    // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat reads the number in a CSS length such as "12px"; Number would reject the unit
     const top = Number.parseFloat(host.style.getPropertyValue("--fc-menu-top"));
     const box = message.getBoundingClientRect();
     expect(

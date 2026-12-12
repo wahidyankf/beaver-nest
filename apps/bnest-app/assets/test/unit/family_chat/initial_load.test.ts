@@ -51,11 +51,13 @@ async function runClockUntil(
   settled: Promise<unknown>,
 ): Promise<number> {
   let finished = false;
+  const isFinished = (): boolean => finished;
   void settled.then(() => {
     finished = true;
   });
   const started = clock.now();
-  for (let turn = 0; turn < 200 && !finished; turn += 1) {
+  for (let turn = 0; turn < 200 && !isFinished(); turn += 1) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
     await new Promise((resolve) => {
       setTimeout(resolve, 0);
     });

@@ -281,7 +281,9 @@ function overflow(element: HTMLElement): void {
 
 /** Lets the coalesced MutationObserver callback run. */
 function settle(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
 }
 
 describe("rovingInvariantHolds for message content", () => {

@@ -103,6 +103,7 @@ step(
       height: viewport.height,
       coarse: false,
     };
+    // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat reads the number in a CSS length such as "12px"; Number would reject the unit
     const share = Number.parseFloat(
       resolveVars(
         declarationsFor(".family-chat-message:has(.bnest-diagram-canvas)", env)[

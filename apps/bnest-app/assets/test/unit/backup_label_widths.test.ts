@@ -9,6 +9,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { declarationsFor, type Environment } from "../support/shipped_css";
 
+// oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SETTINGS_LIVE = path.resolve(
   here,
@@ -32,7 +33,7 @@ function tracksShrink(columns: string): boolean {
   const expanded = columns.replace(
     /repeat\((\d+),\s*(.*)\)/u,
     (_match, count: string, inner: string) =>
-      Array(Number(count)).fill(inner).join(" "),
+      Array.from({ length: Number(count) }, () => inner).join(" "),
   );
   const tracks = expanded.match(/(?:minmax\([^)]*\)|[^ ]+)/gu) ?? [];
   return (
@@ -40,8 +41,8 @@ function tracksShrink(columns: string): boolean {
     tracks.every(
       (track) =>
         track === "1fr" ||
-        /^\d/.test(track) ||
-        track.replace(/\s+/gu, "").startsWith("minmax(0,"),
+        /^\d/u.test(track) ||
+        track.replaceAll(/\s+/gu, "").startsWith("minmax(0,"),
     )
   );
 }

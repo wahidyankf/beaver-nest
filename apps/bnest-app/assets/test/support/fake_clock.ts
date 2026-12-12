@@ -37,6 +37,7 @@ export function createFakeClock(seed = 42, startAt = 0): FakeClock {
   // an infinite one). Deterministic-but-varying keeps assertions reproducible
   // without that trap.
   function random(): number {
+    // oxlint-disable-next-line unicorn/prefer-math-trunc -- the | 0 wraps to a signed 32-bit integer, which Math.trunc does not do; the sequence depends on it
     randomState = (randomState + 0x6d2b79f5) | 0;
     let t = randomState;
     t = Math.imul(t ^ (t >>> 15), t | 1);

@@ -4,7 +4,7 @@
  */
 
 /** Stands a partial test double, or a test value the test's own setup defines, in for `T`. */
-export function asDouble<T>(value: unknown): T {
+export function asDouble<T>(value?: unknown): T {
   return value as T; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- the one boundary cast for partial test doubles
 }
 
