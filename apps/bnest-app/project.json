@@ -218,6 +218,14 @@
           {
             "command": "mix deps.unlock --check-unused",
             "forwardAllArgs": false
+          },
+          {
+            "command": "mix hex.audit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "mix deps.audit",
+            "forwardAllArgs": false
           }
         ],
         "cwd": "apps/bnest-app",
