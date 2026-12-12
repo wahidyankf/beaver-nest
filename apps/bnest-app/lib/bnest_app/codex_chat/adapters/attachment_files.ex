@@ -39,7 +39,7 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
       {:ok, id}
     else
       _failed ->
-        File.rm(temporary)
+        _ = File.rm(temporary)
         {:error, :write_failed}
     end
   end

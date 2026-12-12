@@ -34,25 +34,26 @@ defmodule BnestApp.Test.Seeds.Schedules do
     next_run_at = Policy.latest_slot("19:00", now)
     timestamp = iso8601(now)
 
-    SqliteRepo.query!(
-      """
-      INSERT INTO bnest_schedules (
-        schedule_key, handler_key, schedule_context, cadence, daily_at_utc, enabled,
-        expiration_kind, expires_at, max_occurrences, claimed_occurrences, expired_at,
-        next_run_at, revision, inserted_at, updated_at
-      ) VALUES (?, ?, ?, 'daily', '19:00', 1, ?, NULL, ?, 0, NULL, ?, 1, ?, ?)
-      """,
-      [
-        key,
-        handler,
-        context,
-        expiration_kind,
-        max_occurrences,
-        iso8601(next_run_at),
-        timestamp,
-        timestamp
-      ]
-    )
+    _ =
+      SqliteRepo.query!(
+        """
+        INSERT INTO bnest_schedules (
+          schedule_key, handler_key, schedule_context, cadence, daily_at_utc, enabled,
+          expiration_kind, expires_at, max_occurrences, claimed_occurrences, expired_at,
+          next_run_at, revision, inserted_at, updated_at
+        ) VALUES (?, ?, ?, 'daily', '19:00', 1, ?, NULL, ?, 0, NULL, ?, 1, ?, ?)
+        """,
+        [
+          key,
+          handler,
+          context,
+          expiration_kind,
+          max_occurrences,
+          iso8601(next_run_at),
+          timestamp,
+          timestamp
+        ]
+      )
 
     :ok
   end
@@ -69,14 +70,15 @@ defmodule BnestApp.Test.Seeds.Schedules do
       |> List.delete(:schedule_key)
       |> Enum.map_join(", ", &"#{&1} = excluded.#{&1}")
 
-    SqliteRepo.query!(
-      """
-      INSERT INTO bnest_schedules (#{Enum.map_join(@schedule_columns, ", ", &to_string/1)})
-      VALUES (#{Enum.map_join(@schedule_columns, ", ", fn _column -> "?" end)})
-      ON CONFLICT (schedule_key) DO UPDATE SET #{updates}
-      """,
-      Enum.map(@schedule_columns, &column_value(Map.fetch!(schedule, &1)))
-    )
+    _ =
+      SqliteRepo.query!(
+        """
+        INSERT INTO bnest_schedules (#{Enum.map_join(@schedule_columns, ", ", &to_string/1)})
+        VALUES (#{Enum.map_join(@schedule_columns, ", ", fn _column -> "?" end)})
+        ON CONFLICT (schedule_key) DO UPDATE SET #{updates}
+        """,
+        Enum.map(@schedule_columns, &column_value(Map.fetch!(schedule, &1)))
+      )
 
     :ok
   end
@@ -101,22 +103,23 @@ defmodule BnestApp.Test.Seeds.Schedules do
     timestamp = iso8601(now)
     enabled_int = if enabled, do: 1, else: 0
 
-    SqliteRepo.query!(
-      """
-      INSERT INTO bnest_schedules (
-        schedule_key, handler_key, schedule_context, cadence, daily_at_utc, enabled,
-        expiration_kind, expires_at, max_occurrences, claimed_occurrences, expired_at,
-        next_run_at, revision, inserted_at, updated_at
-      ) VALUES (?, 'prod_sqlite_backup', 'admin_system', 'daily', ?, ?, 'never', NULL, NULL, 0, NULL, ?, 1, ?, ?)
-      ON CONFLICT (schedule_key) DO UPDATE SET
-        daily_at_utc = excluded.daily_at_utc,
-        enabled = excluded.enabled,
-        next_run_at = excluded.next_run_at,
-        revision = 1,
-        updated_at = excluded.updated_at
-      """,
-      [schedule_key, daily_at_utc, enabled_int, next_run_at, timestamp, timestamp]
-    )
+    _ =
+      SqliteRepo.query!(
+        """
+        INSERT INTO bnest_schedules (
+          schedule_key, handler_key, schedule_context, cadence, daily_at_utc, enabled,
+          expiration_kind, expires_at, max_occurrences, claimed_occurrences, expired_at,
+          next_run_at, revision, inserted_at, updated_at
+        ) VALUES (?, 'prod_sqlite_backup', 'admin_system', 'daily', ?, ?, 'never', NULL, NULL, 0, NULL, ?, 1, ?, ?)
+        ON CONFLICT (schedule_key) DO UPDATE SET
+          daily_at_utc = excluded.daily_at_utc,
+          enabled = excluded.enabled,
+          next_run_at = excluded.next_run_at,
+          revision = 1,
+          updated_at = excluded.updated_at
+        """,
+        [schedule_key, daily_at_utc, enabled_int, next_run_at, timestamp, timestamp]
+      )
 
     :ok
   end
@@ -129,10 +132,11 @@ defmodule BnestApp.Test.Seeds.Schedules do
   """
   @spec force_due!(String.t(), DateTime.t()) :: :ok
   def force_due!(schedule_key, %DateTime{} = now) do
-    SqliteRepo.query!(
-      "UPDATE bnest_schedules SET enabled = 1, next_run_at = ?, updated_at = ? WHERE schedule_key = ?",
-      [iso8601(now), iso8601(now), schedule_key]
-    )
+    _ =
+      SqliteRepo.query!(
+        "UPDATE bnest_schedules SET enabled = 1, next_run_at = ?, updated_at = ? WHERE schedule_key = ?",
+        [iso8601(now), iso8601(now), schedule_key]
+      )
 
     :ok
   end
@@ -150,10 +154,11 @@ defmodule BnestApp.Test.Seeds.Schedules do
   """
   @spec force_not_due!(String.t(), DateTime.t()) :: :ok
   def force_not_due!(schedule_key, %DateTime{} = now) do
-    SqliteRepo.query!(
-      "UPDATE bnest_schedules SET next_run_at = ? WHERE schedule_key = ?",
-      [iso8601(DateTime.add(now, 86_400, :second)), schedule_key]
-    )
+    _ =
+      SqliteRepo.query!(
+        "UPDATE bnest_schedules SET next_run_at = ? WHERE schedule_key = ?",
+        [iso8601(DateTime.add(now, 86_400, :second)), schedule_key]
+      )
 
     :ok
   end
@@ -165,10 +170,11 @@ defmodule BnestApp.Test.Seeds.Schedules do
   """
   @spec force_operator_edit!(String.t(), String.t(), DateTime.t()) :: :ok
   def force_operator_edit!(schedule_key, daily_at_utc, %DateTime{} = now) do
-    SqliteRepo.query!(
-      "UPDATE bnest_schedules SET daily_at_utc = ?, revision = revision + 1, updated_at = ? WHERE schedule_key = ?",
-      [daily_at_utc, iso8601(now), schedule_key]
-    )
+    _ =
+      SqliteRepo.query!(
+        "UPDATE bnest_schedules SET daily_at_utc = ?, revision = revision + 1, updated_at = ? WHERE schedule_key = ?",
+        [daily_at_utc, iso8601(now), schedule_key]
+      )
 
     :ok
   end
@@ -181,13 +187,14 @@ defmodule BnestApp.Test.Seeds.Schedules do
   """
   @spec put_run!(map()) :: :ok
   def put_run!(run) do
-    SqliteRepo.query!(
-      """
-      INSERT INTO bnest_schedule_runs (#{Enum.map_join(@run_columns, ", ", &to_string/1)})
-      VALUES (#{Enum.map_join(@run_columns, ", ", fn _column -> "?" end)})
-      """,
-      Enum.map(@run_columns, &column_value(Map.fetch!(run, &1)))
-    )
+    _ =
+      SqliteRepo.query!(
+        """
+        INSERT INTO bnest_schedule_runs (#{Enum.map_join(@run_columns, ", ", &to_string/1)})
+        VALUES (#{Enum.map_join(@run_columns, ", ", fn _column -> "?" end)})
+        """,
+        Enum.map(@run_columns, &column_value(Map.fetch!(run, &1)))
+      )
 
     :ok
   end
@@ -198,13 +205,14 @@ defmodule BnestApp.Test.Seeds.Schedules do
   """
   @spec clear_runs!(String.t()) :: :ok
   def clear_runs!(handler_key) do
-    SqliteRepo.query!(
-      """
-      DELETE FROM bnest_schedule_runs
-      WHERE schedule_key IN (SELECT schedule_key FROM bnest_schedules WHERE handler_key = ?)
-      """,
-      [handler_key]
-    )
+    _ =
+      SqliteRepo.query!(
+        """
+        DELETE FROM bnest_schedule_runs
+        WHERE schedule_key IN (SELECT schedule_key FROM bnest_schedules WHERE handler_key = ?)
+        """,
+        [handler_key]
+      )
 
     :ok
   end

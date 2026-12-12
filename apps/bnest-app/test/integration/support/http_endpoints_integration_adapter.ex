@@ -283,7 +283,10 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
 
   def assert_unknown_path(context, "JSON") do
     assert context.http.answer.status == 404
-    assert %{"errors" => %{"detail" => _detail}} = Jason.decode!(context.http.answer.resp_body)
+
+    _ =
+      assert %{"errors" => %{"detail" => _detail}} = Jason.decode!(context.http.answer.resp_body)
+
     context
   end
 

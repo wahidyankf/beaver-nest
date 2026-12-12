@@ -234,10 +234,11 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
     database_path = isolated_family_chat_database!("family-chat-fresh")
     :ok = Storage.ensure_started!(database_path)
 
-    Ecto.Migrator.run(SqliteRepo, migrations_path(), :up,
-      to: @prior_release_schema_version,
-      log: false
-    )
+    _ =
+      Ecto.Migrator.run(SqliteRepo, migrations_path(), :up,
+        to: @prior_release_schema_version,
+        log: false
+      )
 
     %{rows: []} =
       SqliteRepo.query!(
@@ -254,10 +255,11 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
     database_path = isolated_family_chat_database!("family-chat-prior-release")
     :ok = Storage.ensure_started!(database_path)
 
-    Ecto.Migrator.run(SqliteRepo, migrations_path(), :up,
-      to: @prior_release_schema_version,
-      log: false
-    )
+    _ =
+      Ecto.Migrator.run(SqliteRepo, migrations_path(), :up,
+        to: @prior_release_schema_version,
+        log: false
+      )
 
     schedule_key = "test-prior-release-" <> unique_uuid()
     :ok = Schedules.put_test_schedule(schedule_key, "family", "fixture", @behaviour_now)
@@ -661,7 +663,7 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
     end
 
     # A retried attempt starts its slots afresh and drops what the last one forwarded.
-    drain_slot_messages(0)
+    _ = drain_slot_messages(0)
     document_topic = subscribe_room_document!(context.user_id)
 
     room_topic =
@@ -3125,15 +3127,16 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
     BnestApp.FamilyChat.ensure_ready!()
     now = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
-    SqliteRepo.query!(
-      """
-      INSERT OR IGNORE INTO family_chat_rooms (
-        id, slug, name, room_kind, member_posting_enabled,
-        created_at, created_by, updated_at, updated_by, deleted_at, deleted_by
-      ) VALUES (900, 'ruang-arsip', 'Ruang Arsip', 'conversation', 1, ?, 'test', ?, 'test', ?, 'test')
-      """,
-      [now, now, now]
-    )
+    _ =
+      SqliteRepo.query!(
+        """
+        INSERT OR IGNORE INTO family_chat_rooms (
+          id, slug, name, room_kind, member_posting_enabled,
+          created_at, created_by, updated_at, updated_by, deleted_at, deleted_by
+        ) VALUES (900, 'ruang-arsip', 'Ruang Arsip', 'conversation', 1, ?, 'test', ?, 'test', ?, 'test')
+        """,
+        [now, now, now]
+      )
 
     {:ok, foreign} =
       BnestApp.FamilyChat.insert_message!(
@@ -3452,15 +3455,16 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
         lease =
           if state == "claimed", do: aged_at |> DateTime.add(120, :second) |> iso8601()
 
-        SqliteRepo.query!(
-          """
-          UPDATE family_chat_push_deliveries
-          SET state = ?, updated_at = ?, deleted_at = ?, deleted_by = ?,
-              lease_expires_at = ?, next_attempt_at = NULL
-          WHERE id = ?
-          """,
-          [state, aged, deleted_at, deleted_by, lease, id]
-        )
+        _ =
+          SqliteRepo.query!(
+            """
+            UPDATE family_chat_push_deliveries
+            SET state = ?, updated_at = ?, deleted_at = ?, deleted_by = ?,
+                lease_expires_at = ?, next_attempt_at = NULL
+            WHERE id = ?
+            """,
+            [state, aged, deleted_at, deleted_by, lease, id]
+          )
 
         {state, id}
       end
@@ -3479,14 +3483,15 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
     row = stored_delivery(delivery_id)
     wait = DateTime.diff(row.next_attempt_at, row.updated_at)
 
-    SqliteRepo.query!(
-      "UPDATE family_chat_push_deliveries SET created_at = ?, next_attempt_at = ? WHERE id = ?",
-      [
-        iso8601(DateTime.add(row.created_at, -wait, :second)),
-        iso8601(row.updated_at),
-        delivery_id
-      ]
-    )
+    _ =
+      SqliteRepo.query!(
+        "UPDATE family_chat_push_deliveries SET created_at = ?, next_attempt_at = ? WHERE id = ?",
+        [
+          iso8601(DateTime.add(row.created_at, -wait, :second)),
+          iso8601(row.updated_at),
+          delivery_id
+        ]
+      )
 
     :ok
   end
@@ -3558,14 +3563,15 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
   defp age_push_delivery!(delivery_id, age_seconds) do
     row = stored_delivery(delivery_id)
 
-    SqliteRepo.query!(
-      "UPDATE family_chat_push_deliveries SET created_at = ?, next_attempt_at = ? WHERE id = ?",
-      [
-        iso8601(DateTime.add(row.updated_at, -age_seconds, :second)),
-        iso8601(row.updated_at),
-        delivery_id
-      ]
-    )
+    _ =
+      SqliteRepo.query!(
+        "UPDATE family_chat_push_deliveries SET created_at = ?, next_attempt_at = ? WHERE id = ?",
+        [
+          iso8601(DateTime.add(row.updated_at, -age_seconds, :second)),
+          iso8601(row.updated_at),
+          delivery_id
+        ]
+      )
 
     :ok
   end
@@ -3710,26 +3716,27 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
     endpoint_sha256 = :crypto.hash(:sha256, endpoint) |> Base.encode16(case: :lower)
     actor = "user:" <> user_id
 
-    SqliteRepo.query!(
-      """
-      INSERT INTO web_push_subscriptions (
-        user_id, session_digest, endpoint_sha256, endpoint, p256dh, auth_secret,
-        expiration_time, created_at, created_by, updated_at, updated_by
-      ) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)
-      """,
-      [
-        user_id,
-        session_digest,
-        endpoint_sha256,
-        endpoint,
-        p256dh,
-        auth,
-        now,
-        actor,
-        now,
-        actor
-      ]
-    )
+    _ =
+      SqliteRepo.query!(
+        """
+        INSERT INTO web_push_subscriptions (
+          user_id, session_digest, endpoint_sha256, endpoint, p256dh, auth_secret,
+          expiration_time, created_at, created_by, updated_at, updated_by
+        ) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)
+        """,
+        [
+          user_id,
+          session_digest,
+          endpoint_sha256,
+          endpoint,
+          p256dh,
+          auth,
+          now,
+          actor,
+          now,
+          actor
+        ]
+      )
 
     # See the unit driver's identical clause: `last_insert_rowid()` is
     # connection-local, so this looks the row up by its own unique key
@@ -3775,10 +3782,11 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
     deliveries_before = delivery_row_count()
     client_message_id = unique_uuid()
 
-    SqliteRepo.query!("""
-    CREATE TRIGGER test_refuse_delivery_rows BEFORE INSERT ON family_chat_push_deliveries
-    BEGIN SELECT RAISE(ABORT, 'delivery rows refused'); END
-    """)
+    _ =
+      SqliteRepo.query!("""
+      CREATE TRIGGER test_refuse_delivery_rows BEFORE INSERT ON family_chat_push_deliveries
+      BEGIN SELECT RAISE(ABORT, 'delivery rows refused'); END
+      """)
 
     refused? =
       try do

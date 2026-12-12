@@ -146,7 +146,7 @@ defmodule BnestApp.Test.RestoreDrill do
     path = Path.join(context.backup_directory, @artifact_basename)
 
     # The unit layer's archive double is installed per test; a drill reads its photo folder through it.
-    if in_memory?(), do: InMemoryAttachmentArchive.install()
+    _ = if in_memory?(), do: InMemoryAttachmentArchive.install()
     write_artifact(path, spec)
 
     Map.put(context, :drill, %{
@@ -168,9 +168,10 @@ defmodule BnestApp.Test.RestoreDrill do
   # store names no destination, which is how the drill's stand-in for a missing one reads. The
   # integration layer removes the real directory, so the marker it checks is gone.
   def prepare(context, :destination_unreadable, []) do
-    if in_memory?(),
-      do: InMemoryBackupConfigStore.install(),
-      else: File.rm_rf!(context.backup_directory)
+    _ =
+      if in_memory?(),
+        do: InMemoryBackupConfigStore.install(),
+        else: File.rm_rf!(context.backup_directory)
 
     context
   end
@@ -249,7 +250,7 @@ defmodule BnestApp.Test.RestoreDrill do
     folder = context.drill.photo_folder
     outside = Path.join(Path.dirname(context.backup_directory), "outside-photo-folder")
     make_archive_directory(outside)
-    remove_archive_tree(folder)
+    _ = remove_archive_tree(folder)
     link_archive(outside, folder)
     context
   end
@@ -258,7 +259,7 @@ defmodule BnestApp.Test.RestoreDrill do
     copy = context.drill.photo_path
     outside = Path.join(Path.dirname(context.backup_directory), "outside-photo.png")
     write_archive_file(outside, @photo_bytes)
-    remove_archive_tree(copy)
+    _ = remove_archive_tree(copy)
     link_archive(outside, copy)
     context
   end
@@ -268,21 +269,21 @@ defmodule BnestApp.Test.RestoreDrill do
     owner = context.drill.owner_folder
     outside = Path.join(Path.dirname(context.backup_directory), "outside-owner-folder")
     make_archive_directory(outside)
-    remove_archive_tree(owner)
+    _ = remove_archive_tree(owner)
     link_archive(outside, owner)
     context
   end
 
   # A photo copy replaced by a folder that has its name.
   def prepare(context, :drill_photo_entry_directory, []) do
-    remove_archive_tree(context.drill.photo_path)
+    _ = remove_archive_tree(context.drill.photo_path)
     make_archive_directory(context.drill.photo_path)
     context
   end
 
   # A photo copy replaced by a named pipe that has its name.
   def prepare(context, :drill_photo_entry_fifo, []) do
-    remove_archive_tree(context.drill.photo_path)
+    _ = remove_archive_tree(context.drill.photo_path)
     make_archive_fifo(context.drill.photo_path)
     context
   end
@@ -295,7 +296,7 @@ defmodule BnestApp.Test.RestoreDrill do
 
   # The receipt counts a photo, and the photo folder is gone.
   def prepare(context, :drill_photo_folder_absent, []) do
-    remove_archive_tree(context.drill.photo_folder)
+    _ = remove_archive_tree(context.drill.photo_folder)
     context
   end
 

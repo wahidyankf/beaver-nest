@@ -172,7 +172,7 @@ defmodule BnestApp.Test.TestingControlWire do
       instance -> :ok = TestInstance.drop!(instance)
     end
 
-    File.rm(Path.join([run.sqlite_path, "storage-config", "backup.json"]))
+    _ = File.rm(Path.join([run.sqlite_path, "storage-config", "backup.json"]))
     clear_secret!()
     Application.delete_env(:bnest_app, :testing_control_fail_after)
     :ok

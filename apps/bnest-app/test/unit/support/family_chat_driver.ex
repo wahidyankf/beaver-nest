@@ -1774,12 +1774,13 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
   # suppresses the second publish, not merely a re-assertion of a counter
   # the first outcome already consumed.
   def behaviour_outcome?(context, :no_duplicate_publish, _args) do
-    send_family_chat_message(
-      context,
-      context.family_chat_client_message_id,
-      "duplicate retry body",
-      sender: :other_member
-    )
+    _ =
+      send_family_chat_message(
+        context,
+        context.family_chat_client_message_id,
+        "duplicate retry body",
+        sender: :other_member
+      )
 
     topic = context.family_chat_subscription_topic
 
@@ -2389,8 +2390,9 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
   # run one of these under its own test. `GenServer.whereis/1` keeps this
   # lookup inside the unit layer's process-access boundary.
   defp start_once!(registered_name, child_spec) do
-    if is_nil(GenServer.whereis(registered_name)),
-      do: ExUnit.Callbacks.start_supervised!(child_spec)
+    _ =
+      if is_nil(GenServer.whereis(registered_name)),
+        do: ExUnit.Callbacks.start_supervised!(child_spec)
 
     :ok
   end
@@ -2579,11 +2581,12 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
   # lookup finds none and the type answers the name the resolver stamped on the commit.
   # Started once per scenario, an ExBdd retry included.
   defp start_identity_records! do
-    if is_nil(GenServer.whereis(Records)) do
-      previous = StoragePorts.install()
-      ExUnit.Callbacks.on_exit(fn -> StoragePorts.restore(previous) end)
-      ExUnit.Callbacks.start_supervised!({Records, store: InMemoryRecordBackend.start()})
-    end
+    _ =
+      if is_nil(GenServer.whereis(Records)) do
+        previous = StoragePorts.install()
+        ExUnit.Callbacks.on_exit(fn -> StoragePorts.restore(previous) end)
+        ExUnit.Callbacks.start_supervised!({Records, store: InMemoryRecordBackend.start()})
+      end
 
     :ok
   end

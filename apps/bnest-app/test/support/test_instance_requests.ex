@@ -126,7 +126,7 @@ defmodule BnestApp.TestInstance.Requests do
 
       spawn(fn ->
         try do
-          :ets.new(@table, [:named_table, :public, :set])
+          _ = :ets.new(@table, [:named_table, :public, :set])
           send(parent, {ref, :created})
         rescue
           # Another caller created it first.

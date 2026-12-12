@@ -123,7 +123,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
         e in RuntimeError -> {:error, Exception.message(e)}
       end
 
-    File.rm_rf!(Path.dirname(public_path))
+    _ = File.rm_rf!(Path.dirname(public_path))
     put_runtime(context, %{prod_outcome: outcome})
   end
 
@@ -192,7 +192,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
       raise "no record under the configured root"
     end
 
-    File.rm_rf!(tmp)
+    _ = File.rm_rf!(tmp)
     configured
   end
 
@@ -264,7 +264,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
     repo_result = RepositoryImageFiles.read("a.png", 64)
 
     Application.put_env(:bnest_app, :codex, previous)
-    File.rm_rf!(base)
+    _ = File.rm_rf!(base)
 
     unless repo_result == {:ok, "bytes"} do
       raise "repo images are not served from the working directory"

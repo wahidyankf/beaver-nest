@@ -539,13 +539,14 @@ defmodule BnestApp.Test.InMemory.StoragePorts.MigrationLedger do
     store = sqlite_store()
     identity = FlatMigration.identity_of(classification)
 
-    case RecordBackend.replace(store, classification.type, identity, record) do
-      {:ok, _replaced} ->
-        :ok
+    _ =
+      case RecordBackend.replace(store, classification.type, identity, record) do
+        {:ok, _replaced} ->
+          :ok
 
-      {:error, :missing} ->
-        {:ok, _new} = RecordBackend.put_new(store, classification.type, identity, record)
-    end
+        {:error, :missing} ->
+          {:ok, _new} = RecordBackend.put_new(store, classification.type, identity, record)
+      end
 
     update({:put_record, classification.type, identity}, & &1)
   end

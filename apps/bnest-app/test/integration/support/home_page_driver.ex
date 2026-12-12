@@ -1228,10 +1228,14 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   end
 
   @impl true
+  # Exempt scenario stub: it raises on purpose because this layer does not run the step.
+  @dialyzer {:nowarn_function, swipe_study_card_left: 1}
   def swipe_study_card_left(_context),
     do: raise(exempt_message("a touch swipe", "every swiping scenario"))
 
   @impl true
+  # Exempt scenario stub: it raises on purpose because this layer does not run the step.
+  @dialyzer {:nowarn_function, swipe_study_card_right: 1}
   def swipe_study_card_right(_context),
     do: raise(exempt_message("a touch swipe", "every swiping scenario"))
 
@@ -1249,6 +1253,8 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   end
 
   @impl true
+  # Exempt scenario stub: it raises on purpose because this layer does not run the step.
+  @dialyzer {:nowarn_function, browser_back_to_mission: 1}
   def browser_back_to_mission(_context),
     do:
       raise(
@@ -1413,10 +1419,14 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   end
 
   @impl true
+  # Exempt scenario stub: it raises on purpose because this layer does not run the step.
+  @dialyzer {:nowarn_function, swipe_quiz_question_left: 1}
   def swipe_quiz_question_left(_context),
     do: raise(exempt_message("a touch swipe", "every swiping scenario"))
 
   @impl true
+  # Exempt scenario stub: it raises on purpose because this layer does not run the step.
+  @dialyzer {:nowarn_function, swipe_quiz_question_right: 1}
   def swipe_quiz_question_right(_context),
     do: raise(exempt_message("a touch swipe", "every swiping scenario"))
 
@@ -2010,7 +2020,7 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
 
     interrupted? =
       try do
-        Storage.migrate(context.flat_root, false)
+        _ = Storage.migrate(context.flat_root, false)
         false
       rescue
         _interruption in RuntimeError -> true
@@ -2051,7 +2061,7 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
     database_path = Path.join(runtime.sqlite_path, StorageLocation.filename())
     {:ok, _config} = Storage.persist_directory(runtime.sqlite_path)
     repo = sqlite_repo_started!(database_path)
-    Ecto.Migrator.run(repo, sqlite_migrations_path(), :up, all: true)
+    _ = Ecto.Migrator.run(repo, sqlite_migrations_path(), :up, all: true)
 
     Map.merge(context, %{
       flat_root: flat_root,
@@ -2089,12 +2099,12 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
     destination = Path.join(runtime.sqlite_path, "relocated")
     File.mkdir_p!(flat_root)
     File.write!(Path.join(flat_root, ".gitkeep"), "")
-    seed_flat_fixtures!(flat_root)
+    _ = seed_flat_fixtures!(flat_root)
     {:ok, _config} = Storage.persist_directory(legacy_directory)
     database_path = Path.join(legacy_directory, StorageLocation.filename())
     repo = sqlite_repo_started!(database_path)
-    Ecto.Migrator.run(repo, sqlite_migrations_path(), :up, all: true)
-    StorageMigration.run(flat_root)
+    _ = Ecto.Migrator.run(repo, sqlite_migrations_path(), :up, all: true)
+    _ = StorageMigration.run(flat_root)
     :ok = StorageMigration.activate!()
 
     Map.merge(context, %{
@@ -2854,7 +2864,7 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
     supervisor = Process.whereis(BnestApp.Supervisor)
     scheduler = Process.whereis(BnestApp.Scheduler)
     if is_pid(scheduler), do: Process.exit(scheduler, :kill)
-    await_scheduler_restart(supervisor, scheduler, 100)
+    _ = await_scheduler_restart(supervisor, scheduler, 100)
 
     Map.merge(context, %{
       schedule_after_restart: Scheduler.get_schedule(context.schedule_key),
@@ -3219,7 +3229,7 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
 
   def perform_behaviour(context, :runner_event, [event]) do
     send(context.view.pid, {:codex, context.view.pid, {:error, RunnerEvent.message_for(event)}})
-    render(context.view)
+    _ = render(context.view)
     context
   end
 
@@ -4620,7 +4630,7 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   # afterwards waits until it has handled them.
   defp deliver_codex_events(context, events) do
     Enum.each(events, &send(context.view.pid, {:codex, context.view.pid, &1}))
-    render(context.view)
+    _ = render(context.view)
     context
   end
 
@@ -5284,7 +5294,7 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
       Path.join(System.tmp_dir!(), "bnest-backup-target-#{System.unique_integer([:positive])}")
 
     File.mkdir_p!(target)
-    File.rm_rf(root)
+    _ = File.rm_rf(root)
     File.ln_s!(target, root)
     ExUnit.Callbacks.on_exit(fn -> File.rm_rf(root) end)
     ExUnit.Callbacks.on_exit(fn -> File.rm_rf(target) end)
@@ -5489,6 +5499,8 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
     do: context.view |> Phoenix.LiveViewTest.render() |> LazyHTML.from_fragment()
 
   @impl true
+  # Exempt scenario stub: it raises on purpose because this layer does not run the step.
+  @dialyzer {:nowarn_function, open_chat_at: 2}
   def open_chat_at(_context, viewport),
     do:
       raise(
@@ -5505,7 +5517,7 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
 
     # The browser uploads only what the change event left in the upload list: an oversized file is refused there. A file
     # that is not a photo passes the browser's checks and is refused by its bytes once it has uploaded.
-    if kind != :oversized, do: Phoenix.LiveViewTest.render_upload(input, name)
+    _ = if kind != :oversized, do: Phoenix.LiveViewTest.render_upload(input, name)
 
     context
   end
@@ -5541,10 +5553,11 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
 
   @impl true
   def attach_refused_together(context) do
-    choose_files(context, [
-      %{name: "notes-1.txt", content: "notes", type: "text/plain"},
-      %{name: "notes-2.txt", content: "notes", type: "text/plain"}
-    ])
+    _ =
+      choose_files(context, [
+        %{name: "notes-1.txt", content: "notes", type: "text/plain"},
+        %{name: "notes-2.txt", content: "notes", type: "text/plain"}
+      ])
 
     context
   end
@@ -5624,6 +5637,8 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   end
 
   @impl true
+  # Exempt scenario stub: it raises on purpose because this layer does not run the step.
+  @dialyzer {:nowarn_function, photo_reads_while_streaming: 1}
   def photo_reads_while_streaming(_context) do
     raise "the photo read count belongs to the in-memory store double; the unit layer proves A streamed reply does not read the photo files"
   end
@@ -5650,6 +5665,8 @@ defmodule BnestApp.Behaviour.IntegrationHomePageDriver do
   end
 
   @impl true
+  # Exempt scenario stub: it raises on purpose because this layer does not run the step.
+  @dialyzer {:nowarn_function, attach_row_in_composer?: 1}
   def attach_row_in_composer?(_context),
     do:
       raise(

@@ -37,7 +37,7 @@ defmodule BnestApp.Behaviour.TestIsolation.IntegrationAdapter do
   the scenario left current, so no instance outlives its scenario.
   """
   def prepare(context) do
-    Wire.put_secret!()
+    _ = Wire.put_secret!()
 
     context
     |> Map.put(:isolation_adapter, __MODULE__)

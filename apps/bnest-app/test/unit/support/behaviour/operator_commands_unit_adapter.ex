@@ -78,7 +78,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
     case Storage.purge_test_data(generation, dry_run?) do
       {:ok, counts} ->
         line = PurgeTask.report_line(dry_run?, {:ok, counts})
-        capture_print(fn -> PurgeTask.print_report(dry_run?, {:ok, counts}) end)
+        _ = capture_print(fn -> PurgeTask.print_report(dry_run?, {:ok, counts}) end)
         {:printed, line, dry_run?}
 
       {:error, reason} ->
@@ -171,7 +171,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
     case Storage.audit_schema(root) do
       {:ok, results} ->
         lines = Enum.map(results, &AuditTask.format_result/1)
-        capture_print(fn -> AuditTask.print_report(results) end)
+        _ = capture_print(fn -> AuditTask.print_report(results) end)
 
         check =
           try do
@@ -244,7 +244,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
       case benchmark do
         {:ok, elapsed_ms} ->
           line = BenchmarkTask.report_line(cost, elapsed_ms)
-          capture_print(fn -> Mix.shell().info(line) end)
+          _ = capture_print(fn -> Mix.shell().info(line) end)
 
           unless line == Model.benchmark_line(cost, elapsed_ms),
             do: raise("the benchmark line drifts from the reviewed wording")

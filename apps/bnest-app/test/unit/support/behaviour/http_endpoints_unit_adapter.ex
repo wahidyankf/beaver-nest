@@ -50,7 +50,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.UnitAdapter do
 
   @doc "Installs the HTTP scenario state in the scenario context."
   def install(context) do
-    ReleaseEnvironment.install()
+    _ = ReleaseEnvironment.install()
     install_storage_once()
 
     Map.put(context, :http, %{
@@ -204,7 +204,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.UnitAdapter do
   end
 
   def assert_unknown_path(context, "JSON") do
-    assert %{errors: %{detail: _detail}} = context.http.error
+    _ = assert %{errors: %{detail: _detail}} = context.http.error
     context
   end
 
@@ -218,12 +218,13 @@ defmodule BnestApp.Behaviour.HttpEndpoints.UnitAdapter do
   end
 
   defp install_storage_once do
-    if is_nil(GenServer.whereis(Records)) do
-      previous = StoragePorts.install()
-      ExUnit.Callbacks.on_exit(fn -> StoragePorts.restore(previous) end)
-      records = InMemoryRecordBackend.start()
-      ExUnit.Callbacks.start_supervised!({Records, store: records})
-    end
+    _ =
+      if is_nil(GenServer.whereis(Records)) do
+        previous = StoragePorts.install()
+        ExUnit.Callbacks.on_exit(fn -> StoragePorts.restore(previous) end)
+        records = InMemoryRecordBackend.start()
+        ExUnit.Callbacks.start_supervised!({Records, store: records})
+      end
 
     :ok
   end

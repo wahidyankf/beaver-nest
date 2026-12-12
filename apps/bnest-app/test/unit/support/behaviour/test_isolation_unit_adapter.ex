@@ -443,7 +443,7 @@ defmodule BnestApp.Behaviour.TestIsolation.UnitAdapter do
   # exception a missing route raises. The rescue at this call site turns that raise into the answer the
   # stock 404 gives, so the refusal is observed, not assumed.
   defp answer(decision) do
-    Guard.admit(Plug.Test.conn(:post, @route_prefix <> "/instances"), decision)
+    _ = Guard.admit(Plug.Test.conn(:post, @route_prefix <> "/instances"), decision)
     :admitted
   rescue
     error in Phoenix.Router.NoRouteError -> {:raised, error.__struct__}

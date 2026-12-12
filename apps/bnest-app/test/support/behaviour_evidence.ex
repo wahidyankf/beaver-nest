@@ -132,7 +132,7 @@ defmodule BnestApp.Test.BehaviourEvidence do
 
   defp guarded(user, capability, owner_id, operation) do
     if Identity.authorize(user, capability, owner_id) do
-      operation.()
+      _ = operation.()
       :performed
     else
       :denied

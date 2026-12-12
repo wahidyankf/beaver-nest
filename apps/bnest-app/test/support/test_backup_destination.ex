@@ -92,7 +92,7 @@ defmodule BnestApp.TestBackupDestination do
 
   @spec cleanup!(map()) :: :ok
   def cleanup!(%{directory: directory}) do
-    File.rm_rf(directory)
+    _ = File.rm_rf(directory)
     :ok
   end
 

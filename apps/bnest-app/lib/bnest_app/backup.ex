@@ -206,7 +206,7 @@ defmodule BnestApp.Backup do
     end)
 
     owned = MapSet.new(receipts, &Path.basename(Receipt.attachments_path(&1["artifactBasename"])))
-    sweep_photo_folders(artifacts, photos, directory, owned, in_flight_run_id)
+    _ = sweep_photo_folders(artifacts, photos, directory, owned, in_flight_run_id)
 
     {:ok, kept}
   end

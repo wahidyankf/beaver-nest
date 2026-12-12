@@ -111,7 +111,7 @@ defmodule BnestAppWeb.Plugs.GraphQLPipeline do
   # (tech-doc 008). `Plug.CSRFProtection` reads it from the `x-csrf-token`
   # header when absent from params, matching the browser's fetch contract.
   defp check_csrf(conn) do
-    Plug.CSRFProtection.call(conn, Plug.CSRFProtection.init([]))
+    _ = Plug.CSRFProtection.call(conn, Plug.CSRFProtection.init([]))
     :ok
   rescue
     _invalid_csrf in [

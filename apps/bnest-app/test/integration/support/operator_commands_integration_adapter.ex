@@ -70,13 +70,14 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     _run = StorageMigration.run(runtime.path)
     :ok = StorageMigration.activate!()
 
-    FileConfigStore.restore!(
-      FileConfigStore.read()
-      |> elem(1)
-      |> Map.put("databaseGeneration", @generation)
-    )
+    _ =
+      FileConfigStore.restore!(
+        FileConfigStore.read()
+        |> elem(1)
+        |> Map.put("databaseGeneration", @generation)
+      )
 
-    insert_fixture_records!()
+    _ = insert_fixture_records!()
 
     on_exit(fn ->
       SqliteCoordinator.stop()
@@ -510,23 +511,26 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
   end
 
   defp insert_fixture_records! do
-    insert_record!("account", "user-test-old", "user-test-old", %{
-      "recordType" => "account",
-      "userId" => "user-test-old"
-    })
+    _ =
+      insert_record!("account", "user-test-old", "user-test-old", %{
+        "recordType" => "account",
+        "userId" => "user-test-old"
+      })
 
-    insert_record!("username-index", "test-user-old", nil, %{
-      "recordType" => "username-index",
-      "normalizedUsername" => "test-user-old",
-      "userId" => "user-test-old"
-    })
+    _ =
+      insert_record!("username-index", "test-user-old", nil, %{
+        "recordType" => "username-index",
+        "normalizedUsername" => "test-user-old",
+        "userId" => "user-test-old"
+      })
 
-    insert_record!("chat", "user-family", "user-family", %{
-      "recordType" => "chat",
-      "ownerId" => "user-family"
-    })
+    _ =
+      insert_record!("chat", "user-family", "user-family", %{
+        "recordType" => "chat",
+        "ownerId" => "user-family"
+      })
 
-    insert_recovery_source!("user", "user-test-old", "import-old")
+    _ = insert_recovery_source!("user", "user-test-old", "import-old")
     insert_recovery_source!("user", "user-family", "import-family")
   end
 
