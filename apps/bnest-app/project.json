@@ -216,6 +216,18 @@
             "forwardAllArgs": false
           },
           {
+            "command": "npm exec -- oxlint --deny correctness --deny suspicious --deny pedantic --deny perf --deny-warnings assets/test",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "npm ci --prefix tools/lint --no-audit --no-fund",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "tools/lint/node_modules/.bin/eslint --config tools/lint/eslint.config.mjs assets/js assets/test",
+            "forwardAllArgs": false
+          },
+          {
             "command": "mix deps.unlock --check-unused",
             "forwardAllArgs": false
           },
