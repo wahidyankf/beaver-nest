@@ -303,10 +303,9 @@ const step = (expression: string, handler: StepHandler): StepDefinition => ({
   handler,
 });
 
-/** Each step returns the context it was given; the scene is the state the scenario shares. */
-export function codexDiagramSteps(): StepDefinition[] {
+/** The diagram engine failing to load or start, and hostile diagram text in a reply. */
+function engineAndReplyTextSteps(): StepDefinition[] {
   return [
-    // Given
     step("the diagram engine cannot be loaded", (context) => {
       ensureScene().engineAvailable = false;
       return context;
@@ -347,6 +346,12 @@ export function codexDiagramSteps(): StepDefinition[] {
       "a completed Codex reply shows a drawn flowchart",
       givenDrawn("Show a flowchart"),
     ),
+  ];
+}
+
+/** A reply with no diagram, and a reply whose marked diagrams the browser draws. */
+function replyDiagramSteps(): StepDefinition[] {
+  return [
     step(
       "a completed Codex reply marks a wide flowchart for drawing",
       bindMarked("Show a wide flowchart"),
@@ -384,6 +389,12 @@ export function codexDiagramSteps(): StepDefinition[] {
       return context;
     }),
     // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Clearing the Codex chat removes its diagrams and the next reply draws again
+  ];
+}
+
+/** A flowchart drawn again after a change, a clear, a cut network, or the retry window. */
+function flowchartRedrawSteps(): StepDefinition[] {
+  return [
     step("the visitor clears the chat in the browser", (context) => {
       ensureScene().root.replaceChildren();
       return context;
@@ -416,6 +427,12 @@ export function codexDiagramSteps(): StepDefinition[] {
     }),
 
     // Then
+  ];
+}
+
+/** The labelled picture the browser shows. */
+function pictureLabelSteps(): StepDefinition[] {
+  return [
     step("the picture is labelled {string}", (context, label: string) => {
       const canvas = latestFigure(ensureScene()).querySelector(
         ".bnest-diagram-canvas",
@@ -438,6 +455,12 @@ export function codexDiagramSteps(): StepDefinition[] {
     ),
     // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A Codex flowchart is drawn as a picture
     // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Hostile Codex diagram text is inert
+  ];
+}
+
+/** The picture loading nothing from another origin, and its note. */
+function pictureOriginSteps(): StepDefinition[] {
+  return [
     step("the picture loads nothing from another origin", (context) => {
       const state = ensureScene();
       // A figure must exist before the loop, so an empty page cannot pass. Each picture is decoded and checked.
@@ -474,6 +497,12 @@ export function codexDiagramSteps(): StepDefinition[] {
       expect(notes.map((element) => element.textContent)).toContain(note);
       return context;
     }),
+  ];
+}
+
+/** No script or event handler in the diagram text runs. */
+function pictureScriptSteps(): StepDefinition[] {
+  return [
     step("no script or event handler from the diagram text runs", (context) => {
       const state = ensureScene();
       expect(state.root.querySelector("script")).toBeNull();
@@ -505,6 +534,12 @@ export function codexDiagramSteps(): StepDefinition[] {
         return context;
       },
     ),
+  ];
+}
+
+/** The diagram text as text only, and the picture still shown or gone. */
+function pictureTextSteps(): StepDefinition[] {
+  return [
     step("the diagram text shows as text only", (context) => {
       // The hostile picture is refused by the SVG check, so its figure is the note with the source as text.
       const figure = ensureScene().root.querySelector(
@@ -545,6 +580,12 @@ export function codexDiagramSteps(): StepDefinition[] {
       return context;
     }),
     // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A narrow Codex diagram fits a 320 pixel bubble
+  ];
+}
+
+/** The picture size and its scrolling at 320 pixels. */
+function pictureSizeSteps(): StepDefinition[] {
+  return [
     step("the picture fits its own box at 320 pixels", (context) => {
       // The width of a narrow picture is its natural width, so the declared rule keeps it inside its box (the
       // layout itself is measured in Chromium by bnest-app-fe-e2e).
@@ -576,6 +617,12 @@ export function codexDiagramSteps(): StepDefinition[] {
       ).toBe(false);
       return context;
     }),
+  ];
+}
+
+/** The picture scrolling at 320 pixels, and the diagram engine being available. */
+function sizeAndEngineAvailabilitySteps(): StepDefinition[] {
+  return [
     step("the picture scrolls inside its own box at 320 pixels", (context) => {
       // The layout is measured in Chromium. Here: the picture is a focusable image box that declares its own
       // natural width, which the stylesheet keeps at its readable width and scrolls beyond the bubble.
@@ -616,6 +663,12 @@ export function codexDiagramSteps(): StepDefinition[] {
       expect(drawnFigures(state).length).toBeGreaterThan(0);
       return context;
     }),
+  ];
+}
+
+/** The diagram engine not being requested. */
+function diagramEngineOffSteps(): StepDefinition[] {
+  return [
     step("the diagram engine was not requested", (context) => {
       expect(ensureScene().importCount).toBe(0);
       return context;
@@ -632,5 +685,21 @@ export function codexDiagramSteps(): StepDefinition[] {
         return context;
       },
     ),
+  ];
+}
+
+/** The steps the diagram feature binds, in the order the feature file reads them. */
+export function codexDiagramSteps(): StepDefinition[] {
+  return [
+    ...engineAndReplyTextSteps(),
+    ...replyDiagramSteps(),
+    ...flowchartRedrawSteps(),
+    ...pictureLabelSteps(),
+    ...pictureOriginSteps(),
+    ...pictureScriptSteps(),
+    ...pictureTextSteps(),
+    ...pictureSizeSteps(),
+    ...sizeAndEngineAvailabilitySteps(),
+    ...diagramEngineOffSteps(),
   ];
 }

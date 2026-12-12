@@ -561,6 +561,334 @@ export interface GraphqlServer {
   };
 }
 
+/** The server double: its public surface, and the state the module functions below read and write. */
+interface ServerState extends GraphqlServer {
+  now: () => number;
+  roomSlug: string;
+  renderBodyHtml: (body: string) => string | null;
+  committedByClientId: Map<string, ServerMessage>;
+  outcomes: Map<string, SendOutcome>;
+  held: { memberId: string; release: () => void }[];
+  schema: SchemaSnapshot;
+  nextId: number;
+}
+
+type PageResult =
+  | {
+      data: { familyChatMessages: null };
+      errors: { message: string; extensions: { code: string } }[];
+    }
+  | {
+      data: {
+        familyChatMessages: {
+          nodes: Record<string, unknown>[];
+          hasOlder: boolean;
+          hasNewer: boolean;
+        };
+      };
+      errors?: never;
+    };
+
+function post(server: ServerState, postOptions: PostOptions): ServerMessage {
+  const { messages, roomSlug, renderBodyHtml, sockets } = server;
+  const { body, sender, senderKind = "user", replyToMessageId } = postOptions;
+  server.nextId += 1;
+  const quoted =
+    replyToMessageId === undefined
+      ? undefined
+      : messages.find((message) => message.id === replyToMessageId);
+  const message: ServerMessage = {
+    id: String(server.nextId),
+    roomSlug,
+    senderKind,
+    senderId: senderKind === "system" ? "system" : (sender?.id ?? "system"),
+    senderDisplayName:
+      senderKind === "system" ? "System" : (sender?.displayName ?? ""),
+    body,
+    bodyHtml: renderBodyHtml(body),
+    committedAt: new Date(
+      Date.UTC(2026, 0, 1, 0, 0, server.nextId),
+    ).toISOString(),
+    replyTo: quoted
+      ? {
+          id: quoted.id,
+          senderKind: quoted.senderKind,
+          senderDisplayName: quoted.senderDisplayName,
+          bodyPreview: serverPreview(quoted.body),
+        }
+      : null,
+  };
+  messages.push(message);
+  sockets.deliver(roomSlug, message);
+  return message;
+}
+
+/** The answer to a page request with both cursors, or a limit outside the allowed range. */
+function invalidPageRequest(): PageResult {
+  return {
+    data: { familyChatMessages: null },
+    errors: [
+      {
+        message: "Invalid input.",
+        extensions: { code: "VALIDATION_FAILED" },
+      },
+    ],
+  };
+}
+
+/** The page of ordered messages the cursors ask for, and whether older or newer messages exist beyond it. */
+function pageWindow(
+  ordered: ServerMessage[],
+  limit: number,
+  beforeId: unknown,
+  afterId: unknown,
+): { nodes: ServerMessage[]; hasOlder: boolean; hasNewer: boolean } {
+  let nodes: ServerMessage[];
+  let hasOlder: boolean;
+  let hasNewer: boolean;
+  if (afterId !== undefined && afterId !== null) {
+    const cursor = Number(afterId);
+    const newer = ordered.filter((message) => Number(message.id) > cursor);
+    nodes = newer.slice(0, limit);
+    hasOlder = ordered.some((message) => Number(message.id) < cursor);
+    hasNewer = newer.length > limit;
+  } else {
+    const upTo =
+      beforeId === undefined || beforeId === null
+        ? ordered
+        : ordered.filter((message) => Number(message.id) < Number(beforeId));
+    nodes = upTo.slice(Math.max(0, upTo.length - limit));
+    hasOlder = upTo.length > limit;
+    hasNewer = beforeId !== undefined && beforeId !== null;
+  }
+  return { nodes, hasOlder, hasNewer };
+}
+
+/** The web push calls the server double answers from its push bindings. */
+function webPushAnswer(
+  server: ServerState,
+  member: Member,
+  operation: string,
+): unknown {
+  switch (operation) {
+    case "WebPushConfiguration":
+      return {
+        data: {
+          webPushConfiguration: {
+            available: true,
+            publicKey: "BPublicKeyForTests",
+          },
+        },
+      };
+    case "CurrentWebPushSubscription":
+      return {
+        data: {
+          currentWebPushSubscription: {
+            enabled: server.pushBindings.get(member.id) === true,
+            expirationTime: null,
+          },
+        },
+      };
+    case "UpsertWebPushSubscription":
+      server.pushBindings.set(member.id, true);
+      return {
+        data: {
+          upsertWebPushSubscription: {
+            enabled: true,
+            expirationTime: null,
+          },
+        },
+      };
+    case "DisableCurrentWebPushSubscription":
+      server.pushBindings.set(member.id, false);
+      return {
+        data: {
+          disableCurrentWebPushSubscription: {
+            enabled: false,
+            expirationTime: null,
+          },
+        },
+      };
+    default:
+      throw new Error(`the server double has no ${operation}`);
+  }
+}
+
+/** Records a document the server refuses, and gives the refusal to the socket server. */
+function rejectUnknownDocuments(
+  server: ServerState,
+  document: string,
+  variables: Record<string, unknown>,
+): string[] {
+  const refused = validateDocument(document, variables, server.schema);
+  server.rejectedDocuments.push(...refused);
+  return refused;
+}
+
+function page(
+  server: ServerState,
+  document: string,
+  variables: Record<string, unknown>,
+): PageResult {
+  const { messages } = server;
+  const limit = Number(variables["limit"] ?? DEFAULT_LIMIT);
+  const beforeId = variables["beforeId"];
+  const afterId = variables["afterId"];
+  const bothCursors =
+    beforeId !== undefined &&
+    beforeId !== null &&
+    afterId !== undefined &&
+    afterId !== null;
+  if (
+    bothCursors ||
+    !Number.isInteger(limit) ||
+    limit < MIN_LIMIT ||
+    limit > MAX_LIMIT
+  ) {
+    return invalidPageRequest();
+  }
+  const ordered = [...messages].toSorted((a, b) => Number(a.id) - Number(b.id));
+  const { nodes, hasOlder, hasNewer } = pageWindow(
+    ordered,
+    limit,
+    beforeId,
+    afterId,
+  );
+  return {
+    data: {
+      familyChatMessages: {
+        nodes: nodes.map((message) => projectMessage(message, document)),
+        hasOlder,
+        hasNewer,
+      },
+    },
+  };
+}
+
+async function send(
+  server: ServerState,
+  member: Member,
+  document: string,
+  variables: Record<string, unknown>,
+): Promise<unknown> {
+  const { outcomes, held, committedByClientId } = server;
+  const clientMessageId = String(variables["clientMessageId"]);
+  const outcome = outcomes.get(member.id) ?? "commit";
+  const attempt: SendAttempt = {
+    at: server.now(),
+    memberId: member.id,
+    clientMessageId,
+    body: String(variables["body"]),
+    replyToMessageId:
+      variables["replyToMessageId"] === undefined
+        ? undefined
+        : String(asDouble<string>(variables["replyToMessageId"])),
+    outcome: typeof outcome === "string" ? outcome : outcome.code,
+  };
+  server.sendAttempts.push(attempt);
+
+  if (outcome === "offline") throw new TypeError("Failed to fetch");
+  if (typeof outcome === "object") {
+    return {
+      data: { sendFamilyChatMessage: null },
+      errors: [{ message: outcome.code, extensions: { code: outcome.code } }],
+    };
+  }
+  if (outcome === "hold") {
+    await new Promise<void>((resolve) => {
+      held.push({ memberId: member.id, release: resolve });
+    });
+  }
+
+  const key = `${member.id}:${clientMessageId}`;
+  const committed =
+    committedByClientId.get(key) ??
+    post(server, {
+      body: attempt.body,
+      sender: member,
+      replyToMessageId: attempt.replyToMessageId,
+    });
+  committedByClientId.set(key, committed);
+  return {
+    data: { sendFamilyChatMessage: projectMessage(committed, document) },
+  };
+}
+
+type ClientForResult = {
+  request(
+    query: string,
+    variables: Record<string, unknown>,
+    receive?: (document: string) => void,
+  ): Promise<unknown>;
+  connectSocket: (path: string) => Promise<unknown>;
+};
+
+function clientFor(server: ServerState, member: Member): ClientForResult {
+  const { sockets } = server;
+  return {
+    async request(
+      query: string,
+      variables: Record<string, unknown>,
+      receive?: (document: string) => void,
+    ) {
+      receive?.(query);
+      // A real response never arrives within the turn that sent it.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+      const { operation } = parseDocument(query);
+      const record = {
+        memberId: member.id,
+        operation,
+        variables,
+        document: query,
+      };
+      server.queries.push(record);
+      server.wire.push({ ...record, kind: "request" });
+      try {
+        return await answer(server, member, query, variables, operation);
+      } finally {
+        server.wire.push({ ...record, kind: "response" });
+      }
+    },
+    connectSocket: sockets.connectorFor(member),
+  };
+}
+
+// oxlint-disable-next-line require-await -- the server double answers through a Promise, as the network does
+async function answer(
+  server: ServerState,
+  member: Member,
+  query: string,
+  variables: Record<string, unknown>,
+  operation: string,
+): Promise<unknown> {
+  const refused = validateDocument(query, variables, server.schema);
+  if (refused.length > 0) {
+    server.rejectedDocuments.push(...refused);
+    return {
+      errors: refused.map((message) => ({
+        message,
+        extensions: { code: "GRAPHQL_VALIDATION_FAILED" },
+      })),
+    };
+  }
+  switch (operation) {
+    case "FamilyChatMessages":
+      return page(server, query, variables);
+    case "SendFamilyChatMessage":
+      return send(server, member, query, variables);
+    default:
+      return webPushAnswer(server, member, operation);
+  }
+}
+
+/** A member signs out: the server records the logout and turns their push binding off. */
+function logoutMember(server: ServerState, memberId: string): void {
+  server.logouts.push(memberId);
+  server.pushBindings.set(memberId, false);
+}
+
 export function createGraphqlServer(options: {
   now: () => number;
   roomSlug?: string;
@@ -570,312 +898,42 @@ export function createGraphqlServer(options: {
    */
   renderBodyHtml?: (body: string) => string | null;
 }): GraphqlServer {
-  const roomSlug = options.roomSlug ?? "ruang-keluarga";
-  const renderBodyHtml = options.renderBodyHtml ?? (() => null);
-  const messages: ServerMessage[] = [];
-  const committedByClientId = new Map<string, ServerMessage>();
-  const outcomes = new Map<string, SendOutcome>();
-  const held: { memberId: string; release: () => void }[] = [];
-  let schema: SchemaSnapshot = CURRENT_SCHEMA;
-  const sockets = createSocketServer((document, variables) => {
-    const refused = validateDocument(document, variables, schema);
-    server.rejectedDocuments.push(...refused);
-    return refused;
-  });
-  let nextId = 1000;
-
-  const server: GraphqlServer = {
-    messages,
+  const server: ServerState = {
+    now: options.now,
+    roomSlug: options.roomSlug ?? "ruang-keluarga",
+    renderBodyHtml: options.renderBodyHtml ?? (() => null),
+    messages: [],
+    committedByClientId: new Map(),
+    outcomes: new Map(),
+    held: [],
+    schema: CURRENT_SCHEMA,
+    nextId: 1000,
     sendAttempts: [],
     queries: [],
     wire: [],
     rejectedDocuments: [],
     logouts: [],
-    sockets,
+    sockets: createSocketServer((document, variables) =>
+      rejectUnknownDocuments(server, document, variables),
+    ),
     pushBindings: new Map(),
-    setSendOutcome: (memberId, outcome) => void outcomes.set(memberId, outcome),
+    setSendOutcome: (memberId, outcome) =>
+      void server.outcomes.set(memberId, outcome),
     releaseHeld() {
-      for (const entry of held.splice(0)) entry.release();
+      for (const entry of server.held.splice(0)) entry.release();
     },
     heldFor: (memberId) =>
-      held.filter((entry) => entry.memberId === memberId).length,
-    logout(memberId) {
-      server.logouts.push(memberId);
-      server.pushBindings.set(memberId, false);
-    },
+      server.held.filter((entry) => entry.memberId === memberId).length,
+    logout: (memberId) => logoutMember(server, memberId),
     rollBackTo(next) {
-      schema = next;
+      server.schema = next;
     },
-    post,
-    byId: (id) => messages.find((message) => message.id === id),
+    post: (postOptions) => post(server, postOptions),
+    byId: (id) => server.messages.find((message) => message.id === id),
     committedFor: (memberId, clientMessageId) =>
-      committedByClientId.get(`${memberId}:${clientMessageId}`),
-    newest: () => messages.at(-1),
-    clientFor,
+      server.committedByClientId.get(`${memberId}:${clientMessageId}`),
+    newest: () => server.messages.at(-1),
+    clientFor: (member) => clientFor(server, member),
   };
-
-  function post({
-    body,
-    sender,
-    senderKind = "user",
-    replyToMessageId,
-  }: PostOptions): ServerMessage {
-    nextId += 1;
-    const quoted =
-      replyToMessageId === undefined
-        ? undefined
-        : messages.find((message) => message.id === replyToMessageId);
-    const message: ServerMessage = {
-      id: String(nextId),
-      roomSlug,
-      senderKind,
-      senderId: senderKind === "system" ? "system" : (sender?.id ?? "system"),
-      senderDisplayName:
-        senderKind === "system" ? "System" : (sender?.displayName ?? ""),
-      body,
-      bodyHtml: renderBodyHtml(body),
-      committedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, nextId)).toISOString(),
-      replyTo: quoted
-        ? {
-            id: quoted.id,
-            senderKind: quoted.senderKind,
-            senderDisplayName: quoted.senderDisplayName,
-            bodyPreview: serverPreview(quoted.body),
-          }
-        : null,
-    };
-    messages.push(message);
-    sockets.deliver(roomSlug, message);
-    return message;
-  }
-
-  type PageResult =
-    | {
-        data: { familyChatMessages: null };
-        errors: { message: string; extensions: { code: string } }[];
-      }
-    | {
-        data: {
-          familyChatMessages: {
-            nodes: Record<string, unknown>[];
-            hasOlder: boolean;
-            hasNewer: boolean;
-          };
-        };
-        errors?: never;
-      };
-
-  function page(
-    document: string,
-    variables: Record<string, unknown>,
-  ): PageResult {
-    const limit = Number(variables["limit"] ?? DEFAULT_LIMIT);
-    const beforeId = variables["beforeId"];
-    const afterId = variables["afterId"];
-    const bothCursors =
-      beforeId !== undefined &&
-      beforeId !== null &&
-      afterId !== undefined &&
-      afterId !== null;
-    if (
-      bothCursors ||
-      !Number.isInteger(limit) ||
-      limit < MIN_LIMIT ||
-      limit > MAX_LIMIT
-    ) {
-      return {
-        data: { familyChatMessages: null },
-        errors: [
-          {
-            message: "Invalid input.",
-            extensions: { code: "VALIDATION_FAILED" },
-          },
-        ],
-      };
-    }
-    const ordered = [...messages].toSorted(
-      (a, b) => Number(a.id) - Number(b.id),
-    );
-    let nodes: ServerMessage[];
-    let hasOlder: boolean;
-    let hasNewer: boolean;
-    if (afterId !== undefined && afterId !== null) {
-      const cursor = Number(afterId);
-      const newer = ordered.filter((message) => Number(message.id) > cursor);
-      nodes = newer.slice(0, limit);
-      hasOlder = ordered.some((message) => Number(message.id) < cursor);
-      hasNewer = newer.length > limit;
-    } else {
-      const upTo =
-        beforeId === undefined || beforeId === null
-          ? ordered
-          : ordered.filter((message) => Number(message.id) < Number(beforeId));
-      nodes = upTo.slice(Math.max(0, upTo.length - limit));
-      hasOlder = upTo.length > limit;
-      hasNewer = beforeId !== undefined && beforeId !== null;
-    }
-    return {
-      data: {
-        familyChatMessages: {
-          nodes: nodes.map((message) => projectMessage(message, document)),
-          hasOlder,
-          hasNewer,
-        },
-      },
-    };
-  }
-
-  async function send(
-    member: Member,
-    document: string,
-    variables: Record<string, unknown>,
-  ): Promise<unknown> {
-    const clientMessageId = String(variables["clientMessageId"]);
-    const outcome = outcomes.get(member.id) ?? "commit";
-    const attempt: SendAttempt = {
-      at: options.now(),
-      memberId: member.id,
-      clientMessageId,
-      body: String(variables["body"]),
-      replyToMessageId:
-        variables["replyToMessageId"] === undefined
-          ? undefined
-          : String(asDouble<string>(variables["replyToMessageId"])),
-      outcome: typeof outcome === "string" ? outcome : outcome.code,
-    };
-    server.sendAttempts.push(attempt);
-
-    if (outcome === "offline") throw new TypeError("Failed to fetch");
-    if (typeof outcome === "object") {
-      return {
-        data: { sendFamilyChatMessage: null },
-        errors: [{ message: outcome.code, extensions: { code: outcome.code } }],
-      };
-    }
-    if (outcome === "hold") {
-      await new Promise<void>((resolve) => {
-        held.push({ memberId: member.id, release: resolve });
-      });
-    }
-
-    const key = `${member.id}:${clientMessageId}`;
-    const committed =
-      committedByClientId.get(key) ??
-      post({
-        body: attempt.body,
-        sender: member,
-        replyToMessageId: attempt.replyToMessageId,
-      });
-    committedByClientId.set(key, committed);
-    return {
-      data: { sendFamilyChatMessage: projectMessage(committed, document) },
-    };
-  }
-
-  type ClientForResult = {
-    request(
-      query: string,
-      variables: Record<string, unknown>,
-      receive?: (document: string) => void,
-    ): Promise<unknown>;
-    connectSocket: (path: string) => Promise<unknown>;
-  };
-
-  function clientFor(member: Member): ClientForResult {
-    return {
-      async request(
-        query: string,
-        variables: Record<string, unknown>,
-        receive?: (document: string) => void,
-      ) {
-        receive?.(query);
-        // A real response never arrives within the turn that sent it.
-        await new Promise((resolve) => {
-          setTimeout(resolve, 0);
-        });
-        const { operation } = parseDocument(query);
-        const record = {
-          memberId: member.id,
-          operation,
-          variables,
-          document: query,
-        };
-        server.queries.push(record);
-        server.wire.push({ ...record, kind: "request" });
-        try {
-          return await answer(member, query, variables, operation);
-        } finally {
-          server.wire.push({ ...record, kind: "response" });
-        }
-      },
-      connectSocket: sockets.connectorFor(member),
-    };
-  }
-
-  // oxlint-disable-next-line require-await -- the server double answers through a Promise, as the network does
-  async function answer(
-    member: Member,
-    query: string,
-    variables: Record<string, unknown>,
-    operation: string,
-  ): Promise<unknown> {
-    const refused = validateDocument(query, variables, schema);
-    if (refused.length > 0) {
-      server.rejectedDocuments.push(...refused);
-      return {
-        errors: refused.map((message) => ({
-          message,
-          extensions: { code: "GRAPHQL_VALIDATION_FAILED" },
-        })),
-      };
-    }
-    switch (operation) {
-      case "FamilyChatMessages":
-        return page(query, variables);
-      case "SendFamilyChatMessage":
-        return send(member, query, variables);
-      case "WebPushConfiguration":
-        return {
-          data: {
-            webPushConfiguration: {
-              available: true,
-              publicKey: "BPublicKeyForTests",
-            },
-          },
-        };
-      case "CurrentWebPushSubscription":
-        return {
-          data: {
-            currentWebPushSubscription: {
-              enabled: server.pushBindings.get(member.id) === true,
-              expirationTime: null,
-            },
-          },
-        };
-      case "UpsertWebPushSubscription":
-        server.pushBindings.set(member.id, true);
-        return {
-          data: {
-            upsertWebPushSubscription: {
-              enabled: true,
-              expirationTime: null,
-            },
-          },
-        };
-      case "DisableCurrentWebPushSubscription":
-        server.pushBindings.set(member.id, false);
-        return {
-          data: {
-            disableCurrentWebPushSubscription: {
-              enabled: false,
-              expirationTime: null,
-            },
-          },
-        };
-      default:
-        throw new Error(`the server double has no ${operation}`);
-    }
-  }
-
   return server;
 }
