@@ -274,20 +274,22 @@ outside the denial, so precompiled NIFs can download. The shared details are in 
 retired locked package, on a locked version with a Hex security advisory, and on a waiver ID that matches nothing.
 `mix deps.audit` (mix_audit) runs in the same target and reports no vulnerabilities.
 
-The audit waives 11 advisories by ID in `hex: [ignore_advisories: [...]]` in `apps/bnest-app/mix.exs`. The waiver is
+The audit waives 10 advisories by ID in `hex: [ignore_advisories: [...]]` in `apps/bnest-app/mix.exs`. The waiver is
 narrow: it names IDs, never packages or severities.
 
 | Locked package | Waived advisories | Fixed release                         |
 | -------------- | ----------------- | ------------------------------------- |
 | mdex 0.14.6    | 10                | 0.15.0 (next minor, breaking for 0.x) |
-| idna 7.1.0     | 1                 | 8.0.0 (next major)                    |
 
-**Reason.** Each waived advisory has a fixed release only in the next major version of its package (mdex 0.15.0, idna
-8.0.0). The app keeps the locked major, which the owner set as the rule for this change, so these IDs stay waived.
+**Reason.** Each waived advisory has a fixed release only in the next major version of its package (mdex 0.15.0). The
+app keeps the locked major, which the owner set as the rule for this change, so these IDs stay waived.
 
-**Follow-up.** The owner decides whether to move mdex to 0.15.x and idna to 8.x. Such a change reads the changelog
-between the locked and fixed versions first, then deletes the matching IDs. `--check-unused-ignores` fails on each stale
-ID, so the list cannot outlive its reason.
+**Follow-up.** The owner decides whether to move mdex to 0.15.x. Such a change reads the changelog between the locked
+and fixed versions first, then deletes the matching IDs. `--check-unused-ignores` fails on each stale ID, so the list
+cannot outlive its reason.
+
+idna has no waiver: `swoosh == 1.30.0` is the oldest release that accepts idna 8.x (1.29.x caps idna below 8.0.0), and
+idna 8.0.0 carries no advisory.
 
 **Proof.** [`tools/hex-audit-waivers.test.mjs`](tools/hex-audit-waivers.test.mjs) runs in `lint` right after the audit.
 It proves the list passes exactly, that removing a listed ID fails the audit, and that a non-matching ID fails it as

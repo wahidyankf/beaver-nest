@@ -26,13 +26,11 @@ defmodule BnestApp.MixProject do
       ],
       listeners: [Phoenix.CodeReloader],
       # Hex audit waivers, by advisory ID only (see the README "Dependency audit" section). Each ID below has a
-      # fixed release only in the next major version of its package (mdex 0.15.0, idna 8.0.0), which the locked major
-      # does not reach. Moving to those majors is the owner's decision. `mix hex.audit --check-unused-ignores` fails
+      # fixed release only in the next major version of its package (mdex 0.15.0), which the locked major does not
+      # reach. Moving to that major is the owner's decision. `mix hex.audit --check-unused-ignores` fails
       # while an ID no longer matches a finding. Any advisory not listed here still fails `mix hex.audit`.
       hex: [
         ignore_advisories: [
-          # idna 7.1.0
-          "EEF-CVE-2026-117678",
           # mdex 0.14.6
           "EEF-CVE-2026-131906",
           "EEF-CVE-2026-134915",
@@ -111,7 +109,8 @@ defmodule BnestApp.MixProject do
        app: false,
        compile: false,
        depth: 1},
-      {:swoosh, "~> 1.16"},
+      # 1.30.0 (released 2026-11-18) is the oldest release that accepts idna 8.x; 1.29.x caps idna below 8.0.0.
+      {:swoosh, "== 1.30.0"},
       {:req, "~> 0.5"},
       {:telemetry_metrics, "~> 1.0"},
       {:telemetry_poller, "~> 1.0"},
