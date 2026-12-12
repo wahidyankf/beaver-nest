@@ -1,3 +1,4 @@
+/* oxlint-disable no-restricted-imports -- reads shipped CSS: each scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof */
 // Plain Vitest unit coverage for the shipped CSS of the Codex photo attachments (chat.feature, Rule "Codex image
 // attachments") and the composer's touch targets: the thumbnail sizes and fit, the refusal's contrast and row, the
 // short-window spacing, and the shared touch token every composer control sizes itself from. The values come from the

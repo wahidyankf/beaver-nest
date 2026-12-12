@@ -629,7 +629,7 @@ belong in representative evals with outcome-based graders.
   by `test/integration/bnest_app/codex_chat/attachment_files_test.exs` and by the in-memory double in
   `test/unit/support/in_memory/attachment_store.ex`), and the Vitest bindings
   `assets/test/behaviour/codex_attachments.steps.ts` and `assets/test/unit/chat_attach.test.ts`, plus the plain CSS
-  checks of the photo rules in `assets/test/integration/chat_attachment_css.test.ts`.
+  checks of the photo rules in `assets/test/unit/chat_attachment_css.test.ts`.
 - `lib/bnest_app/storage.ex` and `lib/bnest_app/storage/` own the typed record store, record schemas, SQLite location
   validation, the storage pointer, the flat-file migration service and its adapters, and the phase-aware storage
   coordinator.
@@ -763,9 +763,11 @@ belong in representative evals with outcome-based graders.
 - `test/behaviour/` contains the shared driver contract, bindings, adapter hooks, and static completeness check.
 - `test/unit/` contains unit tests and the system-resource-free unit driver.
 - `test/integration/` contains local-only integration tests and the in-process Phoenix driver.
-- `assets/test/unit/` holds the hermetic Vitest specs: they read no repository file, spawn no process, and use no
-  real timer, clock, or randomness. The oxlint override in `.oxlintrc.json` enforces that. `assets/test/integration/`
-  holds the Vitest specs that need those (repository files, child processes); `test:integration` runs them.
+- `assets/test/unit/` holds the hermetic Vitest specs: they use no real timer, clock, or randomness, and they
+  read no repository file and spawn no process. The oxlint override in `.oxlintrc.json` enforces that. Six specs
+  whose scenarios assert on shipped source or a shipped command carry a per-file `no-restricted-imports` waiver,
+  with the reason on line 1. `assets/test/integration/` holds the Vitest specs that need repository files or child
+  processes; `test:integration` runs them.
 - `test/support/` contains marked runtime-root and synthetic-identity helpers, plus deterministic Codex runners. The
   canned Codex replies in `codex_fixture_replies.json` are shared by the fixture runner and
   `BnestApp.Test.CodexFixtureConversation`, and `BnestApp.Test.CodexReplyPage` reads a rendered reply for the unit and

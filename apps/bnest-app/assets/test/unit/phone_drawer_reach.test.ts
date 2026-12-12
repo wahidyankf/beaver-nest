@@ -1,3 +1,4 @@
+/* oxlint-disable no-restricted-imports -- reads shipped source: the scenario asserts on shipped chat CSS and markup, and the spec corpus names unit as its proof */
 // @vitest-environment happy-dom
 //
 // The unit layer of the chat.feature scenario "A phone visitor reaches the newest message and the composer from the

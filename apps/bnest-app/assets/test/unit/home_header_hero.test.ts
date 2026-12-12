@@ -1,3 +1,4 @@
+/* oxlint-disable no-restricted-imports -- reads shipped CSS: the scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof */
 import { fileURLToPath } from "node:url";
 // Unit coverage for the home page's header-to-hero separation: the header
 // grid item keeps a positive gap above the hero grid item, both stay in the

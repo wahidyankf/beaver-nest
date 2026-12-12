@@ -1,3 +1,4 @@
+/* oxlint-disable no-restricted-imports -- reads shipped CSS: the scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof */
 import { fileURLToPath } from "node:url";
 // Unit coverage for the Backup files label at every supported width: the
 // grid columns that carry the label can shrink instead of pushing the page

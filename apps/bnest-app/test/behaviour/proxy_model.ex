@@ -7,7 +7,7 @@ defmodule BnestApp.Behaviour.ProxyModel do
   unit adapter feeds it the scenario's own data, which proves the scenario
   logic; the integration adapter feeds it values read back from the real
   deployment tool runs below. The Node suites prove the same contracts
-  against the real tool: `assets/test/integration/proxy_commands.test.ts` runs the
+  against the real tool: `assets/test/unit/proxy_commands.test.ts` runs the
   commands through the real tool module in a child process, and `test:integration` runs the real
   `proxy:status` command in a temporary deploy root.
   """

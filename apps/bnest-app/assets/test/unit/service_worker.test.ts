@@ -1,3 +1,4 @@
+/* oxlint-disable no-restricted-imports -- loads the shipped service worker source: the scenario asserts on that shipped source, and the spec corpus names unit as its proof */
 // The shipped service worker (`priv/static/service-worker.js`) never puts an
 // authenticated response into Cache Storage, and never serves one from it.
 // The worker runs from disk against an in-memory worker global
