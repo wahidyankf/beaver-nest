@@ -271,29 +271,23 @@ outside the denial, so precompiled NIFs can download. The shared details are in 
 ## Dependency audit
 
 `mix hex.audit --check-unused-ignores` runs in `lint` on the CI toolchain (Elixir 1.20.4, Hex 2.7). It fails on a
-retired locked package, on a locked version with a Hex security advisory, and on a waiver ID that matches nothing. `mix
-deps.audit` (mix_audit) runs in the same target and reported no vulnerabilities.
+retired locked package, on a locked version with a Hex security advisory, and on a waiver ID that matches nothing.
+`mix deps.audit` (mix_audit) runs in the same target and reports no vulnerabilities.
 
-The audit waives 48 advisories by ID in `hex: [ignore_advisories: [...]]` in `apps/bnest-app/mix.exs`. Each waived ID
-affects a version already locked on `origin/main`. The waiver is narrow: it names IDs, never packages or severities.
+The audit waives 11 advisories by ID in `hex: [ignore_advisories: [...]]` in `apps/bnest-app/mix.exs`. The waiver is
+narrow: it names IDs, never packages or severities.
 
-| Locked package                                                       | Waived advisories |
-| -------------------------------------------------------------------- | ----------------- |
-| bandit 1.12.4                                                        | 16                |
-| mdex 0.14.6                                                          | 10                |
-| mint 1.9.3                                                           | 6                 |
-| phoenix 1.8.11                                                       | 3                 |
-| hpax 1.0.4                                                           | 3                 |
-| phoenix_live_view 1.2.9                                              | 2                 |
-| db_connection 2.10.2, decimal 3.1.1, ecto 3.14.2, idna 7.1.0         | 4 (1 each)        |
-| lazy_html 0.1.12, phoenix_html 4.3.0, plug 1.20.3, plug_crypto 2.2.0 | 4 (1 each)        |
+| Locked package | Waived advisories | Fixed release                         |
+| -------------- | ----------------- | ------------------------------------- |
+| mdex 0.14.6    | 10                | 0.15.0 (next minor, breaking for 0.x) |
+| idna 7.1.0     | 1                 | 8.0.0 (next major)                    |
 
-**Reason.** Moving these packages is the owner's decision. This change moves no dependency version, and `mix.lock` is
-unchanged.
+**Reason.** Each waived advisory has a fixed release only in the next major version of its package (mdex 0.15.0, idna
+8.0.0). The app keeps the locked major, which the owner set as the rule for this change, so these IDs stay waived.
 
-**Follow-up.** Upgrade the 14 packages above to releases that fix their advisories, in a separate change the owner
-approves. Then delete the IDs that no longer match. `--check-unused-ignores` fails on each stale ID, so the list cannot
-outlive its reason.
+**Follow-up.** The owner decides whether to move mdex to 0.15.x and idna to 8.x. Such a change reads the changelog
+between the locked and fixed versions first, then deletes the matching IDs. `--check-unused-ignores` fails on each stale
+ID, so the list cannot outlive its reason.
 
 **Proof.** [`tools/hex-audit-waivers.test.mjs`](tools/hex-audit-waivers.test.mjs) runs in `lint` right after the audit.
 It proves the list passes exactly, that removing a listed ID fails the audit, and that a non-matching ID fails it as

@@ -25,60 +25,14 @@ defmodule BnestApp.MixProject do
         ]
       ],
       listeners: [Phoenix.CodeReloader],
-      # Hex audit waivers, by advisory ID only (see the README "Dependency audit" section). Each ID below affects a
-      # version already locked on origin/main. Upgrading those versions is the owner's decision, so this change
-      # leaves mix.lock untouched. Follow-up: upgrade the packages named in the comments to fixed releases in a
-      # separate change, then delete their IDs. `mix hex.audit --check-unused-ignores` fails while an ID is stale.
-      # Any advisory not listed here still fails `mix hex.audit`.
+      # Hex audit waivers, by advisory ID only (see the README "Dependency audit" section). Each ID below has a
+      # fixed release only in the next major version of its package (mdex 0.15.0, idna 8.0.0), which the locked major
+      # does not reach. Moving to those majors is the owner's decision. `mix hex.audit --check-unused-ignores` fails
+      # while an ID no longer matches a finding. Any advisory not listed here still fails `mix hex.audit`.
       hex: [
         ignore_advisories: [
-          # db_connection 2.10.2
-          "EEF-CVE-2026-133555",
           # idna 7.1.0
           "EEF-CVE-2026-117678",
-          # decimal 3.1.1
-          "EEF-CVE-2026-97853",
-          # bandit 1.12.4
-          "EEF-CVE-2026-110499",
-          "EEF-CVE-2026-74836",
-          "EEF-CVE-2026-115269",
-          "EEF-CVE-2026-111101",
-          "EEF-CVE-2026-108525",
-          "EEF-CVE-2026-113436",
-          "EEF-CVE-2026-109584",
-          "EEF-CVE-2026-111103",
-          "EEF-CVE-2026-114216",
-          "EEF-CVE-2026-116078",
-          "EEF-CVE-2026-108529",
-          "EEF-CVE-2026-114213",
-          "EEF-CVE-2026-110314",
-          "EEF-CVE-2026-105660",
-          "EEF-CVE-2026-75484",
-          "EEF-CVE-2026-105659",
-          # lazy_html 0.1.12
-          "EEF-CVE-2026-92106",
-          # mint 1.9.3
-          "EEF-CVE-2026-94194",
-          "EEF-CVE-2026-92103",
-          "EEF-CVE-2026-91043",
-          "EEF-CVE-2026-82672",
-          "EEF-CVE-2026-82728",
-          "EEF-CVE-2026-82729",
-          # phoenix_live_view 1.2.9
-          "EEF-CVE-2026-144442",
-          "EEF-CVE-2026-126334",
-          # plug 1.20.3
-          "EEF-CVE-2026-120287",
-          # plug_crypto 2.2.0
-          "EEF-CVE-2026-105963",
-          # phoenix 1.8.11
-          "EEF-CVE-2026-128361",
-          "EEF-CVE-2026-129344",
-          "EEF-CVE-2026-121807",
-          # ecto 3.14.2
-          "EEF-CVE-2026-118391",
-          # phoenix_html 4.3.0
-          "EEF-CVE-2026-117645",
           # mdex 0.14.6
           "EEF-CVE-2026-131906",
           "EEF-CVE-2026-134915",
@@ -89,11 +43,7 @@ defmodule BnestApp.MixProject do
           "EEF-CVE-2026-136268",
           "EEF-CVE-2026-137162",
           "EEF-CVE-2026-129522",
-          "EEF-CVE-2026-135775",
-          # hpax 1.0.4
-          "EEF-CVE-2026-129527",
-          "EEF-CVE-2026-139970",
-          "EEF-CVE-2026-144493"
+          "EEF-CVE-2026-135775"
         ]
       ]
     ]

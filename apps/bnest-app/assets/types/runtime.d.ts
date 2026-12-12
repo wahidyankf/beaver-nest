@@ -1,4 +1,4 @@
-import type { LiveSocketInstanceInterface } from "phoenix_live_view";
+import type { LiveSocket } from "phoenix_live_view";
 
 interface LiveReloader {
   enableServerLogs(): void;
@@ -9,7 +9,7 @@ interface LiveReloader {
 declare global {
   interface Window {
     liveReloader: LiveReloader;
-    liveSocket: LiveSocketInstanceInterface;
+    liveSocket: LiveSocket;
   }
 
   interface WindowEventMap {
