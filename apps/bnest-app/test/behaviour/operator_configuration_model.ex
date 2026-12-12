@@ -24,7 +24,7 @@ defmodule BnestApp.Behaviour.OperatorConfigurationModel do
   @spec empty_keys() :: term()
   def empty_keys, do: @empty_keys
 
-  @spec push_boot(term(), term(), term(), term()) :: term()
+  @spec push_boot(String.t(), term(), term(), term()) :: term()
   def push_boot("(unset)", _private, _subject, _read), do: {:error, @missing_public}
   def push_boot(_public, "(unset)", _subject, _read), do: {:error, @missing_private}
   def push_boot(_public, _private, "(unset)", _read), do: {:error, @missing_subject}
@@ -41,17 +41,17 @@ defmodule BnestApp.Behaviour.OperatorConfigurationModel do
   @spec push_empty_boot() :: term()
   def push_empty_boot, do: {:error, @empty_keys}
 
-  @spec dev_config(term()) :: term()
+  @spec dev_config(String.t()) :: term()
   def dev_config("true"), do: {:off, :none}
   def dev_config(_other), do: {:on, :watchers}
 
-  @spec readiness(term(), term()) :: term()
+  @spec readiness(String.t(), term()) :: term()
   def readiness("(unset)", _reachable), do: {:live, :ready, :ready_200}
   def readiness("", _reachable), do: {:live, :ready, :ready_200}
   def readiness(_peer, "yes"), do: {:live, :ready, :ready_200}
   def readiness(_peer, _no), do: {:live, :not_ready, :not_ready_503}
 
-  @spec deploy_message(term()) :: term()
+  @spec deploy_message(String.t()) :: term()
   def deploy_message("BNEST_DEPLOY_COOKIE_FILE"),
     do: "BNEST_DEPLOY_COOKIE_FILE must point to machine-local deployment state."
 
@@ -66,7 +66,7 @@ defmodule BnestApp.Behaviour.OperatorConfigurationModel do
 
   def deploy_message(_other), do: :origin
 
-  @spec origin_message(term()) :: term()
+  @spec origin_message(String.t()) :: term()
   def origin_message("(unset)"),
     do: "BNEST_PRODUCTION_ORIGIN must identify the routed HTTPS origin."
 
@@ -75,7 +75,7 @@ defmodule BnestApp.Behaviour.OperatorConfigurationModel do
 
   def origin_message(_ok), do: :ok
 
-  @spec cluster_for(term()) :: term()
+  @spec cluster_for(String.t()) :: term()
   def cluster_for("(unset)"), do: :no_cluster
   def cluster_for(""), do: :no_cluster
   def cluster_for(query), do: {:dns, query}
@@ -91,7 +91,7 @@ defmodule BnestApp.Behaviour.OperatorConfigurationModel do
   @spec bad_origin() :: term()
   def bad_origin, do: "http://service.example"
 
-  @spec transport(term(), term()) :: term()
+  @spec transport(term(), String.t()) :: term()
   def transport(_host, "https"), do: :serve
   def transport("localhost", _scheme), do: :serve
   def transport("127.0.0.1", _scheme), do: :serve

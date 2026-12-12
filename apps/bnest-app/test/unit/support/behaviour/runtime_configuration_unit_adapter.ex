@@ -6,7 +6,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
   alias BnestApp.Behaviour.RuntimeConfigurationModel, as: Model
   alias BnestApp.RuntimeSettings
 
-  @spec install(map()) :: term()
+  @spec install(map()) :: map()
   def install(context) do
     context
     |> Map.put(:runtime_adapter, __MODULE__)
@@ -101,7 +101,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
     put_runtime(context, %{boot: boot, checked: checked})
   end
 
-  @spec assert_prod(map(), term(), term()) :: term()
+  @spec assert_prod(map(), term(), term()) :: map()
   def assert_prod(context, boot, url_host) do
     %{boot: {:ok, actual_host}, checked: {:ok, checked_host}} =
       case context.runtime.boot do
@@ -159,7 +159,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.UnitAdapter do
     put_runtime(context, %{root: root, cwd: cwd})
   end
 
-  @spec assert_root(map(), term()) :: term()
+  @spec assert_root(map(), term()) :: map()
   def assert_root(context, resolved) do
     %{root_raw: raw, cwd: cwd, root: actual} = context.runtime
     expected = Model.runtime_expected(raw, cwd, expand_with(cwd))

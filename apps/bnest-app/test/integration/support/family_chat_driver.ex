@@ -682,7 +682,7 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
   # --- perform ---
 
   # The deployment tool's generator writes the Caddy configuration for each slot; nothing is served or reloaded.
-  @spec perform_behaviour(map(), atom(), term()) :: term()
+  @spec perform_behaviour(map(), atom(), term()) :: map()
   def perform_behaviour(context, :generate_caddy_configurations, _args),
     do: Map.put(context, :caddy, CaddyConfigurationProbe.generate())
 

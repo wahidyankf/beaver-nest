@@ -23,7 +23,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
   @generation "gen"
 
   @doc "Installs the operator state in the scenario context."
-  @spec install(map()) :: term()
+  @spec install(map()) :: map()
   def install(context) do
     previous_shell = Mix.shell()
 
@@ -139,7 +139,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
 
   # mix bnest.schema.audit (BN-CLI-22).
 
-  @spec seed_audit_roots(map()) :: term()
+  @spec seed_audit_roots(map()) :: map()
   def seed_audit_roots(context) do
     context
     |> install_storage_ports!()
@@ -310,7 +310,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
     put_operator(context, %{refusal: refusal, parsed?: refusal == :parsed})
   end
 
-  @spec assert_refusal(map(), term()) :: term()
+  @spec assert_refusal(map(), term()) :: map()
   def assert_refusal(context, expected) do
     %{refusal: refusal, parsed?: parsed?} = context.operator
 
@@ -343,7 +343,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
     put_operator(context, %{cleanup_line: line})
   end
 
-  @spec assert_cleanup_line(map(), term()) :: term()
+  @spec assert_cleanup_line(map(), term()) :: map()
   def assert_cleanup_line(context, expected) do
     line = context.operator.cleanup_line
 
@@ -366,7 +366,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.UnitAdapter do
     put_operator(context, %{cleanup_refusal: refusal})
   end
 
-  @spec assert_cleanup_refusal(map(), term()) :: term()
+  @spec assert_cleanup_refusal(map(), term()) :: map()
   def assert_cleanup_refusal(context, expected) do
     refusal = context.operator.cleanup_refusal
 

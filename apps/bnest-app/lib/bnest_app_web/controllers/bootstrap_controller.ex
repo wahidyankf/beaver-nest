@@ -30,7 +30,7 @@ defmodule BnestAppWeb.BootstrapController do
   # The form posts its account cards as `accounts[<index>][...]`, so the decoded map is
   # keyed by the index text. Cards keep the form's order: keys order by their numeric
   # index, not as text, and a key that is not an index orders after every card.
-  @spec ordered_account_params(map()) :: [{String.t(), term()}]
+  @spec ordered_account_params(map()) :: [{String.t(), map()}]
   def ordered_account_params(params) do
     Enum.sort_by(params, fn {key, _value} -> card_position(key) end)
   end

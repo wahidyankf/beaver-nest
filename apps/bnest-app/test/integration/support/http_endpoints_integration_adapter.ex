@@ -110,7 +110,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
   end
 
   @doc "Installs the HTTP scenario state in the scenario context."
-  @spec install(map()) :: term()
+  @spec install(map()) :: map()
   def install(context) do
     Map.put(context, :http, %{
       conn: context[:conn] || build_conn(),
@@ -129,7 +129,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
 
   # Liveness reports its status, revision, and slot (BN-HTTP-01).
 
-  @spec set_release(map(), term(), term()) :: term()
+  @spec set_release(map(), String.t(), String.t()) :: map()
   def set_release(context, "(unset)", "(unset)") do
     delete_environment("BNEST_RELEASE_REVISION")
     delete_environment("BNEST_DEPLOY_SLOT")
@@ -152,13 +152,13 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     })
   end
 
-  @spec assert_liveness(map(), term(), term()) :: term()
+  @spec assert_liveness(map(), term(), term()) :: map()
   def assert_liveness(context, revision, slot) do
     assert context.http.liveness == %{"status" => "live", "revision" => revision, "slot" => slot}
     context
   end
 
-  @spec assert_liveness_header(map(), term()) :: term()
+  @spec assert_liveness_header(map(), term()) :: map()
   def assert_liveness_header(context, reported) do
     assert context.http.revision_header == reported
     context
@@ -170,7 +170,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
   @spec sign_in_owner(map()) :: term()
   def sign_in_owner(context), do: context
 
-  @spec sign_in_roles(map(), term()) :: term()
+  @spec sign_in_roles(map(), term()) :: map()
   def sign_in_roles(context, roles_string) do
     roles = parse_roles(roles_string)
     {previous_identity, real_store} = identity_before_roles_swap()
@@ -191,7 +191,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     context
   end
 
-  @spec seed_theme(map(), term()) :: term()
+  @spec seed_theme(map(), String.t()) :: map()
   def seed_theme(context, "(none)") do
     assert Preferences.clear_theme(context.http.owner) == :ok
     context
@@ -202,7 +202,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     context
   end
 
-  @spec set_store(map(), String.t()) :: term()
+  @spec set_store(map(), String.t()) :: map()
   def set_store(context, "accepts writes") do
     Application.put_env(:bnest_app, BnestApp.Preferences, context.http.prefs)
     context
@@ -219,7 +219,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     context
   end
 
-  @spec save_theme(map(), term()) :: term()
+  @spec save_theme(map(), String.t()) :: term()
   def save_theme(context, "(empty)"), do: save_theme(context, "")
 
   def save_theme(context, theme) do
@@ -227,7 +227,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     put_http(context, %{answer: answer})
   end
 
-  @spec assert_theme_answer(map(), atom(), term()) :: term()
+  @spec assert_theme_answer(map(), atom(), String.t()) :: term()
   def assert_theme_answer(context, status, "(empty)"),
     do: assert_theme_answer(context, status, "")
 
@@ -237,7 +237,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     context
   end
 
-  @spec assert_stored_theme(map(), term()) :: term()
+  @spec assert_stored_theme(map(), term()) :: map()
   def assert_stored_theme(context, expected) do
     assert Preferences.theme(context.http.owner) == expected
     context
@@ -256,7 +256,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     put_http(context, %{answer: answer})
   end
 
-  @spec assert_static(map(), term()) :: term()
+  @spec assert_static(map(), term()) :: map()
   def assert_static(context, media) do
     answer = context.http.answer
     assert answer.status == 200
@@ -290,7 +290,7 @@ defmodule BnestApp.Behaviour.HttpEndpoints.IntegrationAdapter do
     put_http(context, %{answer: answer})
   end
 
-  @spec assert_unknown_path(map(), String.t()) :: term()
+  @spec assert_unknown_path(map(), String.t()) :: map()
   def assert_unknown_path(context, "HTML") do
     assert context.http.answer.status == 404
 

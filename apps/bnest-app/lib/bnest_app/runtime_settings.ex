@@ -162,7 +162,7 @@ defmodule BnestApp.RuntimeSettings do
   raising each reviewed named message. The release does not boot on any
   refusal.
   """
-  @spec push_config!(%{optional(String.t()) => String.t()}, (String.t() -> term())) :: map()
+  @spec push_config!(%{optional(String.t()) => String.t()}, (String.t() -> String.t())) :: map()
   def push_config!(env, read! \\ &SystemEnvironment.read!/1) do
     public_key_path =
       Map.get(env, "BNEST_DEPLOY_WEB_PUSH_PUBLIC_KEY_FILE") ||
@@ -198,7 +198,7 @@ defmodule BnestApp.RuntimeSettings do
   The application child spec for the DNS cluster query: `{DNSCluster, query}`
   when set, `{DNSCluster, query: :ignore}` when unset.
   """
-  @spec dns_cluster_child(term()) :: {module(), keyword()}
+  @spec dns_cluster_child(String.t() | nil) :: {module(), keyword()}
   def dns_cluster_child(query) when is_binary(query), do: {DNSCluster, [query: query]}
   def dns_cluster_child(_unset), do: {DNSCluster, [query: :ignore]}
 end

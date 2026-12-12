@@ -7,7 +7,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.IntegrationAdapter do
   alias BnestApp.Behaviour.OperatorConfiguration.UnitAdapter, as: Unit
   alias BnestApp.Storage.Adapters.FileConfigStore, as: StorageConfig
 
-  @spec install(map()) :: term()
+  @spec install(map()) :: map()
   def install(context) do
     context
     |> Map.put(:operator_config_adapter, __MODULE__)

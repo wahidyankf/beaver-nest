@@ -601,7 +601,7 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
 
   # --- perform ---
 
-  @spec perform_behaviour(map(), atom(), term()) :: term()
+  @spec perform_behaviour(map(), atom(), term()) :: map()
   def perform_behaviour(context, :query_room_list, _args) do
     Map.put(context, :family_chat_result, FamilyChat.list_rooms_for(current_user(context)))
   end

@@ -16,7 +16,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.IntegrationAdapter do
   @audit_script Path.expand("../../../tools/release-artifact-audit.mjs", __DIR__)
 
   @doc "Installs the model and this adapter in the scenario context."
-  @spec install(map()) :: term()
+  @spec install(map()) :: map()
   def install(context) do
     context
     |> Map.put(:commands_adapter, __MODULE__)

@@ -10,7 +10,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
   alias BnestApp.CodexChat.Adapters.RepositoryImageFiles
   alias BnestApp.RuntimeSettings
 
-  @spec install(map()) :: term()
+  @spec install(map()) :: map()
   def install(context) do
     context
     |> Map.put(:runtime_adapter, __MODULE__)
@@ -218,7 +218,7 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
     end
   end
 
-  @spec assert_root(map(), term()) :: term()
+  @spec assert_root(map(), term()) :: map()
   def assert_root(context, resolved) do
     %{root_raw: raw, cwd: cwd, root: actual} = context.runtime
 

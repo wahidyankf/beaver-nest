@@ -99,7 +99,7 @@ defmodule BnestApp.Scheduler.FacadeTest do
     @spec renew_lease(term(), term(), term(), term()) :: term()
     def renew_lease(_store, _run_id, _attempt, _now), do: raise("repository unavailable")
 
-    @spec fail_attempt(term(), term(), term(), term(), term()) :: term()
+    @spec fail_attempt(term(), String.t(), term(), term(), term()) :: term()
     def fail_attempt(_store, "exiting", _attempt, _category, _now),
       do: exit(:repository_unavailable)
 

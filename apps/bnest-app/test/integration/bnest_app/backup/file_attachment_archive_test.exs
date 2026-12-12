@@ -9,7 +9,7 @@ defmodule BnestApp.Backup.FileAttachmentArchiveTest do
   alias BnestApp.Storage.Domain.Location, as: StorageLocation
   alias BnestApp.TestRuntimeRoot
 
-  @spec fixture(term()) :: term()
+  @spec fixture(map()) :: term()
   def fixture(_context) do
     runtime = TestRuntimeRoot.create!("file-attachment-archive")
     database_directory = Path.join(runtime.sqlite_path, "database")

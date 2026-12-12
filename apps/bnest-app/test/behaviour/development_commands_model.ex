@@ -42,7 +42,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsModel do
         port <= last
 
   @doc "True when the bind address is the loopback address every server keeps to."
-  @spec loopback?(term()) :: boolean()
+  @spec loopback?(String.t()) :: boolean()
   def loopback?("127.0.0.1"), do: true
   def loopback?(_), do: false
 
@@ -102,7 +102,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsModel do
   Checks the reviewed admission shape: either three space-separated parts
   (class, tier, disk marker) or a delegation to two other test scripts.
   """
-  @spec check_admission(term()) :: term()
+  @spec check_admission(String.t()) :: term()
   def check_admission("delegates to " <> rest) do
     if rest =~ ~r/^test:\S+ and test:\S+$/, do: :ok, else: {:error, "not a delegation"}
   end
@@ -119,7 +119,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsModel do
   end
 
   @doc "Checks the reviewed shape of a tailnet target command."
-  @spec check_tailnet_shape(term(), term()) :: term()
+  @spec check_tailnet_shape(String.t(), String.t()) :: term()
   def check_tailnet_shape("tailnet:up", "tailscale serve " <> rest) do
     if rest =~ ~r/^--bg --yes --https=443 --set-path=\/ 4100$/,
       do: :ok,

@@ -176,7 +176,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployModel do
   def check_origin(_), do: {:error, "Production origin must be a bare HTTPS origin"}
 
   @doc "Picks the service manager the way the release tool does."
-  @spec service_adapter(term()) :: term()
+  @spec service_adapter(String.t()) :: term()
   def service_adapter("darwin"), do: {:ok, "launchd"}
   def service_adapter("linux"), do: {:ok, "systemd"}
 

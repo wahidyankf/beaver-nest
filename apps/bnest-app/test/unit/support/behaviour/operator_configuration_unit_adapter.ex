@@ -10,7 +10,7 @@ defmodule BnestApp.Behaviour.OperatorConfiguration.UnitAdapter do
   alias BnestApp.Storage.Domain.PointerPath
   alias BnestApp.Test.InMemory.ReleaseEnvironment
 
-  @spec install(map()) :: term()
+  @spec install(map()) :: map()
   def install(context) do
     context
     |> Map.put(:operator_config_adapter, __MODULE__)

@@ -93,7 +93,7 @@ defmodule BnestApp.Backup do
   Saves `directory` as the destination override once it is validated, created and marked
   as owned, and returns the destination.
   """
-  @spec save_destination(term()) :: {:ok, location()} | {:error, atom()}
+  @spec save_destination(Path.t()) :: {:ok, location()} | {:error, atom()}
   def save_destination(directory) do
     now = BnestApp.Clock.utc_now()
 
@@ -109,7 +109,7 @@ defmodule BnestApp.Backup do
     do: Location.default_directory(ConfigStore.repository_root(config_store()))
 
   @doc "Validates `directory` as a destination without creating or saving anything."
-  @spec validate_destination(term()) :: {:ok, String.t()} | {:error, atom()}
+  @spec validate_destination(Path.t()) :: {:ok, String.t()} | {:error, atom()}
   def validate_destination(directory), do: validate(directory, config_store())
 
   @doc """
@@ -291,7 +291,7 @@ defmodule BnestApp.Backup do
   symbolic link, which a test for a regular file alone would follow out of the destination.
   `directory` must be a destination already resolved (`read_destination/0`).
   """
-  @spec restore_target(String.t(), term()) :: {:ok, %{path: String.t()}} | {:error, :refused}
+  @spec restore_target(String.t(), String.t()) :: {:ok, %{path: String.t()}} | {:error, :refused}
   def restore_target(directory, argument) when is_binary(directory) do
     with true <- bare_name?(argument),
          path = Path.join(directory, argument),

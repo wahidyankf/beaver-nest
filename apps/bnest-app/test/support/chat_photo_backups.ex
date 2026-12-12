@@ -64,7 +64,7 @@ defmodule BnestApp.Test.ChatPhotoBackups do
   # ---------------------------------------------------------------------------------------
 
   # Two live photos, one for each owner, for the backup to copy.
-  @spec prepare(map(), atom(), [term()]) :: term()
+  @spec prepare(map(), atom(), [term()]) :: map()
   def prepare(context, :two_chat_photos, [_now]),
     do: Map.put(context, :chat_photos, Enum.map(@owners, &put_live_photo!/1))
 
@@ -98,7 +98,7 @@ defmodule BnestApp.Test.ChatPhotoBackups do
   # ---------------------------------------------------------------------------------------
 
   # The retention the Scheduler runs after a backup: what the owned backups keep is read back below.
-  @spec perform(map(), atom(), [term()]) :: term()
+  @spec perform(map(), atom(), [term()]) :: map()
   def perform(context, :retain_backups, [_now]) do
     {:ok, kept} = Backup.retain_owned(context.backup_location.directory)
     Map.put(context, :kept_run_ids, kept)

@@ -44,7 +44,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
   @now_ms DateTime.to_unix(~U[2026-08-29 12:00:00Z], :millisecond)
 
   @doc "Installs the operator state in the scenario context."
-  @spec install(map()) :: term()
+  @spec install(map()) :: map()
   def install(context) do
     context
     |> Map.put(:operator_adapter, __MODULE__)
@@ -260,7 +260,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     put_operator(context, %{audit_roots: %{default: default_root, other: other_root}})
   end
 
-  @spec run_audit(map(), term()) :: term()
+  @spec run_audit(map(), term()) :: map()
   def run_audit(context, arguments) do
     root =
       case arguments do
@@ -314,7 +314,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
   # The real Argon2id hasher always produces Argon2id, so the refusal row
   # swaps the credential hasher for a double that answers a non-Argon2id
   # hash: the task then takes the same refusal path it takes in production.
-  @spec seed_timing(map(), term()) :: term()
+  @spec seed_timing(map(), String.t()) :: term()
   def seed_timing(context, "not Argon2id") do
     cost = Application.fetch_env!(:bnest_app, :argon2)
     previous = Application.fetch_env!(:bnest_app, BnestApp.Identity)
@@ -407,7 +407,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     })
   end
 
-  @spec assert_refusal(map(), term()) :: term()
+  @spec assert_refusal(map(), term()) :: map()
   def assert_refusal(context, expected) do
     %{refusal: refusal, root_before: before, root_after: after_root} = context.operator
 
@@ -464,7 +464,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     put_operator(context, %{cleanup_line: line})
   end
 
-  @spec assert_cleanup_line(map(), term()) :: term()
+  @spec assert_cleanup_line(map(), term()) :: map()
   def assert_cleanup_line(context, expected) do
     line = context.operator.cleanup_line
 
@@ -503,7 +503,7 @@ defmodule BnestApp.Behaviour.OperatorCommands.IntegrationAdapter do
     })
   end
 
-  @spec assert_cleanup_refusal(map(), term()) :: term()
+  @spec assert_cleanup_refusal(map(), term()) :: map()
   def assert_cleanup_refusal(context, expected) do
     %{cleanup_refusal: refusal, cleanup_status: status} = context.operator
 

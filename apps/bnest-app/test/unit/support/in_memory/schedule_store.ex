@@ -88,7 +88,8 @@ defmodule BnestApp.Test.InMemory.ScheduleStore do
   seeds and `BnestApp.Test.Seeds.Schedules` put one; `fields` replaces any of its fields.
   The daily time defaults to 19:00 UTC.
   """
-  @spec put_daily_schedule(map(), String.t(), String.t(), term(), DateTime.t(), map()) :: term()
+  @spec put_daily_schedule(map(), String.t(), String.t(), String.t(), DateTime.t(), map()) ::
+          term()
   def put_daily_schedule(store, key, handler_key, context, %DateTime{} = now, fields \\ %{}) do
     daily_at_utc = Map.get(fields, :daily_at_utc, "19:00")
 
