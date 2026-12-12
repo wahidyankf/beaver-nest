@@ -274,27 +274,18 @@ outside the denial, so precompiled NIFs can download. The shared details are in 
 retired locked package, on a locked version with a Hex security advisory, and on a waiver ID that matches nothing.
 `mix deps.audit` (mix_audit) runs in the same target and reports no vulnerabilities.
 
-The audit waives 10 advisories by ID in `hex: [ignore_advisories: [...]]` in `apps/bnest-app/mix.exs`. The waiver is
-narrow: it names IDs, never packages or severities.
+The audit waives no advisories: `hex: [ignore_advisories: []]` in `apps/bnest-app/mix.exs` is empty. Every advisory the
+audit found is closed by a locked release. The list stays in `mix.exs` so that a future waiver must name an ID, which
+`--check-unused-ignores` then keeps current. A waiver names IDs, never packages or severities.
 
-| Locked package | Waived advisories | Fixed release                         |
-| -------------- | ----------------- | ------------------------------------- |
-| mdex 0.14.6    | 10                | 0.15.0 (next minor, breaking for 0.x) |
-
-**Reason.** Each waived advisory has a fixed release only in the next major version of its package (mdex 0.15.0). The
-app keeps the locked major, which the owner set as the rule for this change, so these IDs stay waived.
-
-**Follow-up.** The owner decides whether to move mdex to 0.15.x. Such a change reads the changelog between the locked
-and fixed versions first, then deletes the matching IDs. `--check-unused-ignores` fails on each stale ID, so the list
-cannot outlive its reason.
-
-idna has no waiver: `swoosh == 1.30.0` is the oldest release that accepts idna 8.x (1.29.x caps idna below 8.0.0), and
-idna 8.0.0 carries no advisory.
+Releases younger than 14 days, which the owner's dependency rule otherwise excludes, are kept only where they close a
+known advisory. Each such release has a written waiver in
+[Security and dependency-age waivers](../../docs/reference/security-waivers.md).
 
 **Proof.** [`tools/hex-audit-waivers.test.mjs`](tools/hex-audit-waivers.test.mjs) runs in `lint` right after the audit.
-It proves the list passes exactly, that removing a listed ID fails the audit, and that a non-matching ID fails it as
-stale. Hex 2.1.x on Elixir 1.18 reports only retirements and ignores the `hex` key, so run this audit on the CI
-toolchain.
+It proves the list passes exactly, that removing a listed ID fails the audit (skipped while the list is empty), and that
+a non-matching ID fails it as stale. Hex 2.1.x on Elixir 1.18 reports only retirements and ignores the `hex` key, so run
+this audit on the CI toolchain.
 
 ## Test instances and fresh databases
 

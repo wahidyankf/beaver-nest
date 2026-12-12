@@ -25,24 +25,11 @@ defmodule BnestApp.MixProject do
         ]
       ],
       listeners: [Phoenix.CodeReloader],
-      # Hex audit waivers, by advisory ID only (see the README "Dependency audit" section). Each ID below has a
-      # fixed release only in the next major version of its package (mdex 0.15.0), which the locked major does not
-      # reach. Moving to that major is the owner's decision. `mix hex.audit --check-unused-ignores` fails
-      # while an ID no longer matches a finding. Any advisory not listed here still fails `mix hex.audit`.
+      # Hex audit waivers, by advisory ID only (see the README "Dependency audit" section). The list is empty: every
+      # advisory the audit found now has a locked release that closes it. `mix hex.audit --check-unused-ignores` fails
+      # on an ID that matches no finding, and any advisory added here must be justified in the README.
       hex: [
-        ignore_advisories: [
-          # mdex 0.14.6
-          "EEF-CVE-2026-131906",
-          "EEF-CVE-2026-134915",
-          "EEF-CVE-2026-134916",
-          "EEF-CVE-2026-135699",
-          "EEF-CVE-2026-136129",
-          "EEF-CVE-2026-136130",
-          "EEF-CVE-2026-136268",
-          "EEF-CVE-2026-137162",
-          "EEF-CVE-2026-129522",
-          "EEF-CVE-2026-135775"
-        ]
+        ignore_advisories: []
       ]
     ]
   end
@@ -131,7 +118,9 @@ defmodule BnestApp.MixProject do
       # Safe GitHub-flavoured Markdown for Codex replies, with an AST gate and sanitizer
       # (docs/explanation/decisions/002-codex-chat-markdown-and-images.md, Decision 1). Only
       # `BnestAppWeb` may call it, through the boundary `deps` in `lib/bnest_app_web.ex`.
-      {:mdex, "~> 0.14.6"},
+      # 0.15.1 (released 2026-12-04) closes the ten mdex 0.14.x advisories and needs mdex_native 0.3.6, which carries
+      # the Comrak 1.3 security fixes. 0.15.0 also closes them, but it needs mdex_native 0.3.4 (Comrak 1.2).
+      {:mdex, "== 0.15.1"},
       # RFC 8291 payload encryption + RFC 8292 VAPID signing (tech-doc 004).
       # Re-verified at Phase 5 against Phase 0's dependency-selection review:
       # still hex.pm's only actively-maintained Web Push protocol library
