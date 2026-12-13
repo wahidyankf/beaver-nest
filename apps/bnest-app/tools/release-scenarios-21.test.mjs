@@ -10,7 +10,13 @@ import {
 } from "./release-test-support-03.mjs";
 import assert from "node:assert/strict";
 import { systemdLog } from "./release-test-support-05.mjs";
-import { rmSync, writeFileSync, existsSync, readdirSync } from "node:fs";
+import {
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+  existsSync,
+  readdirSync,
+} from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -49,6 +55,20 @@ test("deployment: the release tool picks the service manager for the platform", 
 // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: The release tool picks the service manager for the platform and stops on any other platform
 test("deployment integration: the release tool accepts the host platform", () => {
   const root = deploymentTempRoot("deploy-platform-int");
+  const bin = join(root, "bin");
+  const callLog = join(root, "service-calls.log");
+  mkdirSync(bin, { recursive: true });
+  // curl reports no listener. A real Caddy, launchctl, systemctl or brew call is recorded and fails.
+  writeFileSync(join(bin, "curl"), "#!/bin/sh\necho 000\nexit 7\n", {
+    mode: 0o755,
+  });
+  for (const name of ["caddy", "launchctl", "systemctl", "brew"]) {
+    writeFileSync(
+      join(bin, name),
+      `#!/bin/sh\necho "${name} $@" >> "${callLog}"\nexit 1\n`,
+      { mode: 0o755 },
+    );
+  }
   try {
     const result = spawnSync(
       process.execPath,
@@ -58,11 +78,21 @@ test("deployment integration: the release tool accepts the host platform", () =>
       ],
       {
         encoding: "utf8",
-        env: { ...process.env, BNEST_DEPLOY_ROOT: root, HOME: root },
+        env: {
+          ...process.env,
+          BNEST_DEPLOY_ROOT: root,
+          HOME: root,
+          PATH: `${bin}:${process.env["PATH"]}`,
+        },
       },
     );
     assert.doesNotMatch(result.stderr, /unsupported platform/u);
     assert.ok(JSON.parse(result.stdout));
+    assert.equal(
+      existsSync(callLog),
+      false,
+      "no real service manager or proxy was reached",
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

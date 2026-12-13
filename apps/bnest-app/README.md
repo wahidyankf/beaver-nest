@@ -69,8 +69,9 @@ Run project tasks from the repository root:
   - Command: `npm exec -- nx run -p bnest-app -t release:build`
 - **Test the release transaction**
   - Command: `npm exec -- nx run -p bnest-app -t release:test`
-  - Runs inside `test:unit`. The integration tests that drive the real Caddy and Homebrew run only through
-    `release:integration`, by hand, because they bind the Caddy admin port (2019).
+  - Runs inside `test:unit`, including the integration-named tests. Those tests put doubles for Caddy, Homebrew,
+    `launchctl`, `systemctl` and `curl` first on `PATH`; none of them binds the Caddy admin port (2019).
+  - `release:integration` runs only the integration-named tests, selected by name.
 - **Run one deterministic release**
   - Command: `npm exec -- nx run -p bnest-app -t release:run -- --revision <sha>`
 - **Start an inactive release slot**
