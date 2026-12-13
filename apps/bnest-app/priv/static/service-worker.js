@@ -1,6 +1,20 @@
+/// <reference lib="webworker" />
 // v2 drops the "/" entry v1 precached: `cache.addAll` sends the session
 // cookie, so v1 could hold a signed-in page. Bumping the name is what makes
 // `activate` delete that older cache on every device that still has it.
+/**
+ * The worker's own global scope. Classic worker scripts type `self` as the
+ * generic worker scope, so the service-worker members are reached through this
+ * cast.
+ */
+/** @type {unknown} */
+const genericScope = self;
+const worker =
+  /**
+   * @type {ServiceWorkerGlobalScope}
+   */
+  (genericScope);
+
 const CACHE_NAME = "beaver-nest-shell-v2";
 // Static files only -- never a page. A page is per-visitor and may be signed
 // in, so no navigation response is ever written to Cache Storage.
@@ -12,16 +26,16 @@ const APP_SHELL = [
   "/images/beaver-nest-512.png",
 ];
 
-self.addEventListener("install", (event) => {
+worker.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
       .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting()),
+      .then(() => worker.skipWaiting()),
   );
 });
 
-self.addEventListener("activate", (event) => {
+worker.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
@@ -32,7 +46,7 @@ self.addEventListener("activate", (event) => {
             .map((key) => caches.delete(key)),
         ),
       )
-      .then(() => self.clients.claim()),
+      .then(() => worker.clients.claim()),
   );
 });
 
@@ -45,6 +59,7 @@ const DIAGRAM_CACHE_LIMIT = 120;
 
 // Best effort: a failed delete leaves extra entries for a later write to trim,
 // and must never change the response that was already sent.
+/** @param {Cache} cache */
 async function trimDiagramChunks(cache) {
   try {
     const keys = (await cache.keys()).filter((request) =>
@@ -60,7 +75,33 @@ async function trimDiagramChunks(cache) {
   }
 }
 
-self.addEventListener("fetch", (event) => {
+// Writes a successful static response to Cache Storage once the reply is
+// sent. The write is handed to waitUntil: a write left unawaited can stay
+// unfinished once the browser suspends the idle worker.
+/**
+ * @param {FetchEvent} event
+ * @param {URL} url
+ * @param {Response} response
+ */
+function cacheStaticResponse(event, url, response) {
+  if (!response.ok) return;
+  const diagramChunk = url.pathname.startsWith(DIAGRAM_PREFIX);
+  const copy = response.clone();
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        cache
+          .put(event.request, copy)
+          .then(() => (diagramChunk ? trimDiagramChunks(cache) : undefined)),
+      )
+      .catch(() => {
+        // A failed write only means the next load fetches again.
+      }),
+  );
+}
+
+worker.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
 
   // Only true static build assets of this origin are ever written to or read
@@ -79,30 +120,15 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          if (response.ok) {
-            const diagramChunk = url.pathname.startsWith(DIAGRAM_PREFIX);
-            const copy = response.clone();
-            // The write is handed to waitUntil. A write left unawaited can
-            // stay unfinished once the browser suspends the idle worker.
-            event.waitUntil(
-              caches
-                .open(CACHE_NAME)
-                .then((cache) =>
-                  cache
-                    .put(event.request, copy)
-                    .then(() =>
-                      diagramChunk ? trimDiagramChunks(cache) : undefined,
-                    ),
-                )
-                .catch(() => {
-                  // A failed write only means the next load fetches again.
-                }),
-            );
-          }
-
+          cacheStaticResponse(event, url, response);
           return response;
         })
-        .catch(() => caches.match(event.request)),
+        .catch(
+          () =>
+            // A miss resolves undefined, and the browser then fails the request.
+            // The cast keeps that runtime path; it only states the type.
+            /** @type {Promise<Response>} */ (caches.match(event.request)),
+        ),
     );
     return;
   }
@@ -156,6 +182,9 @@ const GENERIC_NOTIFICATION_PAYLOAD = {
 // `{type: "module"}`) cannot `import` that ES module, so it keeps its own
 // copy of the same bounded-parse rule rather than importing it. Keep both
 // copies in sync when either changes.
+/**
+ * @param {{ type?: unknown, title?: unknown, body?: unknown, tag?: unknown, url?: unknown } | null} rawData
+ */
 function resolveNotificationPayload(rawData) {
   if (
     rawData !== null &&
@@ -180,6 +209,7 @@ function resolveNotificationPayload(rawData) {
 // Literal copy of `assets/js/family_chat/push.js`'s
 // `resolveNotificationClickTarget` -- same import boundary as above. Never
 // trusts arbitrary stored notification data as a navigation target.
+/** @param {{ url?: unknown } | null} rawData */
 function resolveNotificationClickTarget(rawData) {
   if (
     rawData !== null &&
@@ -197,7 +227,7 @@ function resolveNotificationClickTarget(rawData) {
 // anything that is not exactly the expected shape -- so invalid or missing
 // push data always displays the generic same-room notification rather than
 // unvalidated content or a thrown error (tech-doc 004).
-self.addEventListener("push", (event) => {
+worker.addEventListener("push", (event) => {
   let rawData = null;
   try {
     rawData = event.data ? event.data.json() : null;
@@ -208,7 +238,7 @@ self.addEventListener("push", (event) => {
   const payload = resolveNotificationPayload(rawData);
 
   event.waitUntil(
-    self.registration.showNotification(payload.title, {
+    worker.registration.showNotification(payload.title, {
       body: payload.body,
       tag: payload.tag,
       data: { url: payload.url },
@@ -221,12 +251,12 @@ self.addEventListener("push", (event) => {
 // one is already open on that path, focuses-then-navigates an existing
 // client on a different path, or opens a new client only when none exists
 // (tech-doc 004).
-self.addEventListener("notificationclick", (event) => {
+worker.addEventListener("notificationclick", (event) => {
   const targetUrl = resolveNotificationClickTarget(event.notification.data);
   event.notification.close();
 
   event.waitUntil(
-    self.clients
+    worker.clients
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((clientList) => {
         for (const client of clientList) {
@@ -243,8 +273,8 @@ self.addEventListener("notificationclick", (event) => {
           }
         }
 
-        return self.clients.openWindow
-          ? self.clients.openWindow(targetUrl)
+        return worker.clients.openWindow
+          ? worker.clients.openWindow(targetUrl)
           : undefined;
       }),
   );

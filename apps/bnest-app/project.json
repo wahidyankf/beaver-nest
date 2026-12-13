@@ -204,6 +204,10 @@
             "forwardAllArgs": false
           },
           {
+            "command": "npm exec -- tsc --project assets/tsconfig.service-worker.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
             "command": "npm exec -- tsc --project tools/tsconfig.json --noEmit",
             "forwardAllArgs": false
           },
