@@ -56,6 +56,19 @@ For example:
 npm exec -- nx run -p bnest-app-fe-e2e -t test:e2e -- --project chromium --grep "A visitor opens a fresh chat"
 ```
 
+## In-Flight Async Actions
+
+When a user action depends on async work the user can see, such as an upload, a save, or another in-flight operation,
+the product must wait for that work to settle before it acts or refuses. A still-pending operation the user can see is
+never by itself a reason to refuse.
+
+Wait with a bound, so an offline device never hangs. When the wait fails or times out, show one clear remedy and keep
+the user's draft or work for retry or removal. Operations with no user-visible pending state are outside this rule.
+
+Behaviour tests for such flows must include a deterministic in-flight case: hold the server response, act inside the
+window as an impatient user would, and assert the end state. A suite that only waits for the response before acting
+passes over the real product race and proves nothing about it.
+
 ## Layout Invariants
 
 Assert layout invariants (touch-target size, horizontal overflow, scroll-area budget on short viewports) with geometry

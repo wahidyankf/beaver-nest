@@ -46,6 +46,10 @@ A retry that turns a failure green is an intermittent failure, diagnosed under
 [Intermittent Failures][catalog-004-intermittent-failures],
 not a pass.
 
+Waiting applies to assertions. Where the product must wait out a pending
+operation, the suite must also act inside that window; see
+[In-Flight Async Actions](../../../repo-governance/development/end-to-end-testing.md#in-flight-async-actions).
+
 ## Keep Page Knowledge in Page Objects
 
 A page object holds one page's or component's locators and the actions a user takes there. Tests and step bindings call
