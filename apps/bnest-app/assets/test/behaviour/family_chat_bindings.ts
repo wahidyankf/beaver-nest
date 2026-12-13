@@ -1,6 +1,7 @@
 // The family chat Gherkin bindings, re-exported for `verify.ts` so that file imports only its corpora.
 export { familyChatSteps } from "./family_chat.steps";
 export { familyChatAttachmentSteps } from "./family_chat_attachments.steps";
+export { familyChatAttachmentHeldSteps } from "./family_chat_attachments_held.steps";
 export { familyChatReplySteps, resetScenario } from "./family_chat_reply.steps";
 export { familyChatMarkdownSteps } from "./family_chat_markdown.steps";
 export { familyChatDiagramSteps } from "./family_chat_diagrams.steps";

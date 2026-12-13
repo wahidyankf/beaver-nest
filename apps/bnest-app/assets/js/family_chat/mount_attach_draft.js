@@ -34,10 +34,28 @@ function draftOf(room) {
         (() => Promise.reject(new Error("photo upload unavailable"))),
       discard: room.discardAttachment ?? (() => Promise.resolve()),
       onChange: () => renderDraft(room),
+      // The room clock owns the send wait's timeout, so tests advance
+      // it with the scenario instead of a real wall clock.
+      setTimer: (fn, delayMs) => room.clock.setTimer(fn, delayMs),
+      clearTimer: (handle) => room.clock.clearTimer(handle),
     });
     drafts.set(room, draft);
   }
   return draft;
+}
+
+/**
+ * Waits, bounded, for the room's photo uploads to settle before a send
+ * reads the draft: an upload still in flight when Send is pressed
+ * finishes the message once it lands instead of refusing it, and a
+ * failed or timed-out upload settles the wait so the composer's own
+ * refusal keeps the draft. The outcome is the draft's alone to report;
+ * the send path only needs the wait itself.
+ * @param {MountableRoom} room
+ * @returns {Promise<import("../chat_attach_send_wait.js").AttachSendWaitOutcome>}
+ */
+export function waitForAttachDraftToSettle(room) {
+  return draftOf(room).waitForUploadsToSettle();
 }
 
 /**

@@ -143,6 +143,25 @@ export function fakeUploadFor(member: Member): {
     uploadAttachment(file: File): Promise<{ id: string }> {
       if (uploadControl.fail)
         return Promise.reject(new TypeError("photo upload failed"));
+      if (uploadControl.hold) {
+        return new Promise((resolve, reject) => {
+          uploadControl.held.push({
+            memberId: member.id,
+            name: file.name,
+            complete: () => {
+              uploadControl.sequence += 1;
+              const id = uploadControl.sequence.toString(16).padStart(32, "0");
+              uploadControl.uploads.push({
+                memberId: member.id,
+                name: file.name,
+                id,
+              });
+              resolve({ id });
+            },
+            failUpload: () => reject(new TypeError("photo upload failed")),
+          });
+        });
+      }
       uploadControl.sequence += 1;
       const id = uploadControl.sequence.toString(16).padStart(32, "0");
       uploadControl.uploads.push({ memberId: member.id, name: file.name, id });
@@ -153,6 +172,17 @@ export function fakeUploadFor(member: Member): {
       return Promise.resolve();
     },
   };
+}
+
+/** Settles every held upload at once: complete with a fresh id, or fail. */
+export function releaseHeldUploads(fail: boolean): void {
+  const held = uploadControl.held;
+  uploadControl.held = [];
+  uploadControl.hold = false;
+  for (const entry of held) {
+    if (fail) entry.failUpload();
+    else entry.complete();
+  }
 }
 
 /** Puts files on the page's photo input and fires its change, as a browser picker does. */

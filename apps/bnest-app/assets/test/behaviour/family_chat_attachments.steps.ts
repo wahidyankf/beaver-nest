@@ -9,6 +9,8 @@
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A non-photo file is refused and the draft text remains
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A failed photo upload keeps the draft and can be retried
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A received photo message shows the photo at a fixed size
+// The send-while-uploading scenarios live in
+// `family_chat_attachments_held.steps.ts` beside the held-upload steps.
 //
 // Every scenario runs the production room the way a browser does
 // (`support/browser_room.ts`): a When puts real files on the shipped photo

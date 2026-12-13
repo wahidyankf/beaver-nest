@@ -1,6 +1,10 @@
 // Unit coverage for the photo side of `js/family_chat/composer.js`: a
 // photo-only draft queues with its ids and blobs, an unready photo refuses
-// without touching the draft, and a refused queue restores both.
+// without touching the draft, and a refused queue restores both. The
+// refusal is the guard behind the mount's bounded wait for in-flight
+// uploads (`mount_attach_draft.js`): a member who presses Send while an
+// upload is still flying is waited for there and queues with the photo,
+// so this refusal now covers only an upload that failed or timed out.
 
 import { describe, expect, it } from "vitest";
 import { createComposer } from "../../../js/family_chat/composer.js";

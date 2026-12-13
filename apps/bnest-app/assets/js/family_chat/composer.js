@@ -185,7 +185,10 @@ function createSubmitMethod(draftState, state, outbox, onQueued, replyTarget) {
 /**
  * Validates the draft as it stands and builds the queue request, or names
  * the refusal. A blank body goes through only with photos attached; a photo
- * still uploading refuses the send without touching the draft.
+ * not ready refuses the send without touching the draft. The browser
+ * mount waits for in-flight uploads to settle before submitting (see
+ * `mount_attach_draft.js`), so this refusal is the guard for an upload
+ * that failed or outlived that bounded wait, not the fast-click path.
  * @param {DraftState} draftState
  * @param {import("./reply_target.js").ReplyTargetStore | undefined} replyTarget
  * @returns {{refusal: string} | {body: string, attachments: DraftState["attachments"], queuedAttachments: {attachmentId: string, blob: Blob}[], sendOptions: {replyToMessageId?: string, attachmentIds?: string[], attachmentBlobs?: Blob[]}}}
