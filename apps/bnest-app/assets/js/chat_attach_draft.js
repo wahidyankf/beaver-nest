@@ -8,6 +8,8 @@
 // the server through `discard`.
 
 import { sniffPhoto } from "./photo_bytes.js";
+import { sendWaitMethods } from "./chat_attach_send_wait.js";
+import { createUploader } from "./chat_attach_upload.js";
 
 export const ATTACH_MAX_COUNT = 4;
 export const ATTACH_MAX_BYTES = 5 * 1024 * 1024;
@@ -56,33 +58,6 @@ async function refusalFor(file) {
     }
   }
   return null;
-}
-
-/**
- * @param {{
- *   upload: (file: File) => Promise<{id: string}>,
- *   onChange: () => void,
- * }} hooks
- * @returns {(item: AttachDraftItem) => void}
- */
-function createUploader({ upload, onChange }) {
-  return (item) => {
-    item.status = "uploading";
-    item.error = null;
-    onChange();
-    upload(item.file).then(
-      ({ id }) => {
-        item.status = "ready";
-        item.attachmentId = id;
-        onChange();
-      },
-      () => {
-        item.status = "failed";
-        item.error = ATTACH_REFUSAL_MESSAGES.uploadFailed;
-        onChange();
-      },
-    );
-  };
 }
 
 /** @param {AttachDraftItem[]} items */
@@ -232,6 +207,40 @@ function defaultRevokeObjectURL(url) {
 }
 
 /**
+ * The draft's pick entry point: validates and tracks picked files
+ * (refused files are reported and never enter the draft; accepted ones
+ * start uploading at once) and keeps the pick itself tracked, so a
+ * send's wait also covers a photo still being sniffed.
+ * @param {AttachDraftItem[]} items
+ * @param {{
+ *   startUpload: (item: AttachDraftItem) => void,
+ *   createObjectURL: (file: File) => string,
+ *   onChange: () => void,
+ * }} hooks
+ * @param {Set<Promise<unknown>>} pendingAdds
+ */
+function addMethod(items, hooks, pendingAdds) {
+  let counter = 0;
+  const sequenced = {
+    ...hooks,
+    sequence: () => {
+      counter += 1;
+      return counter;
+    },
+  };
+  return {
+    /** @param {Iterable<File>} files */
+    add(files) {
+      const adding = addFiles(items, sequenced, files);
+      pendingAdds.add(adding);
+      const forget = () => pendingAdds.delete(adding);
+      void adding.then(forget, forget);
+      return adding;
+    },
+  };
+}
+
+/**
  * Creates one browser-side pending photo draft.
  * @param {{
  *   upload: (file: File) => Promise<{id: string}>,
@@ -239,6 +248,8 @@ function defaultRevokeObjectURL(url) {
  *   onChange?: () => void,
  *   createObjectURL?: (file: File) => string,
  *   revokeObjectURL?: (url: string) => void,
+ *   setTimer?: (fn: () => void, delayMs: number) => unknown,
+ *   clearTimer?: (handle: unknown) => void,
  * }} options
  */
 export function createAttachDraft({
@@ -247,33 +258,39 @@ export function createAttachDraft({
   onChange = () => {},
   createObjectURL = defaultCreateObjectURL,
   revokeObjectURL = defaultRevokeObjectURL,
+  setTimer = (fn, delayMs) => setTimeout(fn, delayMs),
+  clearTimer = (handle) =>
+    clearTimeout(
+      /** @type {number} */
+      (handle),
+    ),
 }) {
   /** @type {AttachDraftItem[]} */
   const items = [];
-  let sequence = 0;
-  const startUpload = createUploader({ upload, onChange });
+  /** @type {Map<string, Promise<void>>} */
+  const pendingUploads = new Map();
+  /** @type {Set<Promise<unknown>>} */
+  const pendingAdds = new Set();
+  const startUpload = createUploader({
+    upload,
+    onChange,
+    pendingUploads,
+    uploadFailedMessage: ATTACH_REFUSAL_MESSAGES.uploadFailed,
+  });
   return {
     ...readMethods(items),
     ...editMethods(items, { startUpload, discard, revokeObjectURL, onChange }),
-    /**
-     * Validates and tracks picked files. Refused files are reported and
-     * never enter the draft; accepted ones start uploading at once.
-     * @param {Iterable<File>} files
-     */
-    add(files) {
-      return addFiles(
-        items,
-        {
-          startUpload,
-          createObjectURL,
-          onChange,
-          sequence: () => {
-            sequence += 1;
-            return sequence;
-          },
-        },
-        files,
-      );
-    },
+    ...sendWaitMethods({
+      items,
+      pendingUploads,
+      pendingAdds,
+      setTimer,
+      clearTimer,
+    }),
+    ...addMethod(
+      items,
+      { startUpload, createObjectURL, onChange },
+      pendingAdds,
+    ),
   };
 }

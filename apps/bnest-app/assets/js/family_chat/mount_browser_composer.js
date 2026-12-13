@@ -5,7 +5,11 @@
 // `mount_browser.js` is the only importer.
 
 import { installChatAttach } from "../chat_attach.js";
-import { clearAttachDraft, wireAttachDraft } from "./mount_attach_draft.js";
+import {
+  clearAttachDraft,
+  waitForAttachDraftToSettle,
+  wireAttachDraft,
+} from "./mount_attach_draft.js";
 import { installComposerKeys, keepFocusOnSendPress } from "../chat_keys.js";
 import { fitComposerInput } from "./composer_height.js";
 import { DISCARD_ROLE, RETRY_ROLE } from "./message_manual_render.js";
@@ -109,23 +113,33 @@ function wireManualActions(room, elements) {
 }
 
 /**
+ * Rooms with a send already in flight: pressing Send again while one
+ * waits on uploads (or queues) must not queue a second copy.
+ * @type {WeakSet<MountableRoom>}
+ */
+const submittingRooms = new WeakSet();
+
+/**
+ * Settles the input after a submit attempt: a refusal puts the pressed
+ * text back (keeping any text typed into the cleared box while the
+ * send was in flight, below it), and a queued send leaves the box as
+ * the member left it. Focus returns to the input either way; the send
+ * control never took it (see `wireComposerFocus`).
  * @param {MountableRoom} room
  * @param {import("./elements.js").FamilyChatElements} elements
+ * @param {{queued: boolean, clientMessageId: string | null, remediation: string | null}} result
  */
-async function submitComposer(room, elements) {
-  elements.remediation.hidden = true;
-  room.composer.type(elements.input.value);
-  // Cleared before the queue is awaited, and put back from the composer's own
-  // draft if it refuses, so the input is usable again in the same frame the
-  // member pressed send rather than one network round trip later.
-  elements.input.value = "";
+function completeSubmit(room, elements, result) {
+  if (!result.queued || result.clientMessageId === null) {
+    const typedWhileWaiting = elements.input.value;
+    elements.input.value =
+      typedWhileWaiting === ""
+        ? room.composer.draft()
+        : `${room.composer.draft()}\n${typedWhileWaiting}`;
+  }
   fitComposerInput(elements.input);
-
-  const result = await room.composer.submit();
-  elements.input.value = room.composer.draft();
-  fitComposerInput(elements.input);
-  // The send control never takes focus (see `wireComposerFocus`); this only
-  // restores it for a browser that moved it anyway, and is a no-op otherwise.
+  // This only restores focus for a browser that moved it anyway, and is
+  // a no-op otherwise.
   elements.input.focus({ preventScroll: true });
 
   if (!result.queued || result.clientMessageId === null) {
@@ -140,6 +154,37 @@ async function submitComposer(room, elements) {
   // blobs in the outbox), so the draft's previews come down.
   clearAttachDraft(room);
   watchPendingMessage(room, elements, result.clientMessageId);
+}
+
+/**
+ * @param {MountableRoom} room
+ * @param {import("./elements.js").FamilyChatElements} elements
+ */
+async function submitComposer(room, elements) {
+  if (submittingRooms.has(room)) return;
+  submittingRooms.add(room);
+  try {
+    elements.remediation.hidden = true;
+    room.composer.type(elements.input.value);
+    // Cleared before anything is awaited, and put back from the composer's
+    // own draft if the send refuses, so the input is usable again in the
+    // same frame the member pressed send rather than one round trip
+    // later. Text typed into the cleared box while a send is in flight
+    // is the member's next draft and stays there.
+    elements.input.value = "";
+    fitComposerInput(elements.input);
+
+    // A photo still uploading when Send is pressed no longer refuses
+    // the send: the wait lets it land and the message queues with it.
+    // A failed or timed-out upload settles the wait, and the composer's
+    // refusal then keeps text and photo for retry or removal. The send
+    // control is untouched throughout, so nothing flickers.
+    await waitForAttachDraftToSettle(room);
+
+    completeSubmit(room, elements, await room.composer.submit());
+  } finally {
+    submittingRooms.delete(room);
+  }
 }
 
 /**
