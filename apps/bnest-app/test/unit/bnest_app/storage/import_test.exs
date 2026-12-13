@@ -60,6 +60,7 @@ defmodule BnestApp.Storage.ImportTest do
     assert {:ok, %{status: :accepted, record: nil}} = Import.browser(store, @owner, theme("dark"))
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: Confirming the recognized browser imports reports each source accepted and serves the imported data back to the user
   test "accepts each recognized browser source and reads its record back" do
@@ -121,6 +122,7 @@ defmodule BnestApp.Storage.ImportTest do
     assert {:ok, %{"theme" => "dark"}} = RecordBackend.read(store, :theme, @owner)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: Unknown, malformed, or oversized browser input is rejected without source deletion
   test "rejects a source outside the allow-list or over its limit" do
@@ -141,6 +143,7 @@ defmodule BnestApp.Storage.ImportTest do
     assert Import.browser(store, nil, theme("dark")) == {:error, :unsupported_source, nil}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: Unknown, malformed, or oversized browser input is rejected without source deletion
   test "rejects a malformed payload" do
@@ -150,6 +153,7 @@ defmodule BnestApp.Storage.ImportTest do
              Import.browser(store, @owner, theme("blue"))
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: A stale browser cannot overwrite a newer centralized record
   test "keeps a newer record instead of importing over it" do
@@ -160,6 +164,7 @@ defmodule BnestApp.Storage.ImportTest do
              Import.browser(store, @owner, theme("dark"))
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: Retrying an interrupted import completes it without duplicating data
   test "resumes an import whose manifest could not be closed" do
@@ -226,6 +231,7 @@ defmodule BnestApp.Storage.ImportTest do
     assert {:error, :write_failed, _manifest} = Import.browser(store, @owner, theme("light"))
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: Importing with no explicit browser theme leaves the theme at the system default
   test "records an owner without a theme preference once" do

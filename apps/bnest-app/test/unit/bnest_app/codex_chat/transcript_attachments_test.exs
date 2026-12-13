@@ -1,9 +1,12 @@
 defmodule BnestApp.CodexChat.TranscriptAttachmentsTest do
   use ExUnit.Case, async: true
+
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor sends a photo with a message and Codex receives it
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor sends a photo without a message
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A fifth photo is refused and the first four stay attached
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A photo stays in the conversation after an automatic reconnect
 

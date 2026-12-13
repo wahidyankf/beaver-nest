@@ -47,6 +47,7 @@ defmodule BnestApp.Identity.IdentityTest do
       assert {:error, :invalid_username} = Credentials.normalize_username("fámily")
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: Initial setup rejects a password missing a letter, number, or punctuation mark and accepts any length
     test "accepts every valid Unicode password with a letter, number, and punctuation without trimming or truncating" do
@@ -74,6 +75,7 @@ defmodule BnestApp.Identity.IdentityTest do
   end
 
   describe "one-time bootstrap" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: New passwords are hashed with the configured Argon2id cost
     test "the stored verifier records the configured Argon2id cost", %{
@@ -98,6 +100,7 @@ defmodule BnestApp.Identity.IdentityTest do
       assert all_bytes =~ "$argon2id$v=19$m=#{memory_kib},t=#{time_cost},p=#{parallelism}$"
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: Initial setup creates the accounts once and then closes
     test "creates multiple roles and closes permanently without plaintext", %{
@@ -195,8 +198,10 @@ defmodule BnestApp.Identity.IdentityTest do
   end
 
   describe "persistent independent sessions" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: Login persists across reload and browser restart until logout or browser data clearing
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: One user can use independent simultaneous browser sessions
     test "stores only a digest, persists across store recreation, and revokes one browser", %{
@@ -260,8 +265,10 @@ defmodule BnestApp.Identity.IdentityTest do
   end
 
   describe "authorization" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: A multi-role user receives only approved capabilities
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: One authenticated user cannot change another user's data
     test "unions valid roles only for self-owned capabilities and denies everything else" do

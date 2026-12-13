@@ -8,7 +8,7 @@ defmodule BnestApp.Test.CodexReplyPage do
   them trusts a value the test stored itself.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   @doc "The newest Codex reply on the page. A page with no reply is a failed check."
   @spec latest_reply(LazyHTML.t()) :: LazyHTML.t()

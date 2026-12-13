@@ -12,6 +12,7 @@ defmodule BnestApp.BrowserImportTest do
   alias BnestApp.Storage.Records
   alias BnestApp.Storage.RecoverySource
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: Confirming the recognized browser imports reports each source accepted and serves the imported data back to the user
   test "preserves and accepts each recognized browser source" do
@@ -51,6 +52,7 @@ defmodule BnestApp.BrowserImportTest do
     assert {:ok, %{"theme" => "dark"}} = FileRecordBackend.read(store, :theme, owner_id)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: Retrying an interrupted import completes it without duplicating data
   test "reuses an accepted import identity without duplicating its envelope" do
@@ -74,6 +76,7 @@ defmodule BnestApp.BrowserImportTest do
     assert length(Path.wildcard(Path.join(import_directory, "*.json"))) == after_first_count
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: Unknown, malformed, or oversized browser input is rejected without source deletion
   test "rejects malformed and oversized sources without replacing accepted data" do
@@ -98,6 +101,7 @@ defmodule BnestApp.BrowserImportTest do
              FileRecordBackend.read(store, :browser_import, {owner_id, accepted.import_id})
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: Unknown, malformed, or oversized browser input is rejected without source deletion
   test "rejects an unrecognized client-selected source before writing an envelope" do
@@ -115,6 +119,7 @@ defmodule BnestApp.BrowserImportTest do
   # After an accepted import the browser's own copy is authoritative nowhere: a later theme
   # change is written only to the server record, and the home the server then renders
   # tells the browser script to keep no copy of its own.
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: After an accepted import, later changes are kept on the server and the browser keeps no copy
   test "a theme change after an accepted import stays server-only", %{
@@ -134,6 +139,7 @@ defmodule BnestApp.BrowserImportTest do
     assert home =~ ~s(data-browser-persistence="false")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: A stale browser cannot overwrite a newer centralized record
   test "keeps a newer accepted record when another browser presents a different legacy source" do
@@ -156,6 +162,7 @@ defmodule BnestApp.BrowserImportTest do
     assert {:ok, ^before} = FileRecordBackend.read(store, :chat, owner_id)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: Importing with no explicit browser theme leaves the theme at the system default
   test "records absent system theme without creating a preference" do

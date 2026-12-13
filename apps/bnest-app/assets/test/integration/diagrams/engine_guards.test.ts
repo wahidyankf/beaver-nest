@@ -7,6 +7,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import ElkDisabled from "../../../js/diagrams/elk_disabled.js";
 
+/** Whether a diagram script loads mermaid, by the given pattern. */
+function loadsMermaid(name: string, pattern: RegExp): boolean {
+  return name.endsWith(".js") && pattern.test(sourceOf(name));
+}
+
 const DIAGRAMS_DIR = new URL("../../../js/diagrams/", import.meta.url);
 
 const engineFiles = [
@@ -39,7 +44,7 @@ describe("engine source", () => {
       /^\s*(import|export)\s[^;]*\bfrom\s*["']mermaid["']|await\s+import\(\s*["']mermaid["']\s*\)/mu;
 
     const importers = readdirSync(DIAGRAMS_DIR).filter((name) =>
-      name.endsWith(".js") ? importsMermaid.test(sourceOf(name)) : false,
+      loadsMermaid(name, importsMermaid),
     );
 
     expect(importers).toEqual(["engine_core.js"]);

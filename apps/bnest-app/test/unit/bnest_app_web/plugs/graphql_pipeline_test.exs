@@ -18,6 +18,7 @@ defmodule BnestAppWeb.Plugs.GraphQLPipelineTest do
     code
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A non-POST request is 405, a non-JSON content type is 415
   test "a non-POST request is 405 and a non-JSON content type is 415, with no GraphQL data" do
@@ -48,6 +49,7 @@ defmodule BnestAppWeb.Plugs.GraphQLPipelineTest do
     refute Map.has_key?(Jason.decode!(text_conn.resp_body), "data")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: The GraphQL endpoint refuses a malformed request before executing it
   test "a chunked body over 64 KiB is rejected before the CSRF check" do
@@ -58,6 +60,7 @@ defmodule BnestAppWeb.Plugs.GraphQLPipelineTest do
     assert code(result) == "PAYLOAD_TOO_LARGE"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A mutation without a valid CSRF token is rejected
   test "a chunked body within budget passes the size gate" do
@@ -68,6 +71,7 @@ defmodule BnestAppWeb.Plugs.GraphQLPipelineTest do
     assert code(result) == "CSRF_REJECTED"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: The GraphQL endpoint refuses a malformed request before executing it
   test "a content-length over 64 KiB is rejected" do
@@ -111,6 +115,7 @@ defmodule BnestAppWeb.Plugs.GraphQLPipelineTest do
     |> Plug.Test.init_test_session(%{})
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: The GraphQL endpoint refuses a malformed request before executing it
   test "an already-parsed body over 64 KiB is rejected before the CSRF check" do
@@ -121,6 +126,7 @@ defmodule BnestAppWeb.Plugs.GraphQLPipelineTest do
     assert code(result) == "PAYLOAD_TOO_LARGE"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A mutation without a valid CSRF token is rejected
   test "an already-parsed body within budget passes the size gate" do

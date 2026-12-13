@@ -14,10 +14,21 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+/**
+ * @typedef {{ message?: unknown }} ErrorLike
+ * @typedef {{ status?: string, error?: ErrorLike, errors?: ErrorLike[] }} TestResult
+ * @typedef {{ status?: string, projectName?: string, results?: TestResult[] }} TestCase
+ * @typedef {{ title?: string, tests?: TestCase[] }} Spec
+ * @typedef {{ title?: string, line?: number, specs?: Spec[], suites?: Suite[] }} Suite
+ * @typedef {{ suites?: Suite[], errors?: ErrorLike[] }} Summary
+ * @typedef {{ title: string, project: string, status?: string | undefined, lines: string[] }} Entry
+ */
+
 const MAX_TESTS = 200;
 const MAX_MESSAGE_LINES = 3;
 const MAX_LINE_LENGTH = 300;
 const MAX_RUN_ERRORS = 20;
+/** @type {Set<string | undefined>} */
 const FAILING_STATUSES = new Set(["failed", "timedOut", "interrupted"]);
 const ESCAPE = String.fromCodePoint(27);
 const ANSI_SEQUENCE = new RegExp(`${ESCAPE}\\[[0-?]*[ -/]*[@-~]`, "gu");
@@ -35,6 +46,10 @@ const logsScreen = path.join(
   "outbound-preflight.sh",
 );
 
+/**
+ * @param {string} summaryPath
+ * @returns {Summary | null}
+ */
 function readSummary(summaryPath) {
   try {
     const parsed = JSON.parse(readFileSync(summaryPath, "utf8"));
@@ -45,10 +60,15 @@ function readSummary(summaryPath) {
 }
 
 // A file suite carries its file name at line 0; a describe block has a line and contributes its title.
+/**
+ * @param {Suite[] | undefined} suites
+ * @param {string[]} [parentTitles]
+ * @returns {Generator<{ title: string, test: TestCase }>}
+ */
 function* testsWithTitles(suites, parentTitles = []) {
   for (const suite of suites ?? []) {
     const titles =
-      suite.line > 0 && suite.title
+      (suite.line ?? 0) > 0 && suite.title
         ? [...parentTitles, suite.title]
         : parentTitles;
     for (const spec of suite.specs ?? []) {
@@ -60,6 +80,10 @@ function* testsWithTitles(suites, parentTitles = []) {
   }
 }
 
+/**
+ * @param {ErrorLike | undefined} error
+ * @returns {string[]}
+ */
 function messageLines(error) {
   const message = typeof error?.message === "string" ? error.message : "";
   return message
@@ -71,29 +95,47 @@ function messageLines(error) {
     .map((line) => line.slice(0, MAX_LINE_LENGTH));
 }
 
+/**
+ * @param {{ errors?: ErrorLike[], error?: ErrorLike }} result
+ * @returns {ErrorLike[]}
+ */
 function resultErrors(result) {
   if (Array.isArray(result.errors)) return result.errors;
   return result.error ? [result.error] : [];
 }
 
+/**
+ * @param {number} count
+ * @param {string} noun
+ * @returns {string}
+ */
 function plural(count, noun) {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
 // A flaky test failed an earlier attempt and passed the last one. Playwright marks it with the status "flaky"; the
 // attempts are checked too, so a summary that leaves the test status out still names it.
+/**
+ * @param {TestCase} test
+ * @returns {TestResult | undefined}
+ */
 function failedAttempt(test) {
   const results = Array.isArray(test.results) ? test.results : [];
   const last = results.at(-1);
-  if (last === undefined || FAILING_STATUSES.has(last.status)) return undefined;
-  const first = results
-    .slice(0, -1)
-    .find((result) => FAILING_STATUSES.has(result.status));
-  return first ?? undefined;
+  const passed = last !== undefined && !FAILING_STATUSES.has(last.status);
+  return passed
+    ? results.slice(0, -1).find((result) => FAILING_STATUSES.has(result.status))
+    : undefined;
 }
 
+/**
+ * @param {Summary} summary
+ * @returns {{ failing: Entry[], flaky: Entry[] }}
+ */
 function classify(summary) {
+  /** @type {Entry[]} */
   const failing = [];
+  /** @type {Entry[]} */
   const flaky = [];
   for (const { title, test } of testsWithTitles(summary.suites)) {
     const last = Array.isArray(test.results) ? test.results.at(-1) : undefined;
@@ -123,6 +165,11 @@ function classify(summary) {
   return { failing, flaky };
 }
 
+/**
+ * @param {string[]} out
+ * @param {Entry[]} tests
+ * @param {string} noun
+ */
 function listTests(out, tests, noun) {
   for (const test of tests.slice(0, MAX_TESTS)) {
     out.push(`${test.title} [${test.project}, ${test.status}]`);
@@ -136,6 +183,10 @@ function listTests(out, tests, noun) {
   }
 }
 
+/**
+ * @param {Summary} summary
+ * @returns {string}
+ */
 function buildText(summary) {
   const { failing, flaky } = classify(summary);
 
@@ -165,6 +216,10 @@ function buildText(summary) {
   return `${out.join("\n").split(repoRoot).join("<repo-root>")}\n`;
 }
 
+/**
+ * @param {string} text
+ * @returns {boolean}
+ */
 function passesLogsScreen(text) {
   const directory = mkdtempSync(path.join(os.tmpdir(), "e2e-failure-summary-"));
   try {
@@ -181,6 +236,10 @@ function passesLogsScreen(text) {
   }
 }
 
+/**
+ * @param {string[]} args
+ * @returns {number}
+ */
 function main(args) {
   if (args.length !== 1) {
     process.stderr.write(
@@ -188,7 +247,7 @@ function main(args) {
     );
     return 1;
   }
-  const summary = readSummary(path.resolve(args[0]));
+  const summary = readSummary(path.resolve(String(args[0])));
   if (summary === null) {
     process.stdout.write(`${NO_SUMMARY_LINE}\n`);
     return 0;

@@ -28,6 +28,7 @@ defmodule BnestApp.CodexChat.ModelAccessTest do
   end
 
   describe "admin" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor opens a fresh chat
     test "chooses any offered model, defaulting to Terra at medium effort" do
@@ -56,6 +57,7 @@ defmodule BnestApp.CodexChat.ModelAccessTest do
       assert ids(access.models) == [@sol, @terra, @luna]
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor changes the model or the reasoning effort within one Codex conversation
     test "a model switch keeps a supported effort" do
@@ -63,6 +65,7 @@ defmodule BnestApp.CodexChat.ModelAccessTest do
       assert luna.id == @luna
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A model change falls back to Max from an unsupported reasoning effort
     test "a model switch to a model without the current effort falls back to max" do
@@ -85,6 +88,7 @@ defmodule BnestApp.CodexChat.ModelAccessTest do
   end
 
   describe "parents" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A parent chooses Luna or Terra at medium effort
     test "choose Luna or Terra, defaulting to Terra, and never pick an effort" do
@@ -98,6 +102,7 @@ defmodule BnestApp.CodexChat.ModelAccessTest do
       assert parent.reasoning_effort == "medium"
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A parent chooses Luna or Terra at medium effort
     test "may select Luna, and the effort stays medium whatever the saved effort" do
@@ -154,6 +159,7 @@ defmodule BnestApp.CodexChat.ModelAccessTest do
       assert ModelAccess.select_model(access, @luna, "medium") == :error
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A role whose model is missing in local Codex is unavailable
     test "do not fall back to Luna when Terra is absent from Codex" do
@@ -167,6 +173,7 @@ defmodule BnestApp.CodexChat.ModelAccessTest do
   end
 
   describe "child administrator" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A child, or a child administrator, is limited to read-only Luna at medium effort
     test "is locked to Luna at medium effort with no picker, like a child" do
@@ -208,6 +215,7 @@ defmodule BnestApp.CodexChat.ModelAccessTest do
   end
 
   describe "children" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A child, or a child administrator, is limited to read-only Luna at medium effort
     test "are locked to Luna at medium effort with no picker" do
@@ -229,6 +237,7 @@ defmodule BnestApp.CodexChat.ModelAccessTest do
       assert ModelAccess.select_effort(child, model(@luna), "high") == :error
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A role whose model is missing in local Codex is unavailable
     test "do not fall back to another model when Luna is absent" do

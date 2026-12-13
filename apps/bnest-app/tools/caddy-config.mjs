@@ -2,8 +2,16 @@
 // Side-effect free, so tests can generate the real configuration the deployment tool
 // writes without running any deployment command.
 
+/** @typedef {"blue" | "green"} Slot */
+
+/** @type {Record<Slot, number>} */
 export const slots = { blue: 4000, green: 4001 };
 
+/**
+ * @param {import("./caddy-config.mjs").Slot} slot
+ * @param {boolean} healthChecked
+ * @returns {string}
+ */
 export function caddyfile(slot, healthChecked) {
   const healthCheck = healthChecked ? "\t\thealth_uri /health/ready\n" : "";
 

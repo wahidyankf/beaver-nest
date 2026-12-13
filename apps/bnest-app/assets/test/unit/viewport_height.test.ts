@@ -36,8 +36,8 @@ function fakeWindow(
   viewport: FakeViewport | null,
   room: { present: boolean },
 ): FakeWindowResult {
-  const setProperty = vi.fn();
-  const scrollTo = vi.fn();
+  const setProperty = vi.fn<(...args: unknown[]) => unknown>();
+  const scrollTo = vi.fn<(...args: unknown[]) => unknown>();
   const win: FakeWindow = asDouble<FakeWindow>(
     Object.assign(new EventTarget(), {
       visualViewport: viewport,

@@ -1,4 +1,3 @@
-/* oxlint-disable eslint/max-lines -- one suite covers message body end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 // @vitest-environment happy-dom
 //
 // Plain Vitest unit coverage for `js/family_chat/message_body.js`, the one module that writes server HTML into

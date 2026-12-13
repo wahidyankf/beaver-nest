@@ -6,6 +6,14 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+/** The sources other than the named files. */
+function sourcesExcept<T extends { file: string }>(
+  sources: readonly T[],
+  excluded: readonly string[],
+): T[] {
+  return sources.filter((source) => !excluded.includes(source.file));
+}
+
 // The one insertion point (ADR 003, threat table: "XSS through innerHTML of bodyHtml"). A grep, not a
 // behaviour: it fails the moment a second module parses or writes HTML, which the rendering tests cannot see.
 describe("the only insertion of server HTML: the modules", () => {
@@ -49,8 +57,7 @@ describe("the only insertion of server HTML: where markup is written and parsed"
     expect(writers).toEqual(["message_body.js", "message_render.js"]);
   });
   it("parses server HTML only in message_body.js", () => {
-    for (const { file, text } of sources) {
-      if (file === "message_body.js") continue;
+    for (const { file, text } of sourcesExcept(sources, ["message_body.js"])) {
       expect(text, file).not.toMatch(
         /<template\b|\.content\b.*\.append|\.content\.firstElementChild/u,
       );
@@ -60,11 +67,11 @@ describe("the only insertion of server HTML: where markup is written and parsed"
     }
   });
   it("never names bodyHtml in a module that stores or renders outside the body", () => {
-    for (const { file, text } of sources) {
-      if (
-        ["operations.js", "message_body.js", "message_render.js"].includes(file)
-      )
-        continue;
+    for (const { file, text } of sourcesExcept(sources, [
+      "operations.js",
+      "message_body.js",
+      "message_render.js",
+    ])) {
       expect(text, file).not.toMatch(/\bbodyHtml\b/u);
     }
   });

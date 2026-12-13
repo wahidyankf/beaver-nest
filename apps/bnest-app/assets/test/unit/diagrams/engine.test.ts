@@ -18,7 +18,17 @@ const frame = vi.hoisted(() => {
     calls,
     removed,
     HOST_PROPERTY: "__bnest_test_engine_host__",
-    loadEngineInFrame: vi.fn(
+    loadEngineInFrame: vi.fn<
+      (
+        _document: unknown,
+        _url: string,
+        clock: {
+          setTimer: (cb: () => void, ms: number) => unknown;
+          clearTimer: (h: unknown) => void;
+        },
+        accept: (value: unknown) => boolean,
+      ) => Promise<{ renderDiagram: () => Promise<{ svg: string }> }>
+    >(
       // oxlint-disable-next-line eslint/require-await -- the loader double implements the Promise-returning frame contract
       async (
         _document: unknown,
@@ -37,7 +47,7 @@ const frame = vi.hoisted(() => {
         return engine;
       },
     ),
-    removeEngineFrame: vi.fn((engine: unknown) => {
+    removeEngineFrame: vi.fn<(engine: unknown) => void>((engine: unknown) => {
       removed.push(engine);
     }),
   };
@@ -55,6 +65,8 @@ import {
   loadEngine,
 } from "../../../js/diagrams/engine.js";
 import { asDouble } from "../../support/boundary";
+
+import { present } from "../../support/guards";
 
 describe("diagram engine loading", () => {
   it("exposes its API version", () => {
@@ -77,9 +89,9 @@ describe("diagram engine loading", () => {
     expect(frame.calls).toHaveLength(1);
   });
 
+  // oxlint-disable-next-line vitest/expect-expect -- the test passes when the fake clock accepts a timer and clears it; a throw fails it
   it("drives its timers through the window", () => {
-    const clock = frame.calls[0]?.clock;
-    if (!clock) throw new Error("no frame was started");
+    const clock = present(frame.calls[0]?.clock, "no frame was started");
     const handle = clock.setTimer(() => {}, 1000);
     clock.clearTimer(handle);
   });

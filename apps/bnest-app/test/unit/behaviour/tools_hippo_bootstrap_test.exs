@@ -248,6 +248,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
 
   alias BnestApp.Behaviour.Tools.HippoBootstrapModel, as: Model
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: A cold cache installs once and a warm cache needs no transport
   test "cold cache downloads once and warm cache reuses without transport" do
@@ -256,6 +257,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     assert Model.cache_plan(:warm_valid) == {:reuse, 0}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: Repository worker settings precede the caller's run arguments
   test "worker mappings arrive ahead of caller arguments in order" do
@@ -276,6 +278,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     assert Enum.drop(argv, 7) == caller
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: Tampered warm-cache payload never executes
   test "tampered payload is refused before execution" do
@@ -285,6 +288,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     assert Model.cached_verdict(:valid) == :run
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: A downloaded release that fails verification is refused
   test "failed verification refuses without publishing" do
@@ -297,6 +301,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     assert Model.payload_executes?(Model.download_verdict(:ok))
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: Non-exact stable release version is rejected
   test "malformed or path-shaped version is rejected" do
@@ -307,6 +312,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     assert Model.version_valid?("v1.2.3")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: Unsupported platform is refused before any transport
   test "unknown system or architecture is refused" do
@@ -321,6 +327,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
              {:error, 125, "hippo does not support this architecture"}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: A caller waits while another caller is installing
   test "live owner makes the caller wait" do
@@ -329,6 +336,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     assert Model.wait_verdict(:live_malformed) == :wait
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: A caller takes over an install whose owner is gone
   test "gone owner is taken over" do
@@ -350,6 +358,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     assert Model.preparation_reclaim(Map.merge(%{kind: :orphan, age_seconds: 600}, live)) == :keep
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: Two callers starting together download once and both run the release
   test "concurrent cold callers share one download" do
@@ -364,6 +373,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
              %{downloads: 1, owner: :live_replacement, owner_records: 0}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: A consumer never removes an install lock it did not publish
   test "a consumer leaves a replacement install lock in place" do
@@ -396,6 +406,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     assert {:ok, _store} = Model.acquire_install_lock(store, lock, third)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: Install guard storage stays bounded across release versions
   test "install guard storage stays one file across release versions" do
@@ -416,6 +427,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     assert pruned == %{guard => :guard, "#{cache_root}/#{current}" => :release}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: Retention never deletes a release another consumer is using
   test "claimed release survives retention" do
@@ -424,6 +436,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     refute Model.retention_keep?(%{claimed: false, pinned: false, idle_seconds: 999_999_999})
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: Retention never evicts a release another repository still uses
   test "each repository keeps its pinned release" do
@@ -431,6 +444,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     assert Model.retention_keep?(%{claimed: false, pinned: true, idle_seconds: 999_999_999})
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: Retention reclaims releases left idle beyond its window
   test "only pinned and recent idle fallbacks remain" do
@@ -452,6 +466,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     assert Model.retained_fallbacks(oldest_first_name_last) == ["v8.1.5", "v8.1.4"]
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: A missing, duplicated, or malformed pin exits 125 before any transport
   test "bad pin exits 125" do
@@ -476,6 +491,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     refute Model.checksum_valid?("short")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: A bounded wait for the install guard or lock that runs out exits 124
   test "exhausted bounded waits exit 124" do
@@ -490,6 +506,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     assert Model.lock_wait_verdict(:granted) == :proceed
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: A host without flock or lockf exits 125
   test "missing lock tool exits 125" do
@@ -501,6 +518,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
              {:error, 125, "hippo bootstrap requires lockf on Darwin"}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: The worker policy comes from the checkout's own hippo.local.json, else the primary checkout's, and an explicit setting wins
   test "worker policy resolution order" do
@@ -512,6 +530,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     assert Model.identity_path("/tool") == "/tool/hippo.identity.json"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: The wrapper hands the release the repository's local resource policy
   test "tiers nest inside the machine ceiling" do
@@ -523,6 +542,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
     refute Model.tiers_nest?([%{cpu: 1, memory: 99_999}], ceiling)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: Concurrent owners survive queued admission without client retry
   test "queued owners each make one attempt and both hold reservations" do
@@ -531,6 +551,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
              %{attempts_per_owner: 1, reservations: 2, retries: 0}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: A protocol mismatch is never retried as capacity
   test "protocol mismatch stops after one attempt with operator recovery" do

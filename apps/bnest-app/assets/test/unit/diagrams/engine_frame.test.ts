@@ -8,11 +8,13 @@ import type { Mock } from "vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { asDouble } from "../../support/boundary";
 
+import { callArgs } from "../../support/guards";
+
 const frame = vi.hoisted(() => ({
-  loadEngineInFrame: vi.fn(),
+  loadEngineInFrame: vi.fn<(...args: unknown[]) => unknown>(),
 }));
 const core = vi.hoisted(() => ({
-  renderDiagram: vi.fn(),
+  renderDiagram: vi.fn<(...args: unknown[]) => unknown>(),
   DiagramError: class DiagramError extends Error {},
 }));
 
@@ -44,7 +46,9 @@ async function importEngine( // oxlint-disable-line eslint/require-await -- call
 /** The API a frame hands over: an object with the engine's `renderDiagram`. */
 type FrameApiResult = { renderDiagram: Mock };
 
-function frameApi(renderDiagram = vi.fn()): FrameApiResult {
+function frameApi(
+  renderDiagram = vi.fn<(...args: unknown[]) => unknown>(),
+): FrameApiResult {
   return { renderDiagram };
 }
 
@@ -80,7 +84,7 @@ describe("engine.js in the page: the module and the frame", () => {
 
     expect(frame.loadEngineInFrame).toHaveBeenCalledTimes(1);
     const [doc, address] = asDouble<unknown[]>(
-      frame.loadEngineInFrame.mock.calls[0] ?? [],
+      callArgs(frame.loadEngineInFrame, 0),
     );
     expect(doc).toBe(document);
     expect(address).toMatch(/\/engine\.js$/u);
@@ -98,7 +102,9 @@ describe("engine.js in the page: drawing through the frame", () => {
     else Reflect.deleteProperty(globalThis, "frameElement");
   });
   it("forwards each draw to the frame's engine and returns its result", async () => {
-    const framed = vi.fn().mockResolvedValue({ svg: "<svg></svg>" });
+    const framed = vi
+      .fn<(...args: unknown[]) => unknown>()
+      .mockResolvedValue({ svg: "<svg></svg>" });
     frame.loadEngineInFrame.mockResolvedValue(frameApi(framed));
     const engine = await importEngine(null);
 
@@ -195,6 +201,17 @@ describe("engine.js in the page: the check and the host", () => {
   });
 });
 
+/** A host double: resolve and reject are the two replies the frame's host can receive. */
+function newHost(): {
+  resolve: Mock<(...args: unknown[]) => unknown>;
+  reject: Mock<(...args: unknown[]) => unknown>;
+} {
+  return {
+    resolve: vi.fn<(...args: unknown[]) => unknown>(),
+    reject: vi.fn<(...args: unknown[]) => unknown>(),
+  };
+}
+
 describe("engine.js in the frame", () => {
   beforeEach(() => {
     frame.loadEngineInFrame.mockReset();
@@ -207,7 +224,7 @@ describe("engine.js in the frame", () => {
   });
 
   it("gives the core to the frame's host and loads no further frame", async () => {
-    const host = { resolve: vi.fn(), reject: vi.fn() };
+    const host = newHost();
 
     await importEngine({ bnestEngineHost: host });
 
@@ -221,7 +238,7 @@ describe("engine.js in the frame", () => {
   });
 
   it("tells the frame's host when the core cannot load, and does not fail its own module", async () => {
-    const host = { resolve: vi.fn(), reject: vi.fn() };
+    const host = newHost();
     vi.doMock("../../../js/diagrams/engine_core.js", () => {
       throw new Error("chunk request aborted");
     });

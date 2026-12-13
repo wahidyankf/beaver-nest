@@ -62,6 +62,7 @@ defmodule BnestAppWeb.SchemaTest do
            "found what looks like a hardcoded family-chat PubSub topic literal in the resolver"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: The public GraphQL schema exposes no system-message mutation
   test "the public schema declares no field that posts a system message" do
@@ -83,6 +84,7 @@ defmodule BnestAppWeb.SchemaTest do
   end
 
   describe "family chat reply contract" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A quote carries a plain text preview and no HTML
     test "the quote object exists with exactly its four fields" do
@@ -98,6 +100,7 @@ defmodule BnestAppWeb.SchemaTest do
     # Flatness is enforced by the type system rather than by convention: there
     # is no field on the quote that could carry another quote, so no client can
     # request one and no resolver can accidentally serve one.
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A reply to a reply quotes only its immediate parent
     test "the quote type has no field that could carry another quote" do

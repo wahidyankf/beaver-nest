@@ -11,7 +11,7 @@ defmodule BnestApp.ArchitectureScan do
   unit layer may not read files.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   @lib_root Path.expand("../../../lib", __DIR__)
 
@@ -46,10 +46,6 @@ defmodule BnestApp.ArchitectureScan do
                       {System, :fetch_env!}
                     ] ++ @random_functions
 
-  # L2: the domain is pure, so it also may not read the clock or touch processes.
-  @impure_modules @effect_modules ++ [Process, GenServer, Phoenix, Logger]
-  @impure_functions @effect_functions ++ [{DateTime, :utc_now}, {System, :monotonic_time}]
-
   # L6: a context facade reads no app env and no clock. Its `adapter/1` wiring is the one
   # place it names configuration, and a clock comes from an adapter behind a port.
   @facade_config_functions [
@@ -66,6 +62,10 @@ defmodule BnestApp.ArchitectureScan do
     {System, :system_time},
     {System, :monotonic_time}
   ]
+
+  # L2: the domain is pure, so it reads no clock, no application env, and touches no process.
+  @impure_modules @effect_modules ++ [Process, GenServer, Phoenix, Logger]
+  @impure_functions @effect_functions ++ @facade_clock_functions ++ @facade_config_functions
 
   # L6 waivers, one read each, with the reason it stays for now. Each is a top-level application key
   # that runtime configuration or the test suite sets directly; moving it behind a port is a follow-up.
@@ -101,10 +101,24 @@ defmodule BnestApp.ArchitectureScan do
           line: non_neg_integer()
         }
 
-  @doc "Every L1 to L6 violation under `lib/`."
+  @doc "Every L1 to L6 violation under `lib/`. Fails when no source file is found."
   @spec violations() :: [violation()]
-  def violations do
-    sources = sources()
+  def violations, do: violations_in(sources())
+
+  @doc """
+  Every L1 to L6 violation in `sources`, each a `{file, ast}` pair as `sources/0` returns them.
+
+  Raises when `sources` is empty: a scan that reads nothing would pass without checking anything.
+  """
+  @spec violations_in([{String.t(), Macro.t()}]) :: [violation()]
+  def violations_in([]),
+    do:
+      raise(
+        ArgumentError,
+        "no lib sources found under #{@lib_root}; the scan would check nothing"
+      )
+
+  def violations_in(sources) do
     contexts = contexts(sources)
 
     reference_violations(sources) ++ unclassified(sources) ++ facade_violations(sources, contexts)

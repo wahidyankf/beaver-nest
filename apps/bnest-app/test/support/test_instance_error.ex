@@ -7,7 +7,7 @@ defmodule BnestApp.TestInstance.Error do
   # check failed), `:spawn_failed` (with the failed `step`)
   # or `:cleanup_failed` (with the retained `path`). `detail` carries the underlying reason.
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   defexception [:reason, :step, :path, :detail]
 

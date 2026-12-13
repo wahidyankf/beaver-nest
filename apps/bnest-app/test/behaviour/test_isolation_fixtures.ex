@@ -5,7 +5,7 @@ defmodule BnestApp.Behaviour.TestIsolation.Fixtures do
   # account is `test-user-` prefixed and carries the instance short id; the secrets and passwords are
   # fixed test values that never leave the test run. Pure: nothing is read from the environment.
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   @password "Synthetic!Pass1"
   @secret String.duplicate("ab", 32)

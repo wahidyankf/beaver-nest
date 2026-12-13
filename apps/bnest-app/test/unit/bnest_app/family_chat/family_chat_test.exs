@@ -24,6 +24,7 @@ defmodule BnestApp.FamilyChatTest do
   end
 
   describe "unauthenticated callers" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: An unauthenticated visitor is denied family chat data
     test "get_room_for/2 rejects a nil user id without touching storage" do
@@ -31,6 +32,7 @@ defmodule BnestApp.FamilyChatTest do
                FamilyChat.get_room_for(nil, FamilyChat.canonical_room_slug())
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: An unauthenticated visitor is denied family chat data
     test "list_messages/3 rejects a nil user id without touching storage" do
@@ -38,12 +40,14 @@ defmodule BnestApp.FamilyChatTest do
                FamilyChat.list_messages(nil, FamilyChat.canonical_room_slug(), [])
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: An unauthenticated visitor is denied family chat data
     test "list_rooms_for/1 rejects a nil user id" do
       assert {:error, %{code: "UNAUTHENTICATED", details: nil}} = FamilyChat.list_rooms_for(nil)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: An unauthenticated visitor is denied family chat data
     test "send_message/4 rejects a nil user id without touching storage" do
@@ -66,8 +70,10 @@ defmodule BnestApp.FamilyChatTest do
       end
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A member queries the authorized room list
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A fresh installation lists Ruang Keluarga ready for posting
     test "a fresh installation lists Ruang Keluarga ready and accepts a message" do
@@ -109,8 +115,10 @@ defmodule BnestApp.FamilyChatTest do
     # The start-time convergence is the facade's own, on whatever room store is configured:
     # the seeded retention schedule becomes enabled and the backup schedule moves to 18:00
     # UTC, each once, read back through the Scheduler.
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: After an upgrade the administrator sees the daily backup at 18:00 UTC
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: After an upgrade the push retention schedule is listed as enabled
     test "converge_after_drain!/0 enables push retention and converges the backup time once" do
@@ -184,6 +192,7 @@ defmodule BnestApp.FamilyChatTest do
                FamilyChat.get_room_for("test-user-family-chat-message-shape", 123)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A missing room is reported safely without enumerating hidden rooms
     test "reports a well-formed but nonexistent room as not found" do
@@ -194,6 +203,7 @@ defmodule BnestApp.FamilyChatTest do
                )
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A missing room is reported safely without enumerating hidden rooms
     test "reports an archived room as not found", %{store: store} do
@@ -203,6 +213,7 @@ defmodule BnestApp.FamilyChatTest do
                FamilyChat.get_room_for("test-user-family-chat-message-shape", "ruang-arsip")
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A member queries Ruang Keluarga by its slug
     test "reports the canonical room for its slug" do
@@ -218,6 +229,7 @@ defmodule BnestApp.FamilyChatTest do
   end
 
   describe "list_messages/3" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A message page request with invalid arguments is rejected
     test "refuses both cursors at once and a limit outside 1 to 50" do
@@ -230,6 +242,7 @@ defmodule BnestApp.FamilyChatTest do
       end
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: The latest page is returned without a cursor
     test "pages the room's messages ascending, each tagged with its room" do
@@ -254,6 +267,7 @@ defmodule BnestApp.FamilyChatTest do
                FamilyChat.list_messages("test-user-family-chat-pages", "no-such-room", [])
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A beforeId page returns older history
     test "a beforeId page returns the messages older than its cursor" do
@@ -267,8 +281,10 @@ defmodule BnestApp.FamilyChatTest do
       assert Enum.map(nodes, & &1.id) == Enum.take(ids, 2)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: An afterId page returns catch-up history
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A subscriber catches up a missed event through afterId
     test "an afterId page returns the messages newer than its cursor" do
@@ -284,12 +300,16 @@ defmodule BnestApp.FamilyChatTest do
   end
 
   describe "send_message/4" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A member sends a message and gets the committed message back
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: Retrying a client message ID returns the first commit
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A subscriber receives exactly one event per committed message
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: Retrying the same client message ID returns the original commit
     test "commits, publishes once on the room's topic, and replays without a second publish" do
@@ -326,6 +346,7 @@ defmodule BnestApp.FamilyChatTest do
       refute Enum.any?(nodes, &(&1.body == "a different body"))
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: Invalid message text is rejected before commit
     test "refuses an invalid client message ID and an invalid body before committing" do
@@ -388,8 +409,10 @@ defmodule BnestApp.FamilyChatTest do
       {:ok, sender: "test-user-family-chat-reply-" <> Ecto.UUID.generate()}
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A member sends a reply and the commit carries its quote
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A subscribed reply arrives carrying its quote
     test "a commit carries its reply target and resolves the quote", %{sender: sender} do
@@ -402,6 +425,7 @@ defmodule BnestApp.FamilyChatTest do
       assert reply.reply_to.sender_kind == "user"
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A message sent with no reply target has no quote
     test "a message sent with no target has no quote", %{sender: sender} do
@@ -411,6 +435,7 @@ defmodule BnestApp.FamilyChatTest do
       assert message.reply_to == nil
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A quote is shortened to a bounded preview
     test "the preview collapses whitespace and cuts at 160 graphemes", %{sender: sender} do
@@ -437,6 +462,7 @@ defmodule BnestApp.FamilyChatTest do
       assert reply.reply_to.body_preview == "first line second line"
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A reply target the server cannot honour is rejected before commit
     test "a target no message has is refused, and nothing commits", %{
@@ -458,6 +484,7 @@ defmodule BnestApp.FamilyChatTest do
       assert RoomStore.find_message(store, 1, "user", sender, client_message_id) == nil
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A reply target the server cannot honour is rejected before commit
     test "a non-integer target is refused", %{sender: sender} do
@@ -472,6 +499,7 @@ defmodule BnestApp.FamilyChatTest do
                )
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: Retrying a client message ID returns the first commit
     test "replaying a client message ID with a different target returns the first commit", %{
@@ -519,6 +547,7 @@ defmodule BnestApp.FamilyChatTest do
       assert quoted == [{a.id, "target a"}, {b.id, "target b"}]
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A reply caught up through afterId carries its quote
     test "a catch-up page through afterId resolves every quote its replies name", %{
@@ -535,6 +564,7 @@ defmodule BnestApp.FamilyChatTest do
       assert quoted == [{a.id, "target a"}]
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A rejected reply target publishes no event
     test "a refused reply target publishes no event", %{sender: sender} do
@@ -585,6 +615,7 @@ defmodule BnestApp.FamilyChatTest do
       assert rendered.reply_to == nil
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A reply to a reply quotes only its immediate parent
     test "a reply to a reply quotes only its immediate parent", %{sender: sender} do
@@ -608,6 +639,7 @@ defmodule BnestApp.FamilyChatTest do
                reply.reply_to.sender_display_name
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A reply target in a different room is rejected before commit
     test "a cross-room target is refused, and nothing commits", %{store: store, sender: sender} do

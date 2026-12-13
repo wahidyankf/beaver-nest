@@ -1,7 +1,7 @@
 defmodule BnestApp.Test.PublicMutationProbe do
   @moduledoc false
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   # Exercises every mutation field the public GraphQL schema declares, so a test can tell
   # whether any of them commits a system message: the fields come from the schema's own

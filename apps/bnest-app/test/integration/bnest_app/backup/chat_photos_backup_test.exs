@@ -51,6 +51,7 @@ defmodule BnestApp.Backup.ChatPhotosBackupTest do
     %{backup_directory: backup_directory}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A backup holds the photos the chat references
   test "a scheduled backup holds every chat photo, in a folder per owner, and counts them",
@@ -77,6 +78,7 @@ defmodule BnestApp.Backup.ChatPhotosBackupTest do
     assert mode(folder) == 0o700
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A photo copy failure still backs up the database and says photos are incomplete
   test "an unreadable chat photo still backs up the database and flags the photos incomplete",
@@ -93,6 +95,7 @@ defmodule BnestApp.Backup.ChatPhotosBackupTest do
     assert Path.wildcard(Path.join(context.backup_directory, "*.attachments*")) == []
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A backup whose photos were incomplete restores its database and says so
   test "a backup whose photos were incomplete restores its database and prints the incomplete line",
@@ -111,6 +114,7 @@ defmodule BnestApp.Backup.ChatPhotosBackupTest do
     assert "Photos: incomplete in this backup (io_failed)" in lines
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A photo deleted after the backup still restores from it
   test "a backup restores its photos after the live photo is deleted", context do
@@ -126,6 +130,7 @@ defmodule BnestApp.Backup.ChatPhotosBackupTest do
     assert bytes == byte_size(png())
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: Retention removes a dropped backup's photo folder and keeps links shared with retained ones
   test "retention removes a dropped backup's photo folder and keeps the photos the retained ones share",
@@ -168,6 +173,7 @@ defmodule BnestApp.Backup.ChatPhotosBackupTest do
            )
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A legacy backup with no photo folder restores with no photos
   test "a backup written before photos were backed up restores with no photos", context do
@@ -185,6 +191,7 @@ defmodule BnestApp.Backup.ChatPhotosBackupTest do
     assert %{"photos" => nil} = Jason.decode!(evidence)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The drill refuses a backup photo folder that is not as written
   test "retention keeps a photo folder whose artifact is still beside it, though no owned receipt names it",
@@ -251,6 +258,7 @@ defmodule BnestApp.Backup.ChatPhotosBackupTest do
     assert {:error, :photos_unreadable} = Backup.restore(%{path: artifact})
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The drill refuses a backup photo folder that is not as written
   test "a restore refuses a photo folder that is a symbolic link", context do
@@ -261,6 +269,7 @@ defmodule BnestApp.Backup.ChatPhotosBackupTest do
     assert {:error, :photos_unreadable} = Backup.restore(%{path: artifact})
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The drill refuses a backup photo folder that is not as written
   test "a restore refuses a file in the photo folder that is not a photo", context do
@@ -290,6 +299,7 @@ defmodule BnestApp.Backup.ChatPhotosBackupTest do
 
   defp canonical_temporary_root do
     # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
+    # Reason: realpath needs the runner's PATH to resolve the temp root; the command passes no secret.
     {resolved, 0} = System.cmd("realpath", [System.tmp_dir!()])
     # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
     String.trim(resolved)

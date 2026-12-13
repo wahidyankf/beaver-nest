@@ -25,7 +25,7 @@ defmodule BnestApp.Test.IntegrityLabel do
   the properties themselves.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   alias BnestApp.Test.BackupIntegrity
   alias BnestApp.Test.ObservedArtifactStore

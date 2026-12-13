@@ -1,7 +1,7 @@
 defmodule BnestApp.Test.CodexFixtureConversation do
   @moduledoc false
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   # How the fixture Codex answers a prompt where a unit or integration driver plays Codex
   # itself. It makes the checks `codex_fixture_runner.mjs` makes at E2E: each answer depends on

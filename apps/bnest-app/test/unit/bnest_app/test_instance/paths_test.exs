@@ -87,6 +87,7 @@ defmodule BnestApp.TestInstance.PathsTest do
     assert Paths.derive(@flat, "/", @run, @instance) == {:error, :invalid_root}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/test_instances.feature: A fresh test instance reports its own storage generation
   test "the storage pointer names the instance database and its generation" do

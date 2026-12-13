@@ -7,7 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 
 import { slots } from "./caddy-config.mjs";
 
@@ -25,32 +25,58 @@ export const paths = {
   slots: join(deploymentRoot, "slots"),
 };
 
+/**
+ * @param {string} parent
+ * @param {string} child
+ */
+export function inside(parent, child) {
+  const path = relative(parent, child);
+  return path === "" || (!path.startsWith("..") && !path.startsWith("/"));
+}
+
+/** @param {string} name */
 export function requiredEnvironment(name) {
   const value = process.env[name];
   if (!value) fail(`${name} must point to machine-local deployment state.`);
   return resolve(value);
 }
 
+/**
+ * @param {string} message
+ * @returns {never}
+ */
 export function fail(message) {
   process.stderr.write(`bnest deployment: ${message}\n`);
   process.exitCode = 1;
   throw new Error(message);
 }
 
-export function run(command_, args, options = {}) {
-  const result = spawnSync(command_, args, {
+/**
+ * @param {string} program
+ * @param {string[]} args
+ */
+export function run(program, args, options = {}) {
+  const result = spawnSync(program, args, {
     encoding: "utf8",
     stdio: "inherit",
     ...options,
   });
   if (result.error) throw result.error;
-  if (result.status !== 0) fail(`${command_} exited with ${result.status}.`);
+  if (result.status !== 0) fail(`${program} exited with ${result.status}.`);
 }
 
-export function output(command_, args, options = {}) {
-  return execFileSync(command_, args, { encoding: "utf8", ...options }).trim();
+/**
+ * @param {string} program
+ * @param {string[]} args
+ */
+export function output(program, args, options = {}) {
+  return execFileSync(program, args, { encoding: "utf8", ...options }).trim();
 }
 
+/**
+ * @param {string} path
+ * @param {string} contents
+ */
 export function writeAtomic(path, contents) {
   mkdirSync(dirname(path), { recursive: true });
   const temporary = join(dirname(path), `.${Date.now()}-${process.pid}.tmp`);

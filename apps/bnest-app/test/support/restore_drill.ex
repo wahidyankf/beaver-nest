@@ -24,6 +24,8 @@ defmodule BnestApp.Test.RestoreDrill do
   `:evidence_before`, which are the keys the reconcile scenarios' shared steps read.
   """
 
+  # Reason: the restore-drill fixtures drive the backup, CLI, codex-chat, family-chat and SQLite modules
+  # directly, which the boundary would refuse.
   use Boundary, top_level?: true, check: [in: false, out: false]
 
   alias BnestApp.Backup
@@ -492,6 +494,7 @@ defmodule BnestApp.Test.RestoreDrill do
       File.mkdir_p!(Path.dirname(path))
 
       # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
+      # Reason: mkfifo needs the runner's PATH to create the fixture pipe; the command passes no secret.
       {_output, 0} = System.cmd("mkfifo", [path])
       # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
       :ok

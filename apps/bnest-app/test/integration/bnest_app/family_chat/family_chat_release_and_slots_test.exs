@@ -26,6 +26,7 @@ defmodule BnestApp.FamilyChatReleaseAndSlotsBindingTest do
     %{conn: conn, user_id: identity.user_id, test_identity: identity}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: An old release ignores the additive family chat schema
   test "an old release ignores the additive family chat schema", context do
@@ -38,6 +39,7 @@ defmodule BnestApp.FamilyChatReleaseAndSlotsBindingTest do
     assert Driver.behaviour_outcome?(context, :no_prior_release_table_access, [])
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: An old release ignores the additive reply column
   test "an old release ignores the additive reply column", context do
@@ -50,6 +52,7 @@ defmodule BnestApp.FamilyChatReleaseAndSlotsBindingTest do
     assert Driver.behaviour_outcome?(context, :pre_reply_commits_have_no_target, [])
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: Two independent slots do not exchange family chat PubSub events
   test "two independent slots do not exchange family chat PubSub events", context do

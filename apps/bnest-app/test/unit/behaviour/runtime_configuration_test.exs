@@ -11,6 +11,7 @@ defmodule BnestApp.Behaviour.RuntimeConfigurationTest do
 
   defp context, do: Adapter.install(%{})
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/runtime_configuration.feature: PORT sets the HTTP port and PHX_SERVER makes the release serve
   # @scenario specs/apps/bnest/app-be/behaviours/runtime_configuration.feature: PHX_SERVER makes the release serve
@@ -87,6 +88,7 @@ defmodule BnestApp.Behaviour.RuntimeConfigurationTest do
              })
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/runtime_configuration.feature: Production boot needs SECRET_KEY_BASE and PHX_HOST names the host
   test "production boot names its secret and host" do
@@ -105,6 +107,7 @@ defmodule BnestApp.Behaviour.RuntimeConfigurationTest do
     assert Model.prod_host("(unset)") == "example.com"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/runtime_configuration.feature: BNEST_RUNTIME_ROOT moves the flat-file runtime root
   test "runtime root follows its override" do
@@ -120,6 +123,7 @@ defmodule BnestApp.Behaviour.RuntimeConfigurationTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/runtime_configuration.feature: The Codex working directory and Codex home follow BNEST_CODEX_WORKING_DIRECTORY and BNEST_CODEX_HOME
   test "codex directories follow their overrides" do
@@ -134,6 +138,7 @@ defmodule BnestApp.Behaviour.RuntimeConfigurationTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/runtime_configuration.feature: BNEST_CODEX_RUNNER and BNEST_CODEX_MODELS_RUNNER choose the chat and model-discovery runners
   test "codex runners follow their overrides" do
@@ -149,6 +154,7 @@ defmodule BnestApp.Behaviour.RuntimeConfigurationTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/runtime_configuration.feature: A boolean setting accepts only true or false and otherwise stops the boot
   test "boolean settings accept only true or false" do
@@ -169,6 +175,7 @@ defmodule BnestApp.Behaviour.RuntimeConfigurationTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/runtime_configuration.feature: BNEST_BACKUP_TIMEOUT_MS accepts only an integer from 60000 to 7200000
   test "backup timeout accepts only an integer from 60000 to 7200000" do

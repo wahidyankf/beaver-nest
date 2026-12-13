@@ -83,6 +83,27 @@ function scenariosFor(corpus: Corpus): Pickles {
   );
 }
 
+/** Throws unless a step text matches exactly one binding: a step with none, or with several, fails the corpus. */
+function assertBindsOnce(
+  corpus: Corpus,
+  pickle: Pickle,
+  stepText: string,
+  matches: readonly unknown[],
+): void {
+  if (matches.length === 0) {
+    throw new Error(
+      `${corpus.featurePath}: scenario ${JSON.stringify(pickle.name)}, ` +
+        `step ${JSON.stringify(stepText)} has no matching binding`,
+    );
+  }
+  if (matches.length > 1) {
+    throw new Error(
+      `${corpus.featurePath}: scenario ${JSON.stringify(pickle.name)}, ` +
+        `step ${JSON.stringify(stepText)} matches ${matches.length} bindings`,
+    );
+  }
+}
+
 function describeBindingCoverage(
   corpus: Corpus,
   pickles: Pickles,
@@ -96,21 +117,11 @@ function describeBindingCoverage(
     });
 
     for (const pickle of pickles) {
+      // oxlint-disable-next-line vitest/expect-expect -- assertBindsOnce throws on a step with no binding or with several; that throw fails the test
       it(`every step binds exactly once: ${pickle.name}`, () => {
         for (const pickleStep of pickle.steps) {
           const matches = matchingSteps(pickleStep.text);
-          if (matches.length === 0) {
-            throw new Error(
-              `${corpus.featurePath}: scenario ${JSON.stringify(pickle.name)}, ` +
-                `step ${JSON.stringify(pickleStep.text)} has no matching binding`,
-            );
-          }
-          if (matches.length > 1) {
-            throw new Error(
-              `${corpus.featurePath}: scenario ${JSON.stringify(pickle.name)}, ` +
-                `step ${JSON.stringify(pickleStep.text)} matches ${matches.length} bindings`,
-            );
-          }
+          assertBindsOnce(corpus, pickle, pickleStep.text, matches);
         }
       });
     }
@@ -140,6 +151,7 @@ function describeScenarioExecution(
 ): void {
   describe(`${title} scenario execution`, () => {
     for (const pickle of pickles) {
+      // oxlint-disable-next-line vitest/expect-expect, vitest/valid-title -- the title is the scenario's own name from the feature file; runScenario throws on a failing step, which fails the test
       it(pickle.name, () => runScenario(corpus, pickle, matchingSteps));
     }
   });

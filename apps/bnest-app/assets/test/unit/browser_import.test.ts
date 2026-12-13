@@ -7,6 +7,20 @@ import { asDouble } from "../support/boundary";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BrowserImport } from "../../js/browser_import.js";
 
+import { present } from "../support/guards";
+
+/** The imports-accepted handler the browser import registers; it must be registered. */
+function acceptHandlerOf<T>(
+  handlers: Readonly<Record<string, T | undefined>>,
+): T {
+  return present(handlers["imports-accepted"], "no imports-accepted handler");
+}
+
+/** The key stored at `index`, or null when the store holds fewer keys. */
+function keyAt(keys: Iterable<string>, index: number): string | null {
+  return [...keys][index] ?? null;
+}
+
 interface Hook {
   pushEvent: (event: string, payload: unknown) => void;
   handleEvent: (event: string, cb: (payload: never) => void) => void;
@@ -75,8 +89,7 @@ describe("BrowserImport: reading stored keys", () => {
       "session:unrelated-key": "keep me",
       "unrelated-local": "keep me too",
     });
-    const accept = handlers["imports-accepted"];
-    if (!accept) throw new Error("no imports-accepted handler");
+    const accept = acceptHandlerOf(handlers);
 
     accept(asDouble<never>({ storageKeys: ["bnest.chat.v1"] }));
 
@@ -90,8 +103,7 @@ describe("BrowserImport: removing keys and failing storage", () => {
   it("removes an accepted key and ignores unknown or malformed payloads", () => {
     window.localStorage.setItem("phx:theme", "dark");
     const { handlers } = mounted({});
-    const accept = handlers["imports-accepted"];
-    if (!accept) throw new Error("no imports-accepted handler");
+    const accept = acceptHandlerOf(handlers);
 
     accept(asDouble<never>({ storageKeys: ["phx:theme", "unknown-key", 42] }));
     expect(window.localStorage.getItem("phx:theme")).toBeNull();
@@ -118,7 +130,7 @@ describe("BrowserImport: removing keys and failing storage", () => {
       clear: () => {
         entries.clear();
       },
-      key: (index: number) => [...entries.keys()][index] ?? null,
+      key: (index: number) => keyAt(entries.keys(), index),
       get length() {
         return entries.size;
       },

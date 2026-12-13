@@ -24,7 +24,7 @@
       "options": {
         "commands": [
           {
-            "command": "node --test tools/release.test.mjs tools/continuity-contract.test.mjs tools/test-data-cleanup.test.mjs",
+            "command": "node --test --test-skip-pattern=\"development commands integration: start serves the app on its loopback port\" tools/release-scenarios-*.test.mjs tools/continuity-contract.test.mjs tools/test-data-cleanup.test.mjs tools/test-data-cleanup-legacy.test.mjs",
             "forwardAllArgs": false
           },
           {
@@ -33,6 +33,21 @@
           },
           {
             "command": "node --check tools/verify-liveview.mjs",
+            "forwardAllArgs": false
+          }
+        ],
+        "cwd": "apps/bnest-app",
+        "forwardAllArgs": false,
+        "parallel": false
+      },
+      "cache": false
+    },
+    "release:integration": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          {
+            "command": "node --test --test-name-pattern=integration tools/release-scenarios-*.test.mjs",
             "forwardAllArgs": false
           }
         ],
@@ -187,6 +202,18 @@
           {
             "command": "npm exec -- tsc --project assets/tsconfig.json --noEmit",
             "forwardAllArgs": false
+          },
+          {
+            "command": "npm exec -- tsc --project assets/tsconfig.service-worker.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "npm exec -- tsc --project tools/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "npm exec -- tsc --project ../../scripts/tsconfig.json --noEmit",
+            "forwardAllArgs": false
           }
         ],
         "cwd": "apps/bnest-app",
@@ -197,6 +224,13 @@
     },
     "lint": {
       "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "{workspaceRoot}/scripts/**/*",
+        "{workspaceRoot}/.agents/skills/monitor-ci/scripts/**/*",
+        "{workspaceRoot}/apps/bnest-app-fe-e2e/tools/**/*",
+        "{workspaceRoot}/apps/bnest-app-be-e2e/tools/**/*"
+      ],
       "options": {
         "commands": [
           {
@@ -220,11 +254,23 @@
             "forwardAllArgs": false
           },
           {
+            "command": "npm exec -- oxlint -c tools/oxlintrc.tools.json --deny-warnings --report-unused-disable-directives tools/*.mjs tools/*.mts",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "cd ../.. && npm exec -- oxlint -c apps/bnest-app/tools/oxlintrc.tools.json --deny-warnings --report-unused-disable-directives scripts/*.mjs .agents/skills/monitor-ci/scripts/*.mjs apps/bnest-app-fe-e2e/tools/*.mts apps/bnest-app-be-e2e/tools/*.mts",
+            "forwardAllArgs": false
+          },
+          {
             "command": "npm ci --prefix tools/lint --no-audit --no-fund",
             "forwardAllArgs": false
           },
           {
             "command": "tools/lint/node_modules/.bin/eslint --config tools/lint/eslint.config.mjs assets/js assets/test",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "tools/lint/node_modules/.bin/tsc --project tools/lint/tsconfig.json --noEmit",
             "forwardAllArgs": false
           },
           {
@@ -271,6 +317,17 @@
         "cwd": "apps/bnest-app/assets"
       }
     },
+    "test:architecture:be": {
+      "command": "BNEST_TEST_LAYER=unit MIX_ENV=test mix test --no-start --warnings-as-errors test/integration/architecture",
+      "inputs": [
+        "default",
+        "{workspaceRoot}/specs/apps/bnest/app-be/behaviours/**/*.feature"
+      ],
+      "options": {
+        "cwd": "apps/bnest-app"
+      },
+      "cache": false
+    },
     "test:unit": {
       "executor": "nx:run-commands",
       "inputs": [
@@ -286,6 +343,14 @@
           },
           {
             "command": "npm exec -- nx run -p bnest-app -t test:unit:fe",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "npm exec -- nx run -p bnest-app -t release:test",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "npm exec -- nx run -p bnest-app -t test:architecture:be",
             "forwardAllArgs": false
           }
         ],

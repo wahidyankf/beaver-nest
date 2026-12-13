@@ -1,4 +1,3 @@
-/* oxlint-disable no-restricted-imports -- runs the shipped proxy tool in a child Node process: the scenarios assert on that shipped command, and the spec corpus names unit as their proof */
 // Plain Vitest unit coverage for the `proxy:install` and `proxy:status`
 // deployment commands (`tools/deployment.mjs`). Each scenario runs the real
 // tool module in a child Node process through a small inline driver: the
@@ -9,8 +8,11 @@
 // also keeps the untyped tool sources out of this file's module graph, so
 // the assets typecheck never loads them.
 
+// oxlint-disable-next-line no-restricted-imports -- runs the shipped proxy tool in a child Node process: the scenarios assert on that shipped command, and the spec corpus names unit as their proof
 import { spawnSync } from "node:child_process";
+// oxlint-disable-next-line no-restricted-imports -- runs the shipped proxy tool in a child Node process: the scenarios assert on that shipped command, and the spec corpus names unit as their proof
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// oxlint-disable-next-line no-restricted-imports -- runs the shipped proxy tool in a child Node process: the scenarios assert on that shipped command, and the spec corpus names unit as their proof
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, inject, it } from "vitest";

@@ -30,7 +30,11 @@ const doubles = vi.hoisted(() => {
       };
     },
     colocatedHooks: {},
-    topbar: { config: vi.fn(), show: vi.fn(), hide: vi.fn() },
+    topbar: {
+      config: vi.fn<(...args: unknown[]) => unknown>(),
+      show: vi.fn<(...args: unknown[]) => unknown>(),
+      hide: vi.fn<(...args: unknown[]) => unknown>(),
+    },
   };
 });
 
@@ -98,6 +102,19 @@ function reconnectedSnapshot(): Snapshot {
   return fromJson<Snapshot>(asDouble<string>(raw));
 }
 
+/** The store and the snapshot a visitor was prepared with; a visitor missing either was never prepared. */
+function preparedVisitor<S, E>(
+  stores: ReadonlyMap<number, S>,
+  snapshots: ReadonlyMap<number, E>,
+  index: number,
+): [S, E] {
+  const store = stores.get(index);
+  const expected = snapshots.get(index);
+  if (!store || !expected)
+    throw new Error(`visitor ${index + 1} was not prepared`);
+  return [store, expected];
+}
+
 const VISITOR_COUNT = 10;
 const GROUP_COUNT = 3;
 const ROUTE = "/chat";
@@ -108,6 +125,7 @@ describe("ten recovery-group visitors keep their route and draft", () => {
     document.head.innerHTML = `<meta name="csrf-token" content="test-token">`;
     document.documentElement.dataset["browserPersistence"] = "true";
     await import("../../js/app.js");
+    // oxlint-disable-next-line vitest/no-standalone-expect -- the hook checks that the app connected once, before any test; a failure fails the suite
     expect(doubles.connected).toHaveLength(1);
   });
 
@@ -135,10 +153,7 @@ describe("ten recovery-group visitors keep their route and draft", () => {
 
     // The deployment: every visitor reconnects, each against its own store.
     for (let index = 0; index < VISITOR_COUNT; index += 1) {
-      const store = stores.get(index);
-      const expected = snapshots.get(index);
-      if (!store || !expected)
-        throw new Error(`visitor ${index + 1} was not prepared`);
+      const [store, expected] = preparedVisitor(stores, snapshots, index);
       installStore(store);
       const recovered = reconnectedSnapshot();
       expect(recovered, `visitor ${index + 1} lost its snapshot`).toEqual(

@@ -37,6 +37,7 @@ defmodule BnestApp.FamilyChat.Domain.PolicyTest do
     assert Policy.validate_client_message_id("not-a-uuid") == @validation_failed
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: Invalid message text is rejected before commit
   test "a body is normalized, and a blank one refused" do
@@ -44,6 +45,7 @@ defmodule BnestApp.FamilyChat.Domain.PolicyTest do
     assert Policy.validate_body(" \n ") == @validation_failed
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: Invalid message text is rejected before commit
   test "an over-long body names its 4,000-grapheme limit" do
@@ -51,6 +53,7 @@ defmodule BnestApp.FamilyChat.Domain.PolicyTest do
              Policy.validate_body(String.duplicate("a", 4_001))
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: Invalid message text is rejected before commit
   test "an over-large body names its 16 KiB limit" do

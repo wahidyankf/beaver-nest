@@ -98,6 +98,7 @@ defmodule BnestApp.PushNotificationsTest do
   end
 
   describe "current_subscription/2" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A member reads their current Web Push subscription state
     test "reports disabled for a user with no stored row" do
@@ -105,6 +106,7 @@ defmodule BnestApp.PushNotificationsTest do
                PushNotifications.current_subscription(unique_user(), "session-a")
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A member reads their current Web Push subscription state
     test "reports enabled with the stored expiration once a subscription exists" do
@@ -120,6 +122,7 @@ defmodule BnestApp.PushNotificationsTest do
   end
 
   describe "upsert_subscription/3" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A visitor with no session is refused every Web Push subscription operation
     test "rejects an unauthenticated (nil) caller" do
@@ -127,6 +130,7 @@ defmodule BnestApp.PushNotificationsTest do
                PushNotifications.upsert_subscription(nil, "session-c", valid_input("unused"))
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: An unsafe Web Push subscription endpoint is rejected
     test "rejects an endpoint off the allowlist the configured sender extends", %{store: store} do
@@ -143,8 +147,10 @@ defmodule BnestApp.PushNotificationsTest do
                []
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A member enables Web Push for this device only
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: An unsafe Web Push subscription endpoint is rejected
     test "rejects an IP-literal, non-default-port, or userinfo endpoint and stores nothing", %{
@@ -189,6 +195,7 @@ defmodule BnestApp.PushNotificationsTest do
       assert byte_size(stored.session_digest) == 64
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A member enables Web Push for this device only
     test "rebinds an existing endpoint to a new (user, session) pair instead of duplicating it" do
@@ -214,8 +221,10 @@ defmodule BnestApp.PushNotificationsTest do
   end
 
   describe "disable_subscription/2" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A member disables Web Push on this device
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: Disabling Web Push again still reports disabled
     test "disables the session's subscription, idempotently" do
@@ -267,6 +276,7 @@ defmodule BnestApp.PushNotificationsTest do
                PushNotifications.current_subscription(owed.user, "session-owed")
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A device the push service reports gone stops receiving notifications and shows as disabled
     test "disables the subscription the provider reports gone, sending it nothing more", %{
@@ -286,6 +296,7 @@ defmodule BnestApp.PushNotificationsTest do
       assert Dispatcher.attempt(@now) == {:error, :no_due_delivery}
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A reply notifies the other member once and the notification shows none of the quoted message
     test "a reply notifies once with the reply body and none of the quoted message", %{
@@ -340,6 +351,7 @@ defmodule BnestApp.PushNotificationsTest do
       refute_received {:push_notification_sent, _endpoint, _payload}
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A push that fails temporarily is sent again after fixed waits and given up after five attempts or one hour
     test "a transient provider failure is retried after the first fixed wait and stays unfinished",
@@ -359,6 +371,7 @@ defmodule BnestApp.PushNotificationsTest do
       assert Dispatcher.attempt(@now) == {:error, :no_due_delivery}
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A push that fails temporarily is sent again after fixed waits and given up after five attempts or one hour
     test "retires a claimed delivery already past the one-hour ceiling, sending nothing",
@@ -463,6 +476,7 @@ defmodule BnestApp.PushNotificationsTest do
   end
 
   describe "configuration/0" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A member reads the Web Push configuration
     test "reports available: false with no VAPID config set at all" do
@@ -473,6 +487,7 @@ defmodule BnestApp.PushNotificationsTest do
       assert {:ok, %{available: false, public_key: nil}} = PushNotifications.configuration()
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A member reads the Web Push configuration
     test "reads a map-shaped VAPID config exactly like the keyword-list shape" do

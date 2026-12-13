@@ -9,33 +9,47 @@ import {
 } from "./agent-policy-router.mjs";
 import { decide } from "./agent-secret-guard.mjs";
 
-const root = realpathSync(resolve(dirname(process.argv[1]), ".."));
+/**
+ * @param {string | undefined} script
+ * @returns {string}
+ */
+function requiredScript(script) {
+  if (script === undefined) throw new TypeError("The script path is missing");
+  return script;
+}
+
+const root = realpathSync(
+  resolve(dirname(requiredScript(process.argv[1])), ".."),
+);
+/** @type {(string | undefined)[]} */
+const harnesses = ["claude", "codex", "opencode", "commandcode", "muse"];
 let result;
 try {
   // Harness authority is an adapter/router CLI argument, never a caller's tool_input or payload field.
   const args = process.argv.slice(2);
+  /** @type {string | undefined} */
   let harness;
-  if (args.length) {
+  if (args.length > 0) {
     if (
       args.length !== 2 ||
       args[0] !== "--harness" ||
-      !["claude", "codex", "opencode", "commandcode", "muse"].includes(args[1])
+      !harnesses.includes(args[1])
     )
       throw new Error("Invalid harness");
     harness = args[1];
   }
   const payload = JSON.parse(readFileSync(0, "utf8"));
   const calls = normalizeEndpointInvocation(payload);
-  if (!calls.length) throw new Error("Empty invocation batch");
+  if (calls.length === 0) throw new Error("Empty invocation batch");
   // The proxy already owns semantic preflight, including non-namespace tool names.
-  if (harness === "opencode" || !isSerenaTool(calls[0].native_tool_name)) {
+  if (harness === "opencode" || !isSerenaTool(calls[0]?.["native_tool_name"])) {
     const policy = JSON.parse(
       readFileSync(join(root, ".agents/agent-policy.json"), "utf8"),
     );
     const seen = new Set();
     for (const call of calls) {
-      if (call.repo_root !== root) continue;
-      const key = `${call.target_kind ?? "dereference"}:${call.target_path ?? ""}`;
+      if (call["repo_root"] !== root) continue;
+      const key = `${call["target_kind"] ?? "dereference"}:${call["target_path"] ?? ""}`;
       if (seen.has(key)) continue;
       seen.add(key);
       // Namespace authority comes only from the strict internal decoder, never original tool_input flags.
@@ -43,10 +57,10 @@ try {
         call,
         policy,
         root,
-        call.version === 2 ? call.target_kind : "dereference",
+        call["version"] === 2 ? String(call["target_kind"]) : "dereference",
       );
       if (result) break;
-      if (call.tool_name !== "Bash" || !existsSync(join(root, "hippo.lock")))
+      if (call["tool_name"] !== "Bash" || !existsSync(join(root, "hippo.lock")))
         continue;
       const native = join(root, ".claude/hooks/require-hippo-boundary.sh");
       const delegate = existsSync(native)

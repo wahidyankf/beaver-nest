@@ -37,6 +37,7 @@ defmodule BnestAppWeb.ChatImageControllerTest do
   end
 
   describe "a signed-in visitor" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A signed-in visitor can fetch a repository image
     test "fetches the repository logo as a PNG with the route's headers", %{conn: conn} do
@@ -100,6 +101,7 @@ defmodule BnestAppWeb.ChatImageControllerTest do
 
   describe "a signed-out visitor" do
     @tag :unauthenticated
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A signed-out visitor cannot fetch a repository image
     test "is redirected to login and gets no image bytes", %{conn: conn} do
@@ -111,6 +113,7 @@ defmodule BnestAppWeb.ChatImageControllerTest do
   end
 
   describe "every refusal is the same empty 404" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A repository image path that leaves the repository is refused
     test "a missing file, and each traversal form of a path that leaves the repository", %{
@@ -138,6 +141,7 @@ defmodule BnestAppWeb.ChatImageControllerTest do
       end
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A repository image behind a symbolic link is refused
     test "a symbolic link to a file outside the repository, and one inside a linked directory",
@@ -161,6 +165,7 @@ defmodule BnestAppWeb.ChatImageControllerTest do
       end
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A repository image over the size limit is refused
     test "an oversized file is refused, and a file of exactly the limit is served", %{conn: conn} do
@@ -184,6 +189,7 @@ defmodule BnestAppWeb.ChatImageControllerTest do
       assert_empty_not_found(refused, missing, "over-limit.png")
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A file that is not a raster image is refused
     test "SVG, HTML and text are refused, whatever their name ends in", %{conn: conn} do
@@ -200,6 +206,7 @@ defmodule BnestAppWeb.ChatImageControllerTest do
       end
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Hidden and runtime-data locations are refused
     test "hidden and runtime-data locations are refused, in any letter case", %{conn: conn} do

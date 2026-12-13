@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { format } from "node:util";
 import path from "node:path";
 
 import { findFiles, validateFeatureFiles } from "./behaviour-compliance.mts";
@@ -75,6 +76,8 @@ async function main(): Promise<void> {
 try {
   await main();
 } catch (error: unknown) {
-  console.error(error instanceof Error ? error.message : error);
+  process.stderr.write(
+    `${format(error instanceof Error ? error.message : error)}\n`,
+  );
   process.exitCode = 1;
 }

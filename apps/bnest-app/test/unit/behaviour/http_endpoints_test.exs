@@ -16,6 +16,7 @@ defmodule BnestApp.Behaviour.HttpEndpointsTest do
 
   defp context, do: Adapter.install(%{})
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/http_endpoints.feature: Liveness reports its status, revision, and slot
   test "liveness reports live with the release revision and slot, or the defaults" do
@@ -31,6 +32,7 @@ defmodule BnestApp.Behaviour.HttpEndpointsTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/http_endpoints.feature: A theme change is saved or refused as invalid
   test "a valid theme is saved and read back, an invalid one is refused" do
@@ -50,6 +52,7 @@ defmodule BnestApp.Behaviour.HttpEndpointsTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/http_endpoints.feature: A theme change is refused for a user without write rights or when the store rejects it
   test "a role without write rights is forbidden and a rejected write conflicts" do
@@ -67,6 +70,7 @@ defmodule BnestApp.Behaviour.HttpEndpointsTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/http_endpoints.feature: A public static file is served without signing in
   test "the public files are served with their own content" do
@@ -81,6 +85,7 @@ defmodule BnestApp.Behaviour.HttpEndpointsTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/http_endpoints.feature: An unknown path gets the stock not found page, as HTML or JSON
   test "the stock not found page renders as HTML and as JSON" do

@@ -21,6 +21,7 @@ defmodule BnestAppWeb.DataMigrationLiveTest do
     {:ok, store: store}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/centralized_data.feature: The migration page lists each recognized browser source
   test "the migration page lists each recognized browser source", %{store: _store} do
@@ -60,12 +61,14 @@ defmodule BnestAppWeb.DataMigrationLiveTest do
     refute page |> LazyHTML.text() |> String.contains?("unknown.key")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/centralized_data.feature: Each import outcome shows its label and its status
   test "an accepted import shows its label and status" do
     assert confirm(chat_payload()) == ["Chat conversation: accepted and verified"]
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/centralized_data.feature: Each import outcome shows its label and its status
   test "a rejected import shows its label and status" do
@@ -74,8 +77,10 @@ defmodule BnestAppWeb.DataMigrationLiveTest do
            ]
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/centralized_data.feature: Each import outcome shows its label and its status
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/centralized_data.feature: Each retryable or stale import outcome shows its label and its status
   test "a retryable import shows its label and status", %{store: store} do
@@ -86,8 +91,10 @@ defmodule BnestAppWeb.DataMigrationLiveTest do
            ]
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/centralized_data.feature: Each import outcome shows its label and its status
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: A stale browser cannot overwrite a newer centralized record
   test "a stale import shows its label and status", %{store: store} do
@@ -103,6 +110,7 @@ defmodule BnestAppWeb.DataMigrationLiveTest do
            ]
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/centralized_data.feature: A browser acting as the local user is told to log in before importing
   test "a browser acting as the local user is told to log in before importing" do

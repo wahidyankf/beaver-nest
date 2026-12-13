@@ -15,6 +15,7 @@ defmodule BnestAppWeb.StorageLiveTest do
 
   @moduletag phase: :flat_primary
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sqlite_storage.feature: The storage status reads Not started, Blocked, or SQLite active
   test "the storage status reads Not started before any migration", %{conn: conn} do
@@ -23,6 +24,7 @@ defmodule BnestAppWeb.StorageLiveTest do
     assert status_of(html) == "Not started"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sqlite_storage.feature: The storage status reads Not started, Blocked, or SQLite active
   test "the storage status reads Blocked after a blocked run", %{conn: conn} do
@@ -38,6 +40,7 @@ defmodule BnestAppWeb.StorageLiveTest do
     assert status_of(html) == "Blocked — retry available"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sqlite_storage.feature: The storage status reads Not started, Blocked, or SQLite active
   test "the storage status reads SQLite active once SQLite is authoritative", %{conn: conn} do
@@ -50,6 +53,7 @@ defmodule BnestAppWeb.StorageLiveTest do
     assert status_of(html) == "SQLite active"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sqlite_storage.feature: Move data and Retry migration start or retry the migration
   test "Move data and Retry migration start or retry the migration", %{conn: conn} do

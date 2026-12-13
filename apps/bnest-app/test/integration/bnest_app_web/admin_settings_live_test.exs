@@ -55,8 +55,10 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
     :ok
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: Every settings panel Bnest offers is listed in admin settings
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: Show contextual daily schedules
   test "admin discovers typed panels and the grouped schedule inventory", %{conn: conn} do
@@ -111,6 +113,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
     assert has_element?(view, "input[name='schedule[daily_time_wib]'][value='#{stored_time}']")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: A visitor who may not administer Bnest cannot open admin settings
   test "non-admin route denial happens before either settings surface renders", %{conn: conn} do
@@ -123,6 +126,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
   end
 
   describe "refused saves" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: A bad schedule time says "Enter a valid WIB time."
     test "a bad schedule time says Enter a valid WIB time and keeps the saved schedule", %{
@@ -158,6 +162,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
       refute html =~ "Daily schedule saved."
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: A stale schedule save says to reload and try again
     test "a stale schedule save says to reload and try again", %{conn: conn} do
@@ -201,6 +206,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
       assert stored.daily_at_utc == rival.daily_at_utc and stored.revision == rival.revision
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: A bad backup folder gets a plain refusal reason
     test "a bad backup folder gets a plain refusal reason", %{conn: conn} do
@@ -247,6 +253,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
       %{backup_directory: location.directory, backup_location: location}
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: The page states that every retained backup is present
     test "a connected page states that every retained backup is present",
@@ -263,6 +270,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
       assert label.problems == []
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: The page names each date whose backup is missing or changed
     test "a connected page names each missing and changed date by its state",
@@ -277,6 +285,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
       assert label.problems == BackupIntegrity.expected_label(context).problems
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: The label names the same dates and states as the reconcile report
     test "the label names the same dates and states as the reconcile report",
@@ -299,6 +308,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
       assert label.problems != []
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: The page says plainly when the check could not run
     test "a reconciliation that raises reads as could not be checked beside a usable page",
@@ -317,6 +327,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
       assert page |> LazyHTML.query("h1") |> LazyHTML.text() == "Schedules & backups"
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: The page says plainly when there is nothing to check
     test "a ledger holding no verified run reads as nothing to check yet",
@@ -341,6 +352,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
       assert events == []
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: Rendering the label never writes
     test "rendering and reloading leave the destination and the ledger unchanged",
@@ -362,6 +374,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
       assert BackupIntegrity.ledger_rows() == ledger
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: The label discloses no private path
     test "the rendered label and page carry no path, digest, destination identifier or run ID",
@@ -384,6 +397,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
       for value <- private, do: refute(settled =~ value)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: The label is reachable and announced without a pointer
     test "the label is a polite region in its place, with a marker and no control",
@@ -409,6 +423,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
       assert Enum.empty?(LazyHTML.query(item, "a, button, input, select, textarea, [tabindex]"))
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: A non-administrator causes no integrity check
     test "a non-administrator gets not found and no reconciliation starts",
@@ -441,6 +456,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
       %{backup_directory: location.directory, backup_location: location}
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: The label does not delay the page
     test "a check that outlasts the ceiling reads as could not be checked and is cancelled",
@@ -485,6 +501,7 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
       %{backup_directory: location.directory, backup_location: location}
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: The page checks again after the administrator saves
     test "a successful schedule save checks again and shows the new result",
@@ -512,8 +529,10 @@ defmodule BnestAppWeb.AdminSettingsLiveTest do
       assert IntegrityLabel.outcome?(pages, :focus_does_not_move, [])
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: Saving a backup folder confirms the save and queues one first check, however often it is submitted
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: The page checks again after the administrator saves
     test "a successful backup folder save, the folder unchanged, checks again",

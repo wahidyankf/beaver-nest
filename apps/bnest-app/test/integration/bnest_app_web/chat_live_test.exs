@@ -124,6 +124,7 @@ defmodule BnestAppWeb.ChatLiveTest do
            )
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: Failed Codex-thread resume preserves the transcript
   test "replaces a failed resumed Codex session and preserves the transcript" do

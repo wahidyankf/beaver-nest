@@ -220,6 +220,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
 
   alias BnestApp.Behaviour.Tools.RhinoBootstrapModel, as: Model
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: A cold cache installs once and a warm cache needs no transport
   test "cold cache downloads once and warm cache reuses" do
@@ -227,6 +228,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     assert Model.cache_plan(:warm_valid) == {:reuse, 0}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: The caller's argument vector reaches the release unchanged
   test "argument vector passes through untouched" do
@@ -235,6 +237,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     assert Model.passthrough(caller) == caller
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: Tampered warm-cache payload never executes
   test "tampered payload is refused before execution" do
@@ -243,6 +246,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     assert Model.cached_verdict(:valid) == :run
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: A downloaded release that fails verification is refused
   test "failed verification refuses without publishing" do
@@ -254,6 +258,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     assert Model.payload_executes?(Model.download_verdict(:ok))
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: Non-exact stable release version is rejected
   test "malformed or path-shaped version is rejected" do
@@ -264,6 +269,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     assert Model.version_valid?("v1.2.3")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: A pinned release candidate installs and runs
   test "exact candidate installs and reports its stable product version" do
@@ -277,6 +283,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     assert Model.identity_verdict("v9.8.7-rc.5", "v9.8.8") == {:refuse, 125}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: Unsupported platform is refused before any transport
   test "unknown triple is refused" do
@@ -290,6 +297,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
              {:error, 125, "rhino does not support this architecture"}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: A caller waits while another caller is installing
   test "live owner makes the caller wait" do
@@ -297,6 +305,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     assert Model.wait_verdict(:live_malformed) == :wait
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: A caller takes over an install whose owner is gone
   test "gone owner is taken over" do
@@ -317,6 +326,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     assert Model.preparation_reclaim(Map.merge(%{kind: :orphan, age_seconds: 600}, live)) == :keep
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: Two callers starting together download once and both run the release
   test "concurrent cold callers share one download" do
@@ -330,6 +340,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
              %{downloads: 1, owner: :live_replacement, owner_records: 0}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: A consumer never removes an install lock it did not publish
   test "a consumer leaves a replacement install lock in place" do
@@ -362,6 +373,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     assert {:ok, _store} = Model.acquire_install_lock(store, lock, third)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: Install guard storage stays bounded across release versions
   test "install guard storage stays one file across release versions" do
@@ -382,6 +394,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     assert pruned == %{guard => :guard, "#{cache_root}/#{current}" => :release}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: Retention never deletes a release another consumer is using
   test "claimed release survives retention" do
@@ -389,12 +402,14 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     refute Model.retention_keep?(%{claimed: false, pinned: false, idle_seconds: 999_999_999})
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: Retention never evicts a release another repository still uses
   test "each repository keeps its pinned release" do
     assert Model.retention_keep?(%{claimed: false, pinned: true, idle_seconds: 999_999_999})
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: Retention reclaims releases left idle beyond its window
   test "only pinned and recent idle fallbacks remain" do
@@ -414,6 +429,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     assert Model.retained_fallbacks(oldest_first_name_last) == ["v8.1.5", "v8.1.4"]
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: Installing both tools on one machine keeps their caches apart
   test "both tools keep their caches apart" do
@@ -423,6 +439,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     refute Model.caches_apart?(rhino, rhino)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: Each tool honours only its own cache-root setting
   test "each tool honours only its own setting" do
@@ -432,6 +449,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     assert Model.cache_root(:hippo, :unset) == :hippo_default
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: A missing, duplicated, or malformed pin exits 125 before any transport
   test "bad pin exits 125" do
@@ -455,6 +473,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     refute Model.checksum_valid?("short")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: A bounded wait for the install guard or lock that runs out exits 124
   test "exhausted bounded waits exit 124" do
@@ -468,6 +487,7 @@ defmodule BnestApp.Behaviour.Tools.RhinoBootstrapTest do
     assert Model.lock_wait_verdict(:granted) == :proceed
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/rhino-bootstrap.feature: A host without flock or lockf exits 125
   test "missing lock tool exits 125" do

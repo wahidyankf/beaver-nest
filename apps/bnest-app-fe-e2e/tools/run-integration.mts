@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { format } from "node:util";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -96,14 +97,16 @@ async function main(): Promise<void> {
 
   if (result.error) throw result.error;
   process.exitCode = result.status ?? 1;
-  console.error(
-    `integration: ${names.length} bound scenario(s) from ${references.length} reference(s)`,
+  process.stderr.write(
+    `integration: ${names.length} bound scenario(s) from ${references.length} reference(s)\n`,
   );
 }
 
 try {
   await main();
 } catch (error: unknown) {
-  console.error(error instanceof Error ? error.message : error);
+  process.stderr.write(
+    `${format(error instanceof Error ? error.message : error)}\n`,
+  );
   process.exitCode = 1;
 }

@@ -42,6 +42,7 @@ defmodule BnestAppWeb.SessionControllerTest do
     conn(:post, "/login", params) |> init_test_session(%{}) |> Phoenix.Controller.fetch_flash([])
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A login return path stays on this site
   test "a valid login redirects to a return path that stays on this site" do
@@ -69,8 +70,10 @@ defmodule BnestAppWeb.SessionControllerTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A wrong login stays on the login page and says it is not valid
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: Logging in never exposes the password in storage, logs, or pages
   test "a login keeps the password out of the cookie, the stored records, and the log filter", %{
@@ -133,6 +136,7 @@ defmodule BnestAppWeb.SessionControllerTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: The production cookie is `_bnest_identity`, secure, Lax, HttpOnly
   test "a login sets one hardened identity cookie" do

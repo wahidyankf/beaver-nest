@@ -8,6 +8,8 @@ import { asDouble } from "../support/boundary";
 import { afterEach, describe, expect, it } from "vitest";
 import { SifatSwipe } from "../../js/sifat_swipe.js";
 
+import { present } from "../support/guards";
+
 interface Hook {
   el: HTMLElement;
   pushEvent: (event: string, payload: { direction: string }) => void;
@@ -116,10 +118,10 @@ describe("SifatSwipe: ignoring gestures and teardown", () => {
       pointer("pointerup", { pointerId: 9, clientX: 0, clientY: 100 }),
     );
     expect(pushed).toEqual([]);
-    const onDestroy = asDouble<((this: Hook) => void) | undefined>(
-      SifatSwipe.destroyed,
+    const onDestroy = present(
+      asDouble<((this: Hook) => void) | undefined>(SifatSwipe.destroyed),
+      "no destroyed hook",
     );
-    if (!onDestroy) throw new Error("no destroyed hook");
     onDestroy.call(hook);
   });
 });

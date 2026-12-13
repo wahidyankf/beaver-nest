@@ -116,6 +116,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
   alias BnestApp.Behaviour.Tools.RepositoryGatesModel, as: Model
   alias BnestApp.ScheduledGatesWorkflow
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: rhino-consumer test:repo runs the pre-push gate surface over the checkout
   test "test:repo pipes one synthetic push line into the pre-push surface" do
@@ -129,6 +130,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
     assert "repo-config.yml" in Model.repo_inputs()
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: rhino-consumer test:integration runs the RHINO bootstrap proofs
   test "test:integration runs the bootstrap proofs" do
@@ -137,6 +139,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
     assert "rhino.lock" in Model.bootstrap_inputs()
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The pre-push gate runs the entries repo-config.yml lists for it and refuses the push when one fails
   test "pre-push runs its entries and refuses when one fails" do
@@ -149,6 +152,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
     refute Model.entry_refuses?("word-budget", :pass)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The pull-request gate routes the conditional suites by the changed paths
   test "changed paths route the conditional suites" do
@@ -164,6 +168,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
     refute none.governed or none.hippo_consumer or none.rhino_consumer
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: A commit message must be a Conventional Commit
   test "commit messages follow the conventional shape" do
@@ -178,6 +183,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
              Model.commit_verdict("(missing message)")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: test:behaviour:verify proves the adapters cover the whole scenario corpus
   test "coverage proof exits and names the unbound scenario" do
@@ -190,12 +196,14 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
   # forbids. The real files are read by the integration binding in
   # test/integration/bnest_app/behaviour/tools_scheduled_gates_workflow_test.exs.
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The scheduled gates run at 06:00 and 18:00 WIB and run each end-to-end suite as its own job
   test "scheduled workflow with the declared shape has no findings" do
     assert findings() == []
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The scheduled gates run at 06:00 and 18:00 WIB and run each end-to-end suite as its own job
   test "scheduled workflow must run at 06:00 and 18:00 WIB on one schedule, and on manual dispatch" do
@@ -214,6 +222,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
     assert_found(drift(:workflow, "  workflow_dispatch:\n", ""), "manual dispatch")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The scheduled gates run at 06:00 and 18:00 WIB and run each end-to-end suite as its own job
   test "scheduled workflow must run serially without cancelling a run in progress" do
@@ -225,6 +234,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
     assert_found(drift(:workflow, "  group: scheduled-quality-gates\n", ""), "concurrency group")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The scheduled gates run at 06:00 and 18:00 WIB and run each end-to-end suite as its own job
   test "scheduled workflow must run the back-end and the front-end suites as separate jobs" do
@@ -257,6 +267,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
     )
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The scheduled gates run at 06:00 and 18:00 WIB and run each end-to-end suite as its own job
   test "scheduled jobs must not wait for each other, in scalar, flow, and block needs" do
@@ -301,6 +312,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The scheduled gates run at 06:00 and 18:00 WIB and run each end-to-end suite as its own job
   test "scheduled workflow must report a needs it cannot read in full, never read it as waiting for nothing" do
@@ -339,6 +351,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The scheduled gates run at 06:00 and 18:00 WIB and run each end-to-end suite as its own job
   test "scheduled workflow gives no finding for a needs it can read that names another job" do
@@ -361,6 +374,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The scheduled gates run at 06:00 and 18:00 WIB and run each end-to-end suite as its own job
   test "scheduled workflow must run no integration suite, and no scheduled entry may be one" do
@@ -403,6 +417,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
     assert_found(found, "scheduled registry entry has no job")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The scheduled gates run at 06:00 and 18:00 WIB and run each end-to-end suite as its own job
   test "scheduled workflow must matrix the front-end job over the Playwright projects in the registry order" do
@@ -438,6 +453,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
     assert findings(playwright: "export default {};\n") != []
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The scheduled gates run at 06:00 and 18:00 WIB and run each end-to-end suite as its own job
   test "scheduled workflow must point each leg at its own scheduled registry entry" do
@@ -483,6 +499,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
     )
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The scheduled gates run at 06:00 and 18:00 WIB and run each end-to-end suite as its own job
   test "scheduled workflow must leave no scheduled registry entry without a job that runs it" do

@@ -5,7 +5,7 @@ defmodule BnestApp.TestInstance.Paths do
   # Nothing here touches the filesystem: callers validate the roots and markers before they act.
   # `\A` and `\z` anchor the patterns, because `$` would also accept a trailing newline.
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   @instance_id_pattern ~r/\A[a-z0-9]{16}\z/
   @run_id_pattern ~r/\A[a-z0-9][a-z0-9_-]{0,127}\z/

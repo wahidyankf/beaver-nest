@@ -26,6 +26,7 @@ defmodule BnestApp.UnregisteredHandlerTest do
     :ok
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The scheduler runs only registered handlers
   test "a due schedule whose handler nobody registered is refused and records no verified run" do

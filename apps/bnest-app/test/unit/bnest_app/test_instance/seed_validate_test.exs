@@ -83,6 +83,7 @@ defmodule BnestApp.TestInstance.SeedValidateTest do
              ]
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A spawned instance with no seeded accounts starts empty with initial setup open
     test "normalizes an empty seed to empty sections" do
@@ -123,8 +124,10 @@ defmodule BnestApp.TestInstance.SeedValidateTest do
       assert {:ok, _seed} = Seed.validate(%{"accounts" => [account(name)]}, @instance)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: POST /instances/:id/seed applies a seed once per key
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A seed is applied once per key
     test "the same body validates to the same normalized form, so a repeat carries the same key and body" do
@@ -144,8 +147,10 @@ defmodule BnestApp.TestInstance.SeedValidateTest do
   end
 
   describe "invalid_username" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Every seeded account uses the test-user prefix and the instance short ID
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A seeded username outside the test-user prefix is refused
     for {label, name} <- [

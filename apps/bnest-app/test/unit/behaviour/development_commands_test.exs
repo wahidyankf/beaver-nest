@@ -12,6 +12,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsTest do
 
   defp context, do: Adapter.install(%{})
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: Each server keeps to its own loopback port range
   test "port ranges stay inside their allocation on loopback" do
@@ -37,6 +38,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: npm start serves the development app on its loopback port
   test "the start command leases its own port for the development owner" do
@@ -67,6 +69,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsTest do
     assert :error = Model.parse_hippo_lease("no lease here")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: Each npm test command runs its Nx target under a HIPPO admission
   test "test chains run in order and stop after a failure" do
@@ -83,6 +86,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsTest do
     assert {:error, _} = Model.check_admission("ephemeral disk .")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: The tailnet commands drive Tailscale Serve for the Caddy port
   test "tailnet commands drive Tailscale Serve for the Caddy port" do
@@ -111,6 +115,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsTest do
     error -> {:error, Exception.message(error)}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: Each Nx target runs the checks it names, in order
   test "Nx targets run their declared commands in order" do

@@ -149,6 +149,7 @@ defmodule BnestAppWeb.TestingControl.LifecycleTest do
       assert TestInstance.state().instance_id == id
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Every seeded account uses the test-user prefix and the instance short ID
     test "seed accounts for a client-chosen id carry its short id, and the answer lists exactly them",
@@ -251,8 +252,10 @@ defmodule BnestAppWeb.TestingControl.LifecycleTest do
       assert Wire.snapshot() == before
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Conflicts answer 409: run mismatch, active, busy, seed key
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A conflicting testing-control request answers 409 with its code
     test "a second spawn while an instance is current answers 409 instance_active and changes nothing",
@@ -312,10 +315,13 @@ defmodule BnestAppWeb.TestingControl.LifecycleTest do
       assert Task.await(holder) == :ok
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Conflicts answer 409: run mismatch, active, busy, seed key
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A spawn refused by a running scheduler task answers 409 instance_busy
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A spawn while a scheduler task runs answers 409 instance_busy
     test "a spawn while a scheduler task runs answers 409 instance_busy and creates nothing",
@@ -334,8 +340,10 @@ defmodule BnestAppWeb.TestingControl.LifecycleTest do
       end
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Conflicts answer 409: run mismatch, active, busy, seed key
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A conflicting testing-control request answers 409 with its code
     test "a run id that is not this run answers 409 run_mismatch and changes nothing", %{run: run} do
@@ -373,6 +381,7 @@ defmodule BnestAppWeb.TestingControl.LifecycleTest do
   end
 
   describe "POST /instances/:id/seed" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A seed is applied once per key
     test "applies a seed to the current instance, and answers a repeated key as not applied",
@@ -403,6 +412,7 @@ defmodule BnestAppWeb.TestingControl.LifecycleTest do
       end
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A conflicting testing-control request answers 409 with its code
     test "a seed key used with another body answers 409 seed_conflict and changes nothing",
@@ -441,6 +451,7 @@ defmodule BnestAppWeb.TestingControl.LifecycleTest do
       assert Wire.snapshot() == before
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A conflicting testing-control request answers 409 with its code
     test "a seed for an id that is not the current instance answers 409 not_current", %{run: run} do
@@ -464,6 +475,7 @@ defmodule BnestAppWeb.TestingControl.LifecycleTest do
       assert error(conn)["code"] == "invalid_request"
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A seeded username outside the test-user prefix is refused
     test "a seed with an invalid username answers 422 invalid_username and writes nothing", %{
@@ -619,6 +631,7 @@ defmodule BnestAppWeb.TestingControl.LifecycleTest do
   end
 
   describe "DELETE /instances/:id" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Teardown removes the instance from the running server
     test "deletes the current instance with 204, and a second delete answers 409 not_current",

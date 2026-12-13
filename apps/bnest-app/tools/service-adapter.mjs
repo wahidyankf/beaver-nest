@@ -5,6 +5,9 @@
 import * as launchd from "./launchd.mjs";
 import * as systemd from "./systemd.mjs";
 
+/**
+ * @param {string} platform
+ */
 export function serviceAdapter(platform) {
   if (platform === "darwin") return launchd;
   if (platform === "linux") return systemd;

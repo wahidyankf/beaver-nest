@@ -50,13 +50,32 @@ function caddyLaunchAgent() {
   };
 }
 
+// The user id that names the launchd domain; read through a typed alias.
+function currentUid() {
+  return process.getuid?.();
+}
+
+/**
+ * @param {import("./caddy-config.mjs").Slot} slot
+ */
 function slotLabel(slot) {
   return `com.bnest.app.${slot}`;
 }
 
-function launchAgent(
+/**
+ * @param {import("./caddy-config.mjs").Slot} slot
+ * @param {string} runtimeRoot
+ * @param {string} cookieFile
+ * @param {string} secretKeyBaseFile
+ * @param {string} webPushPublicKeyFile
+ * @param {string} webPushPrivateKeyFile
+ * @param {string} webPushSubject
+ * @param {string} productionHost
+ * @param {string} revision
+ * @returns {Record<string, string>}
+ */
+function slotVariables(
   slot,
-  release,
   runtimeRoot,
   cookieFile,
   secretKeyBaseFile,
@@ -65,11 +84,9 @@ function launchAgent(
   webPushSubject,
   productionHost,
   revision,
-  logPath,
-  errorPath,
 ) {
-  const variables = {
-    PATH: process.env.PATH || "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+  return {
+    PATH: process.env["PATH"] || "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
     PHX_SERVER: "true",
     PORT: String(slots[slot]),
     BNEST_STABLE: "true",
@@ -91,6 +108,47 @@ function launchAgent(
     BNEST_DEPLOY_WEB_PUSH_PRIVATE_KEY_FILE: webPushPrivateKeyFile,
     BNEST_WEB_PUSH_SUBJECT: webPushSubject,
   };
+}
+
+/**
+ * @param {import("./caddy-config.mjs").Slot} slot
+ * @param {string} release
+ * @param {string} runtimeRoot
+ * @param {string} cookieFile
+ * @param {string} secretKeyBaseFile
+ * @param {string} webPushPublicKeyFile
+ * @param {string} webPushPrivateKeyFile
+ * @param {string} webPushSubject
+ * @param {string} productionHost
+ * @param {string} revision
+ * @param {string} logPath
+ * @param {string} errorPath
+ */
+function launchAgent(
+  slot,
+  release,
+  runtimeRoot,
+  cookieFile,
+  secretKeyBaseFile,
+  webPushPublicKeyFile,
+  webPushPrivateKeyFile,
+  webPushSubject,
+  productionHost,
+  revision,
+  logPath,
+  errorPath,
+) {
+  const variables = slotVariables(
+    slot,
+    runtimeRoot,
+    cookieFile,
+    secretKeyBaseFile,
+    webPushPublicKeyFile,
+    webPushPrivateKeyFile,
+    webPushSubject,
+    productionHost,
+    revision,
+  );
   const environment = Object.entries(variables)
     .map(
       ([key, value]) => `<key>${key}</key><string>${escapeXml(value)}</string>`,
@@ -111,15 +169,21 @@ function launchAgent(
 `;
 }
 
+/**
+ * @param {import("./caddy-config.mjs").Slot} slot
+ */
 export function retireSlot(slot) {
   if (state().activeSlot === slot) fail("Refuse to retire the active slot.");
   spawnSync(
     "launchctl",
-    ["bootout", `gui/${process.getuid()}/${slotLabel(slot)}`],
+    ["bootout", `gui/${currentUid()}/${slotLabel(slot)}`],
     { stdio: "ignore" },
   );
 }
 
+/**
+ * @param {string} value
+ */
 function escapeXml(value) {
   return value
     .replaceAll("&", "&amp;")
@@ -130,14 +194,12 @@ function escapeXml(value) {
 export function installCaddyService() {
   const agent = caddyLaunchAgent();
   writeAtomic(agent.path, agent.contents);
-  const domain = `gui/${process.getuid()}`;
+  const domain = `gui/${currentUid()}`;
 
   const installed = spawnSync("launchctl", ["print", `${domain}/${label}`], {
     stdio: "ignore",
   });
-  if (installed.status !== 0) {
-    run("launchctl", ["bootstrap", domain, agent.path]);
-  } else {
+  if (installed.status === 0) {
     run(caddyBinary(), [
       "reload",
       "--config",
@@ -145,9 +207,15 @@ export function installCaddyService() {
       "--adapter",
       "caddyfile",
     ]);
+  } else {
+    run("launchctl", ["bootstrap", domain, agent.path]);
   }
 }
 
+/**
+ * @param {import("./caddy-config.mjs").Slot} slot
+ * @param {import("./deployment-context.mjs").SlotServiceOptions} options
+ */
 export function installSlotService(slot, options) {
   const plistPath = join(paths.launchAgents, `${slotLabel(slot)}.plist`);
   writeAtomic(
@@ -168,7 +236,7 @@ export function installSlotService(slot, options) {
     ),
   );
 
-  const domain = `gui/${process.getuid()}`;
+  const domain = `gui/${currentUid()}`;
   spawnSync("launchctl", ["bootout", `${domain}/${slotLabel(slot)}`], {
     stdio: "ignore",
   });
@@ -176,6 +244,10 @@ export function installSlotService(slot, options) {
 }
 
 // ditto exists only on macOS; the Linux adapter uses cp.
+/**
+ * @param {string} source
+ * @param {string} destination
+ */
 export function copyRelease(source, destination) {
   run("ditto", [source, destination]);
 }

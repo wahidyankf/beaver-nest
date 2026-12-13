@@ -30,7 +30,11 @@ const doubles = vi.hoisted(() => {
       };
     },
     colocatedHooks: {},
-    topbar: { config: vi.fn(), show: vi.fn(), hide: vi.fn() },
+    topbar: {
+      config: vi.fn<(...args: unknown[]) => unknown>(),
+      show: vi.fn<(...args: unknown[]) => unknown>(),
+      hide: vi.fn<(...args: unknown[]) => unknown>(),
+    },
   };
 });
 
@@ -78,6 +82,7 @@ describe("connected user state across a compatible release", () => {
     document.head.innerHTML = `<meta name="csrf-token" content="test-token">`;
     document.documentElement.dataset["browserPersistence"] = "true";
     await import("../../js/app.js");
+    // oxlint-disable-next-line vitest/no-standalone-expect -- the hook checks that the app connected once, before any test; a failure fails the suite
     expect(doubles.connected).toHaveLength(1);
   });
 

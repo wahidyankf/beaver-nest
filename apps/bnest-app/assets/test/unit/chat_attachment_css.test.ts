@@ -1,51 +1,16 @@
-/* oxlint-disable no-restricted-imports -- reads shipped CSS: each scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof */
-// Plain Vitest unit coverage for the shipped CSS of the Codex photo attachments (chat.feature, Rule "Codex image
-// attachments") and the composer's touch targets: the thumbnail sizes and fit, the refusal's contrast and row, the
-// short-window spacing, and the shared touch token every composer control sizes itself from. The values come from the
-// shipped stylesheets through `support/shipped_css.ts`, so no value is copied here. The rendered boxes are checked in
-// Chromium by the end-to-end layout scenarios.
-
-/* oxlint-disable eslint/max-lines -- one suite covers chat attachment css end to end, and its fixtures are shared across the cases; splitting it would scatter them */
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+// oxlint-disable-next-line no-restricted-imports -- reads shipped CSS: each scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof
+import { contrastRatio, hexOf } from "../support/shipped_css";
 import {
-  contrastRatio,
-  declarationsFor,
-  hexOf,
-  lengthPx,
-  resolveVars,
-  type Environment,
-} from "../support/shipped_css";
-
-const PHONE: Environment = { width: 390, height: 844, coarse: true };
-// 42rem is 672 CSS pixels, so a 1024 pixel window takes the wider thumbnail rule.
-const WIDE: Environment = { width: 1024, height: 768, coarse: false };
-// A landscape phone (844 by 390) and a compact phone (390 by 420) are both under 33 rem tall, so the short-window rules
-// hold there. The landscape window is wider than 42 rem, where the 88 pixel thumbnail rule would otherwise apply.
-const LANDSCAPE: Environment = { width: 844, height: 390, coarse: true };
-const COMPACT: Environment = { width: 390, height: 420, coarse: true };
-const TABLET: Environment = { width: 768, height: 1024, coarse: true };
-
-function value(
-  selector: string,
-  property: string,
-  env: Environment,
-): string | undefined {
-  return declarationsFor(selector, env)[property];
-}
-
-/** A declared length in CSS pixels, with `var()` references resolved first. */
-function px(selector: string, property: string, env: Environment): number {
-  return lengthPx(resolveVars(value(selector, property, env) ?? ""), env);
-}
-
-// The composer rules ship in chat_shared.css (both rooms share them) with
-// the room's own overrides in app.css; the page loads both, so the checks
-// read both.
-const APP_CSS = [
-  readFileSync(new URL("../../css/chat_shared.css", import.meta.url), "utf8"),
-  readFileSync(new URL("../../css/app.css", import.meta.url), "utf8"),
-].join("\n");
+  COMPACT,
+  LANDSCAPE,
+  PHONE,
+  TABLET,
+  WIDE,
+  px,
+  value,
+  valueOrEmpty,
+} from "./chat_attachment_css_support";
 
 // The layout scenarios of the Codex image attachments Rule that these CSS rule checks prove:
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The attach row fits inside the composer on a phone
@@ -57,7 +22,6 @@ const APP_CSS = [
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Attach and Send keep one height with photos and a refusal
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Attach button, the message box and Send keep a gap on a short window
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The page and the message composer never scroll sideways with photos and a refusal
-
 describe("the pending photo thumbnails", () => {
   const preview = '[data-role="attachment-preview"]';
 
@@ -89,8 +53,8 @@ describe("the pending photo thumbnails", () => {
 
 describe("the refusal text", () => {
   it("reads at least 4.5 to 1 against the composer's fill", () => {
-    const text = value('[data-role="attachment-error"]', "color", PHONE) ?? "";
-    const composer = value(".composer", "background", PHONE) ?? "";
+    const text = valueOrEmpty('[data-role="attachment-error"]', "color", PHONE);
+    const composer = valueOrEmpty(".composer", "background", PHONE);
 
     expect(contrastRatio(hexOf(text), hexOf(composer))).toBeGreaterThanOrEqual(
       4.5,
@@ -229,93 +193,4 @@ describe("the Attach button and Send share one height", () => {
       expect(send).toBeGreaterThanOrEqual(44);
     },
   );
-});
-
-// The composer's touch floor: the repo rule is a 44 CSS pixel minimum, resolved from the shipped :root token.
-const TOUCH_FLOOR_PX = lengthPx(resolveVars("var(--touch-min)"), PHONE);
-
-/**
- * Each size declaration in the sheet that breaks the composer's touch rule. A size off the shared token is a violation;
- * the Attach button's height is the one exception, since it shares Send's height and may be taller than the token but
- * never shorter than the floor.
- */
-function controlSizeViolations(sheet: string): string[] {
-  const control =
-    /attach-toggle|attach-menu.*menuitem|attachment-remove|attachment-dismiss|inline-notice-dismiss/u;
-  const violations: string[] = [];
-  for (const [, selector = "", body = ""] of sheet.matchAll(
-    /([^{}]+)\{([^{}]*)\}/gu,
-  )) {
-    const name = selector.trim();
-    if (!control.test(name) || name.includes("> span")) continue;
-    if (/2\.75rem/u.test(body)) violations.push(`${name}: literal 2.75rem`);
-    for (const [, property = "", size = ""] of body.matchAll(
-      /(min-height|min-width|width|height)\s*:\s*([^;]+);/gu,
-    )) {
-      const declared = size.trim();
-      if (property === "min-height" && name.includes("attach-toggle")) {
-        const height =
-          declared === "var(--touch-min)"
-            ? TOUCH_FLOOR_PX
-            : lengthPx(resolveVars(declared), PHONE);
-        if (!(height >= TOUCH_FLOOR_PX))
-          violations.push(`${name} ${property}: ${declared}`);
-      } else if (declared !== "var(--touch-min)") {
-        violations.push(`${name} ${property}: ${declared}`);
-      }
-    }
-  }
-  return violations;
-}
-
-describe("the shared touch target: the size", () => {
-  it("is 44 CSS pixels, declared once on the root", () => {
-    expect(value(":root", "--touch-min", PHONE)).toBe("2.75rem");
-  });
-  it("sizes the Attach button's width, its menu items and the photo and refusal dismiss buttons from it", () => {
-    for (const selector of [
-      '[data-role="attach-menu"] [role="menuitem"]',
-      '[data-role="attachment-dismiss"]',
-    ]) {
-      for (const property of ["min-height", "min-width", "width", "height"]) {
-        const size = value(selector, property, PHONE);
-        if (size !== undefined)
-          expect(size, `${selector} ${property}`).toBe("var(--touch-min)");
-      }
-    }
-    expect(value('[data-role="attach-toggle"]', "min-width", PHONE)).toBe(
-      "var(--touch-min)",
-    );
-  });
-  it("keeps the Attach button's height at or above the 44 CSS pixel floor, sharing Send's height", () => {
-    expect(
-      px('[data-role="attach-toggle"]', "min-height", PHONE),
-    ).toBeGreaterThanOrEqual(TOUCH_FLOOR_PX);
-  });
-});
-
-describe("the shared touch target: the floor and failures", () => {
-  it("holds every composer control rule in app.css to the touch token, or to the floor for Attach's height", () => {
-    expect(APP_CSS).toMatch(/attach-toggle/u);
-    expect(controlSizeViolations(APP_CSS)).toEqual([]);
-  });
-  it("fails a control declared below the 44 CSS pixel floor", () => {
-    expect(
-      controlSizeViolations(
-        '[data-role="attach-toggle"] {\n  min-height: 40px;\n}',
-      ),
-    ).not.toEqual([]);
-    expect(
-      controlSizeViolations(
-        '[data-role="attachment-dismiss"] {\n  min-height: 40px;\n}',
-      ),
-    ).not.toEqual([]);
-  });
-  it("accepts an Attach button declared taller than the floor", () => {
-    expect(
-      controlSizeViolations(
-        '[data-role="attach-toggle"] {\n  min-height: 3.25rem;\n}',
-      ),
-    ).toEqual([]);
-  });
 });

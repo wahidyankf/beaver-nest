@@ -61,6 +61,7 @@ defmodule BnestAppWeb.ChatComponentsTest do
 
       # The subscription push carries this same bodyHtml for its message: emphasis in the
       # committed body arrives as strong markup, never as raw Markdown.
+      # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
       # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
       # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A subscription push carries bodyHtml
       html = ChatComponents.markdown_body_html("**Dinner** is ready", [])
@@ -70,6 +71,7 @@ defmodule BnestAppWeb.ChatComponentsTest do
     end
 
     # ADR 004, Decision 2: the diagram marker is ordinary markup, so both paths carry it the same way.
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: bodyHtml marks a valid mermaid fence for drawing
     test "render the same bytes for a mermaid diagram, with the marker" do
@@ -158,6 +160,7 @@ defmodule BnestAppWeb.ChatComponentsTest do
       assert html =~ ~r/\A<div [^>]*>.*<\/div>\z/su
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: Raw HTML in a message body is escaped in bodyHtml
     test "shows raw HTML as escaped text" do

@@ -12,6 +12,7 @@ defmodule BnestAppWeb.DevRoutesTest do
     refute DevRoutes.mounted?(false)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A production endpoint does not serve GraphiQL
   test "the compiled router mounts GraphiQL exactly when the seam says this build does" do
@@ -22,6 +23,7 @@ defmodule BnestAppWeb.DevRoutesTest do
              (graphiql_routes != [])
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A production endpoint does not serve GraphiQL
   test "a build without dev routes compiles no GraphiQL route" do
@@ -31,6 +33,7 @@ defmodule BnestAppWeb.DevRoutesTest do
              []
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/operator_configuration.feature: A build without dev routes serves no dashboard, mailbox, or GraphiQL route
   test "a build without dev routes serves no dashboard, mailbox, or GraphiQL route" do

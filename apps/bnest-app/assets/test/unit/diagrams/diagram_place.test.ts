@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { drawnFigure } from "../../../js/diagrams/diagram_figure.js";
 import { place } from "../../../js/diagrams/diagram_queue.js";
 
+import { present } from "../../support/guards";
+
 const IMAGE = {
   src: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
   width: 200,
@@ -65,9 +67,10 @@ describe("place a figure: the closed source and the canvas", () => {
   it("gives a copy of a figure on the page a closed source", () => {
     const original = figureOf(true);
     document.body.append(original);
-    const originalDetails = original.querySelector("details");
-    if (originalDetails === null)
-      throw new Error("the figure has no source disclosure");
+    const originalDetails = present(
+      original.querySelector("details"),
+      "the figure has no source disclosure",
+    );
     originalDetails.open = true;
 
     const pre = document.createElement("pre");
@@ -102,9 +105,10 @@ describe("place a figure: focus", () => {
   it("places a figure that left the page, the cached one, with its source closed", () => {
     // The figure came off the page with its source open (LiveView removed its message); the cache holds it.
     const cached = figureOf(true);
-    const details = cached.querySelector("details");
-    if (details === null)
-      throw new Error("the figure has no source disclosure");
+    const details = present(
+      cached.querySelector("details"),
+      "the figure has no source disclosure",
+    );
     details.open = true;
 
     const pre = document.createElement("pre");
@@ -149,9 +153,10 @@ describe("place a figure: measuring", () => {
 
     // The box narrows, so the picture now overflows; the observer reports the resize.
     overflowing(canvasOf(figure), 500, 200);
-    const [observer] = FakeResizeObserver.instances;
-    if (observer === undefined)
-      throw new Error("no resize observer was made for the placed picture");
+    const observer = present(
+      FakeResizeObserver.instances[0],
+      "no resize observer was made for the placed picture",
+    );
     observer.callback();
 
     expect(canvasOf(figure).tabIndex).toBe(0);
@@ -166,9 +171,10 @@ describe("a figure that left the page", () => {
     document.body.append(pre);
     place(CHAT, pre, figure);
 
-    const [observer] = FakeResizeObserver.instances.slice(-1);
-    if (observer === undefined)
-      throw new Error("no resize observer was made for the placed picture");
+    const observer = present(
+      FakeResizeObserver.instances.at(-1),
+      "no resize observer was made for the placed picture",
+    );
     const disconnect = vi.spyOn(observer, "disconnect");
 
     figure.remove();

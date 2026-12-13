@@ -10,7 +10,7 @@ defmodule BnestAppWeb.TestingControl.Request do
   so a malformed body gets the endpoint's own 400, the same answer a missing route gets for it.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   # The size limit is judged from the Content-Length header alone. The check does not measure the body
   # it reads, and a request without the header passes it. The endpoint sets no `length:` for

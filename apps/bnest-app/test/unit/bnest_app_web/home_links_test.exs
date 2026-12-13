@@ -2,6 +2,7 @@ defmodule BnestAppWeb.HomeLinksTest do
   # The home page hides the Sifat Allah mission entry and keeps Start
   # chatting, and always offers the Family chat entry.
   #
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Home hides the Sifat Allah mission entry and keeps the chat entry
   use ExUnit.Case, async: false
@@ -25,6 +26,7 @@ defmodule BnestAppWeb.HomeLinksTest do
     assert page =~ ~s(href="/chat")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The home page offers a Start chatting link
   test "the home page links Start chatting to the chat page" do
@@ -35,6 +37,7 @@ defmodule BnestAppWeb.HomeLinksTest do
     assert page =~ "Start chatting"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor returns home through the Beaver Nest brand
   test "the Beaver Nest brand links home beside the Start chatting entry" do
@@ -47,6 +50,7 @@ defmodule BnestAppWeb.HomeLinksTest do
     assert page =~ "Start chatting"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor can install Beaver Nest as an app
   test "the home page carries the Beaver Nest install identity" do
@@ -57,6 +61,7 @@ defmodule BnestAppWeb.HomeLinksTest do
     assert page =~ "Beaver Nest"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Completed browser migration is not offered from the home page
   test "completed browser migration is not offered from the home page" do

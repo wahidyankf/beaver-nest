@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { caddyfile, slots, type Slot } from "../../../tools/caddy-config.mjs";
 import { asDouble } from "../support/boundary";
 
+import { present } from "../support/guards";
+
 const slotNames = asDouble<Slot[]>(Object.keys(slots));
 
 describe("generated reverse-proxy configuration", () => {
@@ -24,9 +26,10 @@ describe("generated reverse-proxy configuration", () => {
   // @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A replacement handshake routes only to the promoted slot while the prior slot stays warm
   it("routes a replacement handshake only to the promoted slot, and keeps the prior slot warm", () => {
     for (const promoted of slotNames) {
-      const prior = slotNames.find((slot) => slot !== promoted);
-      if (prior === undefined)
-        throw new Error("the configuration names no prior slot");
+      const prior = present(
+        slotNames.find((slot) => slot !== promoted),
+        "the configuration names no prior slot",
+      );
 
       const upstreams = [
         ...caddyfile(promoted, true).matchAll(/reverse_proxy\s+(\S+)/gu),

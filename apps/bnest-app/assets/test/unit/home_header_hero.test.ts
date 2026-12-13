@@ -1,18 +1,21 @@
-/* oxlint-disable no-restricted-imports -- reads shipped CSS: the scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof */
 import { fileURLToPath } from "node:url";
 // Unit coverage for the home page's header-to-hero separation: the header
 // grid item keeps a positive gap above the hero grid item, both stay in the
 // normal flow, and the decorative layers sit behind the content.
 
+// oxlint-disable-next-line no-restricted-imports -- reads shipped CSS: the scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+// oxlint-disable-next-line no-restricted-imports -- reads shipped CSS: the scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof
 import {
   declarationsFor,
   lengthPx,
   resolveVars,
   type Environment,
 } from "../support/shipped_css";
+
+import { valueOr, valueOrEmpty } from "../support/guards";
 
 // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -78,7 +81,10 @@ describe("home header and hero separation: widths", () => {
       const env = environment(width, height, coarse);
       const gap = lengthPx(
         resolveVars(
-          declarationsFor(".home-header", env)["margin-block-end"] ?? "",
+          valueOrEmpty(
+            declarationsFor(".home-header", env),
+            "margin-block-end",
+          ),
         ),
         env,
       );
@@ -95,7 +101,7 @@ describe("home header and hero separation: widths", () => {
           "absolute",
         );
         expect(
-          Number(declared["z-index"] ?? "0"),
+          Number(valueOr(declared, "z-index", "0")),
           `${selector} can cover the controls`,
         ).toBeLessThan(0);
       }

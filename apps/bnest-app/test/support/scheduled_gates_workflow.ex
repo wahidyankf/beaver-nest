@@ -8,7 +8,7 @@ defmodule BnestApp.ScheduledGatesWorkflow do
   parser dependency, so the texts are read by their fixed two-space layout.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   @setup_project "one-time-setup"
   @frontend_job "bnest-test-e2e-fe"

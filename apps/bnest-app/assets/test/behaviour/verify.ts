@@ -1,30 +1,34 @@
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { familyChatSteps } from "./family_chat.steps";
-import { familyChatAttachmentSteps } from "./family_chat_attachments.steps";
-import { familyChatMarkdownSteps } from "./family_chat_markdown.steps";
-import { familyChatDiagramSteps } from "./family_chat_diagrams.steps";
-import { familyChatKeyboardSteps } from "./family_chat_keyboard.steps";
-import { familyChatLayoutSteps } from "./family_chat_layout.steps";
+import { verifyCorpus } from "./corpus_runner";
 import {
+  familyChatSteps,
+  familyChatAttachmentSteps,
+  familyChatReplySteps,
+  resetScenario,
+  familyChatMarkdownSteps,
+  familyChatDiagramSteps,
+  familyChatKeyboardSteps,
+  familyChatLayoutSteps,
   familyChatPhoneSteps,
   resetFamilyChatPhone,
-} from "./family_chat_phone.steps";
-import { familyChatReplySteps, resetScenario } from "./family_chat_reply.steps";
-import { codexDiagramSteps, resetCodexDiagram } from "./codex_diagram.steps";
-import { codexLayoutSteps, resetCodexLayout } from "./codex_layout.steps";
-import { codexStickySteps, familyStickySteps } from "./codex_sticky.steps";
-import { codexComposerSteps, resetCodexComposer } from "./codex_composer.steps";
-import { codexFollowSteps, resetCodexFollow } from "./codex_follow.steps";
-import {
-  codexAttachmentSteps,
-  resetCodexAttachments,
-} from "./codex_attachments.steps";
-import {
   familyChatFollowSteps,
   resetFamilyChatFollow,
-} from "./family_chat_follow.steps";
-import { verifyCorpus } from "./corpus_runner";
+  familyStickySteps,
+} from "./family_chat_bindings";
+import {
+  codexDiagramSteps,
+  resetCodexDiagram,
+  codexLayoutSteps,
+  resetCodexLayout,
+  codexStickySteps,
+  codexComposerSteps,
+  resetCodexComposer,
+  codexFollowSteps,
+  resetCodexFollow,
+  codexAttachmentSteps,
+  resetCodexAttachments,
+} from "./codex_bindings";
 
 // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));

@@ -17,6 +17,7 @@ defmodule BnestApp.Storage.TestRunDirectoryTest do
     {:ok, first: first, second: second}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Each test run keeps its own data directory and needs a run identifier
   test "separate test processes resolve separate run folders, with an empty run id refused",

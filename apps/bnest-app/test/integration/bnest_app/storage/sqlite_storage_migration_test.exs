@@ -35,6 +35,7 @@ defmodule BnestApp.SqliteStorageMigrationTest do
     %{flat_root: runtime.path, database_path: database_path}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: The storage migration task moves every recognized record and reports none blocked
   test "backfills every recognized flat-file record with immutable checksum evidence", %{
@@ -73,6 +74,7 @@ defmodule BnestApp.SqliteStorageMigrationTest do
            end)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: Running the storage migration task again after an interruption finishes it without duplicates
   test "retrying the same migration identifier does not rewrite or duplicate accepted items", %{
@@ -107,6 +109,7 @@ defmodule BnestApp.SqliteStorageMigrationTest do
     assert SqliteMigration.integrity_ok?()
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: The task switches storage to SQLite only when every check passes and the app then reads from it
   test "activation switches the phase to sqlite_primary and marks the run verified", %{
@@ -133,6 +136,7 @@ defmodule BnestApp.SqliteStorageMigrationTest do
   # written through the production import, the account sources login reads, and the session
   # logout revokes — all still readable from SQLite after the coordinator stops and starts
   # on the same file. Legacy retirement itself is proved by the dedicated retire binding.
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: Chat, learning, theme, login and logout survive a restart after the switch
   test "chat, learning, theme, login and logout survive a restart after the switch", %{
@@ -249,6 +253,7 @@ defmodule BnestApp.SqliteStorageMigrationTest do
   # production folder, and leaves the legacy files where they were. The configuration
   # names the live database directory first, so the proof compares the database the
   # app actually reads.
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: The relocate task moves SQLite to the production data folder and keeps the old files until proof
   test "relocation moves the authoritative database and keeps the legacy files", %{
@@ -289,6 +294,7 @@ defmodule BnestApp.SqliteStorageMigrationTest do
   # database go, while the configuration and tracked placeholders stay. The retired
   # flat root holds only the migrated fixtures, so nothing outside the evidence can
   # block the verification.
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: Verified legacy flat-file storage is retired
   test "retirement removes verified flat files and keeps configuration and placeholders",
@@ -366,6 +372,7 @@ defmodule BnestApp.SqliteStorageMigrationTest do
     assert {:ok, ^authoritative} = SqliteRecordBackend.read(store, :theme, user_id)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: Invalid or changed source blocks cutover without data loss
   test "a source that changes after inventory blocks cutover with a value-free retry category", %{

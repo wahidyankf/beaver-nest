@@ -6,7 +6,7 @@ defmodule BnestApp.Test.MigrationFiles do
   `test/support` may not name the migrations directory.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   @doc "The sorted versions of every migration file in the directory."
   @spec versions() :: [integer()]

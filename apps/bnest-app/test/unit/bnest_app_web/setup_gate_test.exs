@@ -24,6 +24,7 @@ defmodule BnestAppWeb.SetupGateTest do
     :ok
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: Setup opens only with cutover on and no account yet
   test "Setup opens only while identity cutover is on and no account exists" do

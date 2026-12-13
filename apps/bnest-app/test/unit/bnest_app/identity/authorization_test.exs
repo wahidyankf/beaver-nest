@@ -21,6 +21,7 @@ defmodule BnestApp.Identity.AuthorizationTest do
     assert {:error, :invalid_username} = Credentials.normalize_username(nil)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: Initial setup rejects a password missing a letter, number, or punctuation mark and accepts any length
   test "accepts every valid Unicode password with a letter, number, and punctuation but no character-count rule" do
@@ -34,8 +35,10 @@ defmodule BnestApp.Identity.AuthorizationTest do
     refute Credentials.valid_password?(nil)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: A multi-role user receives only approved capabilities
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: One authenticated user cannot change another user's data
   test "allows approved self-owned capabilities and defaults all other access to deny" do
@@ -67,8 +70,10 @@ defmodule BnestApp.Identity.AuthorizationTest do
   # `:use_family_chat`: no persisted account can lack the capability (every storable role
   # grants it), so the refusal is proved here at the decision itself, for an account map
   # whose roles grant nothing.
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A user without family chat capability is forbidden from the room query
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A user without family chat capability is forbidden from sending a message
   test "denies family chat use to an identity whose roles grant nothing" do

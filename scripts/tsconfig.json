@@ -1,0 +1,4 @@
+{
+  "extends": "../apps/bnest-app/tools/tsconfig.json",
+  "include": ["*.mjs", "../.agents/skills/monitor-ci/scripts/*.mjs"]
+}

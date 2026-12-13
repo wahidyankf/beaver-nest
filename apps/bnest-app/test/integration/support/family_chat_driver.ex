@@ -2347,6 +2347,7 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
       context.family_chat_dispatch,
       # Test-only: the names come from this repository's own sources or fixtures, a closed set, so
       # runtime input never creates atoms.
+      # Reason: the service name comes from this repository's closed set of names, so runtime input never creates atoms.
       Module.concat([service_name])
       # credo:disable-for-previous-line Credo.Check.Warning.UnsafeToAtom
     )
@@ -2612,6 +2613,7 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
   # layer -- only the unit-layer boundary scan forbids them.
   defp prepare_isolated_backup_config! do
     # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
+    # Reason: realpath needs the runner's PATH to resolve the temp root; the command passes no secret.
     {temporary_root, 0} = System.cmd("realpath", [System.tmp_dir!()])
     # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
     root = Path.join(String.trim(temporary_root), "bnest-family-chat-backup-" <> unique_uuid())
@@ -3943,6 +3945,7 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
     """
 
     # Test-only: the command needs the runner's PATH and home directory, and it passes no secret.
+    # Reason: the node check needs the runner's PATH and home directory; the script passes no secret.
     {output, 0} =
       System.cmd("node", [
         # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment

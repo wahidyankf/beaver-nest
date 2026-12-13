@@ -76,6 +76,7 @@ defmodule BnestApp.Backup.FacadeTest do
   end
 
   describe "destination" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A daily backup with no saved folder is written to the repository backup folder
     test "resolves the repository's ignored default when no override is saved", context do
@@ -101,6 +102,7 @@ defmodule BnestApp.Backup.FacadeTest do
       assert {:ok, %{destination_id: ^id}} = Backup.destination()
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The test environment refuses the production backup destination
     test "refuses the default when the repository does not ignore it", context do
@@ -110,6 +112,7 @@ defmodule BnestApp.Backup.FacadeTest do
       assert ArtifactStore.directories(context.artifacts) == []
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: Saving a backup folder confirms the save and queues one first check, however often it is submitted
     test "saves an override as one whole configuration document", context do
@@ -281,6 +284,7 @@ defmodule BnestApp.Backup.FacadeTest do
       Map.put(context, :location, location)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A backup is refused and retried later when the backup folder lacks free space
     test "refuses before snapshotting when the destination lacks the free space it needs",
@@ -313,6 +317,7 @@ defmodule BnestApp.Backup.FacadeTest do
       assert DatabaseSnapshot.snapshots(context.snapshot) == []
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A scheduled backup produces a verified snapshot of the live database
     test "promotes a proved, private, synced snapshot of the live database", context do
@@ -357,6 +362,7 @@ defmodule BnestApp.Backup.FacadeTest do
       assert Backup.run(deadline: @now) == {:error, :unavailable}
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A backup that runs too long is cancelled, leaves no file, and is tried again
     test "a snapshot past its timeout is cancelled, leaves no partial file and stays retryable",
@@ -563,6 +569,7 @@ defmodule BnestApp.Backup.FacadeTest do
       assert Backup.owned_receipts("/srv/test-user-backup/unmarked") == []
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: Foreign receipts and unreceipted files are never removed or counted
     test "keeps the newest owned pair of each of the latest seven WIB dates and nothing else",
@@ -686,10 +693,13 @@ defmodule BnestApp.Backup.FacadeTest do
   end
 
   describe "reconcile/2" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The reconcile task changes no backup file
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: Foreign receipts and unreceipted files are never removed or counted
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: Rendering the label never writes
     test "reports an intact run present and a run whose digest changed changed, writing nothing",

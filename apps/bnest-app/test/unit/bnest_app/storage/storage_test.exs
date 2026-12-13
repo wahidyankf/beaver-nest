@@ -61,6 +61,7 @@ defmodule BnestApp.StorageTest do
   end
 
   describe "the storage pointer" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: The storage migration task uses the default private data folder with no browser visit
     test "falls back to the default location until a pointer exists" do
@@ -88,10 +89,13 @@ defmodule BnestApp.StorageTest do
       assert Storage.database_path() == "/in-memory/sqlite/bnest.sqlite3"
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: Administrator optionally selects a valid custom database folder
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: Unsafe database folder is rejected without mutation
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: A settings panel saves only the fields it offers and refuses any other field
     test "records a chosen directory once" do
@@ -104,6 +108,7 @@ defmodule BnestApp.StorageTest do
       assert Storage.persist_directory("/srv/bnest-other") == {:error, :immutable}
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: Unsafe database folder is rejected without mutation
     test "refuses to choose over an unreadable pointer" do
@@ -242,6 +247,7 @@ defmodule BnestApp.StorageTest do
       :ok
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: The storage migration task uses the default private data folder with no browser visit
     test "a dry run migrates without activating" do
@@ -256,6 +262,7 @@ defmodule BnestApp.StorageTest do
       assert Storage.phase() == :flat_primary
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: The task switches storage to SQLite only when every check passes and the app then reads from it
     test "activates a clean, verified run" do
@@ -266,6 +273,7 @@ defmodule BnestApp.StorageTest do
       assert [%{state: "verified"}] = MigrationLedger.state().runs
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: The task switches storage to SQLite only when every check passes and the app then reads from it
     test "stops at a blocked run" do
@@ -278,6 +286,7 @@ defmodule BnestApp.StorageTest do
       assert Storage.phase() == :flat_primary
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: The task switches storage to SQLite only when every check passes and the app then reads from it
     test "does not activate a run that fails verification" do
@@ -315,6 +324,7 @@ defmodule BnestApp.StorageTest do
   end
 
   describe "maintenance" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: The relocate task moves SQLite to the production data folder and keeps the old files until proof
     test "relocation points the pointer at a new generation in the new directory" do
@@ -328,6 +338,7 @@ defmodule BnestApp.StorageTest do
       assert Storage.phase() == :sqlite_primary
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: Verified legacy flat-file storage is retired
     test "retirement removes verified flat files and keeps configuration and placeholders" do

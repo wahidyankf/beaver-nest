@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { developerInstructions } from "./chat_instructions.mjs";
 
 process.stdout.on("error", (error) => {
-  if (error.code === "EPIPE") process.exit(0);
+  if ("code" in error && error.code === "EPIPE") process.exit(0);
   throw error;
 });
 
@@ -23,6 +23,7 @@ if (
   !workingDirectory ||
   !model ||
   !modelReasoningEffort ||
+  typeof sandboxMode !== "string" ||
   !["read-only", "workspace-write"].includes(sandboxMode)
 ) {
   throw new Error(
@@ -36,6 +37,7 @@ const { Codex } = await import(
   ).href
 );
 // Every turn of every thread, including resumed ones, starts a `codex exec` process with this developer instruction.
+/** @type {{ config: { developer_instructions: string }, codexPathOverride?: string }} */
 const codexOptions = {
   config: { developer_instructions: developerInstructions },
 };
@@ -59,16 +61,19 @@ const thread = resumedThreadId
   : codex.startThread(threadOptions);
 let threadStarted = false;
 
+/** @param {Record<string, unknown>} event */
 const output = (event) => process.stdout.write(`${JSON.stringify(event)}\n`);
 
 // The directory a Codex turn saves its generated images in (ADR 007, Decision 4): the Codex
 // home's `generated_images/<thread_id>`, the same home the CLI itself uses. A listing that
 // fails (no thread yet, no directory) is an empty set, never an error.
+/** @param {string} threadId */
 const generatedDir = (threadId) => {
-  const home = process.env.CODEX_HOME || homedir();
+  const home = process.env["CODEX_HOME"] || homedir();
   return resolve(home, "generated_images", threadId);
 };
 
+/** @param {string} threadId */
 const listGenerated = async (threadId) => {
   try {
     return new Set(await readdir(generatedDir(threadId)));
@@ -77,6 +82,11 @@ const listGenerated = async (threadId) => {
   }
 };
 
+/**
+ * @param {string} type
+ * @param {{ id?: unknown }} item
+ * @param {unknown} text
+ */
 const outputPublicItem = (type, item, text) => {
   if (
     typeof item.id === "string" &&
@@ -90,6 +100,10 @@ const outputPublicItem = (type, item, text) => {
 
 // The turn's input: the visitor's text when there is any, then each photo as a local image. A turn
 // with no photos keeps the plain prompt, as it did before photos could be attached.
+/**
+ * @param {string} prompt
+ * @param {string[]} images
+ */
 const turnInput = (prompt, images) => {
   if (images.length === 0) return prompt;
   return [
@@ -99,10 +113,93 @@ const turnInput = (prompt, images) => {
 };
 
 // Photos must be absolute paths: the runner never resolves a relative one against its directory.
+/** @param {unknown} images */
 const validImages = (images) =>
   Array.isArray(images) &&
   images.every((path) => typeof path === "string" && isAbsolute(path));
 
+/**
+ * The stream events this runner reads from the Codex SDK. Other event types
+ * are ignored.
+ * @typedef {{ type: "thread.started", thread_id: string }
+ *   | { type: "item.started" | "item.updated" | "item.completed",
+ *       item: { id?: string, type: string, text?: string } }
+ *   | { type: "turn.completed" }
+ *   | { type: "turn.failed", error: { message: string } }
+ *   | { type: "error", message: string }} StreamEvent
+ */
+
+/**
+ * The thread a turn writes to, and the generated files it started with.
+ * @typedef {{ threadId: string | null, baseline: Set<string> }} TurnState
+ */
+
+// The files in `after` that `before` did not list, in lexical order.
+/**
+ * @param {Set<string>} after
+ * @param {Set<string>} before
+ */
+const newGeneratedFiles = (after, before) =>
+  [...after].filter((name) => !before.has(name)).toSorted();
+
+/**
+ * Writes the public output for one streamed event.
+ * @param {StreamEvent} event
+ * @param {TurnState} turn
+ */
+const relayEvent = async (event, turn) => {
+  if (event.type === "thread.started") {
+    threadStarted = true;
+    turn.threadId = event.thread_id;
+    turn.baseline = await listGenerated(event.thread_id);
+    output({ type: "thread_started", thread_id: event.thread_id });
+  } else if (
+    (event.type === "item.started" ||
+      event.type === "item.updated" ||
+      event.type === "item.completed") &&
+    event.item.type === "agent_message"
+  ) {
+    outputPublicItem("assistant_update", event.item, event.item.text);
+  } else if (
+    (event.type === "item.started" ||
+      event.type === "item.updated" ||
+      event.type === "item.completed") &&
+    event.item.type === "reasoning"
+  ) {
+    outputPublicItem("reasoning_update", event.item, event.item.text);
+  } else if (
+    (event.type === "item.started" || event.type === "item.completed") &&
+    event.item.type === "web_search"
+  ) {
+    outputPublicItem(
+      "activity_update",
+      event.item,
+      event.type === "item.started"
+        ? "Searching the web…"
+        : "Finished searching the web.",
+    );
+  } else if (event.type === "turn.completed") {
+    // Every image the turn saved that the listings can see, in lexical order, before the
+    // completion itself: the transcript appends each file the reply did not reference.
+    if (turn.threadId) {
+      const after = await listGenerated(turn.threadId);
+      for (const file of newGeneratedFiles(after, turn.baseline)) {
+        output({ type: "image_generated", item_id: `generated-${file}`, file });
+      }
+    }
+
+    output({ type: "turn_completed" });
+  } else if (event.type === "turn.failed") {
+    output({ type: "error", message: event.error.message });
+  } else if (event.type === "error") {
+    output({ type: "error", message: event.message });
+  }
+};
+
+/**
+ * @param {string} prompt
+ * @param {string[]} images
+ */
 const runTurn = async (prompt, images) => {
   try {
     const { events } = await thread.runStreamed(turnInput(prompt, images));
@@ -110,65 +207,12 @@ const runTurn = async (prompt, images) => {
     // The generated files the turn started with, per thread directory (ADR 007, Decision 4).
     // A resumed thread lists its directory at once; a fresh thread lists nothing until its
     // `thread.started` event names it.
-    let currentThreadId = resumedThreadId || null;
-    let baseline = currentThreadId
-      ? await listGenerated(currentThreadId)
-      : new Set();
+    /** @type {TurnState} */
+    const turn = { threadId: resumedThreadId || null, baseline: new Set() };
+    if (turn.threadId) turn.baseline = await listGenerated(turn.threadId);
 
     for await (const event of events) {
-      if (event.type === "thread.started") {
-        threadStarted = true;
-        currentThreadId = event.thread_id;
-        baseline = await listGenerated(currentThreadId);
-        output({ type: "thread_started", thread_id: event.thread_id });
-      } else if (
-        (event.type === "item.started" ||
-          event.type === "item.updated" ||
-          event.type === "item.completed") &&
-        event.item.type === "agent_message"
-      ) {
-        outputPublicItem("assistant_update", event.item, event.item.text);
-      } else if (
-        (event.type === "item.started" ||
-          event.type === "item.updated" ||
-          event.type === "item.completed") &&
-        event.item.type === "reasoning"
-      ) {
-        outputPublicItem("reasoning_update", event.item, event.item.text);
-      } else if (
-        (event.type === "item.started" || event.type === "item.completed") &&
-        event.item.type === "web_search"
-      ) {
-        outputPublicItem(
-          "activity_update",
-          event.item,
-          event.type === "item.started"
-            ? "Searching the web…"
-            : "Finished searching the web.",
-        );
-      } else if (event.type === "turn.completed") {
-        // Every image the turn saved that the listings can see, in lexical order, before the
-        // completion itself: the transcript appends each file the reply did not reference.
-        if (currentThreadId) {
-          const after = await listGenerated(currentThreadId);
-
-          for (const file of [...after]
-            .filter((name) => !baseline.has(name))
-            .sort()) {
-            output({
-              type: "image_generated",
-              item_id: `generated-${file}`,
-              file,
-            });
-          }
-        }
-
-        output({ type: "turn_completed" });
-      } else if (event.type === "turn.failed") {
-        output({ type: "error", message: event.error.message });
-      } else if (event.type === "error") {
-        output({ type: "error", message: event.message });
-      }
+      await relayEvent(event, turn);
     }
   } catch (error) {
     output({

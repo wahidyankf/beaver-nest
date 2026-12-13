@@ -10,6 +10,7 @@ defmodule BnestApp.Behaviour.ToolsRepositoryGatesRoutingIntegrationTest do
 
   use ExUnit.Case, async: false
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The pull-request gate routes the conditional suites by the changed paths
   test "routing predicate passes over isolated fixtures" do

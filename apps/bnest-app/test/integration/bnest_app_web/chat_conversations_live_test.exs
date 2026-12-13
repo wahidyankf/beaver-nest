@@ -57,6 +57,7 @@ defmodule BnestAppWeb.ChatConversationsLiveTest do
   end
 
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor starts a second chat from the conversation rail
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor switches between two chats and each keeps its messages
   test "a new chat starts empty and switching keeps each conversation", %{conn: conn} do

@@ -11,6 +11,8 @@ import {
   randomItem,
 } from "../../js/sifat_celebration.js";
 
+import { instanceOf } from "../support/guards";
+
 function matchMedia(reduce: boolean): void {
   window.matchMedia = asDouble<typeof window.matchMedia>((query: string) => ({
     matches: reduce && query === "(prefers-reduced-motion: reduce)",
@@ -99,8 +101,11 @@ describe("celebrateSifatAnswer: when it does nothing, and removal", () => {
 
     celebrateSifatAnswer();
 
-    const piece = container.firstElementChild;
-    if (!(piece instanceof HTMLElement)) throw new Error("no piece");
+    const piece = instanceOf(
+      container.firstElementChild,
+      HTMLElement,
+      "no piece",
+    );
     piece.dispatchEvent(new Event("animationend"));
     expect(container.childElementCount).toBe(13);
   });

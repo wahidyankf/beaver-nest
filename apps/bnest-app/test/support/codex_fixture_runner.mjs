@@ -12,16 +12,18 @@ const replies = JSON.parse(
 );
 
 process.stdout.on("error", (error) => {
-  if (error.code === "EPIPE") process.exit(0);
+  if ("code" in error && error.code === "EPIPE") process.exit(0);
   throw error;
 });
 
+/** @param {Record<string, unknown>} event */
 const output = (event) => process.stdout.write(`${JSON.stringify(event)}\n`);
 const lines = readline.createInterface({ input: process.stdin });
 // Held only on the primary slot of the deployment scenario. A reconnect resend of any other prompt is answered there.
 const deploymentHeldPrompts = new Set(["Resume after deployment"]);
 // After a live socket drop the server resends the turn as this continuation. Its reply is held on the primary, so a
 // test can observe the resumed reply while it still streams (`holdMsFor`, codex_fixture_hold.mjs).
+/** @type {string[]} */
 const prompts = [];
 const model = process.argv[3];
 const reasoningEffort = process.argv[4];
@@ -40,7 +42,10 @@ const expectedSettings = new Map([
   ["Fresh start", ["gpt-6-luna", "high"]],
 ]);
 
-if (!["read-only", "workspace-write"].includes(sandboxMode)) {
+if (
+  typeof sandboxMode !== "string" ||
+  !["read-only", "workspace-write"].includes(sandboxMode)
+) {
   throw new Error("Fixture runner received an invalid sandbox mode.");
 }
 
@@ -132,12 +137,14 @@ for await (const line of lines) {
     // resends can answer them.
     if (
       deploymentHeldPrompts.has(message.prompt) &&
-      process.env.BNEST_DEPLOY_SLOT === "blue"
+      process.env["BNEST_DEPLOY_SLOT"] === "blue"
     ) {
       continue;
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 750));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 750);
+    });
 
     if (message.prompt === "Please fail this turn") {
       output({ type: "error", message: "Turn failed." });
@@ -196,7 +203,9 @@ for await (const line of lines) {
       });
       // Preserve the real event boundary so the public progress state is observable
       // before the final answer closes the streaming disclosure.
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 500);
+      });
       output({
         type: "assistant_update",
         item_id: "fixture-progress",
@@ -207,7 +216,9 @@ for await (const line of lines) {
         item_id: "fixture-final",
         text: "Fixture final answer",
       });
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 500);
+      });
       output({ type: "turn_completed" });
       continue;
     }
@@ -230,16 +241,16 @@ for await (const line of lines) {
         item_id: "fixture-images",
         text: "Fixture images",
       });
-      await new Promise((resolve) =>
+      await new Promise((resolve) => {
         setTimeout(
           resolve,
           holdMsFor(
             message.prompt,
             { prefix: "Fixture images", text: "" },
-            process.env.BNEST_DEPLOY_SLOT,
+            process.env["BNEST_DEPLOY_SLOT"],
           ),
-        ),
-      );
+        );
+      });
       output({
         type: "assistant_update",
         item_id: "fixture-images",
@@ -254,14 +265,16 @@ for await (const line of lines) {
       const holdMs = holdMsFor(
         message.prompt,
         reply,
-        process.env.BNEST_DEPLOY_SLOT,
+        process.env["BNEST_DEPLOY_SLOT"],
       );
       output({
         type: "assistant_update",
         item_id: "fixture-reply",
         text: reply.prefix,
       });
-      await new Promise((resolve) => setTimeout(resolve, holdMs));
+      await new Promise((resolve) => {
+        setTimeout(resolve, holdMs);
+      });
       output({
         type: "assistant_update",
         item_id: "fixture-reply",
@@ -276,7 +289,9 @@ for await (const line of lines) {
       item_id: "fixture-answer",
       text: "Fixture response",
     });
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
     output({
       type: "assistant_update",
       item_id: "fixture-answer",

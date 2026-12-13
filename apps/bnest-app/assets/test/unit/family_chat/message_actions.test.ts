@@ -41,7 +41,7 @@ const QUEUED = {
 describe("createHoldGesture: the press", () => {
   it("opens once the hold reaches the full duration", () => {
     const clock = createFakeClock();
-    const onHold = vi.fn();
+    const onHold = vi.fn<(...args: unknown[]) => unknown>();
     const gesture = createHoldGesture({ clock, onHold });
 
     gesture.start({ x: 10, y: 10 });
@@ -51,7 +51,7 @@ describe("createHoldGesture: the press", () => {
   });
   it("does not open when the pointer is released early", () => {
     const clock = createFakeClock();
-    const onHold = vi.fn();
+    const onHold = vi.fn<(...args: unknown[]) => unknown>();
     const gesture = createHoldGesture({ clock, onHold });
 
     gesture.start({ x: 10, y: 10 });
@@ -66,7 +66,7 @@ describe("createHoldGesture: the press", () => {
 describe("createHoldGesture: movement and cancel", () => {
   it("does not open when the pointer moves past the tolerance", () => {
     const clock = createFakeClock();
-    const onHold = vi.fn();
+    const onHold = vi.fn<(...args: unknown[]) => unknown>();
     const gesture = createHoldGesture({ clock, onHold });
 
     gesture.start({ x: 10, y: 10 });
@@ -77,7 +77,7 @@ describe("createHoldGesture: movement and cancel", () => {
   });
   it("tolerates movement within the threshold -- a hold is never perfectly still", () => {
     const clock = createFakeClock();
-    const onHold = vi.fn();
+    const onHold = vi.fn<(...args: unknown[]) => unknown>();
     const gesture = createHoldGesture({ clock, onHold });
 
     gesture.start({ x: 10, y: 10 });
@@ -88,7 +88,7 @@ describe("createHoldGesture: movement and cancel", () => {
   });
   it("measures movement from where the press began, not from the last move", () => {
     const clock = createFakeClock();
-    const onHold = vi.fn();
+    const onHold = vi.fn<(...args: unknown[]) => unknown>();
     const gesture = createHoldGesture({ clock, onHold });
 
     gesture.start({ x: 0, y: 0 });
@@ -101,7 +101,7 @@ describe("createHoldGesture: movement and cancel", () => {
   });
   it("cancels on pointercancel, the way an interrupting scroll arrives", () => {
     const clock = createFakeClock();
-    const onHold = vi.fn();
+    const onHold = vi.fn<(...args: unknown[]) => unknown>();
     const gesture = createHoldGesture({ clock, onHold });
 
     gesture.start({ x: 10, y: 10 });
@@ -227,7 +227,7 @@ describe("menuItemsFor", () => {
 describe("runCopyAction", () => {
   it("writes the full body, not the preview, and announces the copy", async () => {
     const written: string[] = [];
-    const announce = vi.fn();
+    const announce = vi.fn<(...args: unknown[]) => unknown>();
     const long = { ...COMMITTED, body: "a".repeat(400) };
 
     await runCopyAction(long, {
@@ -243,7 +243,7 @@ describe("runCopyAction", () => {
   });
 
   it("reports a refused clipboard instead of swallowing it", async () => {
-    const announce = vi.fn();
+    const announce = vi.fn<(...args: unknown[]) => unknown>();
 
     await runCopyAction(COMMITTED, {
       writeText: () => {
@@ -256,7 +256,7 @@ describe("runCopyAction", () => {
   });
 
   it("reports the same refusal when the browser exposes no clipboard at all", async () => {
-    const announce = vi.fn();
+    const announce = vi.fn<(...args: unknown[]) => unknown>();
 
     await runCopyAction(COMMITTED, { writeText: undefined, announce });
 

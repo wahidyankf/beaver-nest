@@ -26,6 +26,7 @@ defmodule BnestAppWeb.GraphQLTransportTest do
     code
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A non-POST request is 405, a non-JSON content type is 415
   @tag :unauthenticated
@@ -48,9 +49,11 @@ defmodule BnestAppWeb.GraphQLTransportTest do
     refute Map.has_key?(text_body, "data")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: Push queries and mutations refuse unauthenticated callers
   @tag :unauthenticated
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A visitor with no session is refused every Web Push subscription operation
   test "push queries and mutations without a session are unauthenticated", %{conn: conn} do
@@ -103,6 +106,7 @@ defmodule BnestAppWeb.GraphQLTransportTest do
     assert is_boolean(configuration_body["data"]["webPushConfiguration"]["available"])
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A signed-in session with no session digest is refused every Web Push subscription operation
   @tag :unauthenticated

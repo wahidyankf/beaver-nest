@@ -216,6 +216,7 @@ defmodule BnestApp.Preferences.PreferencesUnitTest do
 
     # An accepted browser import lands in the server record and tells the browser to clear
     # its key; a later server-side theme change is kept in that same server record.
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: After an accepted import, later changes are kept on the server and the browser keeps no copy
     test "a theme change after an accepted import stays server-only", %{records: records} do

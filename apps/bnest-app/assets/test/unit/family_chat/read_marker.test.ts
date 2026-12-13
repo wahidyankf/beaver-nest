@@ -14,6 +14,14 @@ import {
   resolveReadStorage,
 } from "../../../js/family_chat/read_marker.js";
 
+/** The stored value for a key, or null when the store has none. */
+function entryOrNull(
+  entries: ReadonlyMap<string, string>,
+  key: string,
+): string | null {
+  return entries.get(key) ?? null;
+}
+
 type MarkerWithMemoryResult = {
   storage: ReadMarkerStorage;
   marker: {
@@ -132,7 +140,7 @@ describe("createReadMarker: choosing storage", () => {
     const entries = new Map();
     vi.stubGlobal("localStorage", {
       getItem: (key: string) =>
-        asDouble<string | null>(entries.get(key) ?? null),
+        asDouble<string | null>(entryOrNull(entries, key)),
       setItem: (key: string, value: string) => {
         entries.set(key, value);
       },

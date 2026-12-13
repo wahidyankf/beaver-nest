@@ -34,6 +34,7 @@ defmodule BnestApp.Storage.MigrationTest do
   end
 
   describe "a run" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: The storage migration task moves every recognized record and reports none blocked
     test "copies each valid record and recovery source with checksum evidence" do
@@ -79,8 +80,10 @@ defmodule BnestApp.Storage.MigrationTest do
       refute Migration.blocked?()
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: Running the storage migration task again after an interruption finishes it without duplicates
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: Invalid or changed source blocks cutover without data loss
     test "reuses accepted items on retry and records a changed source" do
@@ -102,6 +105,7 @@ defmodule BnestApp.Storage.MigrationTest do
       refute Migration.parity_ok?(@flat_root)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: Invalid or changed source blocks cutover without data loss
     test "blocks a malformed record and a colliding recovery source" do
@@ -140,6 +144,7 @@ defmodule BnestApp.Storage.MigrationTest do
     # A restart re-reads the storage pointer the switch wrote: the phase the commit recorded
     # must come back, with the migrated records still readable and the run verified — the
     # persistence every survivor (chat, learning, theme, login, logout) rides on.
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: Chat, learning, theme, login and logout survive a restart after the switch
     test "migrated records stay readable after the switch commits" do

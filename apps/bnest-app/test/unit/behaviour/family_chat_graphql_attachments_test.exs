@@ -46,6 +46,7 @@ defmodule BnestApp.Behaviour.FamilyChatGraphqlAttachmentsTest do
     |> Map.put(:user_id, "test-user-family-chat-unit")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A member sends a photo-only message with uploaded attachment ids
   test "a member sends a photo-only message with uploaded attachment ids" do
@@ -57,6 +58,7 @@ defmodule BnestApp.Behaviour.FamilyChatGraphqlAttachmentsTest do
     assert FamilyChatDriver.behaviour_outcome?(context, :room_has_one_message_for_client_id, [])
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: An empty family chat message without photos is rejected
   test "an empty family chat message without photos is rejected" do
@@ -67,6 +69,7 @@ defmodule BnestApp.Behaviour.FamilyChatGraphqlAttachmentsTest do
     assert FamilyChatDriver.behaviour_outcome?(context, :safe_error, ["VALIDATION_FAILED"])
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A message naming another member's photo is rejected
   test "a message naming another member's photo is rejected" do
@@ -78,6 +81,7 @@ defmodule BnestApp.Behaviour.FamilyChatGraphqlAttachmentsTest do
     assert FamilyChatDriver.behaviour_outcome?(context, :safe_error, ["VALIDATION_FAILED"])
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A reply to a photo-only message previews as Photo
   test "a reply to a photo-only message previews as Photo" do

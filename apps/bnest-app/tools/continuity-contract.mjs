@@ -1,8 +1,21 @@
+/**
+ * @typedef {{ commandId: string, payload: unknown, sequence: number }} SessionEvent
+ * @typedef {{ commands: Map<string, SessionEvent>, events: SessionEvent[] }} Session
+ */
+
 export class ResumableSessionStore {
+  /** @type {Map<string, Session>} */
+  sessions;
+
   constructor() {
     this.sessions = new Map();
   }
 
+  /**
+   * @param {string} sessionId
+   * @param {string} commandId
+   * @param {unknown} payload
+   */
   apply(sessionId, commandId, payload) {
     const session = this.#session(sessionId);
     const duplicate = session.commands.get(commandId);
@@ -18,6 +31,10 @@ export class ResumableSessionStore {
     return structuredClone(event);
   }
 
+  /**
+   * @param {string} sessionId
+   * @param {number} lastAcknowledgedSequence
+   */
   resume(sessionId, lastAcknowledgedSequence) {
     const session = this.#session(sessionId);
     if (
@@ -35,11 +52,18 @@ export class ResumableSessionStore {
     };
   }
 
+  /**
+   * @param {string} sessionId
+   * @returns {Session}
+   */
   #session(sessionId) {
     if (!/^[a-z0-9-]+$/u.test(sessionId))
       throw new Error("Session identifier is invalid");
-    if (!this.sessions.has(sessionId))
-      this.sessions.set(sessionId, { commands: new Map(), events: [] });
-    return this.sessions.get(sessionId);
+    const existing = this.sessions.get(sessionId);
+    if (existing) return existing;
+    /** @type {Session} */
+    const created = { commands: new Map(), events: [] };
+    this.sessions.set(sessionId, created);
+    return created;
   }
 }

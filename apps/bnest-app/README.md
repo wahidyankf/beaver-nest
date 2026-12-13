@@ -69,6 +69,11 @@ Run project tasks from the repository root:
   - Command: `npm exec -- nx run -p bnest-app -t release:build`
 - **Test the release transaction**
   - Command: `npm exec -- nx run -p bnest-app -t release:test`
+  - Runs inside `test:unit`, except the dev-server integration test `development commands integration: start serves
+the app on its loopback port`. That test runs the real `./hippo` and `mix`, so only `release:integration` runs it.
+    The other integration-named tests put doubles for Caddy, Homebrew, `launchctl`, `systemctl` and `curl` first on
+    `PATH`; none of them binds the Caddy admin port (2019).
+  - `release:integration` runs only the integration-named tests, selected by name, including the excluded test.
 - **Run one deterministic release**
   - Command: `npm exec -- nx run -p bnest-app -t release:run -- --revision <sha>`
 - **Start an inactive release slot**
@@ -233,17 +238,19 @@ liveness only through its release-environment port, so unit tests and scenarios 
 variables or dial a peer. The supervisor builds the flat store, so `BnestApp.Storage.Records` never opens a path itself.
 
 The layering scan in `test/integration/support/architecture_scan.ex` enforces six rules. Effects (files, processes,
-HTTP, random bytes, the environment) belong in adapters (L1). The domain reads no clock and draws no randomness (L2). A
-core module belongs to a context (L3). An inbound web module reaches no port, adapter or table (L4). An adapter reaches
-no web module (L5). A context facade reads no application environment or clock outside its `adapter/1` wiring (L6). The
-current time comes from `BnestApp.Clock` and random bytes from `BnestApp.Entropy`, two shared technical kernels whose
-effects sit only in their `Adapters` namespace. The Family Chat and Identity adapters take their web endpoint from their
-context's configuration. Four configuration reads stay waived in the scan, each with its reason in the scan source.
+HTTP, random bytes, the environment) belong in adapters (L1). The domain reads no clock, no application environment,
+and draws no randomness (L2). A core module belongs to a context (L3). An inbound web module reaches no port, adapter
+or table (L4). An adapter reaches no web module (L5). A context facade reads no application environment or clock
+outside its `adapter/1` wiring (L6). The current time comes from `BnestApp.Clock` and random bytes from
+`BnestApp.Entropy`, two shared technical kernels whose effects sit only in their `Adapters` namespace. The Family Chat
+and Identity adapters take their web endpoint from their context's configuration. Four configuration reads stay waived
+in the scan, each with its reason in the scan source. The scan fails on an empty source set, and its planted-violation
+tests (`test:architecture:be`) run inside `test:unit`.
 
 Type checking treats Elixir compiler warnings as errors, runs Dialyzer through Dialyxir, and strictly checks browser
-JavaScript without emitting files. Linting checks formatting, runs Credo in strict mode, runs Oxlint on browser
-JavaScript, rejects unused locked dependencies without changing the lockfile, and audits locked dependencies (see
-[Dependency audit](#dependency-audit)).
+JavaScript without emitting files. Linting checks formatting (migrations and the custom Credo check included), runs
+Credo in strict mode, runs Oxlint on browser JavaScript, rejects unused locked dependencies without changing the
+lockfile, and audits locked dependencies (see [Dependency audit](#dependency-audit)).
 
 The development server defaults to [http://localhost:4020](http://localhost:4020) and may lease `4020`–`4029` through
 `BNEST_DEV_PORT`; production alone owns `4000`/`4001`, E2E owns `4010`–`4019`, and Caddy owns `4100`. Normal Elixir,

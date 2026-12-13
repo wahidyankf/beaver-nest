@@ -17,17 +17,37 @@
 const args = process.argv.slice(2);
 const command = args[0];
 
+/**
+ * @param {string} name
+ * @returns {boolean}
+ */
 function getFlag(name) {
   return args.includes(name);
 }
 
+/**
+ * @param {string} name
+ * @returns {string | null}
+ */
 function getArg(name) {
   const idx = args.indexOf(name);
-  return idx !== -1 && idx + 1 < args.length ? args[idx + 1] : null;
+  return idx !== -1 && idx + 1 < args.length ? (args[idx + 1] ?? null) : null;
 }
 
+/**
+ * @param {unknown} result
+ */
 function output(result) {
-  console.log(JSON.stringify(result));
+  process.stdout.write(`${JSON.stringify(result)}\n`);
+}
+
+/**
+ * @param {string} text
+ * @returns {number}
+ */
+function parseCount(text) {
+  // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseInt keeps the leading digits of a counter; Number would reject a trailing suffix and change the count
+  return parseInt(text, 10);
 }
 
 // --- gate ---
@@ -38,8 +58,8 @@ function gate() {
   const gateType = getArg("--gate-type");
 
   if (gateType === "local-fix") {
-    const count = parseInt(getArg("--local-verify-count") || "0", 10);
-    const max = parseInt(getArg("--local-verify-attempts") || "3", 10);
+    const count = parseCount(getArg("--local-verify-count") || "0");
+    const max = parseCount(getArg("--local-verify-attempts") || "3");
     if (count >= max) {
       return output({
         allowed: false,
@@ -55,7 +75,7 @@ function gate() {
   }
 
   if (gateType === "env-rerun") {
-    const count = parseInt(getArg("--env-rerun-count") || "0", 10);
+    const count = parseCount(getArg("--env-rerun-count") || "0");
     if (count >= 2) {
       return output({
         allowed: false,
@@ -83,8 +103,10 @@ function postAction() {
   const commitSha = getArg("--commit-sha");
 
   // MCP-triggered or auto-applied: track by cipeUrl
+  /** @type {(string | null)[]} */
   const cipeUrlActions = ["fix-auto-applying", "apply-mcp", "env-rerun"];
   // Local push: track by commitSha
+  /** @type {(string | null)[]} */
   const commitShaActions = [
     "apply-local-push",
     "reject-fix-push",
@@ -119,9 +141,9 @@ function postAction() {
 function cycleCheck() {
   const status = getArg("--code");
   const wasAgentTriggered = getFlag("--agent-triggered");
-  let cycleCount = parseInt(getArg("--cycle-count") || "0", 10);
-  const maxCycles = parseInt(getArg("--max-cycles") || "10", 10);
-  let envRerunCount = parseInt(getArg("--env-rerun-count") || "0", 10);
+  let cycleCount = parseCount(getArg("--cycle-count") || "0");
+  const maxCycles = parseCount(getArg("--max-cycles") || "10");
+  let envRerunCount = parseCount(getArg("--env-rerun-count") || "0");
 
   // Cycle classification: if previous cycle was agent-triggered, count it
   if (wasAgentTriggered) cycleCount++;

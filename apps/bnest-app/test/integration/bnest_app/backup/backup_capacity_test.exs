@@ -53,6 +53,7 @@ defmodule BnestApp.BackupCapacityTest do
     %{backup_directory: backup_directory, probe: probe}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A backup is refused and retried later when the backup folder lacks free space
   test "a destination without free space is refused with no file, and runs once space returns",

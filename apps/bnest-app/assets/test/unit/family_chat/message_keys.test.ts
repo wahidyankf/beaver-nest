@@ -15,6 +15,18 @@ import {
   menuIsOpen,
 } from "../../support/message_actions_harness";
 
+import { present } from "../../support/guards";
+
+/** The Retry control of the failed message, which must be on the page. */
+function retryControlOf(harness: Harness): HTMLElement {
+  return present(
+    harness
+      .messageOf("3")
+      .querySelector<HTMLElement>('[data-role="family-chat-message-retry"]'),
+    "the failed message has no Retry control",
+  );
+}
+
 describe("the key handlers: Enter and Space on the message", () => {
   let harness: Harness;
   beforeEach(() => {
@@ -54,10 +66,7 @@ describe("the key handlers: Enter and Space on the message", () => {
     expect(event.defaultPrevented).toBe(false);
   });
   it("leaves Enter on a failed message's Retry control to that control", () => {
-    const retry = harness
-      .messageOf("3")
-      .querySelector<HTMLElement>('[data-role="family-chat-message-retry"]');
-    if (!retry) throw new Error("the failed message has no Retry control");
+    const retry = retryControlOf(harness);
 
     const event = keyDown(retry, "Enter");
 

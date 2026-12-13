@@ -12,6 +12,8 @@ import { createFakeClock } from "../../support/fake_clock";
 import { MESSAGE_PAGE_SIZE } from "../../../js/family_chat/page_source.js";
 import { asDouble } from "../../support/boundary";
 
+import { present } from "../../support/guards";
+
 interface Variables {
   roomSlug: string;
   afterId?: string;
@@ -156,21 +158,39 @@ type FlakyResult =
       errors?: never;
     };
 
+/** A request that fails with bad JSON for as many calls as `failures.left` says, then answers through `request`. */
+function failingFirst(
+  request: (document: string, variables: Variables) => Promise<FlakyResult>,
+  failures: { left: number },
+): (document: string, variables: Variables) => Promise<FlakyResult> {
+  return (document, variables) => {
+    if (failures.left > 0) {
+      failures.left -= 1;
+      return Promise.reject(new SyntaxError("Unexpected token 'I'"));
+    }
+    return request(document, variables);
+  };
+}
+
+/** Lets queued work run, turn by turn, until `isDone` holds or fifty turns pass; each turn moves the fake clock to its next due timer. */
+async function runTurns(
+  clock: ReturnType<typeof createFakeClock>,
+  isDone: () => boolean,
+): Promise<void> {
+  for (let turn = 0; turn < 50 && !isDone(); turn += 1) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
+    await vi.advanceTimersByTimeAsync(0);
+    const due = clock.nextDueAt();
+    if (due !== null) clock.advance(due - clock.now());
+  }
+}
+
 describe("the reconnect catch-up query meeting a failing server", () => {
   it("asks again after a backoff, on the room's clock, and returns what the retry got", async () => {
     const clock = createFakeClock();
     const { request, asked } = serverWith([11]);
-    let failures = 2;
-    function flaky(
-      document: string,
-      variables: Variables,
-    ): Promise<FlakyResult> {
-      if (failures > 0) {
-        failures -= 1;
-        return Promise.reject(new SyntaxError("Unexpected token 'I'"));
-      }
-      return request(document, variables);
-    }
+    const failures = { left: 2 };
+    const flaky = failingFirst(request, failures);
     let fetchMissed: FetchMissed | null = null;
     bindReconnectCallbacks(
       asDouble<never>({
@@ -185,22 +205,18 @@ describe("the reconnect catch-up query meeting a failing server", () => {
       }),
       asDouble<never>({}),
     );
-    if (!fetchMissed) throw new Error("no catch-up query was bound");
 
-    const missing = asDouble<FetchMissed>(fetchMissed)("10");
+    const missing = asDouble<FetchMissed>(
+      present(fetchMissed, "no catch-up query was bound"),
+    )("10");
     let done = false;
     const isDone = (): boolean => done;
     void missing.then(() => (done = true));
-    for (let turn = 0; turn < 50 && !isDone(); turn += 1) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
-      await vi.advanceTimersByTimeAsync(0);
-      const due = clock.nextDueAt();
-      if (due !== null) clock.advance(due - clock.now());
-    }
+    await runTurns(clock, isDone);
 
     expect((await missing).map((message) => message.id)).toEqual(["11"]);
     expect(asked).toHaveLength(1);
-    expect(failures).toBe(0);
+    expect(failures.left).toBe(0);
   });
 });
 

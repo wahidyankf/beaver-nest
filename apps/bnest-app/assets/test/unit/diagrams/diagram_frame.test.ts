@@ -15,6 +15,8 @@ import {
 import { LIMITS } from "../../../js/diagrams/diagram_limits.js";
 import { asDom, asDouble } from "../../support/boundary";
 
+import { attributeOrEmpty } from "../../support/guards";
+
 const ADDRESS = "/assets/js/diagrams/engine.js";
 
 type Host = {
@@ -34,11 +36,13 @@ function fakeTimers(): FakeTimersResult {
   const timers = {
     callback: asDouble<(() => void) | null>(null),
     cleared: asDouble<number[]>([]),
-    setTimer: vi.fn((callback: () => void, _ms: number) => {
-      timers.callback = callback;
-      return 7;
-    }),
-    clearTimer: vi.fn((handle: number) => {
+    setTimer: vi.fn<(callback: () => void, _ms: number) => number>(
+      (callback: () => void, _ms: number) => {
+        timers.callback = callback;
+        return 7;
+      },
+    ),
+    clearTimer: vi.fn<(handle: number) => void>((handle: number) => {
       timers.cleared.push(handle);
     }),
   };
@@ -139,7 +143,7 @@ describe("loadEngineInFrame: the frame", () => {
   // picture or stylesheet cannot make the browser fetch it. The policy sits in the frame's first markup, before any script.
   it("gives the frame a policy that refuses every request but its own script and data pictures", () => {
     const { frame } = startLoad();
-    const srcdoc = frame.getAttribute("srcdoc") ?? "";
+    const srcdoc = attributeOrEmpty(frame, "srcdoc");
     const policy =
       /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/u.exec(
         srcdoc,
@@ -192,7 +196,7 @@ describe("loadEngineInFrame: the script and the hand-over", () => {
   it("resolves to the API the module hands to the frame's host, and keeps the frame", async () => {
     const { loaded, frame, timers } = startLoad();
     frame.dispatchEvent(new Event("load"));
-    const api = { renderDiagram: vi.fn() };
+    const api = { renderDiagram: vi.fn<(...args: unknown[]) => unknown>() };
 
     hostOf(frame).resolve(api);
 

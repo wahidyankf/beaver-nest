@@ -112,7 +112,6 @@ function runWorkerScript(
   // A classic worker script reads these as globals; handing them in as
   // parameters is the same thing without touching this process's own.
   /* eslint-disable @typescript-eslint/no-implied-eval, @typescript-eslint/no-unsafe-call -- a classic worker script runs as a function body; the browser evaluates it the same way */
-  // oxlint-disable-next-line no-new-func
   new Function("self", "caches", "fetch", "Request", "Response", source)(
     self,
     createCacheStorage(stored, network, faults),
