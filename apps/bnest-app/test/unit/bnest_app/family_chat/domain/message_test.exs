@@ -87,10 +87,13 @@ defmodule BnestApp.FamilyChat.Domain.MessageTest do
                "System"
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A sent message names its sender by display username, not raw user ID
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: Re-querying an older message shows the sender's current display name
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A quoted sender name follows the current account too
     test "a user message shows the live account name, else the stamped one" do
@@ -114,6 +117,7 @@ defmodule BnestApp.FamilyChat.Domain.MessageTest do
       assert Message.attach_quote(%{reply_to_message_id: nil}, %{7 => @target}).reply_to == nil
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A quote carries a plain text preview and no HTML
     test "a reply quotes its target's sender and a collapsed preview, never the body" do
@@ -128,6 +132,7 @@ defmodule BnestApp.FamilyChat.Domain.MessageTest do
              }
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A reply to a photo-only message previews as Photo
     test "a photo-only target previews as Photo" do

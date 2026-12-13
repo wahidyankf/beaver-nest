@@ -46,8 +46,10 @@ defmodule BnestApp.FamilyChatMigrationTest do
     {:ok, runtime: runtime, family_chat_dir: family_chat_dir}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: After an upgrade the administrator sees the daily backup at 18:00 UTC
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: After an upgrade the push retention schedule is listed as enabled
   test "starts database dependencies and owns the repo for a standalone converge_after_drain! release eval",
@@ -136,6 +138,7 @@ defmodule BnestApp.FamilyChatMigrationTest do
       :ok
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A fresh installation lists Ruang Keluarga ready for posting
     test "lists Ruang Keluarga ready and accepts a message" do

@@ -2198,6 +2198,7 @@ defmodule BnestApp.Behaviour.UnitFamilyChatDriver do
       context.family_chat_dispatch,
       # Test-only: the names come from this repository's own sources or fixtures, a closed set, so
       # runtime input never creates atoms.
+      # Reason: the service name comes from this repository's closed set of names, so runtime input never creates atoms.
       Module.concat([service_name])
       # credo:disable-for-previous-line Credo.Check.Warning.UnsafeToAtom
     )

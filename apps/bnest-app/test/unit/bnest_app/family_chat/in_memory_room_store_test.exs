@@ -17,6 +17,7 @@ defmodule BnestApp.FamilyChat.InMemoryRoomStoreTest do
     )
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: Every other member with push enabled is notified of a new message and the sender is not
   test "commits one pending delivery per other active subscription", %{store: store} do

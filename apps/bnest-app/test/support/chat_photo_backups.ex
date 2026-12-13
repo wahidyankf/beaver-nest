@@ -8,6 +8,8 @@ defmodule BnestApp.Test.ChatPhotoBackups do
   synthetic \`test-user-\` identity.
   """
 
+  # Reason: the chat-photo backup scenarios drive the backup, codex-chat and port modules directly, which
+  # the boundary would refuse.
   use Boundary, top_level?: true, check: [in: false, out: false]
 
   alias BnestApp.Backup
