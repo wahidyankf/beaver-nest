@@ -1191,14 +1191,8 @@ gates:
         executable: bash
         args:
           - { literal: scripts/log-gate-output.sh }
-          - { literal: npm }
-          - { literal: exec }
-          - { literal: --no }
-          - { literal: -- }
-          - { literal: nx }
-          - { literal: run-many }
-          - { literal: -t }
-          - { literal: test:integration }
+          - { literal: bash }
+          - { literal: scripts/run-integration-sequential.sh }
       run-on:
         pull-request:
           reason: "C17: the integration suite runs on every pull request, not only on a schedule."

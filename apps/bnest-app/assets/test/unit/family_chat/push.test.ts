@@ -12,6 +12,10 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  COMPACT_TEXT,
+  CONTROL_TEXT,
+  DISABLE_COMPACT_TEXT,
+  DISABLE_TEXT,
   resolveNotificationClickTarget,
   resolveNotificationPayload,
   urlBase64ToUint8Array,
@@ -111,6 +115,26 @@ describe("urlBase64ToUint8Array", () => {
     const urlSafe = urlBase64ToUint8Array("-_-_");
     expect(Array.from(urlSafe)).toEqual(Array.from(standard));
     expect(Array.from(urlSafe).length).toBeGreaterThan(0);
+  });
+});
+
+describe("compact header labels", () => {
+  it("shows a short visible label for every push state", () => {
+    for (const full of Object.values(CONTROL_TEXT)) {
+      const compact = COMPACT_TEXT[full];
+      expect(typeof compact, `no compact label for ${full}`).toBe("string");
+      expect(compact.length).toBeGreaterThan(0);
+      expect(
+        compact.length,
+        `${compact} is not shorter than ${full}`,
+      ).toBeLessThan(full.length);
+    }
+  });
+
+  it("keeps the turn-off action short with its full text kept", () => {
+    expect(DISABLE_TEXT).toBe("Turn off");
+    expect(DISABLE_COMPACT_TEXT.length).toBeGreaterThan(0);
+    expect(DISABLE_COMPACT_TEXT.length).toBeLessThan(DISABLE_TEXT.length);
   });
 });
 

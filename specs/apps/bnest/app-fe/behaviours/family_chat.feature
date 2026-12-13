@@ -1292,6 +1292,48 @@ Feature: Family chat room
     When a visitor opens "/family-chat/ruang-keluarga"
     Then the Send button text has a contrast ratio of at least 4.5 to 1
 
+  Rule: Compact single-row Family Chat header
+
+  # Behaviour: BN-FAM-34
+  @fe-vitest-unit
+  Scenario Outline: The Family Chat header keeps the brand, the title and the notifications control on one row
+    Given the viewport is set to "<viewport>"
+    And the visitor allows notifications
+    And Ayah has sent the family chat message "Dinner is ready"
+    When a visitor opens "/family-chat/ruang-keluarga"
+    And the page is laid out
+    Then the header keeps the brand, the title and the notifications control on one row
+    And the header fits its own content
+    And the room title shows "Ruang Keluarga" without truncation
+    And the notifications control visibly reads "Enable"
+    And the notifications control is named "Enable notifications"
+    And the first message starts below the header
+
+    Examples:
+      | viewport         |
+      | narrow 320x568   |
+      | mobile 390x844   |
+      | phablet 600x800  |
+      | tablet 768x1024  |
+      | desktop 1280x800 |
+
+  # Behaviour: BN-FAM-34
+  @fe-vitest-unit
+  Scenario: The Family Chat header keeps one row with notifications on
+    Given the viewport is set to "narrow 320x568"
+    And the visitor allows notifications
+    And Ayah has sent the family chat message "Dinner is ready"
+    When a visitor opens "/family-chat/ruang-keluarga" with an active push subscription
+    And the page is laid out
+    Then the header keeps the brand, the title and the notifications control on one row
+    And the header fits its own content
+    And the room title shows "Ruang Keluarga" without truncation
+    And the notifications control visibly reads "On"
+    And the notifications control is named "Notifications on"
+    And the turn-off control visibly reads "Off"
+    And the turn-off control is named "Turn off"
+    And the first message starts below the header
+
   Rule: Family Chat header and composer stay in place while the messages scroll
 
   # Behaviour: BN-FAM-26

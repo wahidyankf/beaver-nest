@@ -47,9 +47,13 @@ step("the visitor's device reports push state {string}", (state) => {
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A member disables notifications from the room
 step("the room shows the control {string}", async (text) => {
   const control = activePage().elements.pushControl;
+  // The compact header shows a short label and keeps the full text as the
+  // accessible name; the control reads as either one.
   await waitFor(
-    () => control.textContent?.trim() === text,
-    `the push control to read ${JSON.stringify(text)} (it reads ${JSON.stringify(control.textContent?.trim())})`,
+    () =>
+      (control.getAttribute("aria-label") ?? control.textContent?.trim()) ===
+      text,
+    `the push control to read ${JSON.stringify(text)} (it reads ${JSON.stringify(control.getAttribute("aria-label") ?? control.textContent?.trim())})`,
   );
 });
 
@@ -69,8 +73,13 @@ step(
 
 step("the visitor selects {string}", async (label) => {
   const page = activePage();
+  // The compact header shows short labels and keeps the full text as the
+  // accessible name; either one selects the control.
   const control = [page.elements.pushControl, page.elements.pushDisable].find(
-    (button) => button.textContent?.trim() === label && isRendered(button),
+    (button) =>
+      (button.textContent?.trim() === label ||
+        button.getAttribute("aria-label") === label) &&
+      isRendered(button),
   );
   if (!control) throw new Error(`the room offers no ${JSON.stringify(label)}`);
   await clickOn(control);

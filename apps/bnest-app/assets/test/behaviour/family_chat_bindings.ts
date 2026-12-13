@@ -3,6 +3,7 @@ export { familyChatSteps } from "./family_chat.steps";
 export { familyChatAttachmentSteps } from "./family_chat_attachments.steps";
 export { familyChatAttachmentHeldSteps } from "./family_chat_attachments_held.steps";
 export { familyChatReplySteps, resetScenario } from "./family_chat_reply.steps";
+export { familyChatRoomHeaderSteps } from "./family_chat_room_header.steps";
 export { familyChatMarkdownSteps } from "./family_chat_markdown.steps";
 export { familyChatDiagramSteps } from "./family_chat_diagrams.steps";
 export { familyChatKeyboardSteps } from "./family_chat_keyboard.steps";

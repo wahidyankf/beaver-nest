@@ -15,6 +15,7 @@ import {
   resetFamilyChatPhone,
   familyChatFollowSteps,
   resetFamilyChatFollow,
+  familyChatRoomHeaderSteps,
   familyStickySteps,
 } from "./family_chat_bindings";
 import {
@@ -58,6 +59,7 @@ verifyCorpus({
     ...familyStickySteps(),
     ...familyChatFollowSteps(),
     ...familyChatPhoneSteps(),
+    ...familyChatRoomHeaderSteps(),
   ],
   // Every page a scenario opened installed its `window` and `document` on
   // `globalThis` and left timers on its clock; they come down whether the

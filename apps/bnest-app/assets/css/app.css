@@ -2212,7 +2212,11 @@ body:has(.family-chat-shell) {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  flex-wrap: wrap;
+  /* One row at every width: the brand, the title and the notifications
+   * control share it, and the title ellipses only when it truly runs out
+   * of room. A second row here was the desktop's mostly-empty dark band,
+   * and a fixed height below clamped the wrapped rows on a phone. */
+  flex-wrap: nowrap;
   padding: 1rem var(--hearth-gutter);
   border-radius: var(--hearth-radius) var(--hearth-radius) 0 0;
   background: var(--bnest-ink);
@@ -2244,10 +2248,14 @@ body:has(.family-chat-shell) {
 }
 
 #family-chat-room-title {
-  flex-basis: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
   color: var(--bnest-paper);
   font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .family-chat-brand:focus-visible,
@@ -2277,6 +2285,7 @@ body:has(.family-chat-shell) {
  * "Turn off" action shown only while a subscription is active. */
 .family-chat-push {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 0.4rem;
   margin-inline-start: auto;
@@ -2775,9 +2784,26 @@ body:has(.family-chat-shell) {
 
   /* `position: sticky`/`z-index`/dark background already come from the
    * 37.5rem breakpoint above (this query is narrower and layers on top of
-   * it); only the extra compactness is unique here. */
+   * it); only the extra compactness is unique here. A 320 pixel phone
+   * leaves the title about a hundred pixels once the back link and both
+   * push pills take their room, so the row also tightens its gaps and the
+   * pills shrink their text: the room name still fits whole. The gaps and
+   * pill padding stay tight because a wide system font needs about 126
+   * pixels for the room name at 1rem; shaving only horizontal chrome here
+   * keeps roughly 137 pixels of budget for it (heights untouched). */
   .family-chat-header {
     padding-block: 0.4rem;
+    gap: 0.35rem;
+  }
+
+  .family-chat-push {
+    gap: 0.15rem;
+  }
+
+  .family-chat-push-control,
+  .family-chat-push-disable {
+    padding-inline: 0.5rem;
+    font-size: 0.8rem;
   }
 }
 
@@ -2805,15 +2831,8 @@ body:has(.family-chat-shell) {
     display: none;
   }
 
-  /* `width: 0` keeps the nowrap title's text out of the header's intrinsic width, so a long room name ellipses. */
-  #family-chat-room-title {
-    flex: 1 1 auto;
-    width: 0;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+  /* The title's single-row contract lives on the base rule above (it holds
+   * at every width now); only the brand subline goes here. */
 
   /* A push control that cannot be used here (disabled, with no Turn off to show) takes no header space. */
   .family-chat-push:has(.family-chat-push-control:disabled):not(
@@ -3358,10 +3377,12 @@ body:has(.family-chat-shell) {
 }
 
 /* Family Chat on a phone and a short window: the header is one declared row, and the composer keeps its padding and
- * a 44 CSS pixel message box, so the conversation keeps most of the screen (ADR 005). */
+ * a 44 CSS pixel message box, so the conversation keeps most of the screen (ADR 005). The header keeps a minimum
+ * height but always sizes to its content: a fixed height smaller than the row would paint the row over the history. */
 @media (max-width: 767px), (max-height: 33rem) {
   .family-chat-header {
-    height: 3.5rem;
+    min-height: 3.5rem;
+    height: auto;
     padding-block: 0.25rem;
     padding-top: max(0.25rem, env(safe-area-inset-top));
   }

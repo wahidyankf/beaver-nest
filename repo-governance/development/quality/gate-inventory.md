@@ -46,7 +46,7 @@ because it includes the static behaviour check.
 | `test-quick-bnest-app`        | `pull-request` | project       | `bnest-app` `test:quick`         | unit plus static |
 | `test-quick-bnest-app-be-e2e` | `pull-request` | project       | `bnest-app-be-e2e` `test:quick`  | unit plus static |
 | `test-quick-bnest-app-fe-e2e` | `pull-request` | project       | `bnest-app-fe-e2e` `test:quick`  | unit plus static |
-| `test-integration`            | `pull-request` | project       | `run-many` `test:integration`    | integration      |
+| `test-integration`            | `pull-request` | project       | `run-integration-sequential.sh`  | integration      |
 | `test-e2e-be`                 | `scheduled`    | project       | `bnest-app-be-e2e` `test:e2e`    | e2e              |
 | `test-e2e-fe-chromium`        | `scheduled`    | project       | `bnest-app-fe-e2e` `test:e2e`    | e2e              |
 | `test-e2e-fe-tablet-chromium` | `scheduled`    | project       | `bnest-app-fe-e2e` `test:e2e`    | e2e              |
@@ -57,8 +57,10 @@ because it includes the static behaviour check.
 3. Over the explicit pull-request range.
 4. The `governance` commands run as `./rhino governance <name> validate`.
 5. Then the hook tests `.commandcode/hooks/policy-hooks.test.sh` and `.muse/hooks/run-policy-hook.test.sh`.
-6. Command shows `<project> <target>`, which runs `npm exec --no -- nx run -p <project> -t <target>`. The `run-many` row
-   runs `nx run-many -t <target>` in every project. Each `test-e2e-fe-*` row adds `-- --workers=1 --project=<name>`; it
+6. Command shows `<project> <target>`, which runs `npm exec --no -- nx run -p <project> -t <target>`. The
+   `test-integration` row runs `scripts/run-integration-sequential.sh`, which runs one `nx run -p <project> -t
+test:integration` after another so the wall-clock gates never share the CPU. Each `test-e2e-fe-*` row adds
+   `-- --workers=1 --project=<name>`; it
    runs as its own job in the scheduled workflow, and together the three cover every browser project.
 7. Runs `node --test` on the gate's `scripts/*.test.mjs` file.
 8. Refuses protected paths, local files, and agent adapters anywhere in the Git index.

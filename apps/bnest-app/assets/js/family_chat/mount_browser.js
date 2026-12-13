@@ -4,7 +4,12 @@
 // max-lines/max-lines-per-function lint budget. `mountBrowser` below is the
 // only export `family_chat.js` needs to know about.
 
-import { CONTROL_TEXT } from "./push.js";
+import {
+  COMPACT_TEXT,
+  CONTROL_TEXT,
+  DISABLE_COMPACT_TEXT,
+  DISABLE_TEXT,
+} from "./push.js";
 import { promoteSlot, resumeFromBackground } from "./reconnect.js";
 import { isNearBottom } from "./message_render.js";
 import {
@@ -58,9 +63,14 @@ import { createBottomFollower } from "../scroll_follow.js";
  */
 function wirePushControls(room, elements) {
   function renderPushControl() {
+    // The header shows the short label and keeps the full text as the
+    // accessible name, so both push states fit the header's one row.
     const text = room.push.controlText();
-    elements.pushControl.textContent = text;
+    elements.pushControl.textContent = COMPACT_TEXT[text] ?? text;
+    elements.pushControl.setAttribute("aria-label", text);
     elements.pushControl.disabled = text !== CONTROL_TEXT.OFF;
+    elements.pushDisable.textContent = DISABLE_COMPACT_TEXT;
+    elements.pushDisable.setAttribute("aria-label", DISABLE_TEXT);
     elements.pushDisable.hidden = text !== CONTROL_TEXT.ON;
   }
 
@@ -74,7 +84,7 @@ function wirePushControls(room, elements) {
   });
 
   elements.pushDisable.addEventListener("click", () => {
-    void room.push.select("Turn off").then(() => {
+    void room.push.select(DISABLE_TEXT).then(() => {
       renderPushControl();
       void attemptPushDisable(room.request);
     });

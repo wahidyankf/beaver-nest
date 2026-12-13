@@ -10,6 +10,23 @@ export const CONTROL_TEXT = Object.freeze({
   OFF: "Enable notifications",
 });
 
+// The short labels the compact header actually shows, keyed by the full
+// text each one keeps as its accessible name, so the two can never drift
+// apart: the header is one row at every width, and the full pill texts
+// would crush the room title on a narrow phone.
+export const COMPACT_TEXT = Object.freeze({
+  [CONTROL_TEXT.UNSUPPORTED]: "Unavailable",
+  [CONTROL_TEXT.REQUIRES_INSTALL]: "Install",
+  [CONTROL_TEXT.DENIED]: "Blocked",
+  [CONTROL_TEXT.ON]: "On",
+  [CONTROL_TEXT.OFF]: "Enable",
+});
+
+// The second push action's full name and its short header label, kept next
+// to CONTROL_TEXT so the same compact/full contract covers both controls.
+export const DISABLE_TEXT = "Turn off";
+export const DISABLE_COMPACT_TEXT = "Off";
+
 // The one room this plan seeds; tech-doc 004 fixes both the payload's `url`
 // and the generic fallback notification to this exact same-origin path.
 const ROOM_PATH = "/family-chat/ruang-keluarga";
@@ -137,7 +154,7 @@ export function createPush({ devicePushState } = {}) {
     /** @param {string} control */
     async select(control) {
       await Promise.resolve();
-      if (control === "Turn off") state.enabled = false;
+      if (control === DISABLE_TEXT) state.enabled = false;
     },
 
     // Called only after a real `upsertWebPushSubscription` mutation (or an

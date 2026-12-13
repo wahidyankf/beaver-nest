@@ -39,6 +39,8 @@
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The Family Chat history has most of the screen with an empty draft
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The newest message is fully above the composer on a phone
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The header and the composer leave most of a phone screen to the history
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The Family Chat header keeps the brand, the title and the notifications control on one row
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The Family Chat header keeps one row with notifications on
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The Family Chat header and composer stay in place while the messages scroll
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The last Family Chat message is not hidden behind the composer
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The Family Chat message list keeps its overscroll inside itself
