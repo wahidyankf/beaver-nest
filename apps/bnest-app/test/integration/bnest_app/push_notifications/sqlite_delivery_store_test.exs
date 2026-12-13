@@ -59,8 +59,7 @@ defmodule BnestApp.PushNotifications.SqliteDeliveryStoreTest do
         "test-user-sqlite-sender",
         "Test User",
         Ecto.UUID.generate(),
-        body,
-        nil
+        %{body: body, reply_to_message_id: nil, attachment_ids: []}
       )
 
     %{message_id: message_id, subscription_id: subscription_id}

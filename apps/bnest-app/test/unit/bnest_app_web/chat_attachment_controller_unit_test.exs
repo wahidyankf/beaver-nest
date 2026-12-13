@@ -3,6 +3,7 @@ defmodule BnestAppWeb.ChatAttachmentControllerUnitTest do
   # The endpoint and the file adapter are covered by the integration test of the same route.
   use ExUnit.Case, async: false
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Another visitor cannot open a photo
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A corrupt photo is refused with a message
 
   import Plug.Conn
   import Plug.Test
@@ -13,7 +14,9 @@ defmodule BnestAppWeb.ChatAttachmentControllerUnitTest do
 
   @owner "test-user-attachment-route"
   @other "test-user-attachment-route-other"
-  @png <<0x89, "PNG\r\n", 0x1A, "\n">> <> "synthetic"
+  @png Base.decode64!(
+         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+       )
 
   setup do
     InMemoryAttachmentStore.install()

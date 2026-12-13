@@ -25,6 +25,13 @@ export const FAMILY_TEMPLATE = path.join(
   "lib/bnest_app_web/controllers/family_chat_html/room.html.heex",
 );
 
+// Both rooms render their hint through ChatComponents.composer/1 now, so the
+// spans a template delegates to live in the component source.
+const SHARED_COMPOSER = path.join(
+  APP_ROOT,
+  "lib/bnest_app_web/components/chat_components.ex",
+);
+
 /** The text of one hint span in the template. A missing span fails: the wording must come from production. */
 function spanText(source: string, role: string): string {
   const match = new RegExp(`<span class="${role}">([^<]*)</span>`, "u").exec(
@@ -36,7 +43,7 @@ function spanText(source: string, role: string): string {
 
 /** The wordings a visitor sees: a span shows unless the shipped stylesheet sets its display to none for this pointer. */
 export function hintAsSeen(template: string, env: Environment): string[] {
-  const source = readFileSync(template, "utf8");
+  const source = `${readFileSync(template, "utf8")}\n${readFileSync(SHARED_COMPOSER, "utf8")}`;
   const shown: string[] = [];
   if (declarationsFor(".hint-keyboard", env)["display"] !== "none") {
     shown.push(spanText(source, "hint-keyboard"));

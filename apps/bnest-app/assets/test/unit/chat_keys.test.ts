@@ -572,3 +572,40 @@ describe("a photo sends with a blank message", () => {
     expect(box.form.requestSubmit).not.toHaveBeenCalled();
   });
 });
+
+describe("installComposerKeys: the family chat box", () => {
+  it("sends the family draft on Enter with a fine pointer, photos or not", () => {
+    installComposerKeys(document, viewOf(composerState));
+    composerState.coarse = FINE;
+    document.body.innerHTML = `
+      <form id="family-form"><textarea id="family-box" data-role="family-chat-message-input" data-has-attachments="false"></textarea></form>`;
+    const box = asDom<HTMLTextAreaElement>(
+      document.querySelector<HTMLTextAreaElement>("#family-box"),
+    );
+    box.value = "Kabar";
+    let submitted = 0;
+    document
+      .querySelector("#family-form")
+      ?.addEventListener("submit", (event) => {
+        event.preventDefault();
+        submitted += 1;
+      });
+
+    press(box, { key: "Enter" });
+    expect(submitted).toBe(1);
+  });
+
+  it("keeps focus across a press on the family Send button", () => {
+    document.body.innerHTML = `
+      <form id="family-form-2">
+        <textarea data-role="family-chat-message-input"></textarea>
+        <button type="submit" class="composer-send family-chat-send" data-role="family-chat-send"><span>Send</span></button>
+      </form>`;
+    keepFocusOnSendPress(window);
+    const send = asDom<HTMLElement>(
+      document.querySelector<HTMLElement>(".family-chat-send span"),
+    );
+    expect(pressDefaultCancelled(send, "pointerdown")).toBe(true);
+    expect(pressDefaultCancelled(send, "mousedown")).toBe(true);
+  });
+});

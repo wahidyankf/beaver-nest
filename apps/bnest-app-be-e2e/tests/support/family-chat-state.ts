@@ -33,6 +33,12 @@ export interface FamilyChatScenarioState {
   replyTargetSender: string;
   /** The GraphQL envelope the scenario's last When received. */
   response: GraphQlResponse<object> | null;
+  /** The attachment IDs the scenario's own photo upload stored. */
+  photoIds: string[];
+  /** A photo another member uploaded, for the cross-owner rejection. */
+  otherPhotoId: string;
+  /** Another member's photo-only message, for the photo-quote reply. */
+  otherPhotoMessageId: string;
   secondTargetId: string;
   serverMessageId: string;
   socketOutcome: "open" | "rejected" | null;
@@ -50,6 +56,9 @@ function freshState(): FamilyChatScenarioState {
     knownBody: "",
     originalId: "",
     pushEndpoint: "",
+    photoIds: [],
+    otherPhotoId: "",
+    otherPhotoMessageId: "",
     replyId: "",
     replyTargetBody: "",
     replyTargetId: "",

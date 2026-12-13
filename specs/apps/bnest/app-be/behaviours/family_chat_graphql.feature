@@ -464,3 +464,24 @@ Feature: Family chat GraphQL API
     When a visitor requests the GraphiQL page
     Then the response is not found (404)
     And no GraphiQL route is compiled or mounted
+
+  Rule: Image attachments
+
+  Scenario: A member sends a photo-only message with uploaded attachment ids
+    When the user sends a family chat photo message with a fresh client message ID
+    Then the response returns the committed message with 1 attachment
+    And the family chat room holds exactly one message with that client message ID
+
+  Scenario: An empty family chat message without photos is rejected
+    When the user sends an empty family chat message with a fresh client message ID
+    Then the response is a safe "VALIDATION_FAILED" error
+
+  Scenario: A message naming another member's photo is rejected
+    Given another member has uploaded a photo
+    When the user sends a family chat message naming that photo
+    Then the response is a safe "VALIDATION_FAILED" error
+
+  Scenario: A reply to a photo-only message previews as Photo
+    Given another member has sent a photo-only message
+    When the user replies to that message with a fresh client message ID
+    Then the response returns the committed message quoting "Photo"

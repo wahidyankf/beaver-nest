@@ -186,4 +186,63 @@ defmodule BnestAppWeb.ChatComponentsTest do
       assert html == ChatComponents.markdown_body_html("**x**", [])
     end
   end
+
+  describe "composer/1" do
+    test "renders the shared attach row, the caller's box, and Send" do
+      assigns = %{}
+
+      html =
+        rendered_to_string(~H"""
+        <ChatComponents.composer
+          id="chat-composer-form"
+          class="composer"
+          attach_offered={true}
+          pending_attachments={[%{id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+          remove_event="remove_attachment"
+          hint_id="chat-composer-hint"
+        >
+          <:attach_input><input type="file" data-role="attach-input" hidden /></:attach_input>
+          <:textarea><textarea data-role="chat-composer"></textarea></:textarea>
+        </ChatComponents.composer>
+        """)
+
+      assert html =~ ~s(id="chat-composer-form")
+      assert html =~ ~s(data-role="attach-toggle")
+      assert html =~ ~s(aria-controls="attach-menu")
+      assert html =~ ~s(data-role="attachment-preview")
+      assert html =~ ~s(src="/chat/attachments/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+      assert html =~ ~s(phx-click="remove_attachment")
+      assert html =~ ~s(data-role="chat-composer")
+      assert html =~ "composer-send"
+      assert html =~ ~s(id="chat-composer-hint")
+    end
+
+    test "renders a client-preview list for the family chat call" do
+      assigns = %{}
+
+      html =
+        rendered_to_string(~H"""
+        <ChatComponents.composer
+          id="family-chat-composer-form"
+          class="family-chat-composer"
+          attach_offered={true}
+          client_previews={true}
+          menu_id="family-chat-attach-menu"
+          send_class="family-chat-send"
+          send_role="family-chat-send"
+          send_disabled={true}
+          hint_id="family-chat-composer-hint"
+          hint_class="family-chat-composer-hint"
+          hint_role="family-chat-composer-hint"
+        >
+          <:textarea><textarea data-role="family-chat-message-input"></textarea></:textarea>
+        </ChatComponents.composer>
+        """)
+
+      assert html =~ ~s(data-role="attachment-previews")
+      assert html =~ ~s(aria-controls="family-chat-attach-menu")
+      assert html =~ ~s(data-role="family-chat-send")
+      assert html =~ "disabled"
+    end
+  end
 end

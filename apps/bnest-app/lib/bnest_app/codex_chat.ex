@@ -151,8 +151,8 @@ defmodule BnestApp.CodexChat do
   def attachment(owner_id, id, options \\ []) do
     with true <- Attachment.valid_id?(id),
          {:ok, bytes} <- attachment_store(options).read(owner_id, id, Attachment.max_bytes()),
-         {:ok, content_type} <- RepositoryImage.signature(bytes) do
-      {:ok, content_type, bytes}
+         {:ok, photo} <- Attachment.photo(bytes) do
+      {:ok, photo.content_type, bytes}
     else
       _refused -> :error
     end

@@ -1,16 +1,20 @@
 defmodule BnestApp.Test.ChatPhotos do
   @moduledoc """
-  Synthetic photo bytes and readers of the chat's photo markup, shared by the unit and integration
-  behaviour drivers. Every byte is synthetic: a PNG signature with padding, or plain text that is
-  not a photo.
+  Real one-by-one photo bytes and readers of the chat's photo markup, shared by the unit and
+  integration behaviour drivers. A photo must decode, not only start with a PNG signature, or
+  plain text that is not a photo.
   """
 
   @png_signature <<0x89, "PNG\r\n", 0x1A, "\n">>
   @max_bytes 5 * 1024 * 1024
+  @real_png Base.decode64!(
+              "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+            )
 
-  @doc "Synthetic bytes of one kind: a photo, a file that is not a photo, or a photo one byte over the limit."
-  @spec bytes(:photo | :not_photo | :oversized) :: binary()
-  def bytes(:photo), do: @png_signature <> "synthetic photo"
+  @doc "Synthetic bytes of one kind: a photo, a corrupt photo, a file that is not a photo, or a photo one byte over the limit."
+  @spec bytes(:photo | :corrupt | :not_photo | :oversized) :: binary()
+  def bytes(:photo), do: @real_png
+  def bytes(:corrupt), do: @png_signature <> "junk-bytes-not-a-png"
   def bytes(:not_photo), do: "<html><script>alert(1)</script></html>"
 
   def bytes(:oversized),

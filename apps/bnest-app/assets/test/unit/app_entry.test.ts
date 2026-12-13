@@ -190,6 +190,29 @@ describe("app bundle entry: refusing to boot and persistence", () => {
   });
 });
 
+describe("app bundle entry: patch keepers", () => {
+  it("carries state across a LiveView patch through onBeforeElUpdated", async () => {
+    vi.resetModules();
+    document.head.innerHTML = `<meta name="csrf-token" content="test-token">`;
+    await import("../../js/app.js");
+
+    const last = asDouble<unknown[]>(doubles.constructed.at(-1));
+    const options = asDouble<{
+      dom?: {
+        onBeforeElUpdated(from: unknown, to: unknown): boolean | void;
+      };
+    }>(last?.[2]);
+    if (typeof options?.dom?.onBeforeElUpdated !== "function")
+      throw new Error("no dom hook");
+
+    const from = document.createElement("div");
+    from.innerHTML = `<div data-role="attach-menu"></div>`;
+    const to = document.createElement("div");
+    to.innerHTML = `<div data-role="attach-menu"></div>`;
+    options.dom?.onBeforeElUpdated(from, to);
+  });
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });

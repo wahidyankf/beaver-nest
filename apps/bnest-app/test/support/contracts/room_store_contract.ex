@@ -21,19 +21,32 @@ defmodule BnestApp.Test.Contracts.RoomStoreContract do
 
   @room_id 1
   @sender "test-user-contract-sender"
-  @message_keys ~w(body committed_at id idempotency_key reply_to_message_id room_id sender_display_name sender_id sender_kind)a
+  @message_keys ~w(attachment_ids body committed_at id idempotency_key reply_to_message_id room_id sender_display_name sender_id sender_kind)a
 
   @doc "Commits `body` from the synthetic user `sender` under `key`, replying to `reply_to`."
   @spec commit!(RoomStore.handle(), String.t(), String.t(), pos_integer() | nil, String.t()) ::
           {:ok, RoomStore.message()}
   def commit!(store, key, body, reply_to \\ nil, sender \\ @sender),
     do:
-      RoomStore.insert_message!(store, @room_id, "user", sender, "Test User", key, body, reply_to)
+      RoomStore.insert_message!(
+        store,
+        @room_id,
+        "user",
+        sender,
+        "Test User",
+        key,
+        %{body: body, reply_to_message_id: reply_to, attachment_ids: []}
+      )
 
   @doc "Commits `body` as a system message whose sender ID is the default user's."
   @spec system_commit!(RoomStore.handle(), String.t(), String.t()) :: {:ok, RoomStore.message()}
   def system_commit!(store, key, body),
-    do: RoomStore.insert_message!(store, @room_id, "system", @sender, "System", key, body, nil)
+    do:
+      RoomStore.insert_message!(store, @room_id, "system", @sender, "System", key, %{
+        body: body,
+        reply_to_message_id: nil,
+        attachment_ids: []
+      })
 
   @doc "The user message `sender` committed under `key`, or nil."
   @spec find(RoomStore.handle(), String.t(), String.t()) :: RoomStore.message() | nil

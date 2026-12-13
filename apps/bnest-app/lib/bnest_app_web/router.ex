@@ -30,6 +30,17 @@ defmodule BnestAppWeb.Router do
     plug :accepts, ["json"]
   end
 
+  # Family Chat photo uploads and removals: a multipart body far larger than
+  # the GraphQL pipeline's 64 KiB cap, so these routes carry their own
+  # session and CSRF checks and answer as JSON. The controller adds the
+  # `use_family_chat` capability gate on top of the session.
+  pipeline :family_chat_attachments do
+    plug :accepts, ["json"]
+    plug :fetch_session
+    plug :fetch_current_user
+    plug :protect_from_forgery
+  end
+
   # The real `/api/graphql` surface: strict method/content-type/size/CSRF
   # checks (tech-doc 008) before Absinthe ever executes a document.
   pipeline :graphql do
@@ -104,6 +115,7 @@ defmodule BnestAppWeb.Router do
     get "/chat/images/*path", ChatImageController, :show
     get "/chat/generated-images/*path", GeneratedImageController, :show
     get "/chat/attachments/:id", ChatAttachmentController, :show
+    get "/family-chat/attachments/:id", FamilyChatAttachmentController, :show
 
     live_session :authenticated,
       on_mount: [{BnestAppWeb.UserAuth, :require_authenticated_user}] do
@@ -118,6 +130,13 @@ defmodule BnestAppWeb.Router do
 
     get "/family-chat", FamilyChatController, :redirect_to_canonical
     get "/family-chat/:slug", FamilyChatController, :room
+  end
+
+  scope "/", BnestAppWeb do
+    pipe_through :family_chat_attachments
+
+    post "/family-chat/attachments", FamilyChatAttachmentController, :create
+    delete "/family-chat/attachments/:id", FamilyChatAttachmentController, :delete
   end
 
   scope "/", BnestAppWeb do

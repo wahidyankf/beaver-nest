@@ -2618,7 +2618,9 @@ defmodule BnestApp.Behaviour.UnitHomePageDriver do
              :reply_committed_before_subscription,
              :reply_migration_applied,
              :one_other_active_subscription,
-             :session_without_digest
+             :session_without_digest,
+             :other_member_uploaded_photo,
+             :other_member_photo_message_sent
            ] do
     UnitFamilyChatDriver.prepare_behaviour(context, state, args)
   end

@@ -13,6 +13,8 @@ const MAX_BODY_LENGTH = 4_000;
 export const EMPTY_DRAFT_REMEDIATION = "Write a message first.";
 export const TOO_LONG_REMEDIATION = "Keep messages under 4,000 characters.";
 export const QUEUE_REFUSED_REMEDIATION = "Couldn't queue this message.";
+export const PHOTO_NOT_READY_REMEDIATION =
+  "A photo could not be saved yet. Try again or remove it.";
 
 /**
  * @typedef {object} SubmitResult
@@ -21,7 +23,9 @@ export const QUEUE_REFUSED_REMEDIATION = "Couldn't queue this message.";
  * @property {string | null} remediation
  */
 
-/** @typedef {{body: string}} DraftState */
+/**
+ * @typedef {{body: string, attachments: {attachmentId: string | null, blob: Blob, ready: boolean}[]}} DraftState
+ */
 
 /**
  * What a successful send hands the store so it can put the member's own
@@ -33,6 +37,7 @@ export const QUEUE_REFUSED_REMEDIATION = "Couldn't queue this message.";
  *   senderKind: string,
  *   senderDisplayName: string,
  *   replyToMessageId?: string,
+ *   attachments?: {id: string, blob?: Blob}[],
  * }} QueuedMessage
  */
 
@@ -58,6 +63,19 @@ function createDraftMethods(draftState, state) {
     /** @param {string} [text] */
     appendLine(text = "") {
       draftState.body = `${draftState.body}\n${text}`;
+    },
+
+    /**
+     * The photos the browser mount picked for this draft, in pick order.
+     * @param {{attachmentId: string | null, blob: Blob, ready: boolean}[]} attachments
+     */
+    setAttachments(attachments) {
+      draftState.attachments = attachments;
+    },
+
+    /** @returns {{attachmentId: string | null, blob: Blob, ready: boolean}[]} */
+    draftAttachments() {
+      return draftState.attachments;
     },
   };
 }
@@ -87,12 +105,12 @@ function sendOptionsFor(replyTarget) {
 /**
  * @param {(message: QueuedMessage) => void} onQueued
  * @param {import("./reply_target.js").ReplyTargetStore | undefined} replyTarget
- * @param {{clientMessageId: string, body: string, sendOptions: {replyToMessageId?: string}}} accepted
+ * @param {{clientMessageId: string, body: string, sendOptions: {replyToMessageId?: string, attachmentIds?: string[], attachmentBlobs?: Blob[]}, attachments: {attachmentId: string, blob: Blob}[]}} accepted
  */
 function publishQueued(
   onQueued,
   replyTarget,
-  { clientMessageId, body, sendOptions },
+  { clientMessageId, body, sendOptions, attachments },
 ) {
   // The draft and the target clear at the same moment but for different
   // reasons, which is why they are separate pieces of state: the draft
@@ -108,13 +126,21 @@ function publishQueued(
     senderKind: "user",
     senderDisplayName: "You",
     ...sendOptions,
+    ...(attachments.length === 0
+      ? {}
+      : {
+          attachments: attachments.map((attachment) => ({
+            id: attachment.attachmentId,
+            blob: attachment.blob,
+          })),
+        }),
   });
 }
 
 /**
  * @param {DraftState} draftState
  * @param {{remediationMessage: string | null}} state
- * @param {{send: (body: string, opts?: {replyToMessageId?: string}) => Promise<string | null>}} outbox
+ * @param {{send: (body: string, opts?: {replyToMessageId?: string, attachmentIds?: string[], attachmentBlobs?: Blob[]}) => Promise<string | null>}} outbox
  * @param {(message: QueuedMessage) => void} onQueued
  * @param {import("./reply_target.js").ReplyTargetStore | undefined} replyTarget
  */
@@ -123,21 +149,20 @@ function createSubmitMethod(draftState, state, outbox, onQueued, replyTarget) {
     /** @returns {Promise<SubmitResult>} */
     async submit() {
       state.remediationMessage = null;
-      const body = draftState.body.trim();
-      if (!body) return refuse(state, EMPTY_DRAFT_REMEDIATION);
-      if (body.length > MAX_BODY_LENGTH)
-        return refuse(state, TOO_LONG_REMEDIATION);
-
-      const sendOptions = sendOptionsFor(replyTarget);
+      const prepared = prepareSend(draftState, replyTarget);
+      if ("refusal" in prepared) return refuse(state, prepared.refusal);
+      const { body, attachments, queuedAttachments, sendOptions } = prepared;
 
       // Cleared before the queue is awaited so the input is usable again
       // immediately; a refusal below puts the text back rather than losing
       // what the member wrote.
       draftState.body = "";
+      draftState.attachments = [];
 
       const clientMessageId = await outbox.send(body, sendOptions);
       if (clientMessageId === null) {
         draftState.body = body;
+        draftState.attachments = attachments;
         // `onQueueFull` (see `family_chat.js`) may already have written a
         // more specific remediation into the shared state by now.
         return refuse(
@@ -150,6 +175,7 @@ function createSubmitMethod(draftState, state, outbox, onQueued, replyTarget) {
         clientMessageId,
         body,
         sendOptions,
+        attachments: queuedAttachments,
       });
       return { queued: true, clientMessageId, remediation: null };
     },
@@ -157,9 +183,47 @@ function createSubmitMethod(draftState, state, outbox, onQueued, replyTarget) {
 }
 
 /**
+ * Validates the draft as it stands and builds the queue request, or names
+ * the refusal. A blank body goes through only with photos attached; a photo
+ * still uploading refuses the send without touching the draft.
+ * @param {DraftState} draftState
+ * @param {import("./reply_target.js").ReplyTargetStore | undefined} replyTarget
+ * @returns {{refusal: string} | {body: string, attachments: DraftState["attachments"], queuedAttachments: {attachmentId: string, blob: Blob}[], sendOptions: {replyToMessageId?: string, attachmentIds?: string[], attachmentBlobs?: Blob[]}}}
+ */
+function prepareSend(draftState, replyTarget) {
+  const body = draftState.body.trim();
+  const attachments = draftState.attachments;
+  if (!body && attachments.length === 0)
+    return { refusal: EMPTY_DRAFT_REMEDIATION };
+  if (attachments.some((attachment) => !attachment.ready))
+    return { refusal: PHOTO_NOT_READY_REMEDIATION };
+  if (body.length > MAX_BODY_LENGTH) return { refusal: TOO_LONG_REMEDIATION };
+
+  const queuedAttachments = attachments.flatMap((attachment) =>
+    attachment.attachmentId === null
+      ? []
+      : [{ attachmentId: attachment.attachmentId, blob: attachment.blob }],
+  );
+  const sendOptions = {
+    ...sendOptionsFor(replyTarget),
+    ...(queuedAttachments.length === 0
+      ? {}
+      : {
+          attachmentIds: queuedAttachments.map(
+            (attachment) => attachment.attachmentId,
+          ),
+          attachmentBlobs: queuedAttachments.map(
+            (attachment) => attachment.blob,
+          ),
+        }),
+  };
+  return { body, attachments, queuedAttachments, sendOptions };
+}
+
+/**
  * `replyTarget` is optional: a composer with none sends without a reply target.
  * @param {{
- *   outbox: {send: (body: string, opts?: {replyToMessageId?: string}) => Promise<string | null>},
+ *   outbox: {send: (body: string, opts?: {replyToMessageId?: string, attachmentIds?: string[], attachmentBlobs?: Blob[]}) => Promise<string | null>},
  *   state: {remediationMessage: string | null},
  *   onQueued?: (message: QueuedMessage) => void,
  *   replyTarget?: import("./reply_target.js").ReplyTargetStore,
@@ -172,7 +236,7 @@ export function createComposer({
   replyTarget,
 }) {
   /** @type {DraftState} */
-  const draftState = { body: "" };
+  const draftState = { body: "", attachments: [] };
   return {
     ...createDraftMethods(draftState, state),
     ...createSubmitMethod(draftState, state, outbox, onQueued, replyTarget),

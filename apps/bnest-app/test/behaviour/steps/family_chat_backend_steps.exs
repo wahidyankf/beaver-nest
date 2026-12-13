@@ -965,6 +965,44 @@ defmodule BnestApp.Behaviour.FamilyChatBackendSteps do
     do: outcome(context, :payload_titles_sender_name)
   )
 
+  # --- family_chat_graphql.feature: image attachments ---
+
+  step("the user sends a family chat photo message with a fresh client message ID", context,
+    do: perform(context, :send_photo_message_fresh_id)
+  )
+
+  step(
+    "the response returns the committed message with {int} attachment",
+    %{args: [count]} = context,
+    do: outcome(context, :message_committed_with_attachments, [count])
+  )
+
+  step("the user sends an empty family chat message with a fresh client message ID", context,
+    do: perform(context, :send_empty_message_fresh_id)
+  )
+
+  step("another member has uploaded a photo", context,
+    do: prepare(context, :other_member_uploaded_photo)
+  )
+
+  step("the user sends a family chat message naming that photo", context,
+    do: perform(context, :send_message_naming_other_photo)
+  )
+
+  step("another member has sent a photo-only message", context,
+    do: prepare(context, :other_member_photo_message_sent)
+  )
+
+  step("the user replies to that message with a fresh client message ID", context,
+    do: perform(context, :reply_to_photo_message_fresh_id)
+  )
+
+  step(
+    "the response returns the committed message quoting {string}",
+    %{args: [preview]} = context,
+    do: outcome(context, :message_quoting_preview, [preview])
+  )
+
   defp prepare(context, state), do: context.behaviour_driver.prepare_behaviour(context, state, [])
 
   defp prepare(context, state, args),

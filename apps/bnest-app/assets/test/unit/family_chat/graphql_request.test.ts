@@ -143,6 +143,36 @@ describe("request", () => {
   });
 });
 
+describe("request: rolled-back slot fallback", () => {
+  it("retries without attachmentIds when a rolled-back slot refuses them", async () => {
+    const bodies: string[] = [];
+    let calls = 0;
+    vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+      calls += 1;
+      bodies.push(asDouble<string>(init.body));
+      return {
+        json: () =>
+          calls === 1
+            ? {
+                errors: [
+                  { message: "FamilyChatMessage has no field attachmentIds" },
+                ],
+              }
+            : { data: { ok: true } },
+      };
+    });
+
+    const query = "query {\n  attachmentIds\n}";
+    const result = asDouble<unknown>(
+      await request(query, { room: "x", attachmentIds: ["a"] }),
+    );
+
+    expect(result).toEqual({ data: { ok: true } });
+    expect(calls).toBe(2);
+    expect(bodies[1]).not.toContain("attachmentIds");
+  });
+});
+
 describe("createSubscriptionClient with its default socket", () => {
   it("opens a real phoenix socket and subscribes over it", async () => {
     const client = createSubscriptionClient();
@@ -158,6 +188,59 @@ describe("createSubscriptionClient with its default socket", () => {
     expect(MockSocket.instances).toHaveLength(1);
     expect(MockSocket.instances[0]?.path).toBe("/api/graphql/socket");
     expect(seen).toEqual([]);
+    unsubscribe();
+  });
+});
+
+function rolledBackSocket(pushedQueries: string[]): unknown {
+  let docPushes = 0;
+  const handleReceive = (
+    status: string,
+    callback: (payload?: unknown) => void,
+  ): unknown => {
+    if (status === "error" && pushedQueries.length === 1) {
+      docPushes += 1;
+      callback({
+        errors: ["FamilyChatMessage has no field attachmentIds"],
+      });
+    }
+    if (status === "ok" && docPushes > 0) callback({ subscriptionId: "sub-1" });
+    return { receive: handleReceive };
+  };
+  const receiver = { receive: handleReceive };
+  const controlChannel = {
+    join: () => ({
+      receive: (status: string, callback: () => void) => {
+        if (status === "ok") callback();
+        return { receive: () => {} };
+      },
+    }),
+    push: (event: string, payload: { query: string }) => {
+      if (event === "doc") pushedQueries.push(payload.query);
+      return receiver;
+    },
+    on: () => {},
+    off: () => {},
+  };
+  return {
+    onOpen: () => {},
+    connect: () => {},
+    channel: () => controlChannel,
+  };
+}
+
+describe("createSubscriptionClient against a rolled-back slot", () => {
+  it("resubscribes without attachmentIds after the slot refuses them", async () => {
+    const pushedQueries: string[] = [];
+    const client = createSubscriptionClient({
+      connectSocket: () =>
+        Promise.resolve(asDouble<never>(rolledBackSocket(pushedQueries))),
+    });
+    const query = "subscription {\n  attachmentIds\n}";
+    const { unsubscribe } = await client.subscribe(query, {}, () => {});
+
+    expect(pushedQueries).toHaveLength(2);
+    expect(pushedQueries[1]).not.toContain("attachmentIds");
     unsubscribe();
   });
 });

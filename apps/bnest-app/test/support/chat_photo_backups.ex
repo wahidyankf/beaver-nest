@@ -19,7 +19,9 @@ defmodule BnestApp.Test.ChatPhotoBackups do
   alias BnestApp.Test.InMemory.AttachmentArchive, as: InMemoryAttachmentArchive
 
   @owners ["test-user-photo-one", "test-user-photo-two"]
-  @photo_bytes <<0x89, "PNG\r\n", 0x1A, ?\n>> <> :binary.copy(<<0>>, 64)
+  @photo_bytes Base.decode64!(
+                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+               )
   @retention_days 8
 
   @prepares [:two_chat_photos, :unreadable_chat_photo, :retention_photo_backups]

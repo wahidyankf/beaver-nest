@@ -15,8 +15,12 @@ defmodule BnestApp.CodexChat.AttachmentFacadeTest do
 
   @owner "test-user-attachments"
   @other "test-user-attachments-other"
-  @png <<0x89, "PNG\r\n", 0x1A, "\n">> <> "synthetic"
-  @jpeg <<0xFF, 0xD8, 0xFF, 0xE0>> <> "synthetic"
+  @png Base.decode64!(
+         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+       )
+  @jpeg Base.decode64!(
+          "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAAQABADAREAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q=="
+        )
 
   # Accepts the first write and refuses every later one, so a test can reach the rollback.
   defmodule FailSecondPut do

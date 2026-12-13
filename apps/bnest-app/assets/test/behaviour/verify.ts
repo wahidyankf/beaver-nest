@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { familyChatSteps } from "./family_chat.steps";
+import { familyChatAttachmentSteps } from "./family_chat_attachments.steps";
 import { familyChatMarkdownSteps } from "./family_chat_markdown.steps";
 import { familyChatDiagramSteps } from "./family_chat_diagrams.steps";
 import { familyChatKeyboardSteps } from "./family_chat_keyboard.steps";
@@ -42,6 +43,7 @@ verifyCorpus({
   // whole set.
   steps: [
     ...familyChatSteps(),
+    ...familyChatAttachmentSteps(),
     ...familyChatReplySteps(),
     ...familyChatMarkdownSteps(),
     ...familyChatDiagramSteps(),
@@ -77,11 +79,11 @@ verifyCorpus({
     ...codexComposerSteps(),
     ...codexAttachmentSteps(),
   ],
-  afterScenario: () => {
+  afterScenario: async () => {
     resetCodexDiagram();
     resetCodexLayout();
     resetCodexFollow();
     resetCodexComposer();
-    resetCodexAttachments();
+    await resetCodexAttachments();
   },
 });

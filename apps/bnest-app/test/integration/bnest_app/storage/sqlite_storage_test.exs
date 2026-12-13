@@ -81,10 +81,10 @@ defmodule BnestApp.SqliteStorageTest do
     assert before_schema != []
     assert before_schema == after_schema
     assert before_versions == after_versions
-    # 4 committed migrations: CreateBnestStorage, AddPersistentSchedules,
-    # AddFamilyChat, and (additive, the reply plan)
-    # AddFamilyChatMessageReply.
-    assert length(after_versions) == 4
+    # 5 committed migrations: CreateBnestStorage, AddPersistentSchedules,
+    # AddFamilyChat, (additive, the reply plan) AddFamilyChatMessageReply, and
+    # (additive, the photo plan) AddFamilyChatMessageAttachments.
+    assert length(after_versions) == 5
   end
 
   test "accepts a well-formed record and returns it unchanged" do

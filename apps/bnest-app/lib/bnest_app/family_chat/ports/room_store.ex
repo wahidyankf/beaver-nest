@@ -13,7 +13,8 @@ defmodule BnestApp.FamilyChat.Ports.RoomStore do
       `"ruang-keluarga"`, "Ruang Keluarga", a conversation with member posting enabled)
       once; repeating it changes nothing. Every room and message callback ensures it first.
     * Messages are append-only: no callback changes or removes a committed message.
-    * `insert_message!/8` commits a message whose ID is greater than every ID before it, and
+    * `insert_message!/8` commits a message whose ID is greater than every ID before it (with the
+      content it was given: its body, its reply target, and its attachment ids), and
       raises, committing nothing, when the room already holds a message with the same
       sender kind, sender ID and idempotency key, or when the reply target is no message.
       In the same commit it records one pending delivery for every active push
@@ -33,7 +34,8 @@ defmodule BnestApp.FamilyChat.Ports.RoomStore do
   A room is a map with `:id`, `:slug`, `:name`, `:room_kind`, `:member_posting_enabled`,
   the audit fields `:created_at`, `:created_by`, `:updated_at` and `:updated_by`. A message
   is a map with `:id`, `:room_id`, `:sender_kind`, `:sender_id`, `:sender_display_name`,
-  `:idempotency_key`, `:body`, `:committed_at` (a `DateTime`) and `:reply_to_message_id`.
+  `:idempotency_key`, `:body`, `:committed_at` (a `DateTime`), `:reply_to_message_id`
+  and `:attachment_ids` (the photo ids the message carries, in upload order).
   """
 
   @type handle :: %{required(:adapter) => module(), optional(atom()) => term()}
@@ -71,9 +73,17 @@ defmodule BnestApp.FamilyChat.Ports.RoomStore do
               sender_id :: String.t(),
               sender_display_name :: String.t(),
               idempotency_key :: String.t(),
-              body :: String.t(),
-              reply_to_message_id :: pos_integer() | nil
+              content :: %{
+                required(:body) => String.t(),
+                required(:reply_to_message_id) => pos_integer() | nil,
+                required(:attachment_ids) => [String.t()]
+              }
             ) :: {:ok, message()}
+
+  @callback message_holding_attachment(handle(), attachment_id :: String.t()) ::
+              message() | nil
+
+  @callback committed_attachment_ids(handle(), sender_id :: String.t()) :: [String.t()]
 
   @callback quotes_for(handle(), room_id :: pos_integer(), [message()]) ::
               %{pos_integer() => message()}
@@ -113,9 +123,9 @@ defmodule BnestApp.FamilyChat.Ports.RoomStore do
           String.t(),
           String.t(),
           String.t(),
-          String.t(),
-          pos_integer() | nil
-        ) :: {:ok, message()}
+          map()
+        ) ::
+          {:ok, message()}
   def insert_message!(
         store,
         room_id,
@@ -123,8 +133,7 @@ defmodule BnestApp.FamilyChat.Ports.RoomStore do
         sender_id,
         sender_display_name,
         idempotency_key,
-        body,
-        reply_to_message_id
+        content
       ) do
     store.adapter.insert_message!(
       store,
@@ -133,10 +142,17 @@ defmodule BnestApp.FamilyChat.Ports.RoomStore do
       sender_id,
       sender_display_name,
       idempotency_key,
-      body,
-      reply_to_message_id
+      content
     )
   end
+
+  @spec message_holding_attachment(handle(), String.t()) :: message() | nil
+  def message_holding_attachment(store, attachment_id),
+    do: store.adapter.message_holding_attachment(store, attachment_id)
+
+  @spec committed_attachment_ids(handle(), String.t()) :: [String.t()]
+  def committed_attachment_ids(store, sender_id),
+    do: store.adapter.committed_attachment_ids(store, sender_id)
 
   @spec quotes_for(handle(), pos_integer(), [message()]) :: %{pos_integer() => message()}
   def quotes_for(store, room_id, messages), do: store.adapter.quotes_for(store, room_id, messages)

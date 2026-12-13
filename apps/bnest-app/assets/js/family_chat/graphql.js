@@ -49,7 +49,42 @@ export async function request(query, variables) {
     },
     body: JSON.stringify({ query, variables }),
   });
-  return response.json();
+  const payload = await response.json();
+  // A slot rolled back to before photos existed refuses any document
+  // naming attachmentIds. Retry once without the field (and its variable):
+  // the caller reads a missing attachmentIds as no photos.
+  if (mentionsAttachments(payload?.errors) && query.includes("attachmentIds")) {
+    const { attachmentIds: _dropped, ...rest } = variables ?? {};
+    const retry = await fetch(GRAPHQL_PATH, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "content-type": "application/json",
+        "x-csrf-token": csrfToken(),
+      },
+      body: JSON.stringify({
+        query: withoutAttachments(query),
+        variables: rest,
+      }),
+    });
+    return retry.json();
+  }
+  return payload;
+}
+
+/** @param {unknown} errors */
+function mentionsAttachments(errors) {
+  if (!Array.isArray(errors)) return false;
+  return errors.some((error) => {
+    /** @type {{message?: string}} */
+    const candidate = error;
+    return String(candidate?.message ?? "").includes("attachmentIds");
+  });
+}
+
+/** @param {string} query */
+function withoutAttachments(query) {
+  return query.replace(/^.*attachmentIds.*$\n?/mu, "");
 }
 
 /**
@@ -135,6 +170,56 @@ function attachSubscriptionChannel(socket, subscriptionId, onData) {
   return dataChannel;
 }
 
+/**
+ * One subscription attempt against the control channel. A slot rolled back
+ * to before photos existed refuses any document naming attachmentIds; the
+ * first such refusal resubscribes once without the field, so live updates
+ * survive the rollback (the message simply carries no photo ids).
+ * @param {PhxChannel} channel
+ * @param {PhxSocket} activeSocket
+ * @param {Record<string, unknown>} variables
+ * @param {(result: unknown) => void} onData
+ * @returns {(docQuery: string, stripped: boolean) => Promise<{unsubscribe: () => void}>}
+ */
+function createDocAttempt(channel, activeSocket, variables, onData) {
+  /**
+   * @param {string} docQuery
+   * @param {boolean} stripped
+   * @returns {Promise<{unsubscribe: () => void}>}
+   */
+  function attempt(docQuery, stripped) {
+    return new Promise((resolve, reject) => {
+      channel
+        .push("doc", { query: docQuery, variables })
+        .receive("ok", ({ subscriptionId }) => {
+          const dataChannel = attachSubscriptionChannel(
+            activeSocket,
+            subscriptionId,
+            onData,
+          );
+          resolve({
+            unsubscribe: () => {
+              dataChannel.off("subscription:data");
+              channel.push("unsubscribe", { subscriptionId });
+            },
+          });
+        })
+        .receive("error", (error) => {
+          if (
+            !stripped &&
+            docQuery.includes("attachmentIds") &&
+            JSON.stringify(error).includes("attachmentIds")
+          ) {
+            attempt(withoutAttachments(docQuery), true).then(resolve, reject);
+            return;
+          }
+          reject(error);
+        });
+    });
+  }
+  return attempt;
+}
+
 /** @param {SubscriptionState} state */
 function createSubscribeMethod(state) {
   /**
@@ -154,25 +239,8 @@ function createSubscribeMethod(state) {
     if (!activeSocket) {
       throw new Error("family chat socket missing after control channel join");
     }
-
-    return new Promise((resolve, reject) => {
-      channel
-        .push("doc", { query, variables })
-        .receive("ok", ({ subscriptionId }) => {
-          const dataChannel = attachSubscriptionChannel(
-            activeSocket,
-            subscriptionId,
-            onData,
-          );
-          resolve({
-            unsubscribe: () => {
-              dataChannel.off("subscription:data");
-              channel.push("unsubscribe", { subscriptionId });
-            },
-          });
-        })
-        .receive("error", reject);
-    });
+    const attempt = createDocAttempt(channel, activeSocket, variables, onData);
+    return attempt(query, false);
   };
 }
 

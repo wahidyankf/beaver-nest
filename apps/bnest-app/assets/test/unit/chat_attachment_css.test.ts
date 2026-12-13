@@ -39,10 +39,13 @@ function px(selector: string, property: string, env: Environment): number {
   return lengthPx(resolveVars(value(selector, property, env) ?? ""), env);
 }
 
-const APP_CSS = readFileSync(
-  new URL("../../css/app.css", import.meta.url),
-  "utf8",
-);
+// The composer rules ship in chat_shared.css (both rooms share them) with
+// the room's own overrides in app.css; the page loads both, so the checks
+// read both.
+const APP_CSS = [
+  readFileSync(new URL("../../css/chat_shared.css", import.meta.url), "utf8"),
+  readFileSync(new URL("../../css/app.css", import.meta.url), "utf8"),
+].join("\n");
 
 // The layout scenarios of the Codex image attachments Rule that these CSS rule checks prove:
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The attach row fits inside the composer on a phone

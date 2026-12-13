@@ -68,6 +68,16 @@ defmodule BnestApp.FamilyChat.Domain.PolicyTest do
     assert Policy.validate_reply_target("12abc") == @validation_failed
   end
 
+  describe "validate_body_for/2" do
+    @photo_id String.duplicate("a", 32)
+
+    test "a blank body is allowed only with photos" do
+      assert Policy.validate_body_for("  ", [@photo_id]) == {:ok, ""}
+      assert Policy.validate_body_for("  ", []) == @validation_failed
+      assert Policy.validate_body_for("hi", []) == {:ok, "hi"}
+    end
+  end
+
   test "every refusal is a safe error without details" do
     assert Policy.unauthenticated() == {:error, %{code: "UNAUTHENTICATED", details: nil}}
     assert Policy.room_not_found() == {:error, %{code: "ROOM_NOT_FOUND", details: nil}}

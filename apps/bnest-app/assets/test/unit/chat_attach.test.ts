@@ -140,6 +140,16 @@ describe("the menu's choices", () => {
     expect(opened).toBe(1);
     expect(menu().hidden).toBe(true);
   });
+
+  it("a patch keeps the chosen capture source on the replaced input", () => {
+    input().setAttribute("capture", "environment");
+    const replacement = document.createElement("input");
+    replacement.dataset["role"] = "attach-input";
+
+    keepAttachState(input(), replacement);
+
+    expect(replacement.getAttribute("capture")).toBe("environment");
+  });
 });
 
 describe("the menu's keyboard: moving between choices", () => {

@@ -894,6 +894,10 @@ defmodule BnestApp.Behaviour.ChatSteps do
     context.behaviour_driver.attach_photo(context, name, :not_photo)
   end
 
+  step "the visitor attaches the corrupt photo {string}", %{args: [name]} = context do
+    context.behaviour_driver.attach_photo(context, name, :corrupt)
+  end
+
   step "the visitor attaches the file {string} that is larger than 5 MiB",
        %{args: [name]} = context do
     context.behaviour_driver.attach_photo(context, name, :oversized)
