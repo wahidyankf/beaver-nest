@@ -282,8 +282,23 @@ jobs:
           echo "::endgroup::"
           # The failure markers stay outside the group, so they show without expanding it.
           if [ -f "${GATE_OUTPUT_LOG}" ]; then
-            grep -nEi -m 60 '^[[:space:]]+[0-9]+\) test|\*\* \(|failed tasks|denial-unavailable|failed' "${GATE_OUTPUT_LOG}" || true
+            grep -nEi -m 60 '^[[:space:]]+[0-9]+\) |\*\* \(|failed tasks|denial-unavailable|failed' "${GATE_OUTPUT_LOG}" || true
           fi
+
+      - name: Print failing scenarios from the run summary
+        if: failure()
+        run: node scripts/e2e-failure-summary.mjs apps/bnest-app-fe-e2e/test-results/e2e-summary.json
+
+      - name: Upload end-to-end output on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-integration
+          path: |
+            apps/bnest-app-fe-e2e/test-results/
+            apps/bnest-app-fe-e2e/playwright-report/
+          retention-days: 2
+          if-no-files-found: ignore
 
   # The formatters replayed over the range, and the Elixir format check. Each
   # verifies that the change is already formatted rather than rewriting it.
