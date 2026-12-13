@@ -9,268 +9,167 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect } from "vitest";
-import {
-  declarationsFor,
-  lengthPx,
-  resolveVars,
-  type Environment,
-} from "../support/shipped_css";
-import { recallOr, remember } from "./support/scenario_memory";
-import { here, pixels } from "./codex_layout.part1.steps";
+import { declarationsFor, type Environment } from "../support/shipped_css";
+import { remember } from "./support/scenario_memory";
+import { CODEX_TEMPLATE } from "./support/send_hint";
+import { laidOut, pixels, scrolls, step } from "./codex_layout.part1.steps";
 
-// --- Attachments on a short window (chat.feature, Rule "Codex image attachments") ---------------------------------
-//
-// Each threshold is worked out from the step's own number and from the sizes the shipped rules declare for the window.
-// The scenario's photos and refusals are modelled from its steps, and the limits they must respect are read from the
-// production modules that decide them (AttachmentRefusals and Attachment). The model counts each stacked line of the
-// composer once, takes the larger of two declarations that both apply, and bounds the header by its declared height,
-// so it is a conservative estimate. A claim that depends on a wrapped line is measured in Chromium
-// (bnest-app-fe-e2e). A declaration a claim needs that the stylesheet does not give fails; it is never read as zero.
-export const ATTACH_ROW = '[data-role="attach-row"]';
-
-export const ATTACH_TOGGLE = '[data-role="attach-toggle"]';
-
-const ATTACH_MENU = '[data-role="attach-menu"]';
-
-const ATTACH_MENU_ITEM = '[data-role="attach-menu"] [role="menuitem"]';
-
-export const PREVIEW_SELECTOR = '[data-role="attachment-preview"]';
-
-export const PREVIEWS_SELECTOR = '[data-role="attachment-previews"]';
-
-const REMOVE_SELECTOR = '[data-role="attachment-remove"]';
-
-export const DISMISS_SELECTOR = '[data-role="attachment-dismiss"]';
-
-export const ERRORS_SELECTOR = '[data-role="attachment-errors"]';
-
-export const IN_ROW_DISMISS_SELECTOR = ".inline-notice-dismiss";
-
-export const COMPOSER_TEXTAREA = ".composer textarea";
-
-export const SEND_BUTTON = ".send-button";
-
-export const COMPOSER_CONTROLS = [
-  ATTACH_TOGGLE,
-  ATTACH_MENU_ITEM,
-  REMOVE_SELECTOR,
-  DISMISS_SELECTOR,
-];
-
-const LIB_DIR = path.resolve(here, "../../../lib");
-
-const REFUSALS_SOURCE = path.join(
-  LIB_DIR,
-  "bnest_app_web/components/attachment_refusals.ex",
+// --- Then: a long unbroken draft keeps the panel, the composer and Send inside the screen ------------------------
+step(
+  "the visitor types an unbroken {int} character address into the Codex message box",
+  (length) => {
+    // The Playwright adapter types the address and measures the boxes. The length is kept so the scenario reads as
+    // the draft it names; the declared widths below are what keep a long line from widening the panel.
+    remember("codexUnbrokenDraft", Number(length));
+  },
 );
 
-const DOMAIN_SOURCE = path.join(
-  LIB_DIR,
-  "bnest_app/codex_chat/domain/attachment.ex",
-);
-
-const UNSUPPORTED_REFUSAL =
-  "Only PNG, JPEG, GIF or WebP photos can be attached.";
-
-function productionNumber(
-  file: string,
-  pattern: RegExp,
-  label: string,
-): number {
-  const match = pattern.exec(readFileSync(file, "utf8"));
-  if (!match) throw new Error(`production code declares no ${label}`);
-  return Number(match[1]);
-}
-
-/** The most refusals the composer shows at once, as AttachmentRefusals declares it. */
-export function visibleRefusalLimit(): number {
-  return productionNumber(REFUSALS_SOURCE, /@limit (\d+)/u, "refusal limit");
-}
-
-/** The most photos one message takes, as the domain declares it. */
-function photoLimit(): number {
-  return productionNumber(DOMAIN_SOURCE, /@max_count (\d+)/u, "photo limit");
-}
-
-export function unsupportedRefusal(): string {
-  expect(
-    readFileSync(DOMAIN_SOURCE, "utf8").includes(UNSUPPORTED_REFUSAL),
-    "the domain module words this refusal differently",
-  ).toBe(true);
-  return UNSUPPORTED_REFUSAL;
-}
-
-function tooManyRefusal(): string {
-  expect(
-    readFileSync(DOMAIN_SOURCE, "utf8").includes(
-      "You can attach up to #{@max_count} photos.",
-    ),
-    "the domain module words the photo limit refusal differently",
-  ).toBe(true);
-  return `You can attach up to ${photoLimit()} photos.`;
-}
-
-/** The photos and the refusal messages the scenario's attach steps produced, in order. */
-interface ComposerModel {
-  readonly photos: number;
-  readonly refusals: readonly string[];
-}
-
-const COMPOSER_MODEL = "codexComposerModel";
-
-export function composerModel(): ComposerModel {
-  return recallOr<ComposerModel>(COMPOSER_MODEL, { photos: 0, refusals: [] });
-}
-
-export function refuse(...messages: string[]): void {
-  const model = composerModel();
-  remember(COMPOSER_MODEL, {
-    photos: model.photos,
-    refusals: [...model.refusals, ...messages],
-  });
-}
-
-/** A photo joins the composer, or is refused once the message already holds the photo limit. */
-export function attachPhoto(): void {
-  const model = composerModel();
-  if (model.photos >= photoLimit()) {
-    refuse(tooManyRefusal());
-    return;
-  }
-  remember(COMPOSER_MODEL, {
-    photos: model.photos + 1,
-    refusals: model.refusals,
-  });
-}
-
-/** The refusals the composer shows: identical messages once, the first occurrence kept, at most the production limit. */
-export function shownRefusals(model: ComposerModel): number {
-  return Math.min(new Set(model.refusals).size, visibleRefusalLimit());
-}
-
-/** A declared length in CSS pixels, or undefined when the rule gives none (or gives `auto`). */
-export function declaredLength(
-  selector: string,
-  property: string,
-  env: Environment,
-): number | undefined {
-  const value = declarationsFor(selector, env)[property];
-  if (value === undefined) return undefined;
-  const px = lengthPx(resolveVars(value), env);
-  return Number.isNaN(px) ? undefined : px;
-}
-
-/** The largest declared length of the listed properties; a size no rule declares is an error, never zero. */
-export function largestDeclared(
-  selector: string,
-  properties: readonly string[],
-  env: Environment,
-): number {
-  const found = properties
-    .map((property) => declaredLength(selector, property, env))
-    .filter((px): px is number => px !== undefined);
-  if (found.length === 0)
-    throw new Error(
-      `${selector} declares no ${properties.join(" or ")} in this window`,
+/** The shell keeps the panel inside the window: a grid window pairs the conversation rail sidebar (a fixed-minimum
+ * column no draft can widen) with the capped panel column, while a phone shell stacks the rail strip above the panel
+ * instead of gridding them side by side. */
+function expectShellWithinWindow(env: Environment, label: string): void {
+  const shell = declarationsFor(".chat-shell", env);
+  if (shell["display"] === "grid") {
+    expect(shell["grid-template-columns"], label).toBe(
+      "minmax(12rem, 16rem) minmax(0, 46rem)",
     );
-  return Math.max(...found);
+  } else {
+    expect(
+      shell["display"],
+      "the phone shell grids the rail beside the panel",
+    ).toBe("block");
+  }
 }
 
-/** A gap: its longhand when the rules declare one, else the shorthand (the same convention as the padding below). */
-export function gapPx(selector: string, env: Environment): number {
-  const longhand = declaredLength(selector, "row-gap", env);
-  if (longhand !== undefined) return longhand;
-  return largestDeclared(selector, ["gap"], env);
-}
+step("the Codex chat panel is inside the screen", () => {
+  // No shell column may grow to fit its content, and the panel keeps no automatic minimum width, so the
+  // panel stays within the window whatever the draft holds.
+  const env = laidOut();
+  expectShellWithinWindow(env, "the shell's column is sized to its content");
+  expect(
+    declarationsFor(".chat-panel", env)["min-width"],
+    "the panel keeps an automatic minimum width",
+  ).toBe("0");
+});
 
-/** The padding on one side: the longhands when declared (their larger value), else the block or box shorthand. */
-export function paddingPx(
-  selector: string,
-  side: "start" | "end",
-  env: Environment,
-): number {
-  const longhands =
-    side === "start"
-      ? ["padding-block-start", "padding-top"]
-      : ["padding-block-end", "padding-bottom"];
-  const found = longhands
-    .map((property) => declaredLength(selector, property, env))
-    .filter((px): px is number => px !== undefined);
-  if (found.length > 0) return Math.max(...found);
+step(
+  "the Send button is on screen and is not covered by the message box",
+  () => {
+    // The message box's inline size may not come from its content: with field-sizing the box would otherwise take the
+    // width of its longest unbroken line and cover Send. Its width is the composer's cell, and Send keeps its column.
+    const env = laidOut();
+    expect(
+      declarationsFor(".composer textarea", env)["contain"],
+      "the message box's inline size comes from its content",
+    ).toBe("inline-size");
+    expect(
+      declarationsFor(".composer", env)["grid-template-columns"],
+      "the composer's columns",
+    ).toBe("minmax(0, 1fr) auto");
+  },
+);
 
-  const declared = declarationsFor(selector, env);
-  const block = declared["padding-block"];
-  if (block !== undefined) {
-    const tokens = block.split(/\s+/u);
-    return pixels(
-      side === "start" ? (tokens[0] ?? "") : (tokens[1] ?? tokens[0] ?? ""),
-      `${selector} block padding`,
+step("the Codex page does not scroll sideways", () => {
+  // The page is as wide as its shell, and no shell column can grow past the window, so nothing overflows
+  // sideways. The Playwright adapter compares the document's scroll width with its client width.
+  expectShellWithinWindow(
+    laidOut(),
+    "the shell's column can grow past the window",
+  );
+});
+
+step(
+  "the message box stops at its height cap and scrolls the rest of the draft",
+  () => {
+    // The cap is the value the stylesheet gives the box at this window's height. The draft that overflows it is
+    // measured in Chromium by the Playwright adapter; removing the cap makes this step fail, because no value is left.
+    const env = laidOut();
+    const cap = pixels(
+      declarationsFor(".composer textarea", env)["max-height"],
+      "the message box cap",
       env,
     );
+    expect(cap, "the message box cap").toBeCloseTo(messageBoxCapPx(env), 3);
+  },
+);
+
+function messageBoxCapPx(env: Environment): number {
+  // Five lines of the 16 px body text at a 1.5 line height (7.5rem), plus the box's own padding and border (1.75rem),
+  // or 22 percent of the window, whichever is less.
+  return Math.min(9.25 * 16, 0.22 * env.height);
+}
+
+// --- Budget rows (chat.feature, the Rules "Codex chat conversation has most of a phone screen" and "Codex chat on touch
+// and short screens"). The numeric budgets are measured in Chromium by `bnest-app-fe-e2e`: codex-phone-layout.steps.ts,
+// codex_follow_layout.steps.ts and codex_header_access.steps.ts own the same step texts and hold the floors and limits
+// in their own code. The Thens here prove what the declared rules and the production template give the layout: the
+// conversation takes the room the header and the composer leave, neither of those grows, the panel is fixed to the
+// window, and the composer follows the conversation. No height in pixels is asserted here.
+export const CODEX_ROOM_TEMPLATE = [
+  readFileSync(CODEX_TEMPLATE, "utf8"),
+  // The shared composer renders the Send button after the textarea slot;
+  // its source follows the call site, so fragment order still reads as
+  // render order.
+  readFileSync(
+    path.join(path.dirname(CODEX_TEMPLATE), "../components/chat_components.ex"),
+    "utf8",
+  ),
+].join("\n");
+
+/** Whether a declared flex value lets a box grow: the `flex-grow` of `flex`, or the `flex-grow` when it is declared. */
+export function growsIn(declared: Record<string, string>): boolean {
+  const grow =
+    declared["flex-grow"] ?? declared["flex"]?.split(/\s+/u)[0] ?? "0";
+  return Number(grow) > 0;
+}
+
+/** The place of a template fragment in chat_live.ex, failing when the fragment is missing. */
+export function codexTemplateIndex(fragment: string): number {
+  const index = CODEX_ROOM_TEMPLATE.indexOf(fragment);
+  expect(index, `chat_live.ex has no ${fragment}`).toBeGreaterThanOrEqual(0);
+  return index;
+}
+
+/** The header comes first, the conversation second and the composer last, in the template and in the page. */
+export function headerConversationComposerInOrder(): void {
+  const header = codexTemplateIndex('class="chat-header"');
+  const conversation = codexTemplateIndex('id="chat-conversation"');
+  const composer = codexTemplateIndex('class="composer"');
+  expect(
+    header < conversation && conversation < composer,
+    "the header, the conversation and the composer are not in that order",
+  ).toBe(true);
+}
+
+/** The conversation takes the room left over and scrolls its own messages; the header and the composer do not grow. */
+export function conversationTakesTheRoomLeft(env: Environment): void {
+  const conversation = declarationsFor(".conversation", env);
+  expect(
+    growsIn(conversation),
+    ".conversation does not take the room the header and the composer leave",
+  ).toBe(true);
+  expect(
+    conversation["min-height"],
+    ".conversation can be taller than its track",
+  ).toBe("0");
+  expect(
+    scrolls(conversation, "y"),
+    ".conversation does not scroll its messages",
+  ).toBe(true);
+  for (const selector of [".chat-header", ".composer"]) {
+    expect(
+      growsIn(declarationsFor(selector, env)),
+      `${selector} grows into the room the conversation needs`,
+    ).toBe(false);
   }
-  const box = declared["padding"];
-  if (box === undefined)
-    throw new Error(`${selector} declares no ${side} padding`);
-  // top, right, bottom, left: a three-value box gives its bottom as the third value.
-  const tokens = box.split(/\s+/u);
-  const token =
-    side === "start" ? tokens[0] : tokens.length >= 3 ? tokens[2] : tokens[0];
-  return pixels(token ?? "", `${selector} box padding`, env);
 }
 
-/** The border width on one side, from the side's own border, the border width, or the border shorthand. */
-export function borderPx(
-  selector: string,
-  side: "top" | "bottom",
-  env: Environment,
-): number {
-  const declared = declarationsFor(selector, env);
-  const value =
-    declared[`border-${side}`] ??
-    declared[`border-${side}-width`] ??
-    declared["border-width"] ??
-    declared["border"];
-  if (value === undefined)
-    throw new Error(`${selector} declares no ${side} border`);
-  const width = (value.split(/\s+/u)[0] ?? "").trim();
-  if (width === "none") return 0;
-  return pixels(width, `${selector} ${side} border`, env);
-}
-
-/**
- * A control's size: its larger declared width (min-width or width) and height (min-height or height). A menu item
- * declares no width: its grid stretches it to the menu's declared minimum width, less the menu's padding and border.
- */
-export function sizedAtLeast(
-  selector: string,
-  minimum: number,
-  env: Environment,
-): void {
-  const width =
-    selector === ATTACH_MENU_ITEM
-      ? menuItemWidth(env)
-      : largestDeclared(selector, ["width", "min-width"], env);
-  const height = largestDeclared(selector, ["height", "min-height"], env);
-  expect(width, `${selector} is ${width} px wide`).toBeGreaterThanOrEqual(
-    minimum,
-  );
-  expect(height, `${selector} is ${height} px tall`).toBeGreaterThanOrEqual(
-    minimum,
-  );
-}
-
-function menuItemWidth(env: Environment): number {
-  const menu = ATTACH_MENU;
-  const padding = declarationsFor(menu, env)["padding"];
-  if (padding === undefined) throw new Error(`${menu} declares no padding`);
-  // top, right, bottom, left: the horizontal padding is the second and the fourth value, each defaulting to its pair.
-  const parts = padding.split(/\s+/u);
-  const right = parts[1] ?? parts[0] ?? "";
-  const left = parts[3] ?? parts[1] ?? parts[0] ?? "";
-  return (
-    largestDeclared(menu, ["min-width"], env) -
-    pixels(left, `${menu} left padding`, env) -
-    pixels(right, `${menu} right padding`, env) -
-    2 * borderPx(menu, "top", env)
-  );
+/** The header keeps its controls on rows that wrap, so a narrow phone adds a row instead of shrinking a control. */
+export function headerKeepsControlsOnRows(env: Environment): void {
+  const header = declarationsFor(".chat-header", env);
+  expect(
+    header["flex-wrap"],
+    "the header does not wrap its controls onto rows",
+  ).toBe("wrap");
+  expect(header["height"], "the header has a fixed height").toBe("auto");
 }

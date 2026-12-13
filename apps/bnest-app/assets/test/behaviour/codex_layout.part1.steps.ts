@@ -12,7 +12,6 @@ import path from "node:path";
 import { expect } from "vitest";
 import {
   declarationsFor,
-  imageSizingRules,
   lengthPx,
   resolveVars,
   type Environment,
@@ -37,9 +36,9 @@ const DEFAULT_VIEWPORT = { width: 1280, height: 800 };
 
 export const TOUCH_TARGET_PX = 44;
 
-const CODE_BLOCK_MAX_PX = 384;
+export const CODE_BLOCK_MAX_PX = 384;
 
-const SCREEN_IMAGE_SHARE = 0.7;
+export const SCREEN_IMAGE_SHARE = 0.7;
 
 export const CORAL_RING = "3px solid #e5633d";
 
@@ -181,128 +180,8 @@ step("the page is laid out", () => {
 });
 
 // --- Then: touch targets and text size ---------------------------------------------
-const HEADER_CONTROLS = [
+export const HEADER_CONTROLS = [
   ".model-picker select",
   ".repository-write-toggle",
   ".clear-chat-button",
 ];
-
-step("the header controls are at least 44 pixels tall", () => {
-  const env = laidOut();
-  for (const selector of HEADER_CONTROLS) {
-    const declared = declarationsFor(selector, env);
-    const height = pixels(
-      declared["min-height"],
-      `${selector} min-height`,
-      env,
-    );
-    expect(
-      height,
-      `${selector} is ${height} px tall on a touch pointer`,
-    ).toBeGreaterThanOrEqual(TOUCH_TARGET_PX);
-  }
-});
-
-step("the message composer text is 16 pixels", () => {
-  const env = laidOut();
-  const size = pixels(
-    declarationsFor(".composer textarea", env)["font-size"],
-    "the composer text size",
-    env,
-  );
-  expect(size, "the composer text size").toBe(16);
-});
-
-// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex diagram source is at least 44 pixels tall on a touch screen
-step("the diagram source summary is at least 44 pixels tall", () => {
-  const env = laidOut();
-  const height = pixels(
-    declarationsFor(".bnest-diagram-source summary", env)["min-height"],
-    "the diagram source min-height",
-    env,
-  );
-  expect(
-    height,
-    "the diagram source is shorter than a touch target",
-  ).toBeGreaterThanOrEqual(TOUCH_TARGET_PX);
-});
-
-// --- Then: scroll cues and height caps ------------------------------------------------
-// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Codex tables and code blocks show that they scroll
-step("the wide table and the code block show a scroll cue", () => {
-  const env = laidOut();
-  expect(recall<string>("codexPrompt")).toBeTruthy();
-  for (const selector of [".markdown-body table", ".markdown-body pre"]) {
-    const declared = declarationsFor(selector, env);
-    expect(scrolls(declared, "x"), `${selector} does not scroll sideways`).toBe(
-      true,
-    );
-    const background =
-      declared["background"] ?? declared["background-image"] ?? "";
-    expect(
-      background.includes("linear-gradient") && background.includes("local"),
-      `${selector} has no scroll cue`,
-    ).toBe(true);
-  }
-});
-
-// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A Codex reply does not overflow the phone width
-step("the page does not overflow horizontally at 390 pixels", () => {
-  // Checks the declared rules only: the reply picture's cap (`.markdown-body img`), that no other shipped rule for an
-  // image outside a diagram lifts that cap, and that the wide table, the code block and the diagram canvas scroll
-  // inside their own boxes. A diagram's picture is allowed to be wider than its bubble, because its canvas scrolls it.
-  // Whether the page actually overflows is measured in Chromium (bnest-app-fe-e2e), because no layout engine runs here.
-  // A width the diagram script sets at run time is not read here either.
-  const env = laidOut();
-  expect(
-    declarationsFor(".markdown-body img", env)["max-width"],
-    "the reply picture can be wider than its bubble",
-  ).toBe("100%");
-  for (const rule of imageSizingRules(env)) {
-    if (rule.selector.includes(".bnest-diagram")) continue;
-    if (rule.property === "max-width") {
-      expect(rule.value, `${rule.selector} lifts the picture cap`).toBe("100%");
-    }
-  }
-  for (const selector of [
-    ".markdown-body table",
-    ".markdown-body pre",
-    ".bnest-diagram-canvas",
-  ]) {
-    expect(
-      scrolls(declarationsFor(selector, env), "x"),
-      `${selector} does not scroll sideways`,
-    ).toBe(true);
-  }
-});
-
-// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A long Codex code block scrolls inside a height limit
-step("the code block is no taller than 384 pixels and scrolls", () => {
-  const env = laidOut();
-  const declared = declarationsFor(".markdown-body pre", env);
-  const height = pixels(
-    declared["max-height"],
-    "the code block max-height",
-    env,
-  );
-  expect(height, "the code block height cap").toBeLessThanOrEqual(
-    CODE_BLOCK_MAX_PX,
-  );
-  expect(
-    scrolls(declared, "y"),
-    "the code block does not scroll vertically",
-  ).toBe(true);
-});
-
-// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A Codex picture fits a short screen
-step("the logo is no taller than 70 percent of the screen height", () => {
-  const env = laidOut();
-  const height = pixels(
-    declarationsFor(".markdown-body img", env)["max-height"],
-    "the image max-height",
-    env,
-  );
-  expect(height, "the image height cap").toBeLessThanOrEqual(
-    SCREEN_IMAGE_SHARE * env.height,
-  );
-});

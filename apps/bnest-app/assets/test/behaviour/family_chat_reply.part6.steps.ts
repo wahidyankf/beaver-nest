@@ -1,152 +1,191 @@
+// Step bindings for the reply scenarios of
+// specs/apps/bnest/app-fe/behaviours/family_chat.feature -- the `Message
+// actions`, `Composing a reply`, `Reading a reply`, and `Keyboard reach of
+// the message history` rules, plus the offline-queue and cross-revision
+// rollback scenarios that carry a reply.
+//
+// Same room as `family_chat.steps.ts` (`support/browser_room.ts`): the
+// production room booted from the shipped template, driven by the member's
+// own pointer and keys.
+import { asDom } from "../support/boundary";
 import {
   activePage,
-  committedFor,
-  dropSockets,
-  hasActivePage,
-  messageRows,
-  openRoomPage,
-  post,
-  previousBundleMismatches,
-  reconnectSockets,
+  announcement,
+  clickOn,
+  computedStyleOf,
+  device,
+  isInView,
+  pressKey,
   rowFor,
-  rollBackServer,
-  server,
   settle,
+  visibleRemediation,
   waitFor,
 } from "./support/browser_room";
 import { recall, remember } from "./support/scenario_memory";
 import {
-  AYAH,
+  JUMP_REFUSED_REMEDIATION,
   expect,
+  historyQueries,
   messageElement,
   open,
   quoteIn,
-  replyThroughMenu,
   requireTarget,
   step,
   targetId,
-  unrecoveredRefusals,
 } from "./family_chat_reply.part1.steps";
-import { sendAndCommit } from "./family_chat_reply.part3.steps";
-
-// --- Earlier revision and rollback ----------------------------------------
-/** The held page sent the frozen previous bundle's documents and nothing else. */
-function expectPreviousBundle(): void {
-  const mismatches = previousBundleMismatches();
-  expect(
-    mismatches.length === 0,
-    `the held page did not send the previous bundle: ${mismatches.join("; ")}`,
-  );
-}
-
-step("the newer app version is live", () => {
-  // The routed revision is freshly started: no page has opened the room
-  // against it yet, and its wire holds no requests from a previous route.
-  expect(!hasActivePage(), "a page is already open against the revision");
-  expect(server().wire.length === 0, "the revision already served requests");
-});
+import { openWithDistantReply } from "./family_chat_reply.part5.steps";
+import { ORIGINAL } from "./family_chat_reply.part4.steps";
 
 step(
-  "a browser running the previous app version opens {string}",
-  async (pathname) => {
-    // The held bundle is the pre-reply bundle: every document it sends is
-    // the frozen one from before replies, judged by this revision's schema.
-    post({ body: "Dinner is ready", sender: AYAH() });
-    await openRoomPage({ pathname, bundle: "previous" });
+  "a reply quotes a message two older pages above the loaded window",
+  async () => {
+    await openWithDistantReply(110, "Distance");
+    // The premise, asserted rather than assumed.
+    expect(
+      rowFor(targetId()) === null,
+      "the quoted message was inside the loaded window",
+    );
+    remember("queriesBeforeJump", historyQueries());
   },
 );
 
-step("the room loads", async () => {
-  const page = activePage();
+step(
+  "a reply quotes a message more than five older pages above the loaded window",
+  async () => {
+    await openWithDistantReply(320, "Unreachable");
+    remember("queriesBeforeJump", historyQueries());
+  },
+);
+
+step("the visitor activates the quote", async () => {
+  await clickOn(quoteIn(messageElement(recall<string>("replyId"))));
   await settle();
-  expect(messageRows(page).length > 0, "the room rendered no history");
-  expect(
-    page.elements.room?.dataset["connectionState"] === "ready",
-    "the room did not finish loading",
-  );
-  expect(
-    unrecoveredRefusals().length === 0,
-    `the server refused ${JSON.stringify(unrecoveredRefusals())}`,
-  );
-  // Every message the server holds is on screen with its text, so a field
-  // the room needs cannot go missing without a failure.
-  for (const message of server().messages) {
-    expect(
-      rowFor(message.id)?.textContent?.includes(message.body) === true,
-      `message ${message.id} is not shown with its body`,
-    );
-  }
-  if (page.bundle === "previous") expectPreviousBundle();
 });
 
-// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A browser still running the older app version can open the room and send after an update
-step("the visitor can send a message normally", async () => {
-  const id = await sendAndCommit("Masih bisa kirim");
-  const committed = committedFor(id);
-  expect(committed?.body === "Masih bisa kirim", "the message did not commit");
-  expect(rowFor(committed?.id ?? "") !== null, "the sent message is not shown");
-  expect(unrecoveredRefusals().length === 0, "the server refused the send");
-  expectPreviousBundle();
-});
-
-// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: After the app is rolled back, a visitor on the newer version can still open the room, reply, and see earlier quotes
-step("a visitor on the newer version has a reply on screen", async () => {
-  await open([{ body: "Jam berapa?" }]);
-  const id = await replyThroughMenu(requireTarget(), "Jam lima");
+async function expectScrolledTo(id: string): Promise<void> {
   await waitFor(
-    () => committedFor(id ?? "") !== undefined,
-    "the reply to commit",
+    () => activePage().scrolledTo.includes(id),
+    "the history to scroll to the quoted message",
   );
-  await settle();
-  remember("firstReplyId", committedFor(id ?? "")?.id);
-  quoteIn(messageElement(recall<string>("firstReplyId")));
+  expect(isInView(messageElement(id)), "the quoted message is not in view");
+}
+
+step("the history scrolls to the original message", async () => {
+  await expectScrolledTo(targetId());
 });
 
-step("the app is rolled back to the previous version", async () => {
-  // The routed slot answers from the frozen earlier schema from here on, so
-  // the held bundle's documents and its reconnected subscription are judged
-  // by it. The route change ends the connections to the rolled-back slot;
-  // the page itself, and the bundle it loaded, stay.
-  rollBackServer();
-  const page = activePage();
-  dropSockets(page);
-  reconnectSockets(page);
-  await settle();
-});
-
-step("the visitor replies again with the bundle it still holds", async () => {
-  expect(hasActivePage(), "the held page was closed");
-  const id = await replyThroughMenu(requireTarget(), "Jam lima ya");
-  await settle();
-  // The held bundle names attachmentIds until the rolled-back slot refuses
-  // it once; that refusal is the detection signal its fallback recovers
-  // from, so only a refusal of some other shape fails the held bundle.
-  const unrecovered = unrecoveredRefusals();
-  expect(
-    unrecovered.length === 0,
-    `the rolled-back slot refused the held bundle: ${JSON.stringify(unrecovered)}`,
-  );
+step("that message is highlighted", async () => {
   await waitFor(
-    () => committedFor(id ?? "") !== undefined,
-    "the second reply to commit",
-  );
-  await settle();
-  remember("secondReplyId", committedFor(id ?? "")?.id);
-  const attempt = server().sendAttempts.find(
-    (candidate) => candidate.clientMessageId === id,
-  );
-  expect(
-    attempt?.replyToMessageId === targetId(),
-    "the second reply was sent without its target",
+    () => requireTarget().dataset["jumpHighlight"] !== undefined,
+    "the quoted message to be highlighted",
   );
 });
 
-step("existing replies still render their quotes", () => {
-  for (const key of ["firstReplyId", "secondReplyId"]) {
-    const quote = quoteIn(messageElement(recall<string>(key)));
-    expect(
-      quote.textContent?.includes("Jam berapa?") === true,
-      `the quote lost the original message text: ${JSON.stringify(quote.textContent)}`,
-    );
-  }
+step("keyboard focus moves to it", async () => {
+  await waitFor(
+    () => activePage().document.activeElement === requireTarget(),
+    "keyboard focus to move to the quoted message",
+  );
 });
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The original is above the loaded window
+step("older pages are loaded until the original is present", async () => {
+  await waitFor(
+    () => rowFor(targetId()) !== null,
+    "the quoted message to be paged in",
+  );
+});
+
+step("the history scrolls to it", async () => {
+  await expectScrolledTo(targetId());
+});
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The original is beyond the jump bound
+step("no more than five older pages are requested", async () => {
+  await settle();
+  const requested = historyQueries() - recall<number>("queriesBeforeJump");
+  expect(requested <= 5, `the jump requested ${requested} older pages`);
+  expect(requested > 0, "the jump requested no older page at all");
+});
+
+step(
+  "the room states that the message is too far back to jump to",
+  async () => {
+    await waitFor(
+      () => announcement() === JUMP_REFUSED_REMEDIATION,
+      "the refused-jump announcement",
+    );
+    // "States" has to reach a reader who is looking at the screen too.
+    await waitFor(
+      () => visibleRemediation() === JUMP_REFUSED_REMEDIATION,
+      "the refused-jump remediation a sighted reader can see",
+    );
+  },
+);
+
+step("the visitor's system requests reduced motion", () => {
+  // The device's media preference: every page this device opens from now
+  // on resolves `prefers-reduced-motion: reduce` against the shipped CSS.
+  device().reducedMotion = true;
+});
+
+step("the visitor jumps to a quoted message", async () => {
+  await openWithDistantReply(5, "Reduced motion");
+  await clickOn(quoteIn(messageElement(recall<string>("replyId"))));
+  await expectScrolledTo(targetId());
+});
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Highlighting respects reduced motion
+step("the message is marked without an animated pulse", () => {
+  const target = requireTarget();
+  expect(
+    target.dataset["jumpHighlight"] !== undefined,
+    "the quoted message carries no highlight marker",
+  );
+  const style = computedStyleOf(target);
+  expect(
+    style.outlineStyle !== "none" && style.outlineStyle !== "",
+    "the highlight shows no mark at all",
+  );
+  expect(
+    style.animation === "none" || style.animation === "",
+    `the highlight still animates: ${style.animation}`,
+  );
+  expect(
+    !style.animation.includes("family-chat-jump-pulse"),
+    "the highlight pulses under reduced motion",
+  );
+});
+
+// --- Rule: Keyboard reach of the message history --------------------------
+/** Every element focus visited in a keyboard journey, in order. */
+export function recordFocus(trail: HTMLElement[]): void {
+  const active = asDom<HTMLElement | null>(activePage().document.activeElement);
+  if (active) trail.push(active);
+}
+
+export async function pressAndRecord(
+  trail: HTMLElement[],
+  key: string,
+  options: { shiftKey?: boolean } = {},
+): Promise<void> {
+  await pressKey(key, options);
+  recordFocus(trail);
+}
+
+step("a visitor opens {string} using only a keyboard", async () => {
+  await open([{ body: ORIGINAL }]);
+});
+
+/** Presses `key` until `done` holds or `limit` presses have gone, one press at a time. */
+export async function pressUntil(
+  trail: HTMLElement[],
+  key: string,
+  limit: number,
+  done: () => boolean,
+): Promise<void> {
+  for (let press = 0; press < limit && !done(); press += 1) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
+    await pressAndRecord(trail, key);
+  }
+}

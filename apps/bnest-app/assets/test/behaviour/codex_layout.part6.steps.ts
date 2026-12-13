@@ -1,239 +1,157 @@
 import { expect } from "vitest";
-import { declarationsFor, type Environment } from "../support/shipped_css";
 import {
-  ATTACH_ROW,
-  ATTACH_TOGGLE,
-  COMPOSER_CONTROLS,
-  COMPOSER_TEXTAREA,
-  DISMISS_SELECTOR,
-  ERRORS_SELECTOR,
-  IN_ROW_DISMISS_SELECTOR,
-  PREVIEWS_SELECTOR,
-  PREVIEW_SELECTOR,
-  SEND_BUTTON,
-  attachPhoto,
-  borderPx,
-  composerModel,
-  declaredLength,
-  gapPx,
-  largestDeclared,
-  paddingPx,
-  refuse,
-  shownRefusals,
-  sizedAtLeast,
-  unsupportedRefusal,
-  visibleRefusalLimit,
+  declarationsFor,
+  lengthPx,
+  resolveVars,
+  type Environment,
+} from "../support/shipped_css";
+import { laidOut, step } from "./codex_layout.part1.steps";
+import {
+  codexTemplateIndex,
+  conversationTakesTheRoomLeft,
+  growsIn,
+  headerConversationComposerInOrder,
+  headerKeepsControlsOnRows,
 } from "./codex_layout.part5.steps";
-import { laidOut, scrolls, step } from "./codex_layout.part1.steps";
+import { conversationParts } from "./codex_layout.part10.steps";
 
-/**
- * The composer's height in this window: the photo line and the refusal rows, each on a line of its own, then the message
- * line. Attach sits on the message line, left of the box and Send, because the attach row has no box of its own.
- */
-function composerPixels(env: Environment, refusals: number): number {
-  const model = composerModel();
-  const toggle = largestDeclared(ATTACH_TOGGLE, ["height", "min-height"], env);
-  const thumbnail = largestDeclared(PREVIEW_SELECTOR, ["height"], env);
-  const photoLine =
-    model.photos > 0
-      ? thumbnail +
-        paddingPx(PREVIEWS_SELECTOR, "start", env) +
-        paddingPx(PREVIEWS_SELECTOR, "end", env)
-      : 0;
-
-  const refusalRow =
-    largestDeclared(DISMISS_SELECTOR, ["height"], env) +
-    largestDeclared(IN_ROW_DISMISS_SELECTOR, ["margin-block-start"], env) +
-    largestDeclared(IN_ROW_DISMISS_SELECTOR, ["margin-block-end"], env);
-  const errorsGap = gapPx(ERRORS_SELECTOR, env);
-  const errors = refusals * refusalRow + Math.max(0, refusals - 1) * errorsGap;
-  // The composer's own gap follows every line above the message line.
-  const lines = [photoLine, refusals > 0 ? errors : 0].filter(
-    (line) => line > 0,
-  );
-  const attachRows =
-    lines.reduce((sum, line) => sum + line, 0) +
-    lines.length * gapPx(".composer", env);
-
-  const messageRow = Math.max(
-    largestDeclared(COMPOSER_TEXTAREA, ["min-height"], env),
-    largestDeclared(SEND_BUTTON, ["min-height", "height"], env),
-    toggle,
-  );
-  return (
-    paddingPx(".composer", "start", env) +
-    paddingPx(".composer", "end", env) +
-    borderPx(".composer", "top", env) +
-    attachRows +
-    messageRow
-  );
+// The {int} values below are read here, from the shipped CSS and the window: the conversation's room is the panel less
+// the header and the composer, and the header and the composer take the pixels their declared rules give. Chromium
+// measures the rendered boxes in codex-phone-layout.steps.ts, which holds the same floors.
+function shareOfWindow(pixelCount: number, env: Environment): number {
+  return (pixelCount / env.height) * 100;
 }
-
-/** The parts of the conversation's box: the panel less its border, the header (with its padding and border), and the composer. */
-export function conversationParts(
-  env: Environment,
-  refusals: number,
-): {
-  panel: number;
-  header: number;
-  composer: number;
-  room: number;
-} {
-  const panel =
-    largestDeclared(".chat-panel", ["height"], env) -
-    borderPx(".chat-panel", "top", env) -
-    borderPx(".chat-panel", "bottom", env);
-  const header =
-    largestDeclared(".chat-header", ["height", "min-height"], env) +
-    paddingPx(".chat-header", "start", env) +
-    paddingPx(".chat-header", "end", env) +
-    borderPx(".chat-header", "bottom", env);
-  const composer = composerPixels(env, refusals);
-  return { panel, header, composer, room: panel - header - composer };
-}
-
-/** The packing the short window declares: no gap, no top padding on the message field, and a trimmed bottom. */
-function declaredComposerPacking(env: Environment): void {
-  expect(gapPx(".composer", env), "the composer row gap").toBe(0);
-  expect(
-    declaredLength(".composer", "column-gap", env) ??
-      declaredLength(".composer", "gap", env),
-    "the composer column gap",
-  ).toBeGreaterThanOrEqual(4);
-  expect(
-    declaredLength(".composer .fieldset", "padding-block-start", env),
-    "the message field top padding",
-  ).toBe(0);
-  expect(
-    declarationsFor(ATTACH_ROW, env)["display"],
-    "the attach row has a box of its own",
-  ).toBe("contents");
-  expect(
-    declaredLength(".composer", "padding-block-end", env),
-    "the composer bottom padding",
-  ).toBeLessThanOrEqual(6.4);
-}
-
-step("the visitor attaches the photo {string} from the photo library", () => {
-  attachPhoto();
-});
-
-step("the visitor attaches two text files and a fifth photo at once", () => {
-  // The two text files are one refusal in production (identical messages show once); the fifth photo is refused as
-  // the photo limit allows.
-  refuse(unsupportedRefusal(), unsupportedRefusal());
-  attachPhoto();
-});
-
-step("the visitor attaches the file {string} that is not a photo", () => {
-  refuse(unsupportedRefusal());
-});
-
-function refusalsAre(count: string): void {
-  const expected = Number(count);
-  expect(
-    expected,
-    "the production code shows at most this many refusals",
-  ).toBeLessThanOrEqual(visibleRefusalLimit());
-  expect(shownRefusals(composerModel()), "the composer's refusals").toBe(
-    expected,
-  );
-}
-
-step("the composer shows {int} refusals", refusalsAre);
-
-step("the composer shows {int} refusal", refusalsAre);
 
 step(
-  "every control in the message composer is at least {int} pixels square",
-  (minimum) => {
+  "the conversation takes at least {int} percent of the screen with an empty draft",
+  (text: string) => {
+    const percent = Number(text);
     const env = laidOut();
-    for (const selector of COMPOSER_CONTROLS)
-      sizedAtLeast(selector, Number(minimum), env);
+    conversationTakesTheRoomLeft(env);
+    headerConversationComposerInOrder();
+    expect(
+      shareOfWindow(conversationParts(env, 0).room, env),
+      `the conversation is less than ${percent} percent of the window`,
+    ).toBeGreaterThanOrEqual(percent);
   },
 );
 
-step("the page and the message composer do not scroll sideways", () => {
-  const env = laidOut();
-  for (const selector of ["body", ".chat-shell", ".chat-panel", ".composer"]) {
+step(
+  "the conversation takes at least {int} percent of the screen on a small phone",
+  (text: string) => {
+    const percent = Number(text);
+    const env = laidOut();
+    conversationTakesTheRoomLeft(env);
+    headerConversationComposerInOrder();
     expect(
-      scrolls(declarationsFor(selector, env), "x"),
-      `${selector} scrolls sideways`,
-    ).toBe(false);
-  }
-  const row = declarationsFor(PREVIEWS_SELECTOR, env);
-  expect(row["min-width"], "the photo row can be wider than the composer").toBe(
+      shareOfWindow(conversationParts(env, 0).room, env),
+      `the conversation is less than ${percent} percent of the window`,
+    ).toBeGreaterThanOrEqual(percent);
+  },
+);
+
+step(
+  "the header and the composer take at most {int} pixels outside the conversation",
+  (text: string) => {
+    const limit = Number(text);
+    const env = laidOut();
+    headerConversationComposerInOrder();
+    for (const selector of [".chat-header", ".composer"]) {
+      expect(
+        growsIn(declarationsFor(selector, env)),
+        `${selector} takes space the conversation needs`,
+      ).toBe(false);
+    }
+    const parts = conversationParts(env, 0);
+    expect(
+      parts.header + parts.composer,
+      "the header and the composer take more pixels than allowed",
+    ).toBeLessThanOrEqual(limit);
+  },
+);
+
+// The unit layer proves the order of the header, conversation and composer and that the composer is not taken out of
+// the flow. That the newest message sits fully above the composer on screen is measured in Chromium.
+step("the newest message is fully above the composer", () => {
+  const env = laidOut();
+  headerConversationComposerInOrder();
+  expect(
+    declarationsFor(".composer", env)["position"] ?? "",
+    "the composer is taken out of the flow, so it can cover the newest message",
+  ).not.toBe("absolute");
+});
+
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex composer and most of the conversation fit a small phone
+step("the message composer is on screen without scrolling the page", () => {
+  const panel = declarationsFor(".chat-panel", laidOut());
+  expect(
+    panel["height"],
+    ".chat-panel is not fixed to the window's height",
+  ).toMatch(
+    /^(?:calc\(100d?vh - 2rem\)|calc\(var\(--vvh, 100d?vh\) - 2rem\)|100d?vh|var\(--vvh, 100d?vh\))$/u,
+  );
+  expect(panel["overflow"], ".chat-panel lets the page scroll").toBe("hidden");
+  expect(panel["min-height"], ".chat-panel can be taller than the window").toBe(
     "0",
   );
-  if (scrolls(row, "x")) {
-    // A row that scrolls inside itself is no wider than the composer.
+  codexTemplateIndex('class="chat-panel"');
+});
+
+step("the Codex header keeps its controls on wrapping rows", () => {
+  headerKeepsControlsOnRows(laidOut());
+});
+
+// The 110 pixel limit is measured in Chromium (codex-header-height.steps.ts). Here the shipped rules that make it true:
+// the header's height follows its rows, and its rows wrap on a phone, so no fixed height can hold a third row. The
+// number 110 is not read here: the unit layer cannot bound a height in pixels, so it checks the rule, not the limit.
+step("the Codex header is at most 110 pixels tall", () => {
+  const env = laidOut();
+  const header = declarationsFor(".chat-header", env);
+  if (env.width <= 767) {
+    // A phone: the rows wrap, so the height follows them and no fixed height can hold a third row.
+    expect(header["height"], "the header has a fixed height on a phone").toBe(
+      "auto",
+    );
+    expect(header["flex-wrap"], "the header rows do not wrap on a phone").toBe(
+      "wrap",
+    );
+  } else {
+    // A short landscape window keeps one row, whose fixed height must stay within the limit.
+    const height = lengthPx(resolveVars(header["height"] ?? ""), env);
     expect(
-      row["max-width"],
-      "the photo row can be wider than the composer",
-    ).toBe("100%");
+      height,
+      "the one-row header is taller than 110 px",
+    ).toBeLessThanOrEqual(110);
   }
 });
 
-step(
-  "the message composer takes at most {int} percent of the screen height",
-  (percent) => {
-    const env = laidOut();
-    declaredComposerPacking(env);
-    const height = composerPixels(env, shownRefusals(composerModel()));
-    expect(
-      height,
-      `the composer is ${height} px of a ${env.height} px window`,
-    ).toBeLessThanOrEqual((env.height * Number(percent)) / 100);
-  },
-);
-
-step("the pending photos sit in one row of about {int} pixels", (width) => {
-  const env = laidOut();
-  expect(
-    composerModel().photos,
-    "the scenario attached no photo",
-  ).toBeGreaterThan(0);
-  expect(
-    largestDeclared(PREVIEW_SELECTOR, ["width"], env),
-    "the photo thumbnail width",
-  ).toBeCloseTo(Number(width), 3);
-  const row = declarationsFor(PREVIEWS_SELECTOR, env);
-  expect(row["flex-wrap"], "the photos wrap onto more rows").toBe("nowrap");
-  expect(row["overflow-x"], "the photo row does not scroll sideways").toBe(
-    "auto",
-  );
+step("the Codex header keeps its controls on a small phone", () => {
+  headerKeepsControlsOnRows(laidOut());
 });
 
-step(
-  "the conversation is at least {int} percent of the screen height with the pending photos",
-  (percent) => {
-    const env = laidOut();
-    expect(
-      composerModel().photos,
-      "the scenario attached no photo",
-    ).toBeGreaterThan(0);
-    declaredComposerPacking(env);
-    const parts = conversationParts(env, shownRefusals(composerModel()));
-    expect(
-      parts.room,
-      `the conversation is ${parts.room} px of a ${env.height} px window (panel ${parts.panel}, header ${parts.header}, composer ${parts.composer})`,
-    ).toBeGreaterThanOrEqual((env.height * Number(percent)) / 100);
-  },
-);
+step("the Send button is beside the message box", () => {
+  const composer = declarationsFor(".composer", laidOut());
+  expect(composer["display"], ".composer is not a grid").toBe("grid");
+  expect(
+    composer["grid-template-columns"],
+    "the Send button does not share the composer's row",
+  ).toBe("minmax(0, 1fr) auto");
+  const composerAt = codexTemplateIndex('class="composer"');
+  const box = codexTemplateIndex('data-role="chat-composer"');
+  const send = codexTemplateIndex('"composer-send"');
+  expect(
+    composerAt < box && box < send,
+    "the Send button is not in the composer after the message box",
+  ).toBe(true);
+});
 
-step(
-  "the conversation is at least {int} pixels tall with the pending photos",
-  (pixelCount) => {
-    const env = laidOut();
-    expect(
-      composerModel().photos,
-      "the scenario attached no photo",
-    ).toBeGreaterThan(0);
-    declaredComposerPacking(env);
-    const parts = conversationParts(env, shownRefusals(composerModel()));
-    expect(
-      parts.room,
-      `the conversation is ${parts.room} px tall (panel ${parts.panel}, header ${parts.header}, composer ${parts.composer})`,
-    ).toBeGreaterThanOrEqual(Number(pixelCount));
-  },
-);
+step("a Codex conversation holds three short messages", () => {
+  // The three messages are sent in the browser (codex-phone-layout.steps.ts). Here the precondition the layout rules
+  // need: the conversation is rendered above the composer, so its messages are the room the rules measure.
+  const conversation = codexTemplateIndex('id="chat-conversation"');
+  const composer = codexTemplateIndex('id="chat-composer-form"');
+  expect(
+    conversation >= 0 && conversation < composer,
+    "the conversation is not rendered above the composer in chat_live.ex",
+  ).toBe(true);
+});

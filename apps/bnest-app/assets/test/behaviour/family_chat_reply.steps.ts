@@ -19,6 +19,10 @@ export * from "./family_chat_reply.part3.steps";
 export * from "./family_chat_reply.part4.steps";
 export * from "./family_chat_reply.part5.steps";
 export * from "./family_chat_reply.part6.steps";
+export * from "./family_chat_reply.part7.steps";
+export * from "./family_chat_reply.part8.steps";
+export * from "./family_chat_reply.part9.steps";
+export * from "./family_chat_reply.part10.steps";
 
 export {
   openMenuOn,

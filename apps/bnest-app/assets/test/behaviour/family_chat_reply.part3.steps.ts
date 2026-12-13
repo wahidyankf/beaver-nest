@@ -1,17 +1,16 @@
+import { STATUS } from "../../js/family_chat/outbox.js";
 import {
   activePage,
+  announcement,
   clickOn,
-  committedFor,
-  dropSockets,
+  device,
   hidden,
-  messageRows,
-  openRoomPage,
+  otherMember,
   post,
-  pressKey,
-  reconnectSockets,
-  rowFor,
+  requireRow,
   server,
-  settle,
+  setDeviceOnline,
+  shownStatus,
   typeText,
   visitor,
   waitFor,
@@ -19,270 +18,178 @@ import {
 } from "./support/browser_room";
 import { recall, remember } from "./support/scenario_memory";
 import {
-  AYAH,
+  COPIED_ANNOUNCEMENT,
+  COPY_REFUSED_ANNOUNCEMENT,
+  REPLY_UNAVAILABLE_REASON,
   chooseMenuItem,
   expect,
-  messageElement,
+  menuButtons,
   open,
-  quoteIn,
+  openMenuOn,
+  requireTarget,
   step,
-  targetId,
 } from "./family_chat_reply.part1.steps";
 
-step("the visitor presses Escape in the message input", async () => {
+step("both actions are available", () => {
+  const disabled = menuButtons().filter(
+    (item) => item.getAttribute("aria-disabled") === "true",
+  );
+  expect(
+    disabled.length === 0,
+    "an action is unavailable on a committed message",
+  );
+});
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A message that is not yet committed cannot be replied to
+step("the visitor's own message is in the {string} state", async (state) => {
+  await open([{ body: "Dinner is ready" }]);
   const page = activePage();
-  page.elements.input.focus();
-  await pressKey("Escape");
-});
-
-step("the reply strip is gone", () => {
-  expect(
-    hidden(activePage().elements.replyStrip),
-    "the reply strip is still showing",
-  );
-});
-
-step("the message input still holds {string}", (draft) => {
-  const { input } = activePage().elements;
-  expect(
-    input.value === draft,
-    `the input holds ${JSON.stringify(input.value)}`,
-  );
-});
-
-step(
-  "the visitor chooses {string} and types {string} at once",
-  async (label, text) => {
-    await chooseMenuItem(label);
-    // The keys go to whatever holds focus at that instant, with no wait for focus to settle: that is the case under test.
-    typeText(text);
-  },
-);
-
-step("the message input holds {string}", (text) => {
-  const { input } = activePage().elements;
-  expect(
-    input.value === text,
-    `the input holds ${JSON.stringify(input.value)}`,
-  );
-});
-
-step(
-  "a moment later keyboard focus is still in the message input",
-  async () => {
-    // The fake clock advances the page's own timers; a real wait would make the scenario depend on host speed.
-    const page = activePage();
-    page.clock.advance(1_000);
-    await settle();
-    expect(
-      page.document.activeElement === page.elements.input,
-      "keyboard focus left the message input",
-    );
-  },
-);
-
-step("no reply strip is shown", async () => {
-  await settle();
-  expect(
-    hidden(activePage().elements.replyStrip),
-    "a reply strip is still showing",
-  );
-});
-
-export async function sendAndCommit(body: string): Promise<string> {
-  const page = activePage();
+  // Each state is reached the way the room really reaches it.
+  if (state === "Waiting for connection") setDeviceOnline(page.device, false);
+  if (state === "Sending") server().setSendOutcome(visitor().id, "hold");
+  if (state === "Retrying") server().setSendOutcome(visitor().id, "offline");
+  if (state === "Couldn't send") {
+    server().setSendOutcome(visitor().id, { code: "VALIDATION_FAILED" });
+  }
   const queued = watchPendingRows(page);
   page.elements.input.focus();
-  typeText(body);
+  typeText("Oke");
   await clickOn(page.elements.send);
   await waitFor(() => queued.length > 0, "the message to be queued");
   const id = queued[0] ?? "";
-  await waitFor(() => committedFor(id) !== undefined, "the message to commit");
-  await settle();
-  return id;
-}
-
-step("the visitor sends the message", async () => {
-  await sendAndCommit("Oke");
-  expect(
-    hidden(activePage().elements.replyStrip),
-    "the reply strip stayed after sending",
+  remember("targetId", id);
+  const shown = state === "Retrying" ? STATUS.RETRYING : state;
+  await waitFor(
+    () => shownStatus(requireRow(id)) === shown,
+    `the message to show ${JSON.stringify(shown)}`,
   );
 });
 
-// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Sending clears the reply target
-step("the next message the visitor sends carries no reply target", async () => {
-  const id = await sendAndCommit("Dan satu lagi");
-  const attempt = server().sendAttempts.find(
-    (candidate) => candidate.clientMessageId === id,
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A system message can be replied to like any other
+step("the visitor opens the action menu on it", async () => {
+  await openMenuOn(requireTarget());
+});
+
+step("{string} is present and unavailable", (label) => {
+  const button = menuButtons().find((item) => item.textContent === label);
+  expect(
+    button !== undefined,
+    `the menu does not offer ${JSON.stringify(label)}`,
   );
   expect(
-    attempt?.replyToMessageId === undefined,
-    `the next message was sent replying to ${String(attempt?.replyToMessageId)}`,
-  );
-  expect(
-    committedFor(id)?.replyTo === null,
-    "the next message committed as a reply",
+    button?.getAttribute("aria-disabled") === "true",
+    `${JSON.stringify(label)} is available on a message that is not committed`,
   );
 });
 
-// --- Rule: Reading a reply ------------------------------------------------
-export const ORIGINAL = "Nanti aku jemput jam 5";
-
-// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A reply carries its quote through each arrival path
-step("another member has replied to one of the visitor's messages", () => {
-  const original = post({ body: ORIGINAL, sender: visitor() });
-  remember("targetId", original.id);
-  remember("targetBody", ORIGINAL);
-});
-
-/** Ayah's reply, committed now. */
-function commitReply(): void {
-  const reply = post({
-    body: "Oke, aku siap",
-    sender: AYAH(),
-    replyToMessageId: targetId(),
-  });
-  remember("replyId", reply.id);
-}
-
 step(
-  "the reply reaches the visitor through the first history page",
-  async () => {
-    commitReply();
-    await openRoomPage();
-  },
-);
-
-step(
-  "the reply reaches the visitor through an older history page",
-  async () => {
-    commitReply();
-    for (let index = 0; index < 55; index += 1) {
-      post({ body: `Filler ${index}`, sender: AYAH() });
-    }
-    const page = await openRoomPage();
-    const replyId = recall<string>("replyId");
-    expect(rowFor(replyId) === null, "the reply was already on the first page");
-    for (
-      let pageLoad = 0;
-      pageLoad < 5 && rowFor(replyId) === null;
-      pageLoad += 1
-    ) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- each step settles before the next one starts, so the page state is read in order
-      await clickOn(page.elements.loadOlder);
-      // oxlint-disable-next-line eslint/no-await-in-loop -- each step settles before the next one starts, so the page state is read in order
-      await settle();
-    }
-  },
-);
-
-step(
-  "the reply reaches the visitor through the live subscription",
-  async () => {
-    await openRoomPage();
-    commitReply();
-    await settle();
-  },
-);
-
-step(
-  "the reply reaches the visitor through reconnect catch-up after a dropped socket",
-  async () => {
-    const page = await openRoomPage();
-    dropSockets(page);
-    // Committed while the socket is gone: no push can carry it.
-    commitReply();
+  "the menu states that the message must send before it can be replied to",
+  () => {
+    const button = menuButtons().find((item) => item.textContent === "Reply");
     expect(
-      rowFor(recall<string>("replyId")) === null,
-      "the reply arrived by push",
+      button?.getAttribute("aria-description") === REPLY_UNAVAILABLE_REASON,
+      `the menu gives no reason: ${String(button?.getAttribute("aria-description"))}`,
     );
-    reconnectSockets(page);
-    await settle();
   },
 );
 
-step("the reply renders a quote naming the original sender", async () => {
-  const replyId = recall<string>("replyId");
-  await waitFor(() => rowFor(replyId) !== null, "the reply to render");
-  const sender = quoteIn(messageElement(replyId)).querySelector(
-    '[data-role="family-chat-message-quote-sender"]',
+function expectAvailable(label: string): void {
+  const button = menuButtons().find((item) => item.textContent === label);
+  expect(
+    button !== undefined,
+    `the menu does not offer ${JSON.stringify(label)}`,
   );
   expect(
-    sender?.textContent === visitor().displayName,
-    `the quote names ${JSON.stringify(sender?.textContent)}`,
+    button?.getAttribute("aria-disabled") !== "true",
+    `${JSON.stringify(label)} is unavailable`,
   );
-});
-
-step("the quote shows the original message text", () => {
-  const preview = quoteIn(
-    messageElement(recall<string>("replyId")),
-  ).querySelector('[data-role="family-chat-message-quote-preview"]');
-  expect(
-    preview?.textContent === recall<string>("targetBody"),
-    `the quote shows ${JSON.stringify(preview?.textContent)}`,
-  );
-});
-
-step("message A exists", async () => {
-  await open([{ body: "Message A" }]);
-});
-
-step("message B is a reply to A", () => {
-  const b = post({
-    body: "Message B",
-    sender: visitor(),
-    replyToMessageId: targetId(),
-  });
-  remember("replyId", b.id);
-});
-
-step("a reply to B is rendered", async () => {
-  const c = post({
-    body: "Message C",
-    sender: AYAH(),
-    replyToMessageId: recall<string>("replyId"),
-  });
-  remember("thirdId", c.id);
-  await waitFor(() => rowFor(c.id) !== null, "the reply to B to render");
-  expect(
-    messageRows().length === 3,
-    `the room rendered ${messageRows().length} messages`,
-  );
-});
-
-step("that reply shows a quote of B", () => {
-  const quote = quoteIn(messageElement(recall<string>("thirdId")));
-  expect(
-    quote.dataset["targetMessageId"] === recall<string>("replyId"),
-    `the quote points at ${String(quote.dataset["targetMessageId"])}`,
-  );
-});
-
-// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A reply to a reply shows only one level of quote
-step("that quote shows no quote of its own", () => {
-  const quote = quoteIn(messageElement(recall<string>("thirdId")));
-  expect(
-    quote.querySelector('[data-role="family-chat-message-quote"]') === null,
-    "the quote card nests a second quote",
-  );
-});
-
-export async function openWithDistantReply(
-  distance: number,
-  label: string,
-): Promise<void> {
-  const original = post({ body: `${label} original`, sender: visitor() });
-  remember("targetId", original.id);
-  for (let index = 0; index < distance; index += 1) {
-    post({ body: `${label} ${index}`, sender: AYAH() });
-  }
-  const reply = post({
-    body: `${label} reply`,
-    sender: AYAH(),
-    replyToMessageId: original.id,
-  });
-  remember("replyId", reply.id);
-  await openRoomPage();
-  expect(rowFor(reply.id) !== null, "the reply is not on the first page");
 }
+
+step("{string} remains available", (label) => {
+  expectAvailable(label);
+});
+
+step("the room holds a committed system message", async () => {
+  await open([{ body: "Bunda joined the room", senderKind: "system" }]);
+});
+
+step("{string} is available", (label) => {
+  expectAvailable(label);
+});
+
+step(
+  "the visitor opens the action menu on a message whose body is {string}",
+  async (body) => {
+    await open([{ body }]);
+    await openMenuOn(requireTarget());
+  },
+);
+
+step("the visitor chooses {string}", async (label) => {
+  await chooseMenuItem(label);
+});
+
+step("the clipboard holds exactly {string}", async (expected) => {
+  const { clipboard } = device();
+  await waitFor(() => clipboard.writes.length > 0, "a clipboard write");
+  expect(
+    clipboard.writes.length === 1 && clipboard.writes[0] === expected,
+    `the clipboard holds ${JSON.stringify(clipboard.writes)}`,
+  );
+});
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Copying a message puts its text on the clipboard
+step("the room announces that the message was copied", async () => {
+  await waitFor(
+    () => announcement() === COPIED_ANNOUNCEMENT,
+    "the copy announcement",
+  );
+});
+
+step("the browser refuses clipboard write access", async () => {
+  device().clipboard.refuse = true;
+  await open([{ body: "Dinner is ready" }]);
+});
+
+step("the visitor chooses {string} on a committed message", async (label) => {
+  await openMenuOn(requireTarget());
+  await chooseMenuItem(label);
+});
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A refused clipboard is reported, not swallowed
+step("the room states that the text could not be copied", async () => {
+  await waitFor(
+    () => announcement() === COPY_REFUSED_ANNOUNCEMENT,
+    "the refused-copy announcement",
+  );
+});
+
+// --- Rule: Composing a reply ----------------------------------------------
+step(
+  "the visitor opens the action menu on a message from {string} reading {string}",
+  async (sender, body) => {
+    post({ body, sender: otherMember(sender) });
+    await open();
+    await openMenuOn(requireTarget());
+  },
+);
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The member abandons the reply
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The reply target does not survive a reload
+step("the composer shows a reply strip naming {string}", (sender) => {
+  const { elements } = activePage();
+  expect(!hidden(elements.replyStrip), "the reply strip is not showing");
+  expect(
+    elements.replyStripName.textContent === `Replying to ${sender}`,
+    `the strip reads ${JSON.stringify(elements.replyStripName.textContent)}`,
+  );
+});
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Choosing Reply puts the target above the message input
+step("the strip shows the text of that message", () => {
+  const { elements } = activePage();
+  expect(
+    elements.replyStripPreview.textContent === recall<string>("targetBody"),
+    `the strip shows ${JSON.stringify(elements.replyStripPreview.textContent)}`,
+  );
+});

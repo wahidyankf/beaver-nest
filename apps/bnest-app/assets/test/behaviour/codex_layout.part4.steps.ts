@@ -1,282 +1,170 @@
 import { expect } from "vitest";
-import {
-  contrastRatio,
-  declarationsFor,
-  lengthPx,
-  cornerRadii,
-  resolveVars,
-} from "../support/shipped_css";
+import { declarationsFor, type Environment } from "../support/shipped_css";
+import { remember } from "./support/scenario_memory";
+import { paddingBlockPx } from "./codex_layout.part2.steps";
 import {
   TOUCH_TARGET_PX,
   laidOut,
+  overflowOn,
   pixels,
+  scrolls,
   step,
 } from "./codex_layout.part1.steps";
 import {
-  codexTemplateIndex,
-  headerKeepsControlsOnRows,
+  COMPOSER_LABEL_PX,
+  CONTROL_ROW_PX,
+  CONVERSATION_SHARE_CAPPED,
+  LINE_OF_TEXT_PX,
+  draftLines,
 } from "./codex_layout.part3.steps";
-import {
-  ATTACH_TOGGLE,
-  COMPOSER_TEXTAREA,
-  SEND_BUTTON,
-} from "./codex_layout.part5.steps";
+import { CODEX_ROOM_TEMPLATE } from "./codex_layout.part5.steps";
 
-step("the Codex header keeps its controls on wrapping rows", () => {
-  headerKeepsControlsOnRows(laidOut());
-});
+/**
+ * The heights the parts of the Codex panel take for the laid-out window and the recorded draft: the header, the
+ * composer around the message box, and the message box, capped by the window. The conversation keeps what is left.
+ * The header's controls count as one row here; the Playwright adapter measures the real rows of a wrapped header.
+ */
+function codexPanelBudget(env: Environment): {
+  header: number;
+  composer: number;
+  box: number;
+  list: number;
+} {
+  const [headerTop, headerBottom] = paddingBlockPx(
+    declarationsFor(".chat-header", env),
+    env,
+    "the Codex header",
+  );
+  const logo = pixels(
+    declarationsFor(".brand-logo", env)["height"],
+    "the logo height",
+    env,
+  );
+  const header = headerTop + headerBottom + logo + CONTROL_ROW_PX;
+  const [composerTop, composerBottom] = paddingBlockPx(
+    declarationsFor(".composer", env),
+    env,
+    "the composer",
+  );
+  const composer = composerTop + composerBottom + COMPOSER_LABEL_PX;
+  const [fieldTop, fieldBottom] = paddingBlockPx(
+    declarationsFor(".composer textarea", env),
+    env,
+    "the message box",
+  );
+  const cap = pixels(
+    declarationsFor(".composer textarea", env)["max-height"],
+    "the message box cap",
+    env,
+  );
+  const floor = pixels(
+    declarationsFor(".composer textarea", env)["min-height"],
+    "the message box min-height",
+    env,
+  );
+  const wanted =
+    draftLines() * LINE_OF_TEXT_PX + fieldTop + fieldBottom + 2 * 2;
+  const box = Math.max(floor, Math.min(wanted, cap));
+  return { header, composer, box, list: env.height - header - composer - box };
+}
 
-// The 110 pixel limit is measured in Chromium (codex-header-height.steps.ts). Here the shipped rules that make it true:
-// the header's height follows its rows, and its rows wrap on a phone, so no fixed height can hold a third row. The
-// number 110 is not read here: the unit layer cannot bound a height in pixels, so it checks the rule, not the limit.
-step("the Codex header is at most 110 pixels tall", () => {
+step("the conversation is at least 25 percent of the screen height", () => {
   const env = laidOut();
-  const header = declarationsFor(".chat-header", env);
-  if (env.width <= 767) {
-    // A phone: the rows wrap, so the height follows them and no fixed height can hold a third row.
-    expect(header["height"], "the header has a fixed height on a phone").toBe(
-      "auto",
-    );
-    expect(header["flex-wrap"], "the header rows do not wrap on a phone").toBe(
-      "wrap",
-    );
-  } else {
-    // A short landscape window keeps one row, whose fixed height must stay within the limit.
-    const height = lengthPx(resolveVars(header["height"] ?? ""), env);
-    expect(
-      height,
-      "the one-row header is taller than 110 px",
-    ).toBeLessThanOrEqual(110);
-  }
-});
-
-step("the Codex header keeps its controls on a small phone", () => {
-  headerKeepsControlsOnRows(laidOut());
-});
-
-step("the Send button is beside the message box", () => {
-  const composer = declarationsFor(".composer", laidOut());
-  expect(composer["display"], ".composer is not a grid").toBe("grid");
+  const budget = codexPanelBudget(env);
   expect(
-    composer["grid-template-columns"],
-    "the Send button does not share the composer's row",
-  ).toBe("minmax(0, 1fr) auto");
-  const composerAt = codexTemplateIndex('class="composer"');
-  const box = codexTemplateIndex('data-role="chat-composer"');
-  const send = codexTemplateIndex('"composer-send"');
-  expect(
-    composerAt < box && box < send,
-    "the Send button is not in the composer after the message box",
-  ).toBe(true);
+    budget.list,
+    `the conversation is ${budget.list} px of a ${env.height} px screen`,
+  ).toBeGreaterThanOrEqual(CONVERSATION_SHARE_CAPPED * env.height);
 });
 
-step("a Codex conversation holds three short messages", () => {
-  // The three messages are sent in the browser (codex-phone-layout.steps.ts). Here the precondition the layout rules
-  // need: the conversation is rendered above the composer, so its messages are the room the rules measure.
-  const conversation = codexTemplateIndex('id="chat-conversation"');
-  const composer = codexTemplateIndex('id="chat-composer-form"');
-  expect(
-    conversation >= 0 && conversation < composer,
-    "the conversation is not rendered above the composer in chat_live.ex",
-  ).toBe(true);
+// --- Then: the repository access state, the header row's end and the message box's cap (round 3) -------------
+step("repository writes are {string}", (state) => {
+  // The write state changes the access pill's text and colour, not its place or size; the e2e adapter sets it in
+  // the browser. The stylesheet is the same for both states, so each state is checked against the same rules.
+  remember("codexWrites", state);
 });
 
-// --- Then: the Send button, the box's resize handle and placeholder, and the Send colour (ADR 005) ---------
-// The rendered edges are measured by the Playwright adapter. Here the shipped rules must put Send on the box's last
-// edge: the field wrapper has no bottom margin, its label and the box are blocks, and the row aligns its items to the end.
 step(
-  "the Send button's top and bottom edges are within 1 pixel of the message box's",
+  "the repository access state is visible without scrolling the header",
   () => {
+    // The access state is a flex item that never shrinks. It is written before the options panel opens, so the panel
+    // cannot hold it. Its on-screen place is measured by the Playwright adapter; this step proves the declared rules.
     const env = laidOut();
-    expect(
-      pixels(
-        declarationsFor(".composer .fieldset", env)["margin-bottom"],
-        "the field wrapper's bottom margin",
-        env,
-      ),
-    ).toBe(0);
-    expect(declarationsFor(".composer .fieldset > label", env)["display"]).toBe(
-      "block",
+    const access = declarationsFor(".chat-access", env);
+    expect(access["flex"], "the access state can shrink").toBe("none");
+    expect(scrolls(access, "x"), "the access state scrolls sideways").toBe(
+      false,
     );
-    expect(
-      pixels(
-        declarationsFor(".composer .fieldset", env)["padding-bottom"],
-        "the field wrapper's bottom padding",
-        env,
-      ),
-    ).toBe(0);
-    expect(declarationsFor(".composer textarea", env)["display"]).toBe("block");
-    expect(declarationsFor(".composer", env)["align-items"]).toBe("end");
-    // At rest the box and Send share one height, so their top edges match as well as their bottom edges.
-    const boxHeight = pixels(
-      declarationsFor(".composer textarea", env)["min-height"],
-      "the message box's resting height",
-      env,
+    expect(scrolls(access, "y"), "the access state scrolls vertically").toBe(
+      false,
     );
+    // The options panel is `.chat-actions` on a phone or a short window. It is not a scroll box, so nothing in it is
+    // clipped or faded at its edge.
+    const panel = declarationsFor(".chat-actions", env);
+    expect(overflowOn(panel, "x"), "the options panel clips sideways").toBe(
+      "visible",
+    );
+    expect(overflowOn(panel, "y"), "the options panel clips vertically").toBe(
+      "visible",
+    );
+    const controlsAt = CODEX_ROOM_TEMPLATE.indexOf('class="chat-controls"');
+    const accessAt = CODEX_ROOM_TEMPLATE.indexOf(
+      'data-role="repository-access"',
+    );
+    const panelAt = CODEX_ROOM_TEMPLATE.indexOf('id="chat-options"');
+    expect(controlsAt, "the controls row is missing").toBeGreaterThan(-1);
     expect(
-      pixels(
-        declarationsFor(".send-button", env)["min-height"],
-        "the Send button's resting height",
-        env,
-      ),
-    ).toBe(boxHeight);
+      accessAt > controlsAt && accessAt < panelAt,
+      "the access state is not written in the controls row before the options panel",
+    ).toBe(true);
+    // On a phone the controls row is `display: contents`, so its items take their place in the header's own rows.
+    expect(
+      ["flex", "contents"],
+      "the controls row is neither a flex row nor laid into the header",
+    ).toContain(declarationsFor(".chat-controls", env)["display"]);
   },
 );
 
-// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Attach, the message box and Send share one height at rest
-step("the Attach button, the message box and Send share one height", () => {
-  // Attach and Send declare one min-height at every breakpoint, equal to the message box's resting min-height, so at
-  // rest their top and bottom edges coincide. The rendered edges are measured by the Playwright adapter.
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex repository access state is visible without scrolling the header
+step("the repository write toggle is at least 44 pixels tall", () => {
   const env = laidOut();
-  const send = pixels(
-    declarationsFor(SEND_BUTTON, env)["min-height"],
-    "the Send button's height",
+  const height = pixels(
+    declarationsFor(".repository-write-toggle", env)["min-height"],
+    "the repository write toggle min-height",
     env,
   );
   expect(
-    pixels(
-      declarationsFor(ATTACH_TOGGLE, env)["min-height"],
-      "the Attach button's height",
-      env,
-    ),
-  ).toBe(send);
-  expect(
-    pixels(
-      declarationsFor(COMPOSER_TEXTAREA, env)["min-height"],
-      "the message box's resting height",
-      env,
-    ),
-  ).toBe(send);
-  expect(send).toBeGreaterThanOrEqual(TOUCH_TARGET_PX);
+    height,
+    `the repository write toggle is ${height} px tall on a touch pointer`,
+  ).toBeGreaterThanOrEqual(TOUCH_TARGET_PX);
 });
 
-// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The empty Codex message box keeps its resting height with a wide font
-step(
-  "the empty Codex message box keeps its resting height with a wide font",
-  () => {
-    // A wide font can wrap the placeholder onto more lines than the box has room for, and field-sizing counts every
-    // line, so the empty box would grow past its resting min-height. The shipped placeholder rule keeps it on one line
-    // with its overflow cut. The rendered height is measured in Chromium by bnest-app-fe-e2e.
-    const placeholder = declarationsFor(
-      ".composer textarea::placeholder",
-      laidOut(),
-    );
-    expect(placeholder["white-space"], "the placeholder's white-space").toBe(
-      "nowrap",
-    );
-    expect(placeholder["overflow"], "the placeholder's overflow").toBe(
-      "hidden",
-    );
-  },
-);
-
-// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Attach and Send keep one height with photos and a refusal
-step("the Attach button and Send share their top and bottom edges", () => {
-  const env = laidOut();
-  expect(
-    pixels(
-      declarationsFor(ATTACH_TOGGLE, env)["min-height"],
-      "the Attach button's height",
-      env,
-    ),
-  ).toBe(
-    pixels(
-      declarationsFor(SEND_BUTTON, env)["min-height"],
-      "the Send button's height",
-      env,
-    ),
-  );
-});
-
-// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Attach button, the message box and Send keep a gap on a short window
-step(
-  "the Attach button, the message box and Send keep at least {int} pixels between them",
-  (minimum) => {
-    const env = laidOut();
-    expect(
-      pixels(
-        declarationsFor(".composer", env)["column-gap"],
-        "the composer's column gap",
-        env,
-      ),
-    ).toBeGreaterThanOrEqual(Number(minimum));
-  },
-);
-
-// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex message box has no resize handle
-step("the Codex message box has no resize handle", () => {
-  expect(declarationsFor(".composer textarea", laidOut())["resize"]).toBe(
+step("the message box is named {string}", (name) => {
+  // The name is the label's text, which the template sets. Here the stylesheet must keep the label out of sight
+  // without removing it from the accessibility tree: `display: none` would remove it.
+  expect(name).toBe("Message");
+  const declared = declarationsFor(".composer .label", laidOut());
+  expect(declared["display"], "the label is removed from the page").not.toBe(
     "none",
   );
+  expect(
+    declared["visibility"],
+    "the label is hidden from the accessibility tree",
+  ).not.toBe("hidden");
 });
 
-step(
-  "the Codex message box placeholder has at least 4.5 to 1 contrast with the box",
-  () => {
-    const env = laidOut();
-    const ink = resolveVars(
-      declarationsFor(".composer textarea::placeholder", env)["color"] ?? "",
-    );
-    const background = resolveVars(
-      declarationsFor(".composer textarea", env)["background"] ?? "",
-    );
-    expect(
-      contrastRatio(ink, background),
-      `${ink} on ${background}`,
-    ).toBeGreaterThanOrEqual(4.5);
-  },
-);
-
-step(
-  "the Codex Send button has the same background as the Family Chat Send button",
-  () => {
-    const env = laidOut();
-    const codex = resolveVars(
-      declarationsFor(".send-button", env)["background"] ?? "",
-    );
-    const family = resolveVars(
-      declarationsFor(".family-chat-send", env)["background"] ?? "",
-    );
-    expect(codex, "the Codex Send button background").not.toBe("");
-    expect(codex).toBe(family);
-  },
-);
-
-// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex Send button has four equal round corners that match the Family Chat Send button
-step("the Codex Send button has four equal corner radii", () => {
-  const radius = resolveVars(
-    declarationsFor(".send-button", laidOut())["border-radius"] ?? "",
+// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex message box keeps its name when the window is short
+step("the visible Message label takes no space in the composer", () => {
+  const declared = declarationsFor(".composer .label", laidOut());
+  expect(declared["position"], "the label is taken out of the flow").toBe(
+    "absolute",
   );
-  expect(radius, "the Codex Send button border-radius").not.toBe("");
-  const [topLeft, topRight, bottomRight, bottomLeft] = cornerRadii(radius);
-  expect([topRight, bottomRight, bottomLeft]).toEqual([
-    topLeft,
-    topLeft,
-    topLeft,
-  ]);
-});
-
-step(
-  "the Codex Send button has the same corner radius as the Family Chat Send button",
-  () => {
-    const env = laidOut();
-    const codex = resolveVars(
-      declarationsFor(".send-button", env)["border-radius"] ?? "",
-    );
-    const family = resolveVars(
-      declarationsFor(".family-chat-send", env)["border-radius"] ?? "",
-    );
-    expect(codex, "the Codex Send button border-radius").not.toBe("");
-    expect(codex).toBe(family);
-  },
-);
-
-// @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex Send button and the Family Chat Send button share one colour
-step("the Codex Send button text meets the contrast target", () => {
-  const declared = declarationsFor(".send-button", laidOut());
-  const ratio = contrastRatio(
-    resolveVars(declared["background"] ?? ""),
-    resolveVars(declared["color"] ?? ""),
-  );
-  expect(ratio).toBeGreaterThanOrEqual(4.5);
+  expect(
+    pixels(declared["width"], "the label width", laidOut()),
+    "the label width",
+  ).toBeLessThanOrEqual(1);
+  expect(
+    pixels(declared["height"], "the label height", laidOut()),
+    "the label height",
+  ).toBeLessThanOrEqual(1);
 });

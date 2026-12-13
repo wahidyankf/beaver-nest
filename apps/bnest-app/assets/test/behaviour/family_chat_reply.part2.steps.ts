@@ -1,29 +1,27 @@
-import { STATUS } from "../../js/family_chat/outbox.js";
+// Step bindings for the reply scenarios of
+// specs/apps/bnest/app-fe/behaviours/family_chat.feature -- the `Message
+// actions`, `Composing a reply`, `Reading a reply`, and `Keyboard reach of
+// the message history` rules, plus the offline-queue and cross-revision
+// rollback scenarios that carry a reply.
+//
+// Same room as `family_chat.steps.ts` (`support/browser_room.ts`): the
+// production room booted from the shipped template, driven by the member's
+// own pointer and keys.
+import { asDouble } from "../support/boundary";
 import {
   activePage,
-  announcement,
-  clickOn,
-  device,
   hidden,
-  otherMember,
-  post,
-  requireRow,
+  messageRows,
+  pointerDown,
+  pointerMove,
+  pointerUp,
+  pressKey,
   server,
-  setDeviceOnline,
-  shownStatus,
-  typeText,
-  visitor,
-  waitFor,
-  watchPendingRows,
+  settle,
 } from "./support/browser_room";
 import { recall, remember } from "./support/scenario_memory";
 import {
-  COPIED_ANNOUNCEMENT,
-  COPY_REFUSED_ANNOUNCEMENT,
-  REPLY_UNAVAILABLE_REASON,
-  chooseMenuItem,
   expect,
-  graphemeCount,
   menuButtons,
   menuHost,
   messageElement,
@@ -31,7 +29,125 @@ import {
   openMenuOn,
   requireTarget,
   step,
+  targetId,
 } from "./family_chat_reply.part1.steps";
+
+step("the visitor opens the browser context menu on that message", async () => {
+  const page = activePage();
+  requireTarget().dispatchEvent(
+    asDouble<Event>(
+      new page.window.MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+      }),
+    ),
+  );
+  await settle();
+});
+
+step("the visitor activates the actions control on that message", async () => {
+  await openMenuOn(requireTarget());
+});
+
+// The browser selects the message's text while the press is held, as a long press does. The hold's clearing is what the
+// Then step after it judges.
+step(
+  "the visitor presses and holds for {int} milliseconds on that message while the browser selects its text",
+  async (duration) => {
+    const page = activePage();
+    const element = requireTarget();
+    pointerDown(element);
+    const body = element.querySelector(
+      '[data-role="family-chat-message-body"]',
+    );
+    if (!body) throw new Error("the rendered message has no body");
+    const range = page.document.createRange();
+    range.selectNodeContents(body);
+    const selection = page.window.getSelection();
+    selection?.removeAllRanges();
+    // The happy-dom selection takes its own Range class, which the DOM library's Range type does not match.
+    selection?.addRange(
+      asDouble<Parameters<NonNullable<typeof selection>["addRange"]>[0]>(range),
+    );
+    page.clock.advance(Number(duration));
+    await settle();
+  },
+);
+
+step("no text is selected in the room", () => {
+  const selection = activePage().window.getSelection();
+  expect(
+    (selection?.toString() ?? "") === "",
+    `the room has selected ${JSON.stringify(selection?.toString() ?? "")}`,
+  );
+});
+
+step(
+  "the visitor moves focus to the message and presses Enter on that message",
+  async () => {
+    requireTarget().focus();
+    await pressKey("Enter");
+  },
+);
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A member opens the message action menu
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Holding a message to open its menu clears the text the browser selects during the press
+step("the message action menu opens for that message", () => {
+  const host = menuHost();
+  expect(!hidden(host), "the action menu did not open");
+  expect(
+    host.dataset["messageId"] === targetId(),
+    `the menu opened for ${String(host.dataset["messageId"])}, not ${targetId()}`,
+  );
+});
+
+step("keyboard focus is inside the menu", () => {
+  const active = activePage().document.activeElement;
+  expect(
+    active !== null && menuHost().contains(active),
+    "keyboard focus is not inside the menu",
+  );
+});
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Closing the menu returns focus to the message it came from
+step("the message action menu is open for a committed message", async () => {
+  await open([{ body: "Dinner is ready" }]);
+  await openMenuOn(requireTarget());
+});
+
+step("the visitor presses Escape", async () => {
+  await pressKey("Escape");
+});
+
+step("the menu closes", () => {
+  expect(hidden(menuHost()), "the action menu is still open");
+});
+
+step("keyboard focus is on that same message", () => {
+  expect(
+    activePage().document.activeElement === requireTarget(),
+    "keyboard focus did not return to the message the menu came from",
+  );
+});
+
+step(
+  "the visitor presses a message and moves more than {int} pixels before releasing",
+  async (tolerance) => {
+    const page = activePage();
+    const [element] = messageRows(page);
+    if (!element) throw new Error("the room shows no message to press");
+    pointerDown(element, { clientX: 40, clientY: 80 });
+    pointerMove(element, { clientX: 40, clientY: 80 + Number(tolerance) + 1 });
+    page.clock.advance(1000);
+    pointerUp(element);
+    await settle();
+  },
+);
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A press that turns into a scroll does not open the menu
+step("no action menu opens", () => {
+  expect(hidden(menuHost()), "a menu opened for a press that became a scroll");
+});
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Only one menu is open at a time
 step("the message action menu is open for one committed message", async () => {
@@ -76,234 +192,4 @@ step("the menu offers exactly {string} and {string}", (first, second) => {
     labels.length === 2 && labels[0] === first && labels[1] === second,
     `the menu offers ${JSON.stringify(labels)}`,
   );
-});
-
-step("both actions are available", () => {
-  const disabled = menuButtons().filter(
-    (item) => item.getAttribute("aria-disabled") === "true",
-  );
-  expect(
-    disabled.length === 0,
-    "an action is unavailable on a committed message",
-  );
-});
-
-// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A message that is not yet committed cannot be replied to
-step("the visitor's own message is in the {string} state", async (state) => {
-  await open([{ body: "Dinner is ready" }]);
-  const page = activePage();
-  // Each state is reached the way the room really reaches it.
-  if (state === "Waiting for connection") setDeviceOnline(page.device, false);
-  if (state === "Sending") server().setSendOutcome(visitor().id, "hold");
-  if (state === "Retrying") server().setSendOutcome(visitor().id, "offline");
-  if (state === "Couldn't send") {
-    server().setSendOutcome(visitor().id, { code: "VALIDATION_FAILED" });
-  }
-  const queued = watchPendingRows(page);
-  page.elements.input.focus();
-  typeText("Oke");
-  await clickOn(page.elements.send);
-  await waitFor(() => queued.length > 0, "the message to be queued");
-  const id = queued[0] ?? "";
-  remember("targetId", id);
-  const shown = state === "Retrying" ? STATUS.RETRYING : state;
-  await waitFor(
-    () => shownStatus(requireRow(id)) === shown,
-    `the message to show ${JSON.stringify(shown)}`,
-  );
-});
-
-// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A system message can be replied to like any other
-step("the visitor opens the action menu on it", async () => {
-  await openMenuOn(requireTarget());
-});
-
-step("{string} is present and unavailable", (label) => {
-  const button = menuButtons().find((item) => item.textContent === label);
-  expect(
-    button !== undefined,
-    `the menu does not offer ${JSON.stringify(label)}`,
-  );
-  expect(
-    button?.getAttribute("aria-disabled") === "true",
-    `${JSON.stringify(label)} is available on a message that is not committed`,
-  );
-});
-
-step(
-  "the menu states that the message must send before it can be replied to",
-  () => {
-    const button = menuButtons().find((item) => item.textContent === "Reply");
-    expect(
-      button?.getAttribute("aria-description") === REPLY_UNAVAILABLE_REASON,
-      `the menu gives no reason: ${String(button?.getAttribute("aria-description"))}`,
-    );
-  },
-);
-
-function expectAvailable(label: string): void {
-  const button = menuButtons().find((item) => item.textContent === label);
-  expect(
-    button !== undefined,
-    `the menu does not offer ${JSON.stringify(label)}`,
-  );
-  expect(
-    button?.getAttribute("aria-disabled") !== "true",
-    `${JSON.stringify(label)} is unavailable`,
-  );
-}
-
-step("{string} remains available", (label) => {
-  expectAvailable(label);
-});
-
-step("the room holds a committed system message", async () => {
-  await open([{ body: "Bunda joined the room", senderKind: "system" }]);
-});
-
-step("{string} is available", (label) => {
-  expectAvailable(label);
-});
-
-step(
-  "the visitor opens the action menu on a message whose body is {string}",
-  async (body) => {
-    await open([{ body }]);
-    await openMenuOn(requireTarget());
-  },
-);
-
-step("the visitor chooses {string}", async (label) => {
-  await chooseMenuItem(label);
-});
-
-step("the clipboard holds exactly {string}", async (expected) => {
-  const { clipboard } = device();
-  await waitFor(() => clipboard.writes.length > 0, "a clipboard write");
-  expect(
-    clipboard.writes.length === 1 && clipboard.writes[0] === expected,
-    `the clipboard holds ${JSON.stringify(clipboard.writes)}`,
-  );
-});
-
-// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Copying a message puts its text on the clipboard
-step("the room announces that the message was copied", async () => {
-  await waitFor(
-    () => announcement() === COPIED_ANNOUNCEMENT,
-    "the copy announcement",
-  );
-});
-
-step("the browser refuses clipboard write access", async () => {
-  device().clipboard.refuse = true;
-  await open([{ body: "Dinner is ready" }]);
-});
-
-step("the visitor chooses {string} on a committed message", async (label) => {
-  await openMenuOn(requireTarget());
-  await chooseMenuItem(label);
-});
-
-// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A refused clipboard is reported, not swallowed
-step("the room states that the text could not be copied", async () => {
-  await waitFor(
-    () => announcement() === COPY_REFUSED_ANNOUNCEMENT,
-    "the refused-copy announcement",
-  );
-});
-
-// --- Rule: Composing a reply ----------------------------------------------
-step(
-  "the visitor opens the action menu on a message from {string} reading {string}",
-  async (sender, body) => {
-    post({ body, sender: otherMember(sender) });
-    await open();
-    await openMenuOn(requireTarget());
-  },
-);
-
-// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The member abandons the reply
-// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The reply target does not survive a reload
-step("the composer shows a reply strip naming {string}", (sender) => {
-  const { elements } = activePage();
-  expect(!hidden(elements.replyStrip), "the reply strip is not showing");
-  expect(
-    elements.replyStripName.textContent === `Replying to ${sender}`,
-    `the strip reads ${JSON.stringify(elements.replyStripName.textContent)}`,
-  );
-});
-
-// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Choosing Reply puts the target above the message input
-step("the strip shows the text of that message", () => {
-  const { elements } = activePage();
-  expect(
-    elements.replyStripPreview.textContent === recall<string>("targetBody"),
-    `the strip shows ${JSON.stringify(elements.replyStripPreview.textContent)}`,
-  );
-});
-
-step("keyboard focus is in the message input", () => {
-  const page = activePage();
-  expect(
-    page.document.activeElement === page.elements.input,
-    "keyboard focus is not in the message input",
-  );
-});
-
-step(
-  "the room announces that the visitor is replying to {string}",
-  (sender) => {
-    expect(
-      announcement() === `Replying to ${sender}.`,
-      `the room announced ${JSON.stringify(announcement())}`,
-    );
-  },
-);
-
-step("the selected message body is {int} graphemes long", async (length) => {
-  await open([{ body: "a".repeat(Number(length)) }]);
-});
-
-step("the reply strip renders it", async () => {
-  await openMenuOn(requireTarget());
-  await chooseMenuItem("Reply");
-});
-
-// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A long quoted message is shortened in the strip
-step("at most {int} graphemes are shown before the ellipsis", (budget) => {
-  const shown = activePage().elements.replyStripPreview.textContent ?? "";
-  // The graphemes kept before the one ellipsis that marks the cut, as the
-  // backend driver's `quote_preview_within_budget` counts them.
-  const kept = shown.endsWith("…") ? shown.slice(0, -1) : shown;
-  expect(
-    graphemeCount(kept) <= Number(budget),
-    `the strip shows ${graphemeCount(kept)} graphemes before the ellipsis`,
-  );
-});
-
-step("the shown text ends with an ellipsis", () => {
-  expect(
-    (activePage().elements.replyStripPreview.textContent ?? "").endsWith("…"),
-    "the shortened preview does not end with an ellipsis",
-  );
-});
-
-step("the composer shows a reply strip", async () => {
-  await open([{ body: "Nanti aku jemput jam 5" }]);
-  await openMenuOn(requireTarget());
-  await chooseMenuItem("Reply");
-  expect(
-    !hidden(activePage().elements.replyStrip),
-    "the reply strip did not open",
-  );
-});
-
-step("the visitor has typed {string} without sending", (draft) => {
-  const page = activePage();
-  page.elements.input.focus();
-  typeText(draft);
-});
-
-step("the visitor activates the cancel control on the strip", async () => {
-  await clickOn(activePage().elements.replyStripCancel);
 });
