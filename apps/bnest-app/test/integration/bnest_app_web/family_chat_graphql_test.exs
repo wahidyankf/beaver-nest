@@ -28,7 +28,10 @@ defmodule BnestAppWeb.FamilyChatGraphqlTest do
 
   # The browser's hand-copied schema snapshot, compared with this live schema by
   # the "browser schema snapshot" describe below.
-  @browser_schema_path Path.expand("../../../assets/test/support/graphql_server_schema.ts", __DIR__)
+  @browser_schema_path Path.expand(
+                         "../../../assets/test/support/graphql_server_schema.ts",
+                         __DIR__
+                       )
 
   @type_ref "kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name } } } }"
 
