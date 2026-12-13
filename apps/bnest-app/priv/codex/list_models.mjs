@@ -16,9 +16,12 @@ const lines = readline.createInterface({ input: child.stdout });
 child.stderr.resume();
 let settled = false;
 let nextId = 1;
+/** @type {number | undefined} */
 let pendingId;
+/** @type {Array<Record<string, unknown>>} */
 let models = [];
 
+/** @param {unknown} result */
 const finish = (result) => {
   if (settled) return;
   settled = true;
@@ -27,6 +30,7 @@ const finish = (result) => {
   process.stdout.write(`${JSON.stringify(result)}\n`);
 };
 
+/** @param {string} message */
 const fail = (message) => {
   if (settled) return;
   settled = true;
@@ -36,10 +40,13 @@ const fail = (message) => {
   process.exitCode = 1;
 };
 
+/** @param {unknown} message */
 const send = (message) => child.stdin.write(`${JSON.stringify(message)}\n`);
 
+/** @param {string | undefined} [cursor] */
 const requestModels = (cursor) => {
   pendingId = ++nextId;
+  /** @type {{ includeHidden: boolean, limit: number, cursor?: string }} */
   const params = { includeHidden: false, limit: 100 };
   if (cursor) params.cursor = cursor;
   send({ id: pendingId, method: "model/list", params });
@@ -64,7 +71,20 @@ send({
   },
 });
 
+/**
+ * One model as the Codex app server sends it. Every field is optional on the
+ * wire, so each is checked before use.
+ * @typedef {{
+ *   id?: string,
+ *   displayName?: string,
+ *   defaultReasoningEffort?: string,
+ *   supportedReasoningEfforts?: Array<{ reasoningEffort?: string }>,
+ *   isDefault?: boolean,
+ * }} WireModel
+ */
+
 for await (const line of lines) {
+  /** @type {{ id?: number, result?: { data?: WireModel[], nextCursor?: string }, error?: unknown }} */
   let message;
 
   try {

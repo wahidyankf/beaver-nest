@@ -19,7 +19,7 @@ trap 'rm -rf -- "$work"' EXIT HUP INT TERM
 git init -q "$work"
 mkdir -p "$work/scripts" "$work/.agents" "$work/.opencode/plugins" "$work/a/b"
 cp "$repo"/scripts/agent-policy-client.ts "$repo"/scripts/agent-policy-hook.sh "$repo"/scripts/agent-policy-router.sh \
-	"$repo"/scripts/agent-policy-router.mjs "$repo"/scripts/agent-policy-endpoint.mjs "$repo"/scripts/agent-secret-guard.mjs \
+	"$repo"/scripts/agent-policy-router.mjs "$repo"/scripts/agent-policy-normalize.mjs "$repo"/scripts/agent-policy-memory.mjs "$repo"/scripts/agent-policy-endpoint.mjs "$repo"/scripts/agent-secret-guard.mjs \
 	"$repo"/scripts/agent-hippo-guard.sh "$work/scripts/"
 cp "$repo/.agents/agent-policy.json" "$work/.agents/"
 printf '{"type":"module"}\n' >"$work/package.json"

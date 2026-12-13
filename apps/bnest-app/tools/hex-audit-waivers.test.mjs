@@ -3,20 +3,17 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { asText } from "./release-test-values.mjs";
 
 // Proves the Hex audit waiver list in mix.exs is exact: every listed ID must match a finding (no stale IDs),
 // and removing any listed ID, or adding an unmatched ID, must make `mix hex.audit` fail. An empty list is valid
 // when no advisory needs a waiver; then the removal proof has nothing to remove and is skipped.
-const appRoot = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "..",
-);
+const appRoot = path.resolve(import.meta.dirname, "..");
 const mixExs = readFileSync(path.join(appRoot, "mix.exs"), "utf8");
-const block = /ignore_advisories: \[([\s\S]*?)\]/.exec(mixExs);
+const block = /ignore_advisories: \[([\s\S]*?)\]/u.exec(mixExs);
 assert.ok(block, "mix.exs must declare hex: [ignore_advisories: [...]]");
-const waived = [...block[1].matchAll(/"(EEF-[A-Za-z0-9-]+)"/g)].map(
-  (match) => match[1],
+const waived = [...(block?.[1] ?? "").matchAll(/"(EEF-[A-Za-z0-9-]+)"/gu)].map(
+  (match) => asText(match[1]),
 );
 assert.equal(
   new Set(waived).size,
@@ -24,10 +21,13 @@ assert.equal(
   "the waiver list must not repeat an ID",
 );
 
+/**
+ * @param {string[]} [ignore]
+ */
 function hexAudit(ignore) {
   const env = { ...process.env };
-  delete env.HEX_IGNORE_ADVISORIES;
-  if (ignore !== undefined) env.HEX_IGNORE_ADVISORIES = ignore.join(",");
+  delete env["HEX_IGNORE_ADVISORIES"];
+  if (ignore !== undefined) env["HEX_IGNORE_ADVISORIES"] = ignore.join(",");
   const run = spawnSync("mix", ["hex.audit", "--check-unused-ignores"], {
     cwd: appRoot,
     env,
@@ -39,7 +39,7 @@ function hexAudit(ignore) {
 }
 
 test("the committed waiver list passes the audit exactly", () => {
-  const result = hexAudit(undefined);
+  const result = hexAudit();
   assert.equal(result.status, 0, result.output);
 });
 
@@ -47,7 +47,7 @@ test(
   "an advisory whose ID is removed from the list fails the audit",
   { skip: waived.length === 0 && "no waiver is listed" },
   () => {
-    const removed = waived[0];
+    const removed = asText(waived[0]);
     const result = hexAudit(waived.slice(1));
     assert.notEqual(
       result.status,
@@ -55,8 +55,8 @@ test(
       "removing a listed ID must fail the audit",
     );
     assert.match(
-      result.output.split("Ignored advisories:")[0],
-      new RegExp(removed),
+      result.output.split("Ignored advisories:")[0] ?? "",
+      new RegExp(removed, "u"),
     );
   },
 );
@@ -68,5 +68,5 @@ test("a listed ID that matches no finding fails the audit as stale", () => {
     0,
     "an unmatched ID must fail with --check-unused-ignores",
   );
-  assert.match(result.output, /EEF-CVE-2099-0001/);
+  assert.match(result.output, /EEF-CVE-2099-0001/u);
 });

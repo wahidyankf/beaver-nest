@@ -19,7 +19,7 @@ for key in list(clean):
         del clean[key]
 clean.update(GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_SYSTEM='/dev/null', GIT_CONFIG_NOSYSTEM='1')
 clean['PATH'] = str(node.parent) + os.pathsep + clean.get('PATH', '')
-assets = ['.commandcode/settings.json', '.commandcode/hooks/run-policy-hook.sh', '.commandcode/hooks/agent-policy-selector.test.sh', 'scripts/agent-policy-router.sh', 'scripts/agent-policy-router.mjs', 'scripts/agent-policy-endpoint.mjs', 'scripts/agent-secret-guard.mjs', '.claude/hooks/require-hippo-boundary.sh']
+assets = ['.commandcode/settings.json', '.commandcode/hooks/run-policy-hook.sh', '.commandcode/hooks/agent-policy-selector.test.sh', 'scripts/agent-policy-router.sh', 'scripts/agent-policy-router.mjs', 'scripts/agent-policy-normalize.mjs', 'scripts/agent-policy-memory.mjs', 'scripts/agent-policy-endpoint.mjs', 'scripts/agent-secret-guard.mjs', '.claude/hooks/require-hippo-boundary.sh']
 failures = []
 with tempfile.TemporaryDirectory(prefix='git-fixture-isolation-') as directory:
     base = pathlib.Path(directory).resolve()

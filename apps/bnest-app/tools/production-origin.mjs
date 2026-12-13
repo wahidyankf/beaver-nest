@@ -1,3 +1,6 @@
+/**
+ * @param {string} value
+ */
 export function normalizeProductionOrigin(value) {
   let origin;
   try {

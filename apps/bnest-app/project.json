@@ -24,7 +24,7 @@
       "options": {
         "commands": [
           {
-            "command": "node --test --test-skip-pattern=integration tools/release.test.mjs tools/continuity-contract.test.mjs tools/test-data-cleanup.test.mjs",
+            "command": "node --test --test-skip-pattern=integration tools/release-scenarios-*.test.mjs tools/continuity-contract.test.mjs tools/test-data-cleanup.test.mjs tools/test-data-cleanup-legacy.test.mjs",
             "forwardAllArgs": false
           },
           {
@@ -47,7 +47,7 @@
       "options": {
         "commands": [
           {
-            "command": "node --test --test-name-pattern=integration tools/release.test.mjs",
+            "command": "node --test --test-name-pattern=integration tools/release-scenarios-*.test.mjs",
             "forwardAllArgs": false
           }
         ],
@@ -202,6 +202,14 @@
           {
             "command": "npm exec -- tsc --project assets/tsconfig.json --noEmit",
             "forwardAllArgs": false
+          },
+          {
+            "command": "npm exec -- tsc --project tools/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "npm exec -- tsc --project ../../scripts/tsconfig.json --noEmit",
+            "forwardAllArgs": false
           }
         ],
         "cwd": "apps/bnest-app",
@@ -232,6 +240,14 @@
           },
           {
             "command": "npm exec -- oxlint --deny correctness --deny suspicious --deny pedantic --deny perf --deny-warnings assets/test",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "npm exec -- oxlint -c tools/oxlintrc.tools.json --deny-warnings --report-unused-disable-directives tools/*.mjs tools/*.mts",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "cd ../.. && npm exec -- oxlint -c apps/bnest-app/tools/oxlintrc.tools.json --deny-warnings --report-unused-disable-directives scripts/*.mjs .agents/skills/monitor-ci/scripts/*.mjs apps/bnest-app-fe-e2e/tools/*.mts apps/bnest-app-be-e2e/tools/*.mts",
             "forwardAllArgs": false
           },
           {

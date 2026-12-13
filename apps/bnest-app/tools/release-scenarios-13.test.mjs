@@ -1,0 +1,229 @@
+import test, { beforeEach } from "node:test";
+import { deploymentTempRoot } from "./release-test-support-03.mjs";
+import { MachineHost } from "./release.mjs";
+import assert from "node:assert/strict";
+import { systemdLog } from "./release-test-support-05.mjs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
+// oxlint-disable-next-line import/max-dependencies -- the scenario composes several doubles, and one import per double keeps each seam visible
+import { revision } from "./release-test-support-01.mjs";
+import { failure } from "./release-test-values.mjs";
+
+// Every test starts with an empty call log, so no assertion can pass on a call
+// that an earlier test made.
+beforeEach(() => writeFileSync(systemdLog, ""));
+
+/**
+ * The release builds in a detached worktree and removes it afterwards.
+ * @param {string} root
+ */
+/**
+ * The build step fails at npm ci: the worktree is still removed.
+ * @param {string} root
+ * @returns {Promise<{ host: import("./release.mjs").MachineHost, calls: string[][], evidenceIds: string[] }>}
+ */
+async function failedBuildScenario(root) {
+  const host = new MachineHost({
+    BNEST_DEPLOY_ROOT: root,
+    BNEST_PRODUCTION_ORIGIN: "https://service.example",
+    HIPPO_BIN: "/bin/true",
+  });
+  Object.assign(host, { assertReleaseSource: () => {} });
+  /** @type {string[][]} */
+  const calls = [];
+  // The build step fails at npm ci: the worktree is still removed.
+  Object.assign(host, {
+    /**
+     * @param {string} command
+     * @param {string[]} args
+     */
+    run: (command, args) => {
+      calls.push([command, ...args]);
+      return "";
+    },
+  });
+  Object.assign(host, {
+    deployment: () => {
+      throw new Error("npm ci failed");
+    },
+  });
+  /** @type {string[]} */
+  const evidenceIds = [];
+  await assert.rejects(host.build(revision, evidenceIds), /npm ci failed/u);
+  assert.equal(calls.at(0)?.[0], "git");
+  assert.deepEqual(calls[0]?.slice(1, 4), ["worktree", "add", "--detach"]);
+  assert.equal(
+    calls.at(0)?.[4]?.startsWith(`${tmpdir()}/bnest-release-`),
+    true,
+  );
+  assert.equal(calls.at(0)?.[5], revision);
+  assert.deepEqual(calls.at(-1)?.slice(0, 4), [
+    "git",
+    "worktree",
+    "remove",
+    "--force",
+  ]);
+  assert.equal(calls.at(-1)?.[4], calls.at(0)?.[4]);
+  return { host, calls, evidenceIds };
+}
+
+/**
+ * The build step succeeds: add and remove bracket the same worktree.
+ * @param {import("./release.mjs").MachineHost} host
+ * @param {string} root
+ * @param {string[][]} calls
+ * @param {string[]} evidenceIds
+ */
+async function successfulBuildScenario(host, root, calls, evidenceIds) {
+  // The build step succeeds: add and remove bracket the same worktree.
+  /** @type {string[][]} */
+  const success = [];
+  Object.assign(host, {
+    /**
+     * @param {string} command
+     * @param {string[]} args
+     */
+    run: (command, args) => {
+      success.push([command, ...args]);
+      return "";
+    },
+  });
+  Object.assign(host, {
+    deployment: () => ({ status: 0, stdout: `${revision}\n` }),
+  });
+  mkdirSync(join(root, "releases", revision), { recursive: true });
+  try {
+    await host.build(revision, evidenceIds);
+  } catch (error) {
+    assert.match(
+      failure(error).message,
+      /audit|artifact|ebin|does not exist|unreadable/u,
+    );
+  }
+  assert.equal(success.at(0)?.[0], "git");
+  assert.deepEqual(success[0]?.slice(1, 4), ["worktree", "add", "--detach"]);
+  assert.deepEqual(success.at(-1)?.slice(0, 4), [
+    "git",
+    "worktree",
+    "remove",
+    "--force",
+  ]);
+  assert.equal(success.at(-1)?.[4], success.at(0)?.[4]);
+  // A failed build leaves no worktree behind under the temp directory.
+  assert.equal(
+    success.at(0)?.[4] === calls.at(0)?.[4],
+    false,
+    "each build uses a fresh worktree directory",
+  );
+}
+
+/**
+ * The release builds in a detached worktree and removes it afterwards, also when the build fails.
+ * @param {string} root
+ */
+async function worktreeScenario(root) {
+  const { host, calls, evidenceIds } = await failedBuildScenario(root);
+  await successfulBuildScenario(host, root, calls, evidenceIds);
+}
+
+// BN-REL-13: the release builds in a detached worktree and removes it
+// afterwards, also when the build fails. MachineHost.build records git
+// worktree add, the build, and worktree remove with a run double; remove
+// still runs when the build double throws.
+// @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: The release builds in a detached worktree and removes it afterwards, also when the build fails
+test("release: the build runs in a detached worktree and removes it afterwards", async () => {
+  const root = deploymentTempRoot("rel-worktree");
+  try {
+    await worktreeScenario(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/**
+ * A temp git repository proves the worktree list afterwards equals the list before, while the real build fails fast at npm ci inside the worktree.
+ * @param {string} container
+ * @param {string} repo
+ * @param {(...args: string[]) => import("node:child_process").SpawnSyncReturns<string>} git
+ * @param {string} head
+ * @param {string} before
+ */
+function worktreeIntegrationScenario(container, repo, git, head, before) {
+  // Everything runs for real except the checkout hygiene check (the temp
+  // repo is not origin/main) and the git working directory, which the
+  // double retargets from the tool checkout to the temp repo. npm ci then
+  // fails fast on the lockless package.json, and the worktree is removed.
+  const script = `
+const { MachineHost } = await import(${JSON.stringify(fileURLToPath(new URL("./release.mjs", import.meta.url)))});
+const host = new MachineHost({
+BNEST_DEPLOY_ROOT: ${JSON.stringify(join(container, "deploy"))},
+BNEST_PRODUCTION_ORIGIN: "https://service.example",
+HIPPO_BIN: "/bin/true",
+});
+Object.assign(host, { assertReleaseSource: () => {} });
+/** @type {string[][]} */
+  const calls = [];
+const realRun = host.run.bind(host);
+Object.assign(host, {
+run: (command, args = [], options = {}) => {
+  calls.push([command, ...args]);
+  if (command === "git") return realRun(command, args, { ...options, cwd: ${JSON.stringify(repo)} });
+  return realRun(command, args, options);
+},
+});
+try {
+await host.build(${JSON.stringify(head)}, []);
+process.stdout.write("BUILD-STATUS: unexpected-pass\\n");
+} catch (error) {
+process.stdout.write("BUILD-STATUS: failed\\n");
+}
+process.stdout.write("CALLS: " + JSON.stringify(calls.map(([command, ...rest]) => [command, ...rest.slice(0, 2)])) + "\\n");
+`;
+  const result = spawnSync(
+    process.execPath,
+    ["--input-type=module", "--eval", script],
+    {
+      encoding: "utf8",
+      env: { ...process.env, BNEST_DEPLOY_ROOT: join(container, "deploy") },
+      timeout: 120000,
+    },
+  );
+  assert.match(result.stdout, /BUILD-STATUS: failed/u);
+  assert.match(result.stdout, /"git","worktree","add"/u);
+  assert.match(result.stdout, /"node".*"release:build"/u);
+  assert.match(result.stdout, /"git","worktree","remove"/u);
+  assert.equal(git("worktree", "list").stdout, before);
+}
+
+// BN-REL-13 integration: a temp git repository proves the worktree list
+// afterwards equals the list before, while the real build fails fast at
+// npm ci inside the worktree.
+// @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: The release builds in a detached worktree and removes it afterwards, also when the build fails
+test("release integration: the build uses a detached worktree and removes it", () => {
+  const container = deploymentTempRoot("rel-worktree-int");
+  const repo = join(container, "repo");
+  mkdirSync(repo, { recursive: true });
+  /** @type {(...args: string[]) => import("node:child_process").SpawnSyncReturns<string>} */
+  const git = (...args) =>
+    spawnSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], {
+      cwd: repo,
+      encoding: "utf8",
+    });
+  assert.equal(git("init", "--quiet").status, 0);
+  writeFileSync(
+    join(repo, "package.json"),
+    `${JSON.stringify({ name: "wt", version: "0.0.0" })}\n`,
+  );
+  assert.equal(git("add", ".").status, 0);
+  assert.equal(git("commit", "--quiet", "-m", "init").status, 0);
+  const head = git("rev-parse", "HEAD").stdout.trim();
+  const before = git("worktree", "list").stdout;
+  try {
+    worktreeIntegrationScenario(container, repo, git, head, before);
+  } finally {
+    rmSync(container, { recursive: true, force: true });
+  }
+});

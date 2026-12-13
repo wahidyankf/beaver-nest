@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory(prefix='cc-selector-') as directory:
     assert (a / 'raw').read_bytes() == raw, 'native JSON bytes changed before router'
     assert (a / 'argv').read_text() == '--scope\nlocal\n--harness\ncommandcode\n', 'trusted routing CLI differs'
     for root in [a, b]:
-        for filename in ['agent-policy-router.sh', 'agent-policy-router.mjs', 'agent-policy-endpoint.mjs', 'agent-secret-guard.mjs']:
+        for filename in ['agent-policy-router.sh', 'agent-policy-router.mjs', 'agent-policy-normalize.mjs', 'agent-policy-memory.mjs', 'agent-policy-endpoint.mjs', 'agent-secret-guard.mjs']:
             shutil.copyfile(source / 'scripts' / filename, root / 'scripts' / filename)
         (root / 'scripts/agent-policy-hook.sh').write_text('#!/bin/bash\nset -euo pipefail\nrepo=$(cd "$(dirname "$0")/.." && pwd -P)\nprintf "EVAL\\n" >> "$repo/evaluations"\nexec /bin/bash "$repo/scripts/agent-policy-router.sh" --endpoint "$@"\n')
     def call(path, root=a, external=False):

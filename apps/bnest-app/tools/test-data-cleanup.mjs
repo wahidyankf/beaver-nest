@@ -7,9 +7,8 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-const appDirectory = path.dirname(fileURLToPath(import.meta.url));
+const appDirectory = import.meta.dirname;
 const repositoryRoot = path.resolve(appDirectory, "../../..");
 const defaultRoots = [
   path.join(repositoryRoot, "data/test/runs"),
@@ -33,6 +32,17 @@ export function cleanupStaleTestData({
   now = Date.now(),
 } = {}) {
   const threshold = now - olderThanHours * 60 * 60 * 1000;
+  const fromRoots = sweepRoots(roots, threshold);
+  const fromLegacy = sweepLegacyParents(legacyParents, threshold);
+  return {
+    removed: fromRoots.removed + fromLegacy.removed,
+    retained: fromRoots.retained + fromLegacy.retained,
+  };
+}
+
+// Removes the stale runs under each root. A run that is not ours, is still
+// fresh, or whose owner is alive is retained.
+function sweepRoots(roots, threshold) {
   let removed = 0;
   let retained = 0;
 
@@ -66,6 +76,14 @@ export function cleanupStaleTestData({
     }
   }
 
+  return { removed, retained };
+}
+
+// Removes the stale entries under each legacy parent, judged by modification time.
+function sweepLegacyParents(legacyParents, threshold) {
+  let removed = 0;
+  let retained = 0;
+
   for (const parent of legacyParents) {
     // lstat does not follow links, so a symlinked parent is not a directory here.
     const parentInfo = lstatOrUndefined(parent);
@@ -93,7 +111,7 @@ function lstatOrUndefined(candidate) {
   try {
     return lstatSync(candidate);
   } catch (error) {
-    if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return undefined;
+    if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return;
     throw error;
   }
 }
@@ -101,12 +119,12 @@ function lstatOrUndefined(candidate) {
 function readMarker(candidate) {
   const markerPath = path.join(candidate, ".bnest-test-run.json");
   if (!existsSync(markerPath) || lstatSync(markerPath).isSymbolicLink())
-    return undefined;
+    return null;
 
   try {
     return JSON.parse(readFileSync(markerPath, "utf8"));
   } catch {
-    return undefined;
+    return null;
   }
 }
 
@@ -146,24 +164,24 @@ function normalizeHostname(value) {
   return value ? String(value).toLowerCase().split(".", 1)[0] : "";
 }
 
-export function parseOlderThanHours(arguments_) {
-  if (arguments_.length === 0) return 24;
-  if (arguments_.length !== 2 || arguments_[0] !== "--older-than-hours") {
+export function parseOlderThanHours(commandArguments) {
+  if (commandArguments.length === 0) return 24;
+  if (
+    commandArguments.length !== 2 ||
+    commandArguments[0] !== "--older-than-hours"
+  ) {
     throw new Error(
       "usage: node tools/test-data-cleanup.mjs [--older-than-hours <hours>]",
     );
   }
 
-  const value = Number(arguments_[1]);
+  const value = Number(commandArguments[1]);
   if (!Number.isFinite(value) || value < 0)
     throw new Error("hours must be non-negative");
   return value;
 }
 
-if (
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const result = cleanupStaleTestData({
     olderThanHours: parseOlderThanHours(process.argv.slice(2)),
   });

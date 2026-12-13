@@ -1,11 +1,10 @@
 // Type-aware lint for the app's TypeScript and checked JavaScript under assets/js and assets/test.
 // Rules follow the repository's TypeScript standard. The lint package pins
 // typescript 6.x because typescript-eslint does not yet accept the typescript 7 compiler in the app root.
-import { fileURLToPath } from "node:url";
 import path from "node:path";
 import tseslint from "typescript-eslint";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
+const here = import.meta.dirname;
 const assetsDir = path.resolve(here, "../../assets");
 
 export default tseslint.config(

@@ -11,11 +11,11 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
+const here = import.meta.dirname;
 const script = path.join(here, "check-ui-class-coverage.mjs");
 
+/** @type {string} */
 let scratch;
 beforeEach(() => {
   scratch = mkdtempSync(path.join(tmpdir(), "ui-class-coverage-"));
@@ -24,6 +24,11 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(scratch, { recursive: true, force: true }));
 
+/**
+ * @param {string} name
+ * @param {string} content
+ * @returns {string}
+ */
 const write = (name, content) => {
   const full = path.join(scratch, name);
   mkdirSync(path.dirname(full), { recursive: true });
@@ -31,6 +36,9 @@ const write = (name, content) => {
   return full;
 };
 
+/**
+ * @param {Record<string, string>} [overrides]
+ */
 const env = (overrides = {}) => ({
   ...process.env,
   UI_COVERAGE_TEMPLATES: path.join(scratch, "templates"),
@@ -40,6 +48,10 @@ const env = (overrides = {}) => ({
   ...overrides,
 });
 
+/**
+ * @param {Record<string, string>} [overrides]
+ * @returns {{ code: unknown, stdout: string, stderr: string }}
+ */
 const run = (overrides) => {
   try {
     const stdout = execFileSync(process.execPath, [script], {
@@ -49,10 +61,11 @@ const run = (overrides) => {
     });
     return { code: 0, stdout, stderr: "" };
   } catch (error) {
+    if (typeof error !== "object" || error === null) throw error;
     return {
-      code: error.status,
-      stdout: error.stdout?.toString() ?? "",
-      stderr: error.stderr?.toString() ?? "",
+      code: Reflect.get(error, "status"),
+      stdout: Reflect.get(error, "stdout")?.toString() ?? "",
+      stderr: Reflect.get(error, "stderr")?.toString() ?? "",
     };
   }
 };
@@ -67,88 +80,114 @@ const seed = () => {
   write("allowlist.txt", `# seeded by each case\n`);
 };
 
+const passesWhenEveryClassIsDefined = () => {
+  seed();
+  write(
+    "templates/live/other.ex",
+    `<span class={["bundle-only", @extra && "card"]}>x</span>`,
+  );
+  const result = run();
+  assert.equal(result.code, 0);
+  assert.match(result.stdout, /PASS: \d+ classes used/u);
+};
+
+const extractsMultilineLists = () => {
+  seed();
+  write(
+    "templates/live/multi.ex",
+    `<button\n  class={[\n    "card",\n    @on && "bundle-only"\n  ]}\n>go</button>`,
+  );
+  const result = run();
+  assert.equal(result.code, 0);
+};
+
+const matchesEscapedSelectors = () => {
+  seed();
+  write("templates/live/page.ex", `<div class="card sm:px-6 mt-1.5">hi</div>`);
+  write(
+    "bundle.css",
+    `.sm\\:px-6 { padding: 1rem; }\n.mt-1\\.5 { margin: 1rem; }\n`,
+  );
+  const result = run();
+  assert.equal(result.code, 0);
+};
+
+const splitsCompoundSelectors = () => {
+  seed();
+  write("templates/live/page.ex", `<div class="card is-on">hi</div>`);
+  write(
+    "bundle.css",
+    `.card.is-on { color: green; }\n.card:hover { color: red; }\n`,
+  );
+  const result = run();
+  assert.equal(result.code, 0);
+};
+
+const failsWithMissingList = () => {
+  seed();
+  write("templates/live/page.ex", `<div class="card ghost typo">hi</div>`);
+  const result = run();
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /2 undefined class\(es\)/u);
+  assert.match(result.stderr, /- ghost \(used in .*page\.ex:1\)/u);
+  assert.match(result.stderr, /- typo \(used in .*page\.ex:1\)/u);
+};
+
+const allowsAndRejectsAllowlist = () => {
+  seed();
+  write(
+    "templates/live/page.ex",
+    `<div class="card is-new is-old ghost">hi</div>`,
+  );
+  write(
+    "allowlist.txt",
+    `ghost # dynamic icon injected by the diagram renderer\nis-* # feedback-kind suffix interpolated at render\n`,
+  );
+  const passing = run();
+  assert.equal(passing.code, 0);
+
+  write("allowlist.txt", `ghost\n`);
+  const result = run();
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /needs `name # reason`/u);
+};
+
+const failsWhenBundleMissing = () => {
+  seed();
+  const missing = path.join(scratch, "no-bundle.css");
+  const result = run({ UI_COVERAGE_BUNDLE: missing });
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /bundle not found/u);
+  assert.match(result.stderr, /assets:build/u);
+};
+
 describe("check-ui-class-coverage", () => {
-  it("passes when every class is defined in sources or the bundle", () => {
-    seed();
-    write(
-      "templates/live/other.ex",
-      `<span class={["bundle-only", @extra && "card"]}>x</span>`,
-    );
-    const result = run();
-    assert.equal(result.code, 0);
-    assert.match(result.stdout, /PASS: \d+ classes used/);
-  });
-
-  it("extracts string literals from multiline class={...} lists", () => {
-    seed();
-    write(
-      "templates/live/multi.ex",
-      `<button\n  class={[\n    "card",\n    @on && "bundle-only"\n  ]}\n>go</button>`,
-    );
-    const result = run();
-    assert.equal(result.code, 0);
-  });
-
-  it("matches tailwind-escaped selectors back to the used token", () => {
-    seed();
-    write(
-      "templates/live/page.ex",
-      `<div class="card sm:px-6 mt-1.5">hi</div>`,
-    );
-    write(
-      "bundle.css",
-      `.sm\\:px-6 { padding: 1rem; }\n.mt-1\\.5 { margin: 1rem; }\n`,
-    );
-    const result = run();
-    assert.equal(result.code, 0);
-  });
-
-  it("splits compound and pseudo selectors into their own classes", () => {
-    seed();
-    write("templates/live/page.ex", `<div class="card is-on">hi</div>`);
-    write(
-      "bundle.css",
-      `.card.is-on { color: green; }\n.card:hover { color: red; }\n`,
-    );
-    const result = run();
-    assert.equal(result.code, 0);
-  });
-
-  it("fails with the exact missing list and where each is used", () => {
-    seed();
-    write("templates/live/page.ex", `<div class="card ghost typo">hi</div>`);
-    const result = run();
-    assert.equal(result.code, 1);
-    assert.match(result.stderr, /2 undefined class\(es\)/);
-    assert.match(result.stderr, /- ghost \(used in .*page\.ex:1\)/);
-    assert.match(result.stderr, /- typo \(used in .*page\.ex:1\)/);
-  });
-
-  it("allows exact and prefix entries, and rejects entries without a reason", () => {
-    seed();
-    write(
-      "templates/live/page.ex",
-      `<div class="card is-new is-old ghost">hi</div>`,
-    );
-    write(
-      "allowlist.txt",
-      `ghost # dynamic icon injected by the diagram renderer\nis-* # feedback-kind suffix interpolated at render\n`,
-    );
-    const passing = run();
-    assert.equal(passing.code, 0);
-
-    write("allowlist.txt", `ghost\n`);
-    const result = run();
-    assert.equal(result.code, 1);
-    assert.match(result.stderr, /needs `name # reason`/);
-  });
-
-  it("fails when the built bundle is missing, with the rebuild command", () => {
-    seed();
-    const missing = path.join(scratch, "no-bundle.css");
-    const result = run({ UI_COVERAGE_BUNDLE: missing });
-    assert.equal(result.code, 1);
-    assert.match(result.stderr, /bundle not found/);
-    assert.match(result.stderr, /assets:build/);
-  });
+  it(
+    "passes when every class is defined in sources or the bundle",
+    passesWhenEveryClassIsDefined,
+  );
+  it(
+    "extracts string literals from multiline class={...} lists",
+    extractsMultilineLists,
+  );
+  it(
+    "matches tailwind-escaped selectors back to the used token",
+    matchesEscapedSelectors,
+  );
+  it(
+    "splits compound and pseudo selectors into their own classes",
+    splitsCompoundSelectors,
+  );
+  it(
+    "fails with the exact missing list and where each is used",
+    failsWithMissingList,
+  );
+  it(
+    "allows exact and prefix entries, and rejects entries without a reason",
+    allowsAndRejectsAllowlist,
+  );
+  it(
+    "fails when the built bundle is missing, with the rebuild command",
+    failsWhenBundleMissing,
+  );
 });

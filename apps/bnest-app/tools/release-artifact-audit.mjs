@@ -6,8 +6,8 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
+import { messageOf } from "./release-errors.mjs";
 
 // Every module whose name starts with one of these is test-only. The first
 // prefix covers BnestApp.TestInstance* and BnestApp.Test*.
@@ -21,6 +21,9 @@ const routerBeam = "Elixir.BnestAppWeb.Router.beam";
 const routerNeedles = ["__bnest_testing", ...testingModulePrefixes];
 
 export class ReleaseArtifactAuditError extends Error {
+  /**
+   * @param {string[]} violations
+   */
   constructor(violations) {
     super(
       [
@@ -35,22 +38,32 @@ export class ReleaseArtifactAuditError extends Error {
 
 // Returns { ebins, beams } when the release is clean. Throws
 // ReleaseArtifactAuditError listing every violation otherwise.
+/**
+ * @param {string} releaseDirectory
+ * @returns {{ ebins: number, beams: number }}
+ */
 export function auditReleaseArtifact(releaseDirectory) {
   try {
     return auditTree(resolve(releaseDirectory));
   } catch (error) {
     if (error instanceof ReleaseArtifactAuditError) throw error;
     throw new ReleaseArtifactAuditError([
-      `release cannot be read: ${error.message}`,
+      `release cannot be read: ${messageOf(error)}`,
     ]);
   }
 }
 
+/**
+ * @param {string} root
+ * @returns {{ ebins: number, beams: number }}
+ */
 function auditTree(root) {
   if (!existsSync(root))
     throw new ReleaseArtifactAuditError([`${root} does not exist`]);
 
+  /** @type {string[]} */
   const violations = [];
+  /** @type {string[]} */
   const ebins = [];
   findEbins(root, root, ebins, violations);
   if (ebins.length === 0)
@@ -59,7 +72,7 @@ function auditTree(root) {
   let beams = 0;
   let routerFound = false;
   for (const ebin of ebins) {
-    for (const name of readdirSync(ebin).sort()) {
+    for (const name of readdirSync(ebin).toSorted()) {
       if (!name.endsWith(".beam")) continue;
       beams += 1;
       const label = relative(root, join(ebin, name));
@@ -82,8 +95,14 @@ function auditTree(root) {
 
 // The walk cannot see through a symbolic link, so a link named `ebin` or one
 // that leads to a directory is a violation, not a silent skip.
+/**
+ * @param {string} root
+ * @param {string} directory
+ * @param {string[]} found
+ * @param {string[]} violations
+ */
 function findEbins(root, directory, found, violations) {
-  for (const entry of readdirSync(directory, { withFileTypes: true }).sort(
+  for (const entry of readdirSync(directory, { withFileTypes: true }).toSorted(
     (left, right) => left.name.localeCompare(right.name),
   )) {
     const path = join(directory, entry.name);
@@ -102,6 +121,10 @@ function findEbins(root, directory, found, violations) {
   }
 }
 
+/**
+ * @param {string} path
+ * @returns {boolean}
+ */
 function isDirectory(path) {
   try {
     return statSync(path).isDirectory();
@@ -110,12 +133,18 @@ function isDirectory(path) {
   }
 }
 
+/**
+ * @param {string} label
+ * @param {Buffer} bytes
+ * @returns {string[]}
+ */
 function routerViolations(label, bytes) {
+  /** @type {Buffer} */
   let literals;
   try {
     literals = compressedLiterals(bytes);
   } catch (error) {
-    return [`${label}: unreadable BEAM file (${error.message})`];
+    return [`${label}: unreadable BEAM file (${messageOf(error)})`];
   }
   return routerNeedles
     .filter((needle) => bytes.includes(needle) || literals.includes(needle))
@@ -125,6 +154,10 @@ function routerViolations(label, bytes) {
 // A BEAM file is an IFF form: "FOR1", a size, "BEAM", then chunks, each with
 // an id, a size and padding to 4 bytes. Returns the inflated literal table
 // when LitT is zlib-compressed (older OTP), or an empty buffer otherwise.
+/**
+ * @param {Buffer} bytes
+ * @returns {Buffer}
+ */
 function compressedLiterals(bytes) {
   if (
     bytes.length < 12 ||
@@ -149,6 +182,10 @@ function compressedLiterals(bytes) {
 
 // A plain (uncompressed) table fails to inflate. The raw scan of the whole file
 // already searches those bytes, so the failure only means "nothing extra here".
+/**
+ * @param {Buffer} table
+ * @returns {Buffer}
+ */
 function inflatedLiteralTable(table) {
   try {
     return inflateSync(table);
@@ -157,6 +194,10 @@ function inflatedLiteralTable(table) {
   }
 }
 
+/**
+ * @param {string[]} argv
+ * @returns {number}
+ */
 function main(argv) {
   if (argv.length !== 1) {
     process.stderr.write(
@@ -165,7 +206,7 @@ function main(argv) {
     return 2;
   }
   try {
-    const summary = auditReleaseArtifact(argv[0]);
+    const summary = auditReleaseArtifact(argv[0] ?? "");
     process.stdout.write(
       `artifact audit passed: ${summary.beams} beams in ${summary.ebins} ebin directories\n`,
     );
@@ -177,5 +218,5 @@ function main(argv) {
   }
 }
 
-if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? ""))
+if (import.meta.filename === resolve(process.argv[1] ?? ""))
   process.exitCode = main(process.argv.slice(2));

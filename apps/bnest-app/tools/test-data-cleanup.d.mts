@@ -10,4 +10,4 @@ export function cleanupStaleTestData(options?: CleanupOptions): {
   retained: number;
 };
 
-export function parseOlderThanHours(arguments_: string[]): number;
+export function parseOlderThanHours(commandArguments: string[]): number;
