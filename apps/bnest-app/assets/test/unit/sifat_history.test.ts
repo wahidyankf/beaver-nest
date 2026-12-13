@@ -8,6 +8,8 @@ import { asDouble } from "../support/boundary";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SifatHistory } from "../../js/sifat_history.js";
 
+import { present } from "../support/guards";
+
 interface Hook {
   pushEvent: (event: string, payload: unknown) => void;
   onHistoryEntry?: () => void;
@@ -36,7 +38,7 @@ afterEach(() => {
 
 describe("SifatHistory: history entries", () => {
   it("seeds a mission entry when none is present", () => {
-    const replace = vi.fn();
+    const replace = vi.fn<(...args: unknown[]) => unknown>();
     const state = asDouble<unknown>(window.history.state);
     Object.defineProperty(window.history, "state", {
       configurable: true,
@@ -58,8 +60,8 @@ describe("SifatHistory: history entries", () => {
     }
   });
   it("pushes an active entry and goes back from it, else to the dashboard", () => {
-    const push = vi.fn();
-    const back = vi.fn();
+    const push = vi.fn<(...args: unknown[]) => unknown>();
+    const back = vi.fn<(...args: unknown[]) => unknown>();
     window.history.pushState = asDouble<typeof window.history.pushState>(push);
     window.history.back = asDouble<typeof window.history.back>(back);
     const { hook, pushed } = mounted();
@@ -99,10 +101,10 @@ describe("SifatHistory: popped entries and teardown", () => {
   it("removes its listeners when destroyed", () => {
     const remove = vi.spyOn(window, "removeEventListener");
     const { hook } = mounted();
-    const onDestroy = asDouble<((this: Hook) => void) | undefined>(
-      SifatHistory.destroyed,
+    const onDestroy = present(
+      asDouble<((this: Hook) => void) | undefined>(SifatHistory.destroyed),
+      "no destroyed hook",
     );
-    if (!onDestroy) throw new Error("no destroyed hook");
     onDestroy.call(hook);
     const names = remove.mock.calls.map((call) => call[0]);
     expect(names).toEqual(

@@ -7,6 +7,37 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { initializeIdentitySetup } from "../../js/identity_setup.js";
 
+import { instanceOf } from "../support/guards";
+
+/** The family member add button on the setup page. */
+function addButtonOf(): HTMLButtonElement {
+  return instanceOf(
+    document.querySelector("[data-add-account]"),
+    HTMLButtonElement,
+    "no add button",
+  );
+}
+
+/** The account cards container on the setup page. */
+function cardsOf(): HTMLElement {
+  return instanceOf(
+    document.querySelector("#account-cards"),
+    HTMLElement,
+    "no cards",
+  );
+}
+
+/** The remove button of one account card. */
+function removeButtonIn(
+  card: ParentNode | null | undefined,
+): HTMLButtonElement {
+  return instanceOf(
+    card?.querySelector("[data-remove-account]"),
+    HTMLButtonElement,
+    "no remove button",
+  );
+}
+
 function renderShell(): {
   add: HTMLButtonElement;
   cards: HTMLElement;
@@ -56,9 +87,7 @@ describe("initializeIdentitySetup: cards", () => {
     initializeIdentitySetup();
 
     add.click();
-    const remove = cards.querySelector("[data-remove-account]");
-    if (!(remove instanceof HTMLButtonElement))
-      throw new Error("no remove button");
+    const remove = removeButtonIn(cards);
     remove.click();
 
     expect(cards.querySelectorAll("[data-account-card]")).toHaveLength(0);
@@ -88,10 +117,8 @@ describe("initializeIdentitySetup: the setup form", () => {
         <input name="accounts[0][username]" />
       </fieldset>
     </div>`;
-    const add = document.querySelector("[data-add-account]");
-    const cards = document.querySelector("#account-cards");
-    if (!(add instanceof HTMLButtonElement)) throw new Error("no add button");
-    if (!(cards instanceof HTMLElement)) throw new Error("no cards");
+    const add = addButtonOf();
+    const cards = cardsOf();
     initializeIdentitySetup();
 
     const initial = cards.querySelectorAll("[data-account-card]");
@@ -110,9 +137,7 @@ describe("initializeIdentitySetup: the setup form", () => {
     expect(username?.getAttribute("name")).toBe("accounts[1][username]");
     expect(document.activeElement).toBe(username);
 
-    const remove = grown[1]?.querySelector("[data-remove-account]");
-    if (!(remove instanceof HTMLButtonElement))
-      throw new Error("no remove button");
+    const remove = removeButtonIn(grown[1]);
     remove.click();
 
     expect(cards.querySelectorAll("[data-account-card]")).toHaveLength(1);

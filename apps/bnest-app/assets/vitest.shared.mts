@@ -1,11 +1,10 @@
-import { fileURLToPath } from "node:url";
-import { dirname, resolve as resolvePath } from "node:path";
+import { resolve as resolvePath } from "node:path";
 
 // Settings shared by the unit run (vitest.config.mts) and the integration run
 // (vitest.integration.config.mts). Both load the same Phoenix and LiveView
 // modules the esbuild bundle resolves, so a test resolves identical files in
 // either layer.
-const here = dirname(fileURLToPath(import.meta.url));
+const here = import.meta.dirname;
 
 export const sharedResolve = {
   // Mirrors the esbuild bundle's `NODE_PATH` (`../deps`): the Phoenix

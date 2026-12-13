@@ -12,6 +12,8 @@ import {
   svgToImage,
 } from "../../../js/diagrams/diagram_figure.js";
 
+import { present } from "../../support/guards";
+
 const PREFIX = "data:image/svg+xml;charset=utf-8,";
 const SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 418"><g><rect width="10" height="10"/><text>A</text></g></svg>';
@@ -43,49 +45,60 @@ describe("svgToImage accepts a safe picture", () => {
   });
 });
 
+const UNSAFE_PICTURES: [string, string][] = [
+  ["a script element", '<svg viewBox="0 0 10 10"><script>x()</script></svg>'],
+  [
+    "an upper-case script element",
+    '<svg viewBox="0 0 10 10"><SCRIPT>x()</SCRIPT></svg>',
+  ],
+  [
+    "a foreignObject",
+    '<svg viewBox="0 0 10 10"><foreignObject><div>x</div></foreignObject></svg>',
+  ],
+  ["an iframe", '<svg viewBox="0 0 10 10"><iframe src="x"></iframe></svg>'],
+  [
+    "an image",
+    '<svg viewBox="0 0 10 10"><image href="https://e.test/x.png"/></svg>',
+  ],
+  ["an on-attribute", '<svg viewBox="0 0 10 10"><rect onload="x()"/></svg>'],
+  [
+    "a javascript: address",
+    '<svg viewBox="0 0 10 10"><a href="javascript:alert(1)"><text>x</text></a></svg>',
+  ],
+];
+
+const UNSAFE_SIZE = "unsafe picture: not an svg within the size limit";
+const UNSAFE_VIEW = "unsafe picture: no positive viewBox";
+
 describe("svgToImage refuses an unsafe or malformed picture", () => {
-  it.each([
-    ["a script element", '<svg viewBox="0 0 10 10"><script>x()</script></svg>'],
-    [
-      "an upper-case script element",
-      '<svg viewBox="0 0 10 10"><SCRIPT>x()</SCRIPT></svg>',
-    ],
-    [
-      "a foreignObject",
-      '<svg viewBox="0 0 10 10"><foreignObject><div>x</div></foreignObject></svg>',
-    ],
-    ["an iframe", '<svg viewBox="0 0 10 10"><iframe src="x"></iframe></svg>'],
-    [
-      "an image",
-      '<svg viewBox="0 0 10 10"><image href="https://e.test/x.png"/></svg>',
-    ],
-    ["an on-attribute", '<svg viewBox="0 0 10 10"><rect onload="x()"/></svg>'],
-    [
-      "a javascript: address",
-      '<svg viewBox="0 0 10 10"><a href="javascript:alert(1)"><text>x</text></a></svg>',
-    ],
-  ])("refuses %s", (_name, svg) => {
+  it.each(UNSAFE_PICTURES)("refuses %s", (_name, svg) => {
     expect(() => svgToImage(svg)).toThrow(/unsafe/u);
   });
 
   it("refuses text that does not start with an svg element", () => {
-    expect(() => svgToImage(`<div viewBox="0 0 10 10">${SVG}</div>`)).toThrow();
+    expect(() => svgToImage(`<div viewBox="0 0 10 10">${SVG}</div>`)).toThrow(
+      UNSAFE_SIZE,
+    );
   });
 
   it("refuses an svg without a positive viewBox", () => {
-    expect(() => svgToImage('<svg width="10"></svg>')).toThrow();
-    expect(() => svgToImage('<svg viewBox="0 0 0 10"></svg>')).toThrow();
-    expect(() => svgToImage('<svg viewBox="0 0 -1 10"></svg>')).toThrow();
+    expect(() => svgToImage('<svg width="10"></svg>')).toThrow(UNSAFE_VIEW);
+    expect(() => svgToImage('<svg viewBox="0 0 0 10"></svg>')).toThrow(
+      UNSAFE_VIEW,
+    );
+    expect(() => svgToImage('<svg viewBox="0 0 -1 10"></svg>')).toThrow(
+      UNSAFE_VIEW,
+    );
   });
 
   it("refuses an svg longer than 300000 characters", () => {
     const big = `<svg viewBox="0 0 10 10">${"<g/>".repeat(100001)}</svg>`;
 
-    expect(() => svgToImage(big)).toThrow();
+    expect(() => svgToImage(big)).toThrow(UNSAFE_SIZE);
   });
 
   it("refuses a value that is not a string", () => {
-    expect(() => svgToImage(asDouble<string>(42))).toThrow();
+    expect(() => svgToImage(asDouble<string>(42))).toThrow(UNSAFE_SIZE);
   });
 });
 
@@ -181,8 +194,10 @@ describe("setFocusable", () => {
       focusable: true,
     });
 
-    const canvas = figure.querySelector<HTMLElement>(".bnest-diagram-canvas");
-    if (canvas === null) throw new Error("the figure has no canvas");
+    const canvas = present(
+      figure.querySelector<HTMLElement>(".bnest-diagram-canvas"),
+      "the figure has no canvas",
+    );
     // A picture is a keyboard stop only while it overflows its box, so the box is made to overflow here.
     Object.defineProperty(canvas, "scrollWidth", {
       configurable: true,

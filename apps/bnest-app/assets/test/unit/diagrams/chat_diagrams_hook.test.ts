@@ -5,7 +5,9 @@ import { asDouble, must } from "../../support/boundary";
 
 import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
 
-const observeDiagrams = vi.hoisted(() => vi.fn());
+const observeDiagrams = vi.hoisted(() =>
+  vi.fn<(...args: unknown[]) => unknown>(),
+);
 
 vi.mock("../../../js/diagrams/mermaid_diagrams.js", () => ({
   observeDiagrams,
@@ -29,7 +31,9 @@ afterEach(() => {
 
 describe("ChatDiagrams hook", () => {
   it("starts watching the conversation on mount, with focusable true", () => {
-    observeDiagrams.mockReset().mockReturnValue({ disconnect: vi.fn() });
+    observeDiagrams.mockReset().mockReturnValue({
+      disconnect: vi.fn<(...args: unknown[]) => unknown>(),
+    });
     const el = document.createElement("div");
     const hook = asDouble<HookUnderTest>({ el, ...ChatDiagrams });
 
@@ -40,7 +44,7 @@ describe("ChatDiagrams hook", () => {
   });
 
   it("stops watching when the element is destroyed", () => {
-    const disconnect = vi.fn();
+    const disconnect = vi.fn<(...args: unknown[]) => unknown>();
     observeDiagrams.mockReset().mockReturnValue({ disconnect });
     const hook = asDouble<HookUnderTest>({
       el: document.createElement("div"),
@@ -65,7 +69,9 @@ describe("ChatDiagrams hook", () => {
 
 describe("ChatDiagrams hook, scroll region names", () => {
   it("names a table again when a patch removes the name the browser added", async () => {
-    observeDiagrams.mockReset().mockReturnValue({ disconnect: vi.fn() });
+    observeDiagrams.mockReset().mockReturnValue({
+      disconnect: vi.fn<(...args: unknown[]) => unknown>(),
+    });
     const el = document.createElement("div");
     el.innerHTML = '<div class="markdown-body"><table></table></div>';
     const table = must(el.querySelector<HTMLTableElement>("table"), "table");

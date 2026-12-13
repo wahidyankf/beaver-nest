@@ -14,6 +14,26 @@ import {
 } from "../../../js/diagrams/diagram_theme.js";
 import { asDouble } from "../../support/boundary";
 
+type TokenResolver = NonNullable<Parameters<typeof readThemeVariables>[0]>;
+
+/** A resolver that answers `value` for one token and asks the real resolver for every other. */
+function overrideToken(
+  resolveToken: TokenResolver,
+  token: string,
+  value: string,
+): TokenResolver {
+  return (name, property) =>
+    name === token ? value : resolveToken(name, property);
+}
+
+/** The colour for a theme key; a key the theme does not set compares as empty. */
+function colourOf(
+  variables: Readonly<Record<string, string>>,
+  key: string,
+): string {
+  return variables[key] ?? "";
+}
+
 // happy-dom replaces the global URL, so the path is built from the directory, not a URL object.
 const APP_CSS = resolve(
   // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
@@ -181,8 +201,8 @@ describe("readThemeVariables", () => {
   });
 
   it("drops a key whose token does not resolve, rather than sending an empty colour", () => {
-    const { themeVariables } = readThemeVariables((token, property) =>
-      token === "--bnest-ink" ? "" : cssResolver(token, property),
+    const { themeVariables } = readThemeVariables(
+      overrideToken(cssResolver, "--bnest-ink", ""),
     );
 
     expect(themeVariables).not.toHaveProperty("textColor");
@@ -192,8 +212,8 @@ describe("readThemeVariables", () => {
   it("gives the same signature for the same tokens and a new one when a token changes", () => {
     const first = readThemeVariables(cssResolver).themeSignature;
     const again = readThemeVariables(cssResolver).themeSignature;
-    const changed = readThemeVariables((token, property) =>
-      token === "--bnest-paper" ? "rgb(0, 0, 0)" : cssResolver(token, property),
+    const changed = readThemeVariables(
+      overrideToken(cssResolver, "--bnest-paper", "rgb(0, 0, 0)"),
     ).themeSignature;
 
     expect(again).toBe(first);
@@ -207,8 +227,8 @@ describe("contrast of the mapped palette (ADR 004 Decision 5)", () => {
   it.each(FILL_KEYS)("text reaches 4.5:1 on the %s fill", (fill) => {
     for (const text of TEXT_KEYS) {
       const ratio = contrast(
-        themeVariables[text] ?? "",
-        themeVariables[fill] ?? "",
+        colourOf(themeVariables, text),
+        colourOf(themeVariables, fill),
       );
       expect(ratio, `${text} on ${fill}`).toBeGreaterThanOrEqual(4.5);
     }
@@ -219,8 +239,8 @@ describe("contrast of the mapped palette (ADR 004 Decision 5)", () => {
     (line) => {
       for (const surface of ["background", "primaryColor"]) {
         const ratio = contrast(
-          themeVariables[line] ?? "",
-          themeVariables[surface] ?? "",
+          colourOf(themeVariables, line),
+          colourOf(themeVariables, surface),
         );
         expect(ratio, `${line} on ${surface}`).toBeGreaterThanOrEqual(3);
       }

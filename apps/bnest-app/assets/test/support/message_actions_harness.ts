@@ -94,11 +94,14 @@ export function build(): Harness {
   document.body.replaceChildren(list, host, liveRegion, input);
 
   const store = {
-    rovingMove: vi.fn(),
-    rovingMoveTo: vi.fn(),
-    removePending: vi.fn(),
+    rovingMove: vi.fn<(...args: unknown[]) => unknown>(),
+    rovingMoveTo: vi.fn<(...args: unknown[]) => unknown>(),
+    removePending: vi.fn<(...args: unknown[]) => unknown>(),
   };
-  const outbox = { retry: vi.fn(), discard: vi.fn(() => true) };
+  const outbox = {
+    retry: vi.fn<(...args: unknown[]) => unknown>(),
+    discard: vi.fn<(...args: unknown[]) => unknown>(() => true),
+  };
   const room = { store, replyTarget: null, outbox };
   const elements = asDouble<Parameters<typeof wireMessageActions>[1]>({
     list,

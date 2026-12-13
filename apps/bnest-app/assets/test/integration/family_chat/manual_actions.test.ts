@@ -29,6 +29,16 @@ import {
 } from "../../behaviour/support/browser_room";
 import { asDom } from "../../support/boundary";
 
+/** Whether a control is rendered; null when the control is missing. */
+function isRenderedControl(button: HTMLElement | null): boolean | null {
+  return button && isRendered(button);
+}
+
+/** The id of a committed message, or an empty string when it did not commit. */
+function idOrEmpty(message: { readonly id: string } | undefined): string {
+  return message?.id ?? "";
+}
+
 async function failedMessage(): Promise<string> {
   await openRoomPage();
   server().setSendOutcome(visitor().id, { code: "VALIDATION_FAILED" });
@@ -88,7 +98,7 @@ describe("a message that couldn't send: its row", () => {
       "family-chat-message-discard",
     ]) {
       const button = control(id, role);
-      expect(button && isRendered(button)).toBe(true);
+      expect(isRenderedControl(button)).toBe(true);
       expect(button?.getAttribute("aria-describedby")).toBe(status?.id);
       expect(status?.id).not.toBe("");
     }
@@ -113,7 +123,7 @@ describe("a message that couldn't send: its row", () => {
 
     const committed = committedFor(id);
     expect(rowFor(id)).toBeNull();
-    expect(rowFor(committed?.id ?? "")).not.toBeNull();
+    expect(rowFor(idOrEmpty(committed))).not.toBeNull();
   });
 });
 
@@ -145,6 +155,7 @@ describe("a message that couldn't send: discarding it", () => {
       activePage().elements.input,
     );
   });
+  // oxlint-disable-next-line vitest/expect-expect -- waitFor throws unless the retry commits, so the wait is the assertion
   it("offers Retry from the message's menu to a keyboard user", async () => {
     const id = await failedMessage();
 

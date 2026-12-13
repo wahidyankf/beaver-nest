@@ -76,12 +76,12 @@ function deviceWith(subscribeResult: {
   const subscription = {
     endpoint: subscribeResult.endpoint,
     toJSON: () => ({ keys: subscribeResult.keys }),
-    unsubscribe: vi.fn(() => true),
+    unsubscribe: vi.fn<() => boolean>(() => true),
   };
   const registration = {
     pushManager: {
-      subscribe: vi.fn(() => subscription),
-      getSubscription: vi.fn(() => subscription),
+      subscribe: vi.fn<() => typeof subscription>(() => subscription),
+      getSubscription: vi.fn<() => typeof subscription>(() => subscription),
     },
   };
   Object.defineProperty(window.navigator, "serviceWorker", {
@@ -89,7 +89,7 @@ function deviceWith(subscribeResult: {
     value: { ready: Promise.resolve(registration) },
   });
   vi.stubGlobal("Notification", {
-    requestPermission: vi.fn(() => "granted"),
+    requestPermission: vi.fn<() => string>(() => "granted"),
   });
   return { registration, subscription };
 }
@@ -143,7 +143,7 @@ describe("attemptPushSubscribe", () => {
       keys: { p256dh: "p", auth: "a" },
     });
     vi.stubGlobal("Notification", {
-      requestPermission: vi.fn(() => "denied"),
+      requestPermission: vi.fn<(...args: unknown[]) => unknown>(() => "denied"),
     });
     const enabled = await attemptPushSubscribe(requestFor({}));
     expect(enabled).toBe(false);

@@ -7,6 +7,12 @@ import {
   makeThemeReader,
 } from "../../../js/diagrams/diagram_browser.js";
 
+/** The first import fails: the engine could not be fetched. Later imports succeed. */
+function failFirstImport(requested: readonly string[]): void {
+  if (requested.length === 1)
+    throw new Error("the engine could not be fetched");
+}
+
 const ENGINE_URL = "/assets/js/diagrams/engine.js";
 
 function engineModule(): {
@@ -52,8 +58,7 @@ describe("createEngineImporter: failures and a missing address", () => {
       // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       importModule: async (address) => {
         requested.push(address);
-        if (requested.length === 1)
-          throw new Error("the engine could not be fetched");
+        failFirstImport(requested);
         return engineModule();
       },
     });

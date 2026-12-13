@@ -7,6 +7,16 @@ import { readFileSync, readdirSync } from "node:fs";
 import path, { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+/** Whether a module other than the engine statically imports it. */
+function staticallyImportsEngine(name: string): boolean {
+  return (
+    name !== "engine.js" &&
+    /^\s*(import|export)\s[^;]*\bfrom\s*["']\.\/engine\.js["']/mu.test(
+      sourceOf(name),
+    )
+  );
+}
+
 const DIAGRAMS_DIR = resolve(
   // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
   path.dirname(fileURLToPath(import.meta.url)),
@@ -49,12 +59,8 @@ describe("diagram modules write no markup from a string", () => {
 
 describe("the engine stays out of the app bundle", () => {
   it("no other module imports the engine statically", () => {
-    const staticImporters = moduleFiles.filter(
-      (name) =>
-        name !== "engine.js" &&
-        /^\s*(import|export)\s[^;]*\bfrom\s*["']\.\/engine\.js["']/mu.test(
-          sourceOf(name),
-        ),
+    const staticImporters = moduleFiles.filter((name) =>
+      staticallyImportsEngine(name),
     );
 
     expect(staticImporters).toEqual([]);

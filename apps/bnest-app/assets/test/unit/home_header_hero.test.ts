@@ -15,6 +15,8 @@ import {
   type Environment,
 } from "../support/shipped_css";
 
+import { valueOr, valueOrEmpty } from "../support/guards";
+
 // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
 const HOME_TEMPLATE = path.resolve(
@@ -79,7 +81,10 @@ describe("home header and hero separation: widths", () => {
       const env = environment(width, height, coarse);
       const gap = lengthPx(
         resolveVars(
-          declarationsFor(".home-header", env)["margin-block-end"] ?? "",
+          valueOrEmpty(
+            declarationsFor(".home-header", env),
+            "margin-block-end",
+          ),
         ),
         env,
       );
@@ -96,7 +101,7 @@ describe("home header and hero separation: widths", () => {
           "absolute",
         );
         expect(
-          Number(declared["z-index"] ?? "0"),
+          Number(valueOr(declared, "z-index", "0")),
           `${selector} can cover the controls`,
         ).toBeLessThan(0);
       }

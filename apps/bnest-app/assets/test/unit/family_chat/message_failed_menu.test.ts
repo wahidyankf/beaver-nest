@@ -19,7 +19,7 @@ import { must } from "../../support/boundary";
 // happy-dom has no window.confirm, so the menu's confirmation is answered by a double for each test.
 const savedConfirm = Object.getOwnPropertyDescriptor(window, "confirm");
 function answerConfirm(answer: boolean): ReturnType<typeof vi.fn> {
-  const confirm = vi.fn(() => answer);
+  const confirm = vi.fn<(message?: string) => boolean>(() => answer);
   window.confirm = confirm;
   return confirm;
 }

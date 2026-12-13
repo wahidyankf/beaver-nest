@@ -3,69 +3,20 @@
 // The worker runs from disk against an in-memory worker global
 // (`test/support/service_worker.ts`).
 
-/* oxlint-disable eslint/max-lines -- one suite covers service worker end to end, and its fixtures are shared across the cases; splitting it would scatter them */
 import { describe, expect, it, afterEach, beforeEach, vi } from "vitest";
 // oxlint-disable-next-line no-restricted-imports -- loads the shipped service worker source: the scenario asserts on that shipped source, and the spec corpus names unit as its proof
 import {
   AUTHENTICATED_MARKER,
   ORIGIN,
   loadServiceWorker,
-  type WorkerHarness,
 } from "../support/service_worker";
+import { installed, isStaticPath } from "./service_worker_support";
 
-function isStaticPath(pathname: string): boolean {
-  return (
-    pathname.startsWith("/assets/") ||
-    pathname.startsWith("/images/") ||
-    pathname === "/manifest.webmanifest"
-  );
-}
-
-async function installed(): Promise<WorkerHarness> {
-  const worker = loadServiceWorker();
-  await worker.install();
-  await worker.activate();
-  return worker;
-}
-
-const DIAGRAMS = "/assets/js/diagrams/";
-const DIAGRAM_LIMIT = 120;
-
-/** A content-hashed chunk name, as a release writes them. */
-function chunk(index: number): string {
-  return `${DIAGRAMS}chunks/chunk-${index}.js`;
-}
-
-function chunkPaths(from: number, to: number): string[] {
-  return Array.from({ length: to - from }, (_, offset) => chunk(from + offset));
-}
-
-/** Each fetch finishes before the next starts, so Cache Storage sees them in order. */
-async function fetchInOrder(
-  worker: WorkerHarness,
-  paths: string[],
-): Promise<void> {
-  for (const path of paths) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- each result is recorded in order and feeds the next step
-    await worker.fetch(path);
-  }
-}
-
-async function fetchChunks(
-  worker: WorkerHarness,
-  from: number,
-  to: number,
-): Promise<void> {
-  await fetchInOrder(worker, chunkPaths(from, to));
-}
-
-function diagramChunks(worker: WorkerHarness): string[] {
-  return worker.cachedPathnames().filter((p) => p.startsWith(DIAGRAMS));
-}
-
-/** Lets the worker's background `put` and trim settle before asserting. */
-async function settle(): Promise<void> {
-  await vi.advanceTimersByTimeAsync(0);
+/** The body of a response, or an empty string when there is no response. */
+async function textOrEmpty(
+  response: Response | null | undefined,
+): Promise<string> {
+  return (await response?.text()) ?? "";
 }
 
 beforeEach(() => {
@@ -148,7 +99,7 @@ describe("service worker fetch", () => {
     });
 
     expect(response).not.toBeNull();
-    const body = (await response?.text()) ?? "";
+    const body = await textOrEmpty(response);
     expect(body).toContain("offline");
     expect(body).not.toContain(AUTHENTICATED_MARKER);
     expect(worker.cachedPathnames().filter((p) => !isStaticPath(p))).toEqual(
@@ -233,96 +184,5 @@ describe("service worker cross-origin fetch", () => {
     const response = await worker.fetch(`${ORIGIN}/images/x.png`);
 
     expect(await response?.text()).toBe("static /images/x.png");
-  });
-});
-
-describe("service worker diagram chunk trim", () => {
-  it("keeps the 120 newest chunks and evicts the oldest when the 121st is cached", async () => {
-    const worker = await installed();
-
-    await fetchChunks(worker, 0, DIAGRAM_LIMIT + 1);
-    await settle();
-
-    expect(diagramChunks(worker)).toEqual(chunkPaths(1, DIAGRAM_LIMIT + 1));
-    expect([...worker.caches.keys()]).toEqual(["beaver-nest-shell-v2"]);
-  });
-
-  it("holds the cache at 120 chunks across several releases of new chunks", async () => {
-    const worker = await installed();
-
-    await fetchChunks(worker, 0, 250);
-    await settle();
-
-    expect(diagramChunks(worker)).toEqual(chunkPaths(130, 250));
-  });
-
-  it("renews a chunk that is fetched again, so an older chunk is evicted first", async () => {
-    const worker = await installed();
-    await fetchChunks(worker, 0, DIAGRAM_LIMIT);
-
-    await worker.fetch(chunk(0));
-    await fetchChunks(worker, DIAGRAM_LIMIT, DIAGRAM_LIMIT + 1);
-    await settle();
-
-    expect(diagramChunks(worker)).toContain(chunk(0));
-    expect(diagramChunks(worker)).not.toContain(chunk(1));
-    expect(diagramChunks(worker)).toHaveLength(DIAGRAM_LIMIT);
-  });
-});
-
-describe("service worker diagram chunk trim scope", () => {
-  it("never evicts a static file outside the diagrams prefix, even one with a look-alike path", async () => {
-    const worker = await installed();
-    const others = Array.from(
-      { length: 130 },
-      (_, index) => `/assets/js/diagrams-legacy-${index}.js`,
-    );
-    await fetchInOrder(worker, others);
-
-    await fetchChunks(worker, 0, DIAGRAM_LIMIT + 1);
-    await settle();
-
-    expect(worker.cachedPathnames()).toEqual(
-      expect.arrayContaining([...others, "/assets/js/app.js"]),
-    );
-    expect(diagramChunks(worker)).toHaveLength(DIAGRAM_LIMIT);
-  });
-
-  it("does not count a cross-origin request under the prefix, so it evicts nothing", async () => {
-    const worker = await installed();
-    await fetchChunks(worker, 0, DIAGRAM_LIMIT);
-
-    expect(
-      await worker.fetch("https://cdn.example.test/assets/js/diagrams/x.js"),
-    ).toBeNull();
-    await settle();
-
-    expect(diagramChunks(worker)).toEqual(chunkPaths(0, DIAGRAM_LIMIT));
-  });
-});
-
-describe("service worker diagram chunk trim offline and failures", () => {
-  it("still draws a chunk kept offline, and answers nothing for one the trim evicted", async () => {
-    const worker = await installed();
-    await fetchChunks(worker, 0, DIAGRAM_LIMIT + 1);
-    await settle();
-    worker.online = false;
-
-    const kept = await worker.fetch(chunk(1));
-
-    expect(await kept?.text()).toBe(`static ${chunk(1)}`);
-    expect(await worker.fetch(chunk(0))).toBeUndefined();
-  });
-
-  it("keeps serving the response when the trim cannot delete an entry", async () => {
-    const worker = await installed();
-    await fetchChunks(worker, 0, DIAGRAM_LIMIT);
-    worker.faults.cacheDelete = true;
-
-    const response = await worker.fetch(chunk(DIAGRAM_LIMIT));
-    await settle();
-
-    expect(await response?.text()).toBe(`static ${chunk(DIAGRAM_LIMIT)}`);
-    expect(diagramChunks(worker)).toHaveLength(DIAGRAM_LIMIT + 1);
   });
 });

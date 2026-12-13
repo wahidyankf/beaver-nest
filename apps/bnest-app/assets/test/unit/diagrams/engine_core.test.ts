@@ -7,9 +7,9 @@ import { asDouble } from "../../support/boundary";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mermaid = vi.hoisted(() => ({
-  initialize: vi.fn(),
-  parse: vi.fn(),
-  render: vi.fn(),
+  initialize: vi.fn<(...args: unknown[]) => unknown>(),
+  parse: vi.fn<(...args: unknown[]) => unknown>(),
+  render: vi.fn<(id: string) => unknown>(),
 }));
 
 vi.mock("mermaid", () => ({ default: mermaid }));
@@ -18,6 +18,15 @@ import {
   DiagramError,
   renderDiagram,
 } from "../../../js/diagrams/engine_core.js";
+
+import { callArgs } from "../../support/guards";
+
+/** The order of the first call to a fake; a fake never called orders after every call. */
+function firstCallOrderOrLast(fake: {
+  mock: { invocationCallOrder: number[] };
+}): number {
+  return fake.mock.invocationCallOrder[0] ?? Infinity;
+}
 
 const THEME = { primaryColor: "rgb(216, 241, 236)" };
 const SOURCE = "flowchart TD\n  A --> B";
@@ -56,7 +65,7 @@ describe("renderDiagram success: initializing and the source", () => {
       }),
     );
     expect(mermaid.initialize.mock.invocationCallOrder[0]).toBeLessThan(
-      mermaid.parse.mock.invocationCallOrder[0] ?? Infinity,
+      firstCallOrderOrLast(mermaid.parse),
     );
   });
 });
@@ -91,8 +100,8 @@ describe("renderDiagram success: the output and the page", () => {
     await renderDiagram(SOURCE, THEME);
     await renderDiagram(SOURCE, THEME);
 
-    const [firstId] = asDouble<unknown[]>(mermaid.render.mock.calls[0] ?? []);
-    const [secondId] = asDouble<unknown[]>(mermaid.render.mock.calls[1] ?? []);
+    const [firstId] = asDouble<unknown[]>(callArgs(mermaid.render, 0));
+    const [secondId] = asDouble<unknown[]>(callArgs(mermaid.render, 1));
     expect(firstId).toEqual(expect.any(String));
     expect(secondId).toEqual(expect.any(String));
     expect(firstId).not.toBe(secondId);
