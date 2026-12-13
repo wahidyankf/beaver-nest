@@ -2787,19 +2787,22 @@ body:has(.family-chat-shell) {
    * it); only the extra compactness is unique here. A 320 pixel phone
    * leaves the title about a hundred pixels once the back link and both
    * push pills take their room, so the row also tightens its gaps and the
-   * pills shrink their text: the room name still fits whole. */
+   * pills shrink their text: the room name still fits whole. The gaps and
+   * pill padding stay tight because a wide system font needs about 126
+   * pixels for the room name at 1rem; shaving only horizontal chrome here
+   * keeps roughly 137 pixels of budget for it (heights untouched). */
   .family-chat-header {
     padding-block: 0.4rem;
-    gap: 0.5rem;
+    gap: 0.35rem;
   }
 
   .family-chat-push {
-    gap: 0.25rem;
+    gap: 0.15rem;
   }
 
   .family-chat-push-control,
   .family-chat-push-disable {
-    padding-inline: 0.7rem;
+    padding-inline: 0.5rem;
     font-size: 0.8rem;
   }
 }
