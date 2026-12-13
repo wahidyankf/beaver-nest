@@ -51,6 +51,23 @@ describe("the pending photo thumbnails", () => {
   });
 });
 
+describe("a pending family photo", () => {
+  // A photo sent while its upload is still in flight has no link wrapper
+  // yet (message_photos.js renders the bare image), so the fixed box must
+  // hold on the image itself, not only on the committed link box.
+  const pending =
+    '.family-chat-message-bubble [data-role="message-attachments"] > [data-role="message-attachment"]';
+
+  it("keeps the same fixed 112 by 112 box as a committed photo", () => {
+    expect(px(pending, "width", PHONE)).toBe(112);
+    expect(px(pending, "height", PHONE)).toBe(112);
+  });
+
+  it("shows the whole photo, not a crop", () => {
+    expect(value(pending, "object-fit", PHONE)).toBe("contain");
+  });
+});
+
 describe("the refusal text", () => {
   it("reads at least 4.5 to 1 against the composer's fill", () => {
     const text = valueOrEmpty('[data-role="attachment-error"]', "color", PHONE);

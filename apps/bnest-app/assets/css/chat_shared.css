@@ -733,9 +733,25 @@
   background: var(--bnest-paper);
 }
 
-.family-chat-message-bubble [data-role="message-attachment"] {
+.family-chat-message-bubble
+  [data-role="message-attachment-link"]
+  [data-role="message-attachment"] {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+}
+
+/* A photo sent while its upload is still in flight has no link wrapper yet
+ * (message_photos.js renders the bare image): without a box of its own the
+ * `width: 100%` above would size it against the whole strip, so it keeps
+ * the same fixed box as a committed photo. */
+.family-chat-message-bubble
+  [data-role="message-attachments"]
+  > [data-role="message-attachment"] {
+  display: block;
+  flex: none;
+  width: 7rem;
+  height: 7rem;
   object-fit: contain;
 }
