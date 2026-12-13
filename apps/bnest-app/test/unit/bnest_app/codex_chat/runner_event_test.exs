@@ -3,6 +3,7 @@ defmodule BnestApp.CodexChat.RunnerEventTest do
 
   alias BnestApp.CodexChat.Domain.RunnerEvent
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A runner exit or invalid runner output shows one fixed line
   test "a runner exit reports its status as one fixed line" do

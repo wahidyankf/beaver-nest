@@ -48,6 +48,7 @@ defmodule BnestApp.ScheduledBackupTest do
     %{backup_directory: backup_directory, runtime: runtime}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A daily backup with no saved folder is written to the repository backup folder
 
@@ -89,6 +90,7 @@ defmodule BnestApp.ScheduledBackupTest do
     assert {:ok, %{directory: ^expected}} = Backup.destination()
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A scheduled backup produces a verified snapshot of the live database
   test "writes and independently verifies one private owned pair", context do
@@ -120,6 +122,7 @@ defmodule BnestApp.ScheduledBackupTest do
     assert proof.logical_sha256 == live.logical_sha256
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A backup that runs too long is cancelled, leaves no file, and is tried again
   test "a backup that exceeds its timeout is cancelled, leaves no file, and stays retryable",
@@ -247,6 +250,7 @@ defmodule BnestApp.ScheduledBackupTest do
       %{location: location}
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The report and the log line carry no private value
     test "reports the date and state of a run whose artifact was removed, once and privately",
@@ -291,6 +295,7 @@ defmodule BnestApp.ScheduledBackupTest do
       assert_no_private_value(inspect(metadata) <> log, context, [first, second])
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A reconciliation that raises leaves the backup verified
     test "a reconciliation that raises leaves the run verified and logs one path-free error",
@@ -361,6 +366,7 @@ defmodule BnestApp.ScheduledBackupTest do
   # While the snapshot copies the live database, members keep reading and sending: the
   # backup still completes, and the artifact restores into a self-consistent snapshot
   # whose ordered message IDs are exactly messages members sent, earliest first.
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A backup taken while the chat is busy restores as a consistent snapshot
   test "a backup taken while the chat is busy restores as a consistent snapshot",
@@ -450,6 +456,7 @@ defmodule BnestApp.ScheduledBackupTest do
   # that only stops once the backup has finished, so every sample falls inside the backup
   # window. No probe fails, slow outliers stay within the scenario's budgets, and every
   # sent message is in the room history after.
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: Chat reads and sends stay within budget during a backup
   test "chat reads and sends stay within budget during a backup", context do

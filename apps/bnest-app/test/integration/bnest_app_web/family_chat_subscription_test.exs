@@ -31,6 +31,7 @@ defmodule BnestAppWeb.FamilyChatSubscriptionTest do
     {:ok, socket: socket}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A subscriber receives exactly one event per committed message
   test "a commit pushes one event and a duplicate retry pushes none", %{socket: socket} do
@@ -69,6 +70,7 @@ defmodule BnestAppWeb.FamilyChatSubscriptionTest do
     refute_push "subscription:data", _
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A rejected reply target publishes no event
   test "a reply naming a missing target is refused and pushes no event", %{socket: socket} do
@@ -90,6 +92,7 @@ defmodule BnestAppWeb.FamilyChatSubscriptionTest do
     refute_push "subscription:data", _
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A subscriber catches up a missed event through afterId
   test "a message committed before subscribing is caught up through afterId", %{
@@ -124,6 +127,7 @@ defmodule BnestAppWeb.FamilyChatSubscriptionTest do
     assert Enum.any?(nodes, &(&1["id"] == to_string(missed.id)))
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A subscribed reply arrives carrying its quote
   test "a reply push carries the quote it answers", %{socket: socket} do
@@ -167,6 +171,7 @@ defmodule BnestAppWeb.FamilyChatSubscriptionTest do
     assert pushed["replyTo"]["id"] == to_string(target.id)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A subscription push carries bodyHtml
   test "a push carries the message body as safe HTML", %{socket: socket} do

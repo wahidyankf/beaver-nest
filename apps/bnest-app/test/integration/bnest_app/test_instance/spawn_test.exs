@@ -80,6 +80,7 @@ defmodule BnestApp.TestInstance.SpawnTest do
   end
 
   describe "spawn!/2" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: The spawn returns after its migrations and seed, and the instance stays current until deletion
     test "gives a real empty migrated SQLite file with the release seeds", %{run: run} do
@@ -150,6 +151,7 @@ defmodule BnestApp.TestInstance.SpawnTest do
       assert :ok = TestInstance.drop!(instance)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Consecutive tests never share a database
     test "gives consecutive cycles disjoint databases", %{run: run} do
@@ -221,6 +223,7 @@ defmodule BnestApp.TestInstance.SpawnTest do
       assert Task.await(holder) == :ok
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A spawn while a scheduler task runs answers 409 instance_busy
     test "refuses a spawn while a scheduler task runs, and creates nothing", %{run: run} do
@@ -330,6 +333,7 @@ defmodule BnestApp.TestInstance.SpawnTest do
     end
 
     for step <- @steps, phase <- @phases do
+      # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
       # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
       # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A failed spawn leaves nothing behind
       test "a failure at #{step} in #{phase} rolls the whole spawn back", %{run: run} do
@@ -439,6 +443,7 @@ defmodule BnestApp.TestInstance.SpawnTest do
   end
 
   describe "drop!/1" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Teardown removes every directory, pointer, and backup configuration the instance made
     test "leaves no instance directory and adds nothing to the base", %{run: run} do
@@ -555,6 +560,7 @@ defmodule BnestApp.TestInstance.SpawnTest do
       assert snapshot() == before
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Teardown removes every directory, pointer, and backup configuration the instance made
     test "restores the original runtime, backup and record store settings", %{run: run} do
@@ -571,6 +577,7 @@ defmodule BnestApp.TestInstance.SpawnTest do
       assert snapshot() == before
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Teardown removes every directory, pointer, and backup configuration the instance made
     test "removes a backup configuration written during the instance", %{run: run} do

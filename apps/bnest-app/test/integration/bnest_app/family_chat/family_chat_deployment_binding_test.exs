@@ -9,6 +9,7 @@ defmodule BnestApp.FamilyChatDeploymentBindingTest do
 
   alias BnestApp.Behaviour.IntegrationFamilyChatDriver, as: Driver
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: The generated Caddy configuration rejects a nonzero stream-close delay
   test "the generated Caddy configuration rejects a nonzero stream-close delay" do
@@ -18,6 +19,7 @@ defmodule BnestApp.FamilyChatDeploymentBindingTest do
     assert Driver.behaviour_outcome?(context, :caddy_grace_period_present, [])
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A replacement handshake routes only to the promoted slot while the prior slot stays warm
   test "a replacement handshake routes only to the promoted slot while the prior slot stays warm" do

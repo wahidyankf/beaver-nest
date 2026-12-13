@@ -10,6 +10,7 @@ defmodule BnestApp.TestInstance.LifecycleTest do
   alias BnestApp.Test.InMemory.TestInstancePort
   alias BnestApp.TestInstance.Seed
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Consecutive tests never share a database
   test "consecutive spawns get disjoint databases" do
@@ -50,6 +51,7 @@ defmodule BnestApp.TestInstance.LifecycleTest do
     assert TestInstancePort.current(second_port).generation == second_current.generation
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: The spawn returns after its migrations and seed, and the instance stays current until deletion
   test "the spawn finishes its migration and seed before it is current" do
@@ -75,6 +77,7 @@ defmodule BnestApp.TestInstance.LifecycleTest do
     assert TestInstancePort.current(dropped) == nil
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Teardown removes the instance from the running server
   test "teardown clears the current instance and refuses a second delete" do
@@ -93,6 +96,7 @@ defmodule BnestApp.TestInstance.LifecycleTest do
     assert {:error, _port, :not_current} = TestInstancePort.drop(dropped, instance_id)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Teardown removes every directory, pointer, and backup configuration the instance made
   test "teardown removes every directory, pointer and database file the instance made" do
@@ -113,6 +117,7 @@ defmodule BnestApp.TestInstance.LifecycleTest do
     assert TestInstancePort.current(dropped) == nil
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A failed spawn leaves nothing behind
   test "a spawn that fails at migrate or seed leaves nothing behind" do

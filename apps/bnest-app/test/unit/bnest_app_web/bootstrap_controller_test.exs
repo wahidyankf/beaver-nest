@@ -61,6 +61,7 @@ defmodule BnestAppWeb.BootstrapControllerTest do
              ["0", "1", "x"]
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A setup submission that breaks a rule is refused and creates no account
   test "a setup submission that breaks a rule is refused and creates no account" do
@@ -120,6 +121,7 @@ defmodule BnestAppWeb.BootstrapControllerTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: First-time setup warns that accounts cannot be managed or recovered later, then closes
   test "first-time setup warns that accounts cannot be managed or recovered later, then closes" do
@@ -157,6 +159,7 @@ defmodule BnestAppWeb.BootstrapControllerTest do
     assert Identity.setup_status() != :open
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A failed setup keeps the names and roles and clears every password
   test "a failed setup keeps the names and roles and clears every password" do

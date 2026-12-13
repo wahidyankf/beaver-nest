@@ -43,6 +43,7 @@ defmodule BnestApp.Behaviour.FamilyChatOperationsTest do
     %{behaviour_driver: driver} |> UnitAdapter.prepare()
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: An old release ignores the additive family chat schema
   test "an old release ignores the additive family chat schema" do
@@ -55,6 +56,7 @@ defmodule BnestApp.Behaviour.FamilyChatOperationsTest do
     assert FamilyChatDriver.behaviour_outcome?(context, :no_prior_release_table_access, [])
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: An old release ignores the additive reply column
   test "an old release ignores the additive reply column" do
@@ -67,6 +69,7 @@ defmodule BnestApp.Behaviour.FamilyChatOperationsTest do
     assert FamilyChatDriver.behaviour_outcome?(context, :pre_reply_commits_have_no_target, [])
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: Two independent slots do not exchange family chat PubSub events
   test "two independent slots do not exchange family chat PubSub events" do
@@ -79,6 +82,7 @@ defmodule BnestApp.Behaviour.FamilyChatOperationsTest do
     assert FamilyChatDriver.behaviour_outcome?(context, :other_slot_no_event, [])
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A trusted producer posts an idempotent system message
   test "a trusted producer posts an idempotent system message" do
@@ -95,6 +99,7 @@ defmodule BnestApp.Behaviour.FamilyChatOperationsTest do
     assert FamilyChatDriver.behaviour_outcome?(context, :exactly_one_system_message, [])
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: Final delivery rows are soft-deleted after seven active days
   test "final delivery rows are soft-deleted after seven active days" do
@@ -108,6 +113,7 @@ defmodule BnestApp.Behaviour.FamilyChatOperationsTest do
     assert FamilyChatDriver.behaviour_outcome?(context, :nonfinal_rows_remain_active, [])
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: Soft-deleted delivery rows are purged after the grace period
   test "soft-deleted delivery rows are purged after the grace period" do

@@ -11,7 +11,7 @@ defmodule BnestAppWeb.TestingControl.ErrorBody do
   names, which the controller takes from inside the run roots.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   @seed_reasons ~w(invalid_payload invalid_username invalid_role duplicate_username unknown_sender
                    unknown_owner unknown_seed_key too_many wrong_phase unsupported_source oversized)a

@@ -81,8 +81,10 @@ defmodule BnestApp.BackupRestoreDrillTaskTest do
   end
 
   describe "as the standalone task" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The drill restores a synthetic artifact and prints redacted evidence
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The drill prints no private value
     test "restores the artifact, prints only redacted evidence and starts nothing", context do
@@ -104,6 +106,7 @@ defmodule BnestApp.BackupRestoreDrillTaskTest do
       assert_private_free(result.output, context)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The drill leaves the destination unchanged and removes its root
     test "leaves the destination, the live database and the temporary directory as found",
@@ -135,6 +138,7 @@ defmodule BnestApp.BackupRestoreDrillTaskTest do
       assert File.regular?(outside)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The drill reports an unreadable destination as one fixed line
     test "exits non-zero with a fixed line when the destination cannot be read", context do
@@ -175,6 +179,7 @@ defmodule BnestApp.BackupRestoreDrillTaskTest do
       assert tree_state(context.backup_directory) == destination
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The drill refuses an artifact cut short of its last bytes
     test "exits non-zero with a fixed line for an artifact cut short of its last bytes",
@@ -253,6 +258,7 @@ defmodule BnestApp.BackupRestoreDrillTaskTest do
              ]) == []
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A restore drill with no messages or no deliveries still exits 0
     test "reports a restore of no messages without claiming an order", context do
@@ -273,6 +279,7 @@ defmodule BnestApp.BackupRestoreDrillTaskTest do
              ]
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A restore drill with no messages or no deliveries still exits 0
     test "reports a restore that holds no delivery state", context do
@@ -327,6 +334,7 @@ defmodule BnestApp.BackupRestoreDrillTaskTest do
       Map.put(context, :destination, tree_state(context.backup_directory))
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The drill refuses a target that is not a regular file inside the destination
     for {name, kind} <- [
@@ -358,6 +366,7 @@ defmodule BnestApp.BackupRestoreDrillTaskTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The drill without exactly one artifact name raises its usage line
   test "refuses a wrong argument list before it touches anything" do

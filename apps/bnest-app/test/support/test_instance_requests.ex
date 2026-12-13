@@ -16,7 +16,7 @@ defmodule BnestApp.TestInstance.Requests do
   # reports only after the work is done. A channel process ends when its client's connection ends, so a live
   # channel is counted instead. The count reaches zero once every browser that held a socket has closed it.
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   @table __MODULE__
   @handler_id "bnest-test-instance-requests"

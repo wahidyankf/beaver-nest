@@ -11,6 +11,7 @@ defmodule BnestApp.CodexChat.TranscriptTest do
     assert unchanged == chat
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor cannot send an empty message
   test "an empty message is refused and leaves the conversation unchanged" do
@@ -22,6 +23,7 @@ defmodule BnestApp.CodexChat.TranscriptTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor cannot overlap Codex turns
   test "a second message is refused while a turn is still busy" do
@@ -31,6 +33,7 @@ defmodule BnestApp.CodexChat.TranscriptTest do
     assert Transcript.submit(busy, "Too soon") == {:error, busy}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor continues one page-scoped conversation
   test "a completed turn leaves the conversation ready for the next message" do
@@ -42,6 +45,7 @@ defmodule BnestApp.CodexChat.TranscriptTest do
     assert second.busy
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor retains public Codex progress beside the final answer
   test "retains public reasoning and prior assistant progress when a new item becomes final" do
@@ -157,6 +161,7 @@ defmodule BnestApp.CodexChat.TranscriptTest do
     assert Enum.map(messages, & &1["role"]) == ["visitor", "assistant"]
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: An automatic LiveView reconnect safely restores a persisted in-progress user-owned turn
   test "continues an interrupted turn once without duplicating the recovery request" do
@@ -389,6 +394,7 @@ defmodule BnestApp.CodexChat.TranscriptTest do
 
   # A restored in-flight turn is still being written, so its reply must keep streaming: the page keeps
   # patching a streaming reply, and a finished one is ignored by the browser's morph.
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: After a dropped connection, a resumed reply shows its later text and diagram without a reload
   test "a restored in-flight turn keeps its reply streaming until it completes" do
@@ -407,6 +413,7 @@ defmodule BnestApp.CodexChat.TranscriptTest do
     assert [_visitor, %{content: "Full answer", streaming: false}] = completed.messages
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: An automatic LiveView reconnect preserves a completed user-owned conversation and Codex session
   test "a restored finished turn has no streaming reply" do

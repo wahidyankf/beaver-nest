@@ -142,6 +142,7 @@ defmodule BnestApp.Scheduler.FacadeTest do
   describe "claims" do
     # After downtime the scheduler owes several daily slots but runs only one catch-up: the
     # claim names the latest missed slot, and a second sweep finds nothing due.
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: After downtime only one catch-up backup runs
     test "several missed daily slots yield exactly one catch-up claim for the latest slot" do
@@ -155,8 +156,10 @@ defmodule BnestApp.Scheduler.FacadeTest do
       assert Scheduler.claim_due(@now) == []
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: Saving a backup folder confirms the save and queues one first check, however often it is submitted
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: Claim a slot once and recover
     test "claims due slots and idempotent setup runs through the configured store" do
@@ -176,6 +179,7 @@ defmodule BnestApp.Scheduler.FacadeTest do
                {:error, :invalid_destination_id}
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: Expire schedules deterministically
     test "a retried final occurrence is still claimed, and the schedule then expires" do
@@ -293,8 +297,10 @@ defmodule BnestApp.Scheduler.FacadeTest do
     # A restart reloads the schedule row the administrator saved: the edit is written to the
     # schedule store, and the later read a restart performs returns the same daily time,
     # enabled flag, revision and next run.
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A saved daily schedule survives a restart
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A backup time the administrator chose survives a restart
     test "a saved daily backup time is still saved when the schedule is read again" do
@@ -375,6 +381,7 @@ defmodule BnestApp.Scheduler.FacadeTest do
       assert [%{last_run_state: "verified"}] = Scheduler.family_inventory()
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The scheduler runs only registered handlers
     test "The scheduler runs only the handler registered for a schedule" do

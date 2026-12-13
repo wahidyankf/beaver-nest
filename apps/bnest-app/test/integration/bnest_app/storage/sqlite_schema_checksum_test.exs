@@ -27,6 +27,7 @@ defmodule BnestApp.SqliteSchemaChecksumBindingTest do
     %{conn: conn, user_id: identity.user_id, test_identity: identity}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: Versioned SQLite migration creates the expected schema once
   test "versioned SQLite migration creates the expected schema once", context do

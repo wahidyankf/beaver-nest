@@ -77,6 +77,7 @@ defmodule BnestApp.BackupReconcileTaskTest do
       Map.merge(context, %{runs: runs, source: source_copy!(context)})
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The task exits zero only when every expected run is present
     test "exits zero, prints the summary and no date, and starts no scheduler", context do
@@ -87,6 +88,7 @@ defmodule BnestApp.BackupReconcileTaskTest do
       assert_private_free(output, context)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The reconcile task changes no backup file
     test "reads a copy: the database and its log are byte-identical and no sidecar appears",
@@ -102,6 +104,7 @@ defmodule BnestApp.BackupReconcileTaskTest do
       assert File.ls!(context.source.directory) |> Enum.sort() == context.source.names
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The reconcile task changes no backup file
     test "leaves the destination it reads as it was, its mode included", context do
@@ -115,6 +118,7 @@ defmodule BnestApp.BackupReconcileTaskTest do
       assert directory_state(context.backup_directory) == before
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The task exits non-zero and names a <state> backup
     test "exits non-zero and names the date and state of a missing artifact", context do
@@ -137,6 +141,7 @@ defmodule BnestApp.BackupReconcileTaskTest do
       assert_private_free(output, context)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The task exits non-zero and names a <state> backup
     test "exits non-zero and names the date and state of a changed artifact", context do
@@ -155,6 +160,7 @@ defmodule BnestApp.BackupReconcileTaskTest do
       assert_private_free(output, context)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A verified run without its artifact is reported missing
     test "reports the newest run, whose artifact is absent, as missing with its artifact basename",
@@ -219,6 +225,7 @@ defmodule BnestApp.BackupReconcileTaskTest do
       assert directory_state(context.backup_directory) == before
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The task exits non-zero when the ledger is unreadable
     test "exits non-zero when the ledger cannot be read", context do
@@ -252,6 +259,7 @@ defmodule BnestApp.BackupReconcileTaskTest do
 
     # Retention already removed the oldest run's files, so the reconcile task must not
     # expect it: all seven retained backups are present and the check passes.
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The reconcile task ignores a backup older than the seven retained days
     test "ignores the oldest run outside the window and reports the seven as present",
@@ -272,6 +280,7 @@ defmodule BnestApp.BackupReconcileTaskTest do
       assert_private_free(output, context)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The report counts the backups that need attention
     test "counts two damaged backups among the seven and names each date and state",
@@ -298,6 +307,7 @@ defmodule BnestApp.BackupReconcileTaskTest do
     # The ledger holds two verified runs on one retained date; the older one's files are
     # gone because retention kept only the newer. The task expects only the newest backup
     # of each day, so the missing older pair is not flagged.
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The reconcile task expects only the newest backup of each day
     test "an older duplicate of a retained date whose files are gone is not flagged",
@@ -342,6 +352,7 @@ defmodule BnestApp.BackupReconcileTaskTest do
       Map.merge(context, %{runs: runs, source: source_copy!(context)})
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The task exits non-zero and names a <state> backup
     test "exits non-zero and names the date and state of a changed artifact", context do
@@ -365,6 +376,7 @@ defmodule BnestApp.BackupReconcileTaskTest do
   describe "a ledger holding no verified backup" do
     setup context, do: Map.put(context, :source, source_copy!(context))
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The task does not report an empty ledger as present
     test "says there is nothing to check, never present, and exits non-zero", context do
@@ -382,6 +394,7 @@ defmodule BnestApp.BackupReconcileTaskTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The reconcile task refuses any argument with its usage line
   test "refuses an argument before it touches anything" do

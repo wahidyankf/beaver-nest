@@ -69,6 +69,7 @@ defmodule BnestAppWeb.ChatAttachmentsLiveTest do
   defp photo_status(conn, id),
     do: conn |> recycle() |> get("/chat/attachments/#{id}") |> Map.fetch!(:status)
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor attaches a photo from the library and sees its preview
   test "A visitor attaches a photo from the library and sees its preview", %{view: view} do
@@ -87,6 +88,7 @@ defmodule BnestAppWeb.ChatAttachmentsLiveTest do
     assert ChatPhotos.preview_count(page(view)) == 0
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Each attached photo's remove button names its place in the composer
   test "Each attached photo's remove button names its place in the composer", %{view: view} do
@@ -100,6 +102,7 @@ defmodule BnestAppWeb.ChatAttachmentsLiveTest do
            ]
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor sends a photo with a message and Codex receives it
   test "A visitor sends a photo with a message and Codex receives it", %{view: view} do

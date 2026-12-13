@@ -19,6 +19,7 @@ defmodule BnestApp.PushNotificationsDispatcherTest do
     :ok
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: Every other member with push enabled is notified of a new message and the sender is not
   test "a message notifies every other subscription once and the sender's own never" do
@@ -67,6 +68,7 @@ defmodule BnestApp.PushNotificationsDispatcherTest do
     refute_received {:push_notification_sent, _sender_endpoint, _payload}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: Every other member with push enabled is notified of a new message and the sender is not
   test "a commit whose delivery rows SQLite refuses keeps its message and every delivery out" do
@@ -106,6 +108,7 @@ defmodule BnestApp.PushNotificationsDispatcherTest do
              SqliteRepo.query!("SELECT COUNT(*) FROM family_chat_messages WHERE body = ?", [body])
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A reply notifies the other member once and the notification shows none of the quoted message
   test "a reply notifies once with the reply body and none of the quoted message" do
@@ -150,6 +153,7 @@ defmodule BnestApp.PushNotificationsDispatcherTest do
     refute_received {:push_notification_sent, _endpoint, _payload}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A push that fails temporarily is sent again after fixed waits and given up after five attempts or one hour
   test "a retryable provider answer is retried after the fixed waits and then given up" do
@@ -199,6 +203,7 @@ defmodule BnestApp.PushNotificationsDispatcherTest do
     end)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A device the push service reports gone stops receiving notifications and shows as disabled
   test "a gone provider answer disables the subscription and sends nothing more" do

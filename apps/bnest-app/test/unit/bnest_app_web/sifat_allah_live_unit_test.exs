@@ -21,6 +21,7 @@ defmodule BnestAppWeb.SifatAllahLiveUnitTest do
     {:ok, store: store}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A failed progress save says the saved progress is unchanged
   test "a failed progress save says the saved progress is unchanged", %{store: store} do
@@ -41,6 +42,7 @@ defmodule BnestAppWeb.SifatAllahLiveUnitTest do
     refute page_text(reloaded) =~ "12 dari 120 soal sudah hafal"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: The page says where progress is stored for this user
   test "the page says the account store for a signed-in child" do
@@ -48,6 +50,7 @@ defmodule BnestAppWeb.SifatAllahLiveUnitTest do
     assert page_text(socket) =~ "Tersimpan aman untuk akun ini"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: The page says where progress is stored for this user
   test "the page says the browser store for the local user" do
@@ -66,6 +69,7 @@ defmodule BnestAppWeb.SifatAllahLiveUnitTest do
     assert page_text(mounted) =~ "Tersimpan di browser ini"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A child opens the revision dashboard
   test "a child opens the revision dashboard" do
@@ -75,6 +79,7 @@ defmodule BnestAppWeb.SifatAllahLiveUnitTest do
     assert page_text(socket) =~ "Misi Hafal 40 Sifat Allah"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A child resets saved progress from the mission
   test "a child resets saved progress from the mission" do
@@ -94,6 +99,7 @@ defmodule BnestAppWeb.SifatAllahLiveUnitTest do
     assert reloaded.assigns.progress["learned_ids"] == []
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A child swipes through a learning session
   test "a child swipes through a learning session" do
@@ -109,6 +115,7 @@ defmodule BnestAppWeb.SifatAllahLiveUnitTest do
     assert back.assigns.lesson_index == 0
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A child can return to the mission while learning
   test "a child can return to the mission while learning" do
@@ -121,6 +128,7 @@ defmodule BnestAppWeb.SifatAllahLiveUnitTest do
     assert page_text(mission) =~ "Misi Hafal 40 Sifat Allah"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A child receives kind feedback for a correct quiz answer
   test "a child receives kind feedback for a correct quiz answer" do
@@ -135,6 +143,7 @@ defmodule BnestAppWeb.SifatAllahLiveUnitTest do
     assert answered.assigns.feedback == %{kind: :success, text: "Betul!"}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A quiz locks one answer and moves on automatically
   test "a quiz locks one answer and moves on automatically" do
@@ -156,6 +165,7 @@ defmodule BnestAppWeb.SifatAllahLiveUnitTest do
     assert advanced.assigns.feedback == nil
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A child keeps the current quiz question after a reload
   test "a child keeps the current quiz question after a reload" do
@@ -170,6 +180,7 @@ defmodule BnestAppWeb.SifatAllahLiveUnitTest do
     assert reloaded.assigns.quiz_kind == kind
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A child swipes through quiz questions
   test "a child swipes through quiz questions" do

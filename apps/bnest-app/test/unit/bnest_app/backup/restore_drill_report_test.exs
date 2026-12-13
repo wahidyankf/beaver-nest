@@ -20,6 +20,7 @@ defmodule BnestApp.Backup.RestoreDrillReportTest do
   }
 
   describe "report/1 of a restore" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The drill restores a synthetic artifact and prints redacted evidence
     test "states what the restored copy holds and that its root is gone" do
@@ -37,6 +38,7 @@ defmodule BnestApp.Backup.RestoreDrillReportTest do
              }
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A photo deleted after the backup still restores from it
     test "states how many chat photos the backup holds and their bytes" do
@@ -48,6 +50,7 @@ defmodule BnestApp.Backup.RestoreDrillReportTest do
       assert Enum.at(lines, 5) == "Photos readable: 2 (9 bytes)"
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The drill prints no private value
     test "carries no identifier, name or message ID of what it read" do
@@ -69,6 +72,7 @@ defmodule BnestApp.Backup.RestoreDrillReportTest do
       assert Enum.at(lines, 2) == "Messages readable: 0"
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A restore drill with no messages or no deliveries still exits 0
     test "a restore with no messages or no deliveries still exits 0" do
@@ -133,6 +137,7 @@ defmodule BnestApp.Backup.RestoreDrillReportTest do
   end
 
   describe "report/1 of a failure" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: The drill reports an unreadable destination as one fixed line
     test "words each as one fixed line and a non-zero exit" do

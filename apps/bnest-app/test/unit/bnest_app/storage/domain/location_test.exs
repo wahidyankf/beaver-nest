@@ -30,6 +30,7 @@ defmodule BnestApp.Storage.Domain.LocationTest do
     assert Location.validate("/srv/bnest-unit/data", missing()) == {:ok, "/srv/bnest-unit/data"}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Each test run keeps its own data directory and needs a run identifier
   test "each test run keeps its own data directory and needs a run identifier" do

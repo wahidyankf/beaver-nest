@@ -43,6 +43,7 @@ defmodule BnestApp.CodexChat.RepositoryImageFacadeTest do
     :ok
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A signed-in visitor can fetch a repository image
   test "returns the media type and the bytes of a repository image" do
@@ -60,6 +61,7 @@ defmodule BnestApp.CodexChat.RepositoryImageFacadeTest do
            ) == :error
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A repository image behind a symbolic link is refused
   test "answers :error for a symbolic link, even one that points at a real image" do
@@ -71,6 +73,7 @@ defmodule BnestApp.CodexChat.RepositoryImageFacadeTest do
              :error
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A file that is not a raster image is refused
   test "answers :error for a file that is not a raster image, whatever its name" do
@@ -81,6 +84,7 @@ defmodule BnestApp.CodexChat.RepositoryImageFacadeTest do
            ) == :error
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A repository image over the size limit is refused
   test "answers :error for a file over the size limit" do
@@ -98,6 +102,7 @@ defmodule BnestApp.CodexChat.RepositoryImageFacadeTest do
     assert CodexChat.repository_image("docs/configured.png") == {:ok, "image/png", @png}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A repository image path that leaves the repository is refused
   test "refuses a path outside the repository before the port reads anything" do

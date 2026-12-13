@@ -19,6 +19,7 @@ defmodule BnestApp.SifatAllah.Domain.QuizTest do
     assert List.last(curriculum).wajib == "Mutakalliman"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: Every answered question moves between the review lists immediately
   test "keeps learned and review ids in curriculum order" do
@@ -84,10 +85,13 @@ defmodule BnestApp.SifatAllah.Domain.QuizTest do
     assert Quiz.mastery_percent(progress) == 5
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A child moves through remembered individual questions
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A difficult pair is kept for another try
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A child retests a difficult pair until it is correct
   test "uses exact question queues for learned and difficult review" do
@@ -186,6 +190,7 @@ defmodule BnestApp.SifatAllah.Domain.QuizTest do
            }) == :error
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A child practises every question form of a pair
   test "offers each relation from both directions with a verifiable answer" do
@@ -219,6 +224,7 @@ defmodule BnestApp.SifatAllah.Domain.QuizTest do
     assert Quiz.correct_answer(pair, :meaning_mustahil) == "‘Adam"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A child sees correct answers in varied positions
   test "places correct answers in varied, stable positions" do
@@ -237,6 +243,7 @@ defmodule BnestApp.SifatAllah.Domain.QuizTest do
              Quiz.answer_options(first, :wajib_meaning)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A quiz continues as reinforcement after every pair is remembered
   test "moves past pairs that are already remembered during a quiz" do
@@ -257,6 +264,7 @@ defmodule BnestApp.SifatAllah.Domain.QuizTest do
              "wujud"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A quiz prioritizes individual questions that are not remembered yet
   test "asks the first question of the next pair while the first two pairs are remembered" do
@@ -266,6 +274,7 @@ defmodule BnestApp.SifatAllah.Domain.QuizTest do
     assert Quiz.question(Quiz.pair("baqa"), :mustahil_meaning) == "Apa arti Fana’?"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A pair moves between remembered and difficult review
   test "moves one answered question between the remembered and the difficult counts" do
@@ -287,6 +296,7 @@ defmodule BnestApp.SifatAllah.Domain.QuizTest do
     assert progress["review_key_ids"] == []
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A quiz skips individual questions that are already remembered
   test "skips remembered individual questions in an exam until every question is mastered" do
@@ -307,6 +317,7 @@ defmodule BnestApp.SifatAllah.Domain.QuizTest do
              {qidam, :wajib_opposite}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A child learns the earliest pair that is not remembered yet
   test "starts a short lesson with the first pairs not yet known" do
@@ -339,6 +350,7 @@ defmodule BnestApp.SifatAllah.Domain.QuizTest do
     assert Quiz.previous_pair(%{id: "unknown"}).wajib == "Mutakalliman"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A child gets another difficult pair before repeating one
   test "moves a focused review to another difficult pair before repeating" do

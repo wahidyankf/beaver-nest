@@ -51,6 +51,7 @@ defmodule BnestApp.Storage.TestInstanceSchemaTest do
     assert with_release_build(run, &observe/0).versions == expected
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: The migrated test schema equals the release schema
   # The committed golden dump (BnestApp.Test.SchemaGolden) pins the release schema as a file. Writing it again needs

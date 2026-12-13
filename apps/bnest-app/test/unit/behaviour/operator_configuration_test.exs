@@ -10,6 +10,7 @@ defmodule BnestApp.Behaviour.OperatorConfigurationTest do
 
   defp context, do: Adapter.install(%{})
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/operator_configuration.feature: A production start refuses missing or unsafe push configuration
   test "production refuses missing or unsafe push configuration" do
@@ -34,6 +35,7 @@ defmodule BnestApp.Behaviour.OperatorConfigurationTest do
     assert Model.missing_public() =~ "BNEST_DEPLOY_WEB_PUSH_PUBLIC_KEY_FILE"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/operator_configuration.feature: Stable mode turns off code reload and asset watchers
   test "stable mode turns off reload and watchers" do
@@ -49,6 +51,7 @@ defmodule BnestApp.Behaviour.OperatorConfigurationTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/operator_configuration.feature: Readiness fails closed while the named peer slot does not answer
   test "readiness fails closed while the peer does not answer" do
@@ -68,6 +71,7 @@ defmodule BnestApp.Behaviour.OperatorConfigurationTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/operator_configuration.feature: A slot deployment refuses to start without its deployment files and origin
   test "deploy prepare refuses without files and origin" do
@@ -93,6 +97,7 @@ defmodule BnestApp.Behaviour.OperatorConfigurationTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/operator_configuration.feature: A production node joins the cluster named by DNS_CLUSTER_QUERY
   test "cluster follows the DNS query" do
@@ -107,6 +112,7 @@ defmodule BnestApp.Behaviour.OperatorConfigurationTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/operator_configuration.feature: Production listens on loopback and redirects plain HTTP to HTTPS
   test "production binds loopback and redirects plain HTTP" do
@@ -127,6 +133,7 @@ defmodule BnestApp.Behaviour.OperatorConfigurationTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/operator_configuration.feature: BNEST_STORAGE_CONFIG moves the storage pointer file
   test "the storage pointer file follows BNEST_STORAGE_CONFIG, then its setting, then the default" do
@@ -143,6 +150,7 @@ defmodule BnestApp.Behaviour.OperatorConfigurationTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/operator_configuration.feature: BNEST_BACKUP_CONFIG and BNEST_REPOSITORY_ROOT find backups
   test "the backup configuration and repository root follow their variables and settings" do

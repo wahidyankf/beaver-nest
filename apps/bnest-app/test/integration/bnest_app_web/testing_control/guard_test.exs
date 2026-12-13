@@ -24,6 +24,7 @@ defmodule BnestAppWeb.TestingControl.GuardEndpointTest do
   end
 
   describe "with no instance current" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A request that is not the test runner's gets the stock not-found response
     test "a request with no secret header is refused as a missing route, in the JSON not-found body",
@@ -34,6 +35,7 @@ defmodule BnestAppWeb.TestingControl.GuardEndpointTest do
       Wire.assert_json_not_found(refused)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A request that is not the test runner's gets the stock not-found response
     test "a request with a wrong secret is refused as a missing route", ctx do
@@ -41,12 +43,14 @@ defmodule BnestAppWeb.TestingControl.GuardEndpointTest do
       refuse_every_route(ctx, headers: [accept(), {"x-bnest-testing", wrong}])
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A request that is not the test runner's gets the stock not-found response
     test "a request with a secret of the wrong length is refused as a missing route", ctx do
       refuse_every_route(ctx, headers: [accept(), {"x-bnest-testing", "x"}])
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A request that is not the test runner's gets the stock not-found response
     test "a request that sends the right secret twice is refused as a missing route", ctx do
@@ -57,6 +61,7 @@ defmodule BnestAppWeb.TestingControl.GuardEndpointTest do
       refuse_every_route(ctx, headers: [{"accept", "text/html"}])
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A request that is not the test runner's gets the stock not-found response
     test "a request that came through a proxy is refused, with the right secret", ctx do
@@ -68,6 +73,7 @@ defmodule BnestAppWeb.TestingControl.GuardEndpointTest do
       end
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A request from a non-loopback peer gets the stock not-found response
     test "a request from a peer that is not loopback is refused, with the right secret", ctx do
@@ -125,6 +131,7 @@ defmodule BnestAppWeb.TestingControl.GuardEndpointTest do
       :ok
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A request that is not the test runner's gets the stock not-found response
     test "refused requests change neither the instance nor its database", ctx do

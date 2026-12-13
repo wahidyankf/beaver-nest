@@ -38,6 +38,7 @@ defmodule BnestAppWeb.StorageLiveUnitTest do
     :ok
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sqlite_storage.feature: Move data and Retry migration start or retry the migration
   test "Move data blocks on the malformed source and retry activates after repair" do
@@ -61,6 +62,7 @@ defmodule BnestAppWeb.StorageLiveUnitTest do
     assert status_of(render_storage()) == "SQLite active"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sqlite_storage.feature: The storage status reads Not started, Blocked, or SQLite active
   test "the storage status reads Not started, Blocked, or SQLite active" do
@@ -76,6 +78,7 @@ defmodule BnestAppWeb.StorageLiveUnitTest do
     assert status_of(render_storage()) == "SQLite active"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sqlite_storage.feature: The folder is locked once migration has started
   test "the folder is locked once migration has started" do

@@ -34,6 +34,7 @@ defmodule BnestApp.PushNotifications.PayloadCapTest do
     %{run: run}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A push notification body is collapsed and capped at 120 characters
   test "a dispatched payload caps its body at 120 graphemes and titles the sender", %{run: run} do

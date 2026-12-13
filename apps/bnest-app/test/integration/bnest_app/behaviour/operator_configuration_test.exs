@@ -10,6 +10,7 @@ defmodule BnestApp.Behaviour.OperatorConfigurationIntegrationTest do
 
   defp context, do: Adapter.install(%{})
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/operator_configuration.feature: Readiness fails closed while the named peer slot does not answer
   test "readiness fails closed while the peer does not answer" do
@@ -24,6 +25,7 @@ defmodule BnestApp.Behaviour.OperatorConfigurationIntegrationTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/operator_configuration.feature: BNEST_STORAGE_CONFIG moves the storage pointer file
   test "the real storage pointer adapter follows BNEST_STORAGE_CONFIG and its setting" do
@@ -40,6 +42,7 @@ defmodule BnestApp.Behaviour.OperatorConfigurationIntegrationTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/operator_configuration.feature: BNEST_BACKUP_CONFIG and BNEST_REPOSITORY_ROOT find backups
   test "the real backup adapters follow their variables and settings" do

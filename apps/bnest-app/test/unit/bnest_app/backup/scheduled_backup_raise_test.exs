@@ -44,6 +44,7 @@ defmodule BnestApp.Backup.ScheduledBackupRaiseTest do
     %{artifacts: artifacts, location: location}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: A reconciliation that raises leaves the backup verified
   test "a reconciliation that raises leaves the run verified and logs one path-free error",

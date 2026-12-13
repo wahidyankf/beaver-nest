@@ -25,7 +25,7 @@ defmodule BnestApp.FreshDatabaseCase do
   seed). A case is serial: `TestInstance` holds one instance at a time, so `async: true` is refused.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   use ExUnit.CaseTemplate
 

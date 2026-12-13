@@ -107,6 +107,7 @@ defmodule BnestApp.Identity.IdentityUnitTest do
       refute store |> InMemoryIdentityStore.snapshot() |> inspect() |> String.contains?(@password)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: New passwords are hashed with the configured Argon2id cost
     test "the stored verifier records the configured Argon2id cost" do
@@ -119,6 +120,7 @@ defmodule BnestApp.Identity.IdentityUnitTest do
       assert verifier =~ "$argon2id$v=19$m=#{memory_kib},t=#{time_cost},p=#{parallelism}$"
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: Initial setup creates the accounts once and then closes
     test "bootstrap sorts roles, keeps the display username, and refuses a second run" do
@@ -297,6 +299,7 @@ defmodule BnestApp.Identity.IdentityUnitTest do
       end
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/test_instances.feature: A fresh test instance does not know the previous instance's admin account
     test "a fresh identity store knows no account, so no previous admin can log in" do
@@ -330,8 +333,10 @@ defmodule BnestApp.Identity.IdentityUnitTest do
       assert Sessions.revoke(store, nil) == {:error, :unauthenticated}
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: Login persists across reload and browser restart until logout or browser data clearing
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: One user can use independent simultaneous browser sessions
     test "logins survive a server restart and revocation stays per browser" do
@@ -417,6 +422,7 @@ defmodule BnestApp.Identity.IdentityUnitTest do
                InMemoryRecordBackend.read(records, :account, account["userId"])
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: Approved user logs in and logs out
     test "login, current user, and logout work end to end", %{account: account} do

@@ -12,6 +12,7 @@ defmodule BnestAppWeb.FamilyChatControllerTest do
     :ok
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A visitor reaches Ruang Keluarga from either family chat address
   test "both family chat addresses reach the Ruang Keluarga room" do

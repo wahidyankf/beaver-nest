@@ -1,7 +1,7 @@
 defmodule BnestApp.Test.IndependentSlot do
   @moduledoc false
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   # A second application slot as production runs one beside the first: a separate OS
   # process with no distribution (`RELEASE_DISTRIBUTION=none`), running its own PubSub

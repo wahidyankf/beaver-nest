@@ -40,6 +40,7 @@ defmodule BnestApp.CodexChat.RepositoryImageTest do
       end
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Hidden and runtime-data locations are refused
     test "dot-prefixed segments, which hide secrets such as .env and .git" do
@@ -48,6 +49,7 @@ defmodule BnestApp.CodexChat.RepositoryImageTest do
       end
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Hidden and runtime-data locations are refused
     test "runtime-data, tool and build directories" do

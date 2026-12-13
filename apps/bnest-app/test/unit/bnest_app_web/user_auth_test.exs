@@ -31,6 +31,7 @@ defmodule BnestAppWeb.UserAuthTest do
     assert UserAuth.transition_user(true) == nil
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: A non-administrator causes no integrity check
   test "a non-administrator is refused before any reconciliation or verified-run read starts" do
@@ -51,6 +52,7 @@ defmodule BnestAppWeb.UserAuthTest do
     assert events == []
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: A visitor who may not administer Bnest cannot open admin settings
   test "the admin gate halts a non-admin connection with not found before any LiveView mounts" do
@@ -73,6 +75,7 @@ defmodule BnestAppWeb.UserAuthTest do
     assert storage.resp_body == "Not found"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A login return path stays on this site
   test "a login return path stays on this site" do
@@ -88,8 +91,10 @@ defmodule BnestAppWeb.UserAuthTest do
     assert UserAuth.safe_return_path(nil) == "/"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A logged-out visitor is sent to login from any protected page
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A signed-out visitor cannot fetch a repository image
   test "a logged-out visitor is sent to login from any protected page" do
@@ -116,6 +121,7 @@ defmodule BnestAppWeb.UserAuthTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A protected route flashes a prompt to log in
   test "a protected route flashes a prompt to log in" do
@@ -137,6 +143,7 @@ defmodule BnestAppWeb.UserAuthTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: With identity cutover off an unsigned browser acts as the local user
   test "with identity cutover off an unsigned browser acts as the local user" do

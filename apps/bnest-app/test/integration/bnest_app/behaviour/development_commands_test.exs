@@ -14,6 +14,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsIntegrationTest do
 
   defp context, do: Adapter.install(%{})
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: npm start serves the development app on its loopback port
   test "the start command leases its port and the endpoint binds loopback" do
@@ -26,6 +27,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsIntegrationTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: The tailnet commands drive Tailscale Serve for the Caddy port
   test "tailnet targets run their declared command against a recording double" do

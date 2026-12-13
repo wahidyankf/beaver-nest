@@ -12,6 +12,7 @@ defmodule BnestApp.Behaviour.ToolsScheduledGatesWorkflowIntegrationTest do
 
   alias BnestApp.ScheduledGatesWorkflow
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The scheduled gates run at 06:00 and 18:00 WIB and run each end-to-end suite as its own job
   test "the real scheduled workflow, project config, and registry hold the declared shape" do

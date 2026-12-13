@@ -12,6 +12,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
 
   defp context, do: Adapter.install(%{})
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: release:run builds an immutable artifact, promotes it, and prints one JSON result
   test "a passing release runs every step once and prints one JSON line" do
@@ -36,6 +37,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
     |> Adapter.assert_json_result("passed")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: release exits 0 for passed, queued, and deferred and 1 for every other outcome
   test "only terminal failures exit 1" do
@@ -59,6 +61,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: release:run fails closed when --mode is passed at all, with an error naming its removal
   test "a removed --mode flag fails closed before any host exists" do
@@ -73,6 +76,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
     |> Adapter.assert_no_host()
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: release:run fails closed when --mode is passed at all, with an error naming its removal
   test "the --mode=<value> form fails closed too, and a plain release argv still parses" do
@@ -86,6 +90,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
              :ok
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: release:build, release:migrate, and release:converge each run one step against the immutable artifact
   test "artifact steps run once each and refuse missing artifacts" do
@@ -115,6 +120,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: deploy:prepare and deploy:promote take a blue or green slot
   test "slot commands take only blue or green" do
@@ -147,6 +153,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: Promotion waits up to 60 seconds for the slot to report its revision
   test "promotion waits for the slot revision or times out at 60 seconds" do
@@ -164,6 +171,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
              {:timeout, "green did not become ready within 60 seconds."}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: deploy:rollback returns traffic to the previous slot or refuses
   test "rollback returns traffic to the previous slot or refuses" do
@@ -178,6 +186,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
     |> Adapter.assert_rollback("(none)", "No previous slot is available for rollback.")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: deploy:retire stops a slot through the platform service adapter and refuses the active slot
   test "retire stops the slot through the platform adapter and refuses the active slot" do
@@ -197,6 +206,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
     |> Adapter.assert_retire("(none)", "Refuse to retire the active slot.")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: A missing revision or an unknown deployment command is refused
   test "the dispatcher refuses missing revisions and unknown commands" do
@@ -216,6 +226,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
     assert Model.dispatch([]) == {:error, "Unknown deployment command: (missing)"}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: A deploy root inside the repository or a production origin that is not a bare HTTPS origin is refused
   test "a bad deploy root or origin is refused, including under release:run" do
@@ -242,6 +253,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
     assert Model.exit_code_for("failed") == 1
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: The release builds in a detached worktree and removes it afterwards, also when the build fails
   test "both builds add and remove the same detached worktree" do
@@ -251,6 +263,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
     |> Adapter.assert_worktrees()
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: The release tool picks the service manager for the platform and stops on any other platform
   test "the release tool picks the service manager for the platform" do
@@ -273,6 +286,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
     |> Adapter.assert_adapter("systemd", "none")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: release refuses a built artifact that carries test-only code
   test "a built artifact that carries test-only code is refused before any later step" do

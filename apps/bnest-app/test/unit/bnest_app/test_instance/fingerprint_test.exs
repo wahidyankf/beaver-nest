@@ -35,6 +35,7 @@ defmodule BnestApp.TestInstance.FingerprintTest do
     refute Fingerprint.digest(changed, @versions) == @digest
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: The migrated test schema equals the release schema
   test "changes when an extra object exists" do
@@ -48,6 +49,7 @@ defmodule BnestApp.TestInstance.FingerprintTest do
     refute Fingerprint.digest([extra | @objects], @versions) == @digest
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: The migrated test schema equals the release schema
   test "changes when a migration version is missing or extra" do

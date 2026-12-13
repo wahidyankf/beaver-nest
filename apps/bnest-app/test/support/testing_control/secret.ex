@@ -8,7 +8,7 @@ defmodule BnestAppWeb.TestingControl.Secret do
   before the header is looked at, so a missing secret closes every request.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   @header "x-bnest-testing"
   @env "BNEST_TEST_CONTROL_SECRET"

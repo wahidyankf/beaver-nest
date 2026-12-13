@@ -538,6 +538,7 @@ defmodule BnestAppWeb.SifatAllahLiveTest do
     assert has_element?(view, "button", "Latihan Ujian")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A failed progress save says the saved progress is unchanged
   test "a failed progress save says the saved progress is unchanged" do
@@ -583,6 +584,7 @@ defmodule BnestAppWeb.SifatAllahLiveTest do
            )
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: The page says where progress is stored for this user
   test "the page says the account store for a signed-in child" do
@@ -600,6 +602,7 @@ defmodule BnestAppWeb.SifatAllahLiveTest do
     assert render(view) =~ "Tersimpan aman untuk akun ini"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: The page says where progress is stored for this user
   test "the page says the browser store for the local user", %{conn: conn} do

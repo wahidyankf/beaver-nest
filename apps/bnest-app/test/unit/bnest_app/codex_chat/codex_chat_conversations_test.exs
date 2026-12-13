@@ -177,6 +177,7 @@ defmodule BnestApp.CodexChat.ConversationsFacadeTest do
              CodexChat.selected_conversation(started)
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor switches between two chats and each keeps its messages
   test "switching between two chats selects each chat with its own messages" do

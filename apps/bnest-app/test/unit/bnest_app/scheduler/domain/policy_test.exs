@@ -66,6 +66,7 @@ defmodule BnestApp.Scheduler.Domain.PolicyTest do
     refute Policy.valid_destination_id?("")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: A settings panel saves only the fields it offers and refuses any other field
   test "an operator's daily edit converts WIB and validates enabled and revision" do

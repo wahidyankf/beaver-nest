@@ -30,6 +30,7 @@ defmodule BnestApp.Backup.LoadTest do
     %{snapshot: snapshot}
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: A backup taken while the chat is busy restores as a consistent snapshot
   test "a backup taken while the chat is busy restores as a consistent snapshot", %{
@@ -87,6 +88,7 @@ defmodule BnestApp.Backup.LoadTest do
   # runs falls inside the backup window, completes without failure, and lands in the
   # room history. The millisecond budgets need a real clock, so the integration layer
   # proves them; this layer proves the probes never fail mid-backup.
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/family_chat_operations.feature: Chat reads and sends stay within budget during a backup
   test "chat reads and sends stay within budget during a backup", %{snapshot: snapshot} do

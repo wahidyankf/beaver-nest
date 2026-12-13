@@ -10,6 +10,7 @@ defmodule BnestAppWeb.AuthenticationTest do
   alias BnestApp.Storage.Records
   alias BnestApp.Test.BehaviourEvidence
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A logged-out visitor is sent to login from any protected page
   @tag :unauthenticated
@@ -19,6 +20,7 @@ defmodule BnestAppWeb.AuthenticationTest do
     assert conn.assigns[:current_user] == nil
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: Setup opens only with cutover on and no account yet
   @tag :unauthenticated
@@ -38,6 +40,7 @@ defmodule BnestAppWeb.AuthenticationTest do
     assert get(conn, "/setup").status == 404
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: Initial setup creates the accounts once and then closes
   test "one-time setup and registration routes are unavailable after closure", %{conn: conn} do
@@ -96,7 +99,6 @@ defmodule BnestAppWeb.AuthenticationTest do
     assert conn |> recycle() |> put("/preferences/theme", %{"theme" => "sepia"}) |> response(422)
   end
 
-  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   @tag :unauthenticated
   test "valid login sets one persistent hardened opaque cookie", %{conn: conn} do
     {username, password} = test_credentials()
@@ -123,6 +125,7 @@ defmodule BnestAppWeb.AuthenticationTest do
     assert html_response(persisted, 200) =~ username
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: Logging in never exposes the password in storage, logs, or pages
   test "a login keeps the password out of the stored bytes, the log, and the rendered pages", %{
@@ -181,6 +184,7 @@ defmodule BnestAppWeb.AuthenticationTest do
     refute stored =~ password
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/authentication.feature: The production cookie is `_bnest_identity`, secure, Lax, HttpOnly
   @tag :unauthenticated
@@ -202,6 +206,7 @@ defmodule BnestAppWeb.AuthenticationTest do
     assert cookie.http_only
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A login return path stays on this site
   @tag :unauthenticated
@@ -226,6 +231,7 @@ defmodule BnestAppWeb.AuthenticationTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A wrong login stays on the login page and says it is not valid
   @tag :unauthenticated
@@ -255,6 +261,7 @@ defmodule BnestAppWeb.AuthenticationTest do
     assert html_response(followed, 200) =~ "Username or password is not valid."
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A protected route flashes a prompt to log in
   @tag :unauthenticated
@@ -265,6 +272,7 @@ defmodule BnestAppWeb.AuthenticationTest do
     assert Phoenix.Flash.get(response.assigns.flash, :error) == "Please log in to continue."
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: With identity cutover off an unsigned browser acts as the local user
   @tag :unauthenticated
@@ -282,6 +290,7 @@ defmodule BnestAppWeb.AuthenticationTest do
     assert redirected_to(get(recycle(conn), "/")) =~ "/login"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A setup submission that breaks a rule is refused and creates no account
   @tag :unauthenticated
@@ -351,6 +360,7 @@ defmodule BnestAppWeb.AuthenticationTest do
     end
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A failed setup keeps the names and roles and clears every password
   @tag :unauthenticated
@@ -496,6 +506,7 @@ defmodule BnestAppWeb.AuthenticationTest do
     assert {:error, {:redirect, %{to: "/login?return_to=%2Fchat"}}} = live(conn, "/chat")
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: Approved user logs in and logs out
   @tag :unauthenticated
@@ -529,6 +540,7 @@ defmodule BnestAppWeb.AuthenticationTest do
     assert build_conn() |> get("/chat") |> redirected_to() =~ "/login"
   end
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: First-time setup warns that accounts cannot be managed or recovered later, then closes
   @tag :unauthenticated

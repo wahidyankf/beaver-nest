@@ -13,6 +13,7 @@ defmodule BnestApp.Behaviour.ProxyStatusIntegrationTest do
   @revision "0123456789abcdef0123456789abcdef01234567"
   @previous "fedcba9876543210fedcba9876543210fedcba98"
 
+  # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   # @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: proxy:status prints the routed slot and revision and exits 1 when Caddy is not ready
   test "prints the routed slot and revision and exits 1 when Caddy is not ready" do

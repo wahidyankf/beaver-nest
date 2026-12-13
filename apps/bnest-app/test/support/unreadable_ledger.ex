@@ -10,7 +10,7 @@ defmodule BnestApp.Test.UnreadableLedger do
   facade reaches a store through `new/0` first and so never gets past it.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   alias BnestApp.Scheduler
 

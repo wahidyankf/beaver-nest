@@ -88,6 +88,7 @@ defmodule BnestApp.TestInstance.SeedTest do
       assert :ok = TestInstance.drop!(instance)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A spawned instance with no seeded accounts starts empty with initial setup open
     test "an empty spawn leaves setup open", %{run: run} do
@@ -425,8 +426,10 @@ defmodule BnestApp.TestInstance.SeedTest do
   end
 
   describe "idempotency" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: POST /instances/:id/seed applies a seed once per key
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A seed is applied once per key
     test "the same key and body applies once and reports applied false", %{run: run} do
@@ -448,6 +451,7 @@ defmodule BnestApp.TestInstance.SeedTest do
       assert :ok = TestInstance.drop!(instance)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Conflicts answer 409: run mismatch, active, busy, seed key
     test "the same key with a different body is a conflict that changes nothing", %{run: run} do
@@ -466,6 +470,7 @@ defmodule BnestApp.TestInstance.SeedTest do
   end
 
   describe "spawn with a seed" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: The spawn returns after its migrations and seed, and the instance stays current until deletion
     test "the seed runs after migration, and a later apply of its key sees it", %{run: run} do
@@ -486,6 +491,7 @@ defmodule BnestApp.TestInstance.SeedTest do
       assert :ok = TestInstance.drop!(instance)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A failed spawn leaves nothing behind
     test "a seed that fails validation rolls the whole spawn back at step seed", %{run: run} do
@@ -514,6 +520,7 @@ defmodule BnestApp.TestInstance.SeedTest do
       assert_rolled_back(before)
     end
 
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A failed spawn leaves nothing behind
     test "a seed whose writes are followed by a forced failure leaves no account behind", %{
@@ -547,6 +554,7 @@ defmodule BnestApp.TestInstance.SeedTest do
   end
 
   describe "isolation" do
+    # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
     # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
     # @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: Consecutive tests never share a database
     test "a second instance does not see the accounts of the first", %{run: run} do
