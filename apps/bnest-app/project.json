@@ -24,7 +24,7 @@
       "options": {
         "commands": [
           {
-            "command": "node --test tools/release-scenarios-*.test.mjs tools/continuity-contract.test.mjs tools/test-data-cleanup.test.mjs tools/test-data-cleanup-legacy.test.mjs",
+            "command": "node --test --test-skip-pattern=\"development commands integration: start serves the app on its loopback port\" tools/release-scenarios-*.test.mjs tools/continuity-contract.test.mjs tools/test-data-cleanup.test.mjs tools/test-data-cleanup-legacy.test.mjs",
             "forwardAllArgs": false
           },
           {

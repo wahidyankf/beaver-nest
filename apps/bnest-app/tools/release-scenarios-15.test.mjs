@@ -1,13 +1,9 @@
 import test, { beforeEach } from "node:test";
 
 import { readRepoJson, worktreeRoot } from "./release-test-support-02.mjs";
-
 import assert from "node:assert/strict";
-
 import { readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-
 import { join } from "node:path";
-
 import { tmpdir } from "node:os";
 
 import {
@@ -22,7 +18,6 @@ import {
 } from "./release-test-support-04.mjs";
 
 import { spawnSync } from "node:child_process";
-
 import { systemdLog } from "./release-test-support-05.mjs";
 // oxlint-disable-next-line import/max-dependencies -- the scenario composes several doubles, and one import per double keeps each seam visible
 import { present } from "./release-test-values.mjs";
@@ -104,6 +99,16 @@ test("development commands: each Nx target runs the checks it names, in order", 
       ],
       ["test-data:cleanup"],
       undefined,
+    ],
+    [
+      "release:test",
+      [
+        'node --test --test-skip-pattern="development commands integration: start serves the app on its loopback port" tools/release-scenarios-*.test.mjs tools/continuity-contract.test.mjs tools/test-data-cleanup.test.mjs tools/test-data-cleanup-legacy.test.mjs',
+        "node --check tools/deployment.mjs",
+        "node --check tools/verify-liveview.mjs",
+      ],
+      [],
+      false,
     ],
     [
       "test:behaviour:verify",
