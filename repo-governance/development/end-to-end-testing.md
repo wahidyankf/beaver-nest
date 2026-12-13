@@ -72,10 +72,20 @@ passes over the real product race and proves nothing about it.
 ## Layout Invariants
 
 Assert layout invariants (touch-target size, horizontal overflow, scroll-area budget on short viewports) with geometry
-tests at fixed viewports through the shared helpers; manual inspection alone is not enough.
+tests at fixed viewports through the shared helpers; manual inspection alone is not enough. Persistent chrome (an
+onscreen header) must stay compact: one row where the design is single-row, sized to its content, never clamped to a
+fixed height, and never truncating, clipping, or overlapping content.
 
 Also run each geometry check with a wide font (added letter-spacing or a wide fallback face) and assert the control
 keeps its height, because text width differs between machines.
+
+Prove chrome compactness in a browser at narrow phone (320px), phone (390px), and desktop viewports, in every
+persistent state (notifications off and on): the chrome fits its content (`scrollHeight` within `clientHeight`), the
+title shows whole (`scrollWidth` within `clientWidth`), and content below starts below the chrome. Local fonts run
+narrow and can hide truncation.
+
+**Enforcement: covered.** The Family Chat compact-header scenarios fail on each violation through the
+`test-integration` pull-request gate.
 
 **Enforcement: gated.** Intent: each geometry suite proves a wide-font case; pending `swe-developer` work.
 
