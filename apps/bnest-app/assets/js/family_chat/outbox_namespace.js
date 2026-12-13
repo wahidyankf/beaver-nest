@@ -36,6 +36,12 @@ const namespaces = new Map();
  * @property {string} [replyToMessageId] absent on an ordinary message, and
  *   absent in exactly the same way on a row queued before replies existed --
  *   which is why there is no upgrade path to write.
+ * @property {string[]} [attachmentIds] the server photo ids this message
+ *   carries, absent on a text-only message (and on a row queued before
+ *   photos existed, which reads the same way).
+ * @property {Blob[]} [attachmentBlobs] the photo blobs in the same order,
+ *   kept so a queued photo message can still show its previews after a
+ *   reload.
  * @property {string} status
  * @property {number} attempt
  * @property {number} retryCount
@@ -115,6 +121,12 @@ export function buildQueuedMessage(clock, body, opts) {
     ...(opts.replyToMessageId === undefined
       ? {}
       : { replyToMessageId: opts.replyToMessageId }),
+    ...(opts.attachmentIds === undefined
+      ? {}
+      : {
+          attachmentIds: opts.attachmentIds,
+          attachmentBlobs: opts.attachmentBlobs ?? [],
+        }),
     status: STATUS.WAITING,
     attempt: 0,
     retryCount: 0,
@@ -122,4 +134,30 @@ export function buildQueuedMessage(clock, body, opts) {
     nextRetryAt: 0,
     timerHandle: undefined,
   };
+}
+
+/**
+ * The queued rows a reopened room re-draws: each message's id, body, and
+ * delivery status, with its photo ids and blobs when it carries photos.
+ * @param {Map<string, QueuedMessage>} messages
+ * @returns {{clientMessageId: string, body: string, status: string, attachmentIds?: string[], attachmentBlobs?: Blob[]}[]}
+ */
+export function pendingRows(messages) {
+  /** @type {{clientMessageId: string, body: string, status: string, attachmentIds?: string[], attachmentBlobs?: Blob[]}[]} */
+  const rows = [];
+  for (const message of messages.values()) {
+    if (message.status === STATUS.SENT) continue;
+    /** @type {{clientMessageId: string, body: string, status: string, attachmentIds?: string[], attachmentBlobs?: Blob[]}} */
+    const row = {
+      clientMessageId: message.clientMessageId,
+      body: message.body,
+      status: message.status,
+    };
+    if (message.attachmentIds !== undefined) {
+      row.attachmentIds = message.attachmentIds;
+      row.attachmentBlobs = message.attachmentBlobs ?? [];
+    }
+    rows.push(row);
+  }
+  return rows;
 }

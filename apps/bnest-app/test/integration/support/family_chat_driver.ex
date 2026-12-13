@@ -92,6 +92,20 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
   # three, so a page before the first and a page after the last both have a message of this
   # history to return.
   @spec prepare_behaviour(map(), atom(), term()) :: term()
+  # A PNG by its signature bytes; the domain sniff decides.
+  defp photo_bytes,
+    do:
+      Base.decode64!(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+      )
+
+  defp other_photo_user_id, do: "test-user-family-chat-other"
+
+  defp store_photo!(owner_id) do
+    {:ok, photo} = BnestApp.FamilyChat.store_attachment(owner_id, photo_bytes())
+    photo.id
+  end
+
   def prepare_behaviour(context, :room_has_known_history, _args) do
     ids =
       for n <- 1..5 do
@@ -683,6 +697,30 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
 
   # The deployment tool's generator writes the Caddy configuration for each slot; nothing is served or reloaded.
   @spec perform_behaviour(map(), atom(), term()) :: map()
+  def prepare_behaviour(context, :other_member_uploaded_photo, _args) do
+    photo_id = store_photo!(other_photo_user_id())
+    Map.put(context, :family_chat_other_photo_id, photo_id)
+  end
+
+  def prepare_behaviour(context, :other_member_photo_message_sent, _args) do
+    photo_id = store_photo!(other_photo_user_id())
+
+    {:ok, message} =
+      BnestApp.FamilyChat.send_message(
+        other_photo_user_id(),
+        BnestApp.FamilyChat.canonical_room_slug(),
+        unique_uuid(),
+        "",
+        "Other Member",
+        nil,
+        [photo_id]
+      )
+
+    context
+    |> Map.put(:family_chat_other_photo_id, photo_id)
+    |> Map.put(:family_chat_photo_message_id, message.id)
+  end
+
   def perform_behaviour(context, :generate_caddy_configurations, _args),
     do: Map.put(context, :caddy, CaddyConfigurationProbe.generate())
 
@@ -814,6 +852,28 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
 
   def perform_behaviour(context, :send_message_fresh_id, [body]),
     do: send_family_chat_message(context, unique_uuid(), body)
+
+  def perform_behaviour(context, :send_photo_message_fresh_id, _args) do
+    photo_id = store_photo!(context.user_id)
+
+    send_family_chat_message(context, unique_uuid(), "", attachment_ids: [photo_id])
+  end
+
+  def perform_behaviour(context, :send_empty_message_fresh_id, _args) do
+    send_family_chat_message(context, unique_uuid(), "", attachment_ids: [])
+  end
+
+  def perform_behaviour(context, :send_message_naming_other_photo, _args) do
+    send_family_chat_message(context, unique_uuid(), "look at this",
+      attachment_ids: [context.family_chat_other_photo_id]
+    )
+  end
+
+  def perform_behaviour(context, :reply_to_photo_message_fresh_id, _args) do
+    send_family_chat_message(context, unique_uuid(), "nice photo",
+      reply_to: Integer.to_string(context.family_chat_photo_message_id)
+    )
+  end
 
   def perform_behaviour(context, :resend_same_client_id, _args) do
     send_family_chat_message(
@@ -1370,6 +1430,27 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
   # --- outcome (same evidence shape as the unit driver; independently checked from HTTP/GraphQL results) ---
 
   @spec behaviour_outcome?(map(), atom(), term()) :: boolean()
+  def behaviour_outcome?(context, :message_committed_with_attachments, [count]) do
+    case context.family_chat_result do
+      %{"data" => %{"sendFamilyChatMessage" => %{"attachmentIds" => ids}}}
+      when is_list(ids) ->
+        length(ids) == count
+
+      _other ->
+        false
+    end
+  end
+
+  def behaviour_outcome?(context, :message_quoting_preview, [preview]) do
+    case context.family_chat_result do
+      %{"data" => %{"sendFamilyChatMessage" => %{"replyTo" => %{"bodyPreview" => ^preview}}}} ->
+        true
+
+      _other ->
+        false
+    end
+  end
+
   def behaviour_outcome?(context, :room_list_lists_exactly, [name]),
     do:
       match?(
@@ -2890,26 +2971,43 @@ defmodule BnestApp.Behaviour.IntegrationFamilyChatDriver do
     slug =
       context[:family_chat_room_slug] || context[:family_chat_subscribed_slug] || "ruang-keluarga"
 
+    {document, variables} =
+      if Keyword.has_key?(opts, :attachment_ids) do
+        {"""
+         mutation($roomSlug: String!, $clientMessageId: ID!, $body: String!, $replyToMessageId: ID, $attachmentIds: [ID!]) {
+           sendFamilyChatMessage(roomSlug: $roomSlug, clientMessageId: $clientMessageId, body: $body, replyToMessageId: $replyToMessageId, attachmentIds: $attachmentIds) {
+             id roomSlug senderKind senderId senderDisplayName body bodyHtml attachmentIds committedAt
+             replyTo { id senderKind senderDisplayName bodyPreview }
+           }
+         }
+         """, %{"attachmentIds" => opts[:attachment_ids]}}
+      else
+        {"""
+         mutation($roomSlug: String!, $clientMessageId: ID!, $body: String!, $replyToMessageId: ID) {
+           sendFamilyChatMessage(roomSlug: $roomSlug, clientMessageId: $clientMessageId, body: $body, replyToMessageId: $replyToMessageId) {
+             id roomSlug senderKind senderId senderDisplayName body bodyHtml committedAt
+             replyTo { id senderKind senderDisplayName bodyPreview }
+           }
+         }
+         """, %{}}
+      end
+
     context =
       graphql(
         context,
-        """
-        mutation($roomSlug: String!, $clientMessageId: ID!, $body: String!, $replyToMessageId: ID) {
-          sendFamilyChatMessage(roomSlug: $roomSlug, clientMessageId: $clientMessageId, body: $body, replyToMessageId: $replyToMessageId) {
-            id roomSlug senderKind senderId senderDisplayName body bodyHtml committedAt
-            replyTo { id senderKind senderDisplayName bodyPreview }
-          }
-        }
-        """,
-        %{
-          "roomSlug" => slug,
-          "clientMessageId" => client_message_id,
-          "body" => expand_body_fixture(body),
-          # Sent on every mutation, null when absent: that is what a real
-          # client does with a nullable argument, and it keeps the no-target
-          # path genuinely exercised through the same document.
-          "replyToMessageId" => opts[:reply_to]
-        }
+        document,
+        Map.merge(
+          %{
+            "roomSlug" => slug,
+            "clientMessageId" => client_message_id,
+            "body" => expand_body_fixture(body),
+            # Sent on every mutation, null when absent: that is what a real
+            # client does with a nullable argument, and it keeps the no-target
+            # path genuinely exercised through the same document.
+            "replyToMessageId" => opts[:reply_to]
+          },
+          variables
+        )
       )
 
     Map.put(context, :family_chat_client_message_id, client_message_id)

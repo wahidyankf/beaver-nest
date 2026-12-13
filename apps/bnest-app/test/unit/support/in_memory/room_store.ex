@@ -175,8 +175,7 @@ defmodule BnestApp.Test.InMemory.RoomStore do
         sender_id,
         sender_display_name,
         idempotency_key,
-        body,
-        reply_to_message_id
+        %{body: body, reply_to_message_id: reply_to_message_id, attachment_ids: attachment_ids}
       ) do
     result =
       Agent.get_and_update(pid, fn state ->
@@ -191,7 +190,8 @@ defmodule BnestApp.Test.InMemory.RoomStore do
           idempotency_key: idempotency_key,
           body: body,
           committed_at: DateTime.truncate(state.now, :second),
-          reply_to_message_id: reply_to_message_id
+          reply_to_message_id: reply_to_message_id,
+          attachment_ids: attachment_ids
         }
 
         case refusal(state, message) do
@@ -222,6 +222,29 @@ defmodule BnestApp.Test.InMemory.RoomStore do
         message.room_id == room_id and message.id in ids,
         into: %{},
         do: {message.id, message}
+  end
+
+  @impl true
+  def message_holding_attachment(store, attachment_id) when is_binary(attachment_id) do
+    read(store, :message_holding_attachment, fn state ->
+      Enum.find(
+        state.messages,
+        &(attachment_id in Map.get(&1, :attachment_ids, []))
+      )
+    end)
+  end
+
+  @impl true
+  def committed_attachment_ids(store, sender_id) when is_binary(sender_id) do
+    read(store, :committed_attachment_ids, fn state ->
+      Enum.flat_map(state.messages, &attachments_of(&1, sender_id))
+    end)
+  end
+
+  defp attachments_of(message, sender_id) do
+    if message.sender_id == sender_id,
+      do: Map.get(message, :attachment_ids, []),
+      else: []
   end
 
   @impl true

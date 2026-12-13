@@ -4,7 +4,9 @@
 // file purely to stay under this project's max-lines lint budget;
 // `mount_browser.js` is the only importer.
 
-import { isTouchPointer, sendOnKey } from "../chat_keys.js";
+import { installChatAttach } from "../chat_attach.js";
+import { clearAttachDraft, wireAttachDraft } from "./mount_attach_draft.js";
+import { installComposerKeys, keepFocusOnSendPress } from "../chat_keys.js";
 import { fitComposerInput } from "./composer_height.js";
 import { DISCARD_ROLE, RETRY_ROLE } from "./message_manual_render.js";
 import { STATUS } from "./outbox.js";
@@ -134,38 +136,24 @@ async function submitComposer(room, elements) {
 
   // The row itself was already rendered by the composer's own `onQueued`
   // hook (see `family_chat.js`); only its delivery state still needs
-  // following from here.
+  // following from here. The queued message now owns its photos (ids and
+  // blobs in the outbox), so the draft's previews come down.
+  clearAttachDraft(room);
   watchPendingMessage(room, elements, result.clientMessageId);
 }
 
-/** @param {Event} event */
-function keepFocus(event) {
-  event.preventDefault();
-}
-
 /**
- * Keeps the on-screen keyboard up across a send. Activating the Send button
- * would otherwise blur the textarea, and a mobile keyboard dismissed by a
- * blur does not come back without a fresh user gesture -- which is exactly
- * the "hard to keep typing" this fixes. Refocusing the input *after* a send
- * would already be too late on iOS and Android. Preventing the pointer/mouse
- * press default suppresses only the focus change; the `click` that submits
- * the form still fires.
- * @param {MountableRoom} room
- * @param {import("./elements.js").FamilyChatElements} elements
+ * The shared composer wiring (chat_keys.js): the send key follows the
+ * primary pointer, a send press never takes focus from the box, and the box
+ * fits its draft. Installed on the form here and page-wide by app.js; the
+ * shared installer handles a press only once.
+ * @param {FamilyChatElements} elements
  */
-function wireComposerFocus(room, elements) {
-  elements.send.addEventListener("pointerdown", keepFocus);
-  elements.send.addEventListener("mousedown", keepFocus);
-
-  elements.input.addEventListener("keydown", (event) => {
-    // The pointer is read from the page's own window; `?? undefined` lets the default apply when there is no view.
-    const view = elements.input.ownerDocument.defaultView ?? undefined;
-    // The same rule as the Codex message box (ADR 005): the send key stops the newline, and a held key sends once.
-    sendOnKey(event, isTouchPointer(view), () => {
-      void submitComposer(room, elements);
-    });
-  });
+function wireComposerFocus(elements) {
+  keepFocusOnSendPress(elements.composer);
+  const view = elements.input.ownerDocument.defaultView ?? undefined;
+  installComposerKeys(elements.composer, view);
+  installChatAttach(elements.composer);
 }
 
 /**
@@ -186,6 +174,15 @@ function renderResumedPendingMessages(room, elements) {
       status: message.status,
       senderKind: "user",
       senderDisplayName: "You",
+      ...(message.attachmentIds === undefined
+        ? {}
+        : {
+            attachmentIds: message.attachmentIds,
+            attachments: message.attachmentIds.map((id, index) => {
+              const blob = message.attachmentBlobs?.[index];
+              return blob ? { id, blob } : { id };
+            }),
+          }),
     });
     watchPendingMessage(room, elements, message.clientMessageId);
   }
@@ -210,10 +207,8 @@ export function wireComposer(room, elements) {
     event.preventDefault();
     void submitComposer(room, elements);
   });
-  elements.input.addEventListener("input", () =>
-    fitComposerInput(elements.input),
-  );
-  wireComposerFocus(room, elements);
+  wireComposerFocus(elements);
+  wireAttachDraft(room, elements);
   wireManualActions(room, elements);
 }
 

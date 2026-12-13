@@ -40,6 +40,8 @@ import {
  *   readStorage?: import("./family_chat/read_marker.js").ReadMarkerStorage | undefined,
  *   request?: GraphqlRequest,
  *   connectSocket?: ConnectSocket,
+ *   uploadAttachment?: (file: File) => Promise<{id: string}>,
+ *   discardAttachment?: (id: string) => Promise<void>,
  * }} RoomCollaborators
  */
 
@@ -50,6 +52,41 @@ import {
  */
 
 const CANONICAL_ROOM_SLUG = "ruang-keluarga";
+
+/**
+ * The real photo endpoints (`FamilyChatAttachmentController`): a multipart
+ * upload and a DELETE, each behind the session CSRF header the GraphQL
+ * transport already sends.
+ * @param {File} file
+ * @returns {Promise<{id: string}>}
+ */
+export async function uploadFamilyChatAttachment(file) {
+  const form = new FormData();
+  form.set("photo", file);
+  const meta = document.querySelector("meta[name='csrf-token']");
+  const response = await fetch("/family-chat/attachments", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "x-csrf-token": meta instanceof HTMLMetaElement ? meta.content : "",
+    },
+    body: form,
+  });
+  if (!response.ok) throw new Error("photo upload failed");
+  return response.json();
+}
+
+/** @param {string} id */
+export async function discardFamilyChatAttachment(id) {
+  const meta = document.querySelector("meta[name='csrf-token']");
+  await fetch(`/family-chat/attachments/${id}`, {
+    method: "DELETE",
+    credentials: "same-origin",
+    headers: {
+      "x-csrf-token": meta instanceof HTMLMetaElement ? meta.content : "",
+    },
+  });
+}
 
 /** @param {string} path @returns {string} */
 function parseRoomSlug(path) {
@@ -163,6 +200,8 @@ export async function initRoom(path, options = {}) {
     userId,
     clock,
     request,
+    uploadAttachment: options.uploadAttachment ?? uploadFamilyChatAttachment,
+    discardAttachment: options.discardAttachment ?? discardFamilyChatAttachment,
     outbox,
     store,
     push,

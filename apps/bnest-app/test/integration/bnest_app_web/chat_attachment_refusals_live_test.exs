@@ -7,6 +7,7 @@ defmodule BnestAppWeb.ChatAttachmentRefusalsLiveTest do
   use BnestAppWeb.ConnCase, async: false
 
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A file that is not a photo is refused with a message
+  # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A corrupt photo is refused with a message
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A file that is not a photo is never kept
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A fifth photo is refused and the first four stay attached
   # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Identical refusals show once
@@ -36,6 +37,7 @@ defmodule BnestAppWeb.ChatAttachmentRefusalsLiveTest do
 
   defp photo(name), do: %{name: name, content: ChatPhotos.bytes(:photo), type: "image/png"}
   defp text(name), do: %{name: name, content: ChatPhotos.bytes(:not_photo), type: "text/plain"}
+  defp corrupt(name), do: %{name: name, content: ChatPhotos.bytes(:corrupt), type: "image/png"}
 
   defp oversized(name),
     do: %{name: name, content: ChatPhotos.bytes(:oversized), type: "image/png"}
@@ -107,6 +109,22 @@ defmodule BnestAppWeb.ChatAttachmentRefusalsLiveTest do
   end
 
   describe "files that are not photos" do
+    test "a corrupt photo is refused like a non-photo", %{view: view} do
+      input = choose(view, [corrupt("corrupt-photo.png")])
+
+      # A .png entry passes the change event; the refusal comes when its
+      # uploaded bytes are validated, as with any other photo upload.
+      client = file_input(view, @form, :images, [corrupt("corrupt-photo.png")])
+
+      render_upload(
+        %{client | entries: [Map.put(hd(client.entries), "ref", hd(input.entries)["ref"])]},
+        "corrupt-photo.png"
+      )
+
+      assert refusals(view) == [@unsupported]
+      assert previews(view) == 0
+    end
+
     test "do not keep photos chosen with them from uploading", %{view: view} do
       names = for n <- 1..4, do: "photo-#{n}.png"
 

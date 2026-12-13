@@ -53,7 +53,8 @@ defmodule BnestAppWeb.Resolvers.FamilyChatResolver do
           display_username(resolution),
           # Passed through untouched. Parsing, the same-room lookup, and the
           # preview budget all belong to BnestApp.FamilyChat.
-          Map.get(args, :reply_to_message_id)
+          Map.get(args, :reply_to_message_id),
+          Map.get(args, :attachment_ids)
         )
       )
     end

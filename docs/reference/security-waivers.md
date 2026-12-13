@@ -12,6 +12,7 @@ that closes a known advisory is taken and listed here. Ages are counted on 2026-
 | yaml_elixir           | 2.13.0  | 2026-12-03 | 9          | Closes 1 advisory of 2.12.2         |
 | mdex                  | 0.15.1  | 2026-12-04 | 8          | Closes 10 advisories of 0.14.6      |
 | mdex_native           | 0.3.6   | 2026-12-04 | 8          | Required by mdex 0.15.1             |
+| mint                  | 1.12.0  | 2026-12-12 | 0          | Closes 5 advisories of 1.10.2       |
 | minimatch (lint tool) | 11.0.12 | 2026-12-08 | 4          | Owner direction; no advisory closed |
 
 ## Advisory IDs
@@ -21,6 +22,7 @@ that closes a known advisory is taken and listed here. Ages are counted on 2026-
 - hpax 1.0.4: EEF-CVE-2026-129527, EEF-CVE-2026-139970, EEF-CVE-2026-144493.
 - yaml_elixir 2.12.2: EEF-CVE-2026-140436.
 - mdex 0.14.6: the ten IDs that were the former mdex waiver list.
+- mint 1.10.2: EEF-CVE-2026-134902, EEF-CVE-2026-140329, EEF-CVE-2026-143856, EEF-CVE-2026-144881, EEF-CVE-2026-144982.
 
 ## Notes
 

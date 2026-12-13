@@ -92,27 +92,113 @@ function keepFocusOnSendPressEvent(press) {
   /** @type {any} */
   const origin = press.target;
   if (typeof origin?.closest !== "function") return;
-  if (origin.closest("#chat-composer-form .send-button") === null) return;
+  if (
+    origin.closest(".composer-send, #chat-composer-form .send-button") === null
+  )
+    return;
   press.preventDefault();
 }
 
+/** The message-box roles both rooms use: the Codex box and the Family Chat box. */
+export const COMPOSER_TEXTAREA_ROLES = new Set([
+  "chat-composer",
+  "family-chat-message-input",
+]);
+
+/** @type {WeakSet<Event>} presses already handled by one composer install */
+const handledKeyPresses = new WeakSet();
+
 /**
- * Listens for key presses in every Codex message box on the page (`data-role="chat-composer"`). The pointer is read at
- * each key press, so a visitor who connects or disconnects a keyboard gets the new rule without a reload.
+ * The height a composer needs for its content, and whether the content scrolls past the cap.
+ * @param {{scrollHeight: number, borderPx: number, capPx: number}} measure
+ *   `scrollHeight` is the content and padding; `borderPx` is the textarea's own border; `capPx` is the most it may be.
+ * @returns {{heightPx: number, scrolls: boolean}}
+ */
+export function composerHeightFor({ scrollHeight, borderPx, capPx }) {
+  const wanted = scrollHeight + borderPx;
+  return { heightPx: Math.min(wanted, capPx), scrolls: wanted > capPx };
+}
+
+/**
+ * A CSS length in pixels, for the units the composer's cap is written in: `px`, `rem`, `min()` and `max()` of those,
+ * and the window-height units `vh`, `svh` and `dvh` (resolved against `viewportHeightPx`). Any other value is NaN, so
+ * the caller applies no cap rather than a wrong one.
+ * @param {string} value
+ * @param {number} [viewportHeightPx] the window's height in CSS pixels, for the viewport-height units
+ * @returns {number}
+ */
+export function lengthToPx(value, viewportHeightPx = Number.NaN) {
+  const trimmed = value.trim();
+  const fn = /^(min|max)\((.*)\)$/u.exec(trimmed);
+  if (fn) {
+    const parts = (fn[2] ?? "")
+      .split(",")
+      .map((part) => lengthToPx(part, viewportHeightPx));
+    if (parts.some((part) => Number.isNaN(part))) return Number.NaN;
+    return fn[1] === "min" ? Math.min(...parts) : Math.max(...parts);
+  }
+  const match = /^(-?\d*\.?\d+)(px|rem|vh|svh|dvh)$/u.exec(trimmed);
+  if (!match) return Number.NaN;
+  const amount = Number(match[1]);
+  if (match[2] === "rem") return amount * 16;
+  if (match[2] === "px") return amount;
+  return (amount / 100) * viewportHeightPx;
+}
+
+/**
+ * Sets a composer textarea to the height its draft needs, up to its styled
+ * cap. The height resets to `auto` first, so the box can shrink again after
+ * a send clears the draft. A box whose stylesheet already grows it
+ * (`field-sizing: content`, the Codex box) is left to the stylesheet.
+ * @param {HTMLElement} textarea
+ */
+export function fitComposerInput(textarea) {
+  const view = textarea.ownerDocument?.defaultView;
+  const style = view ? view.getComputedStyle(textarea) : null;
+  if (style?.fieldSizing === "content") return;
+  textarea.style.height = "auto";
+  const borderPx = textarea.offsetHeight - textarea.clientHeight;
+  const cap = lengthToPx(
+    style?.maxHeight ?? "",
+    view?.innerHeight ?? Number.NaN,
+  );
+  const { heightPx, scrolls } = composerHeightFor({
+    scrollHeight: textarea.scrollHeight,
+    borderPx,
+    capPx: Number.isNaN(cap) ? Number.POSITIVE_INFINITY : cap,
+  });
+  textarea.style.height = `${heightPx}px`;
+  textarea.style.overflowY = scrolls ? "auto" : "hidden";
+}
+
+/**
+ * Listens for key presses in every composer message box on the page (both
+ * rooms' roles) and keeps each box fitted to its draft. The pointer is read
+ * at each key press, so a visitor who connects or disconnects a keyboard
+ * gets the new rule without a reload. A press bubbling through two installs
+ * (the page-wide one and a room's own form) sends once.
  * @param {Window | HTMLElement | Document} target
  * @param {Window | typeof globalThis} [view] the window whose primary pointer decides the rule
  */
 export function installComposerKeys(target, view = globalThis) {
   target.addEventListener("keydown", (event) => {
-    // The page's event and its target are read as untyped here: the tag and role checks below narrow the target to a
-    // message box before any box property is used.
+    if (handledKeyPresses.has(event)) return;
     /** @type {any} */
     const press = event;
     /** @type {any} */
     const textarea = press.target;
-    // Tag check, not instanceof: the page may belong to another window (happy-dom tests).
     if (!textarea || textarea.tagName !== "TEXTAREA") return;
-    if (textarea.dataset["role"] !== "chat-composer") return;
+    if (!COMPOSER_TEXTAREA_ROLES.has(textarea.dataset["role"] ?? "")) return;
+    handledKeyPresses.add(event);
     handleComposerKey(press, textarea, isTouchPointer(view));
+  });
+  target.addEventListener("input", (event) => {
+    /** @type {any} */
+    const input = event;
+    /** @type {any} */
+    const textarea = input.target;
+    if (!textarea || textarea.tagName !== "TEXTAREA") return;
+    if (!COMPOSER_TEXTAREA_ROLES.has(textarea.dataset["role"] ?? "")) return;
+    fitComposerInput(textarea);
   });
 }

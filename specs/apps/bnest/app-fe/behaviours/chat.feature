@@ -1654,6 +1654,18 @@ Feature: Beaver Nest chat
     When the visitor chooses "Camera" in the attach menu
     Then the photo input captures from the camera
 
+  # Exemption(integration): the attach menus are client-side browser state that Phoenix.LiveViewTest never runs; alternative-proof: bnest-app-fe-e2e:test:e2e / Both composers offer the same attach choices
+  @integration-exempt
+  @fe-vitest-unit
+  Scenario Outline: Both composers offer the same attach choices
+    When the visitor opens the attach menu of the <composer> composer
+    Then its attach menu offers "Photo library" and "Camera"
+
+    Examples:
+      | composer    |
+      | family chat |
+      | codex chat  |
+
   # Behaviour: BN-CHAT-53
   @fe-vitest-unit
   # Exemption(integration): the attach menu's keyboard handling is client-side browser state that Phoenix.LiveViewTest never runs; alternative-proof: bnest-app-fe-e2e:test:e2e / The attach menu moves between its choices from the keyboard
@@ -1723,6 +1735,14 @@ Feature: Beaver Nest chat
     When the visitor attaches the file "fake-photo.png" that is not a photo
     Then the attachment is refused with the message "Only PNG, JPEG, GIF or WebP photos can be attached."
     And the refusal has a "Dismiss message" button
+    And the composer shows 0 photo previews
+
+  # Behaviour: BN-CHAT-79
+  Scenario: A corrupt photo is refused with a message
+    Given an approved admin is logged in
+    And a visitor opens "/chat"
+    When the visitor attaches the corrupt photo "corrupt-photo.png"
+    Then the attachment is refused with the message "Only PNG, JPEG, GIF or WebP photos can be attached."
     And the composer shows 0 photo previews
 
   # Behaviour: BN-CHAT-59

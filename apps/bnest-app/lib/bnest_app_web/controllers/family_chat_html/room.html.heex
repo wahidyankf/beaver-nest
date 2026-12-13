@@ -90,54 +90,74 @@
 
   <p class="family-chat-live-region" role="status" data-role="family-chat-live-region"></p>
 
-  <form class="family-chat-composer" data-role="family-chat-composer">
-    <div class="family-chat-reply-strip" data-role="family-chat-reply-strip" hidden>
-      <span
-        class="family-chat-reply-strip-name"
-        data-role="family-chat-reply-strip-name"
-      ></span>
-      <span
-        class="family-chat-reply-strip-preview"
-        data-role="family-chat-reply-strip-preview"
-      ></span>
-      <button
-        type="button"
-        class="family-chat-reply-strip-cancel"
-        data-role="family-chat-reply-strip-cancel"
+  <ChatComponents.composer
+    id="family-chat-composer-form"
+    class="family-chat-composer"
+    data-role="family-chat-composer"
+    attach_offered={true}
+    client_previews={true}
+    menu_id="family-chat-attach-menu"
+    send_class="family-chat-send"
+    send_role="family-chat-send"
+    send_disabled={true}
+    hint_id="family-chat-composer-hint"
+    hint_class="family-chat-composer-hint"
+    hint_role="family-chat-composer-hint"
+  >
+    <:leading>
+      <div class="family-chat-reply-strip" data-role="family-chat-reply-strip" hidden>
+        <span
+          class="family-chat-reply-strip-name"
+          data-role="family-chat-reply-strip-name"
+        ></span>
+        <span
+          class="family-chat-reply-strip-preview"
+          data-role="family-chat-reply-strip-preview"
+        ></span>
+        <button
+          type="button"
+          class="family-chat-reply-strip-cancel"
+          data-role="family-chat-reply-strip-cancel"
+        >
+          Cancel reply
+        </button>
+      </div>
+    </:leading>
+    <:attach_input>
+      <input
+        type="file"
+        id="family-chat-attach-input"
+        name="photo"
+        accept="image/png,image/jpeg,image/gif,image/webp"
+        multiple
+        data-role="attach-input"
+        hidden
+      />
+    </:attach_input>
+    <:textarea>
+      <label for="family-chat-message-input">Message the family</label>
+      <textarea
+        id="family-chat-message-input"
+        class="family-chat-message-input"
+        name="body"
+        rows="1"
+        data-role="family-chat-message-input"
+        data-has-attachments="false"
+        placeholder="Write a message"
+        enterkeyhint="enter"
+        aria-describedby="family-chat-composer-hint"
+        disabled
+      ></textarea>
+    </:textarea>
+    <:after_hint>
+      <p
+        class="family-chat-remediation"
+        role="alert"
+        data-role="family-chat-remediation"
+        hidden
       >
-        Cancel reply
-      </button>
-    </div>
-    <label for="family-chat-message-input">Message the family</label>
-    <textarea
-      id="family-chat-message-input"
-      class="family-chat-message-input"
-      name="body"
-      rows="1"
-      data-role="family-chat-message-input"
-      placeholder="Write a message"
-      enterkeyhint="enter"
-      aria-describedby="family-chat-composer-hint"
-      disabled
-    ></textarea>
-    <button type="submit" class="family-chat-send" data-role="family-chat-send" disabled>
-      Send
-    </button>
-    <p
-      id="family-chat-composer-hint"
-      class="family-chat-composer-hint"
-      data-role="family-chat-composer-hint"
-    >
-      <span class="hint-keyboard">Enter to send, Shift+Enter for a new line</span>
-      <span class="hint-touch">Shift+Enter to send</span>
-    </p>
-    <p
-      class="family-chat-remediation"
-      role="alert"
-      data-role="family-chat-remediation"
-      hidden
-    >
-    </p>
-    <p class="family-chat-outbox-status" data-role="family-chat-outbox-status"></p>
-  </form>
+      </p>
+      <p class="family-chat-outbox-status" data-role="family-chat-outbox-status"></p>
+    </:after_hint>
+  </ChatComponents.composer>
 </main>

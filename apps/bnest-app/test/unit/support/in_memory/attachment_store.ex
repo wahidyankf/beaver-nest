@@ -17,7 +17,9 @@ defmodule BnestApp.Test.InMemory.AttachmentStore do
 
     ExUnit.Callbacks.start_supervised!(%{
       id: __MODULE__,
-      start: {Agent, :start_link, [fn -> %{photos: %{}, reads: 0} end, [name: __MODULE__]]}
+      start:
+        {Agent, :start_link,
+         [fn -> %{photos: %{}, reads: 0, uploads: %{}} end, [name: __MODULE__]]}
     })
 
     :ok
@@ -43,9 +45,25 @@ defmodule BnestApp.Test.InMemory.AttachmentStore do
   @spec reset_reads() :: term()
   def reset_reads, do: Agent.update(__MODULE__, &%{&1 | reads: 0})
 
-  # The double stages no uploads: a LiveView test that reaches a real staged file uses the file store.
+  @doc """
+  Stages `bytes` as an uploaded file at a synthetic path and returns the
+  path, so a controller test can hand the double a `Plug.Upload` without
+  touching a filesystem the unit layer may not access.
+  """
+  @spec stage_upload(binary()) :: String.t()
+  def stage_upload(bytes) do
+    path = "/synthetic/uploads/#{BnestApp.Entropy.hex_id()}"
+    :ok = Agent.update(__MODULE__, fn state -> put_in(state.uploads[path], bytes) end)
+    path
+  end
+
   @impl true
-  def read_upload(_path), do: {:error, :enoent}
+  def read_upload(path) do
+    case Agent.get(__MODULE__, fn state -> state.uploads[path] end) do
+      bytes when is_binary(bytes) -> {:ok, bytes}
+      nil -> {:error, :enoent}
+    end
+  end
 
   @impl true
   def put(owner_id, extension, bytes) do

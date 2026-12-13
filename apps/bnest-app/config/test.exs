@@ -218,7 +218,8 @@ else
   # recorder.
   config :bnest_app, BnestApp.FamilyChat,
     room_store: BnestApp.Test.InMemory.RoomStore,
-    message_publisher: BnestApp.Test.InMemory.MessagePublisher
+    message_publisher: BnestApp.Test.InMemory.MessagePublisher,
+    attachment_store: BnestApp.Test.InMemory.AttachmentStore
 
   # Push Notifications keeps its subscriptions and deliveries on that same installed room
   # store's agent, as both tables live in Family Chat's database, and sends to a push-client

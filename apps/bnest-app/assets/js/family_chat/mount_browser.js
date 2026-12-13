@@ -46,6 +46,8 @@ import { createBottomFollower } from "../scroll_follow.js";
  * @property {ReturnType<typeof import("./reply_target.js").createReplyTarget>} [replyTarget]
  * @property {import("./clock.js").Clock} clock
  * @property {import("./graphql.js").GraphqlRequest} request
+ * @property {(file: File) => Promise<{id: string}>} [uploadAttachment]
+ * @property {(id: string) => Promise<void>} [discardAttachment]
  */
 
 /** @typedef {ReturnType<typeof import("./graphql.js").createSubscriptionClient>} SubscriptionClient */

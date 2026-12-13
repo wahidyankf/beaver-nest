@@ -8,6 +8,7 @@
 import { committedBodyNode, textBodyNode } from "./message_body.js";
 import { syncManualActions } from "./message_manual_render.js";
 import { quoteNode } from "./message_quote_render.js";
+import { photosNode } from "./message_photos.js";
 
 const BOTTOM_THRESHOLD_PX = 80;
 
@@ -27,6 +28,11 @@ const BOTTOM_THRESHOLD_PX = 80;
  * @property {string} [senderId]
  * @property {string} [senderDisplayName]
  * @property {string} [committedAt]
+ * @property {string[]} [attachmentIds] the server photo ids a committed
+ *   message carries, in upload order.
+ * @property {{id?: string, blob?: Blob, previewUrl?: string}[]} [attachments]
+ *   a pending message's photos: the blob shows the preview before the
+ *   server id can be read back, the id reads it once it is ready.
  * @property {import("./message_quote_render.js").MessageQuote | null} [replyTo] the message this one answers,
  *   resolved by the server. Absent on an ordinary message, and on every row
  *   written before replies existed -- the two are indistinguishable, by
@@ -96,6 +102,8 @@ function bubbleNode(message, senderLabel, pending) {
   // and a reader meeting it after the reply has already read the reply
   // without it.
   if (message.replyTo) bubble.append(quoteNode(message.replyTo));
+  const photos = photosNode(message, pending);
+  if (photos) bubble.append(photos);
   bubble.append(body);
   return bubble;
 }

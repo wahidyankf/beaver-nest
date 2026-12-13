@@ -71,3 +71,43 @@ describe("rendering the sends a reopened room resumed", () => {
     ]);
   });
 });
+
+describe("rendering a resumed photo send", () => {
+  it("draws the queued photo message with its attachments", async () => {
+    const clock = createFakeClock();
+    const outbox = createOutbox({
+      userId: "test-user-resumed-photo",
+      roomSlug: "ruang-keluarga",
+      clock,
+      transport: () => new Promise(() => {}),
+    });
+    const blob = new Blob(["photo"], { type: "image/png" });
+    const id = await outbox.send("", {
+      attachmentIds: ["a".repeat(32)],
+      attachmentBlobs: [blob],
+    });
+    if (!id) throw new Error("the outbox refused the photo message");
+
+    const rendered: { attachmentIds?: string[]; attachments?: unknown[] }[] =
+      [];
+    renderResumedPendingMessages(
+      asDouble<never>({
+        outbox,
+        store: {
+          renderPending: (message: (typeof rendered)[number]) => {
+            rendered.push(message);
+            return 1;
+          },
+          updatePendingStatus: () => {},
+          reconcile: () => 0,
+        },
+        history: { noteArrival: () => {} },
+      }),
+      asDouble<never>({ outboxStatus: { textContent: "" } }),
+    );
+
+    expect(rendered).toHaveLength(1);
+    expect(rendered[0]?.attachmentIds).toEqual(["a".repeat(32)]);
+    expect(rendered[0]?.attachments).toEqual([{ id: "a".repeat(32), blob }]);
+  });
+});

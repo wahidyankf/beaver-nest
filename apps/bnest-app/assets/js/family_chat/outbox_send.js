@@ -24,6 +24,9 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
  * @typedef {object} SendOptions
  * @property {string} [replyToMessageId] the server ID of the message this one
  *   answers. Absent for an ordinary message.
+ * @property {string[]} [attachmentIds] the server photo ids this message
+ *   carries. Absent for a text-only message.
+ * @property {Blob[]} [attachmentBlobs] the photo blobs, in the same order.
  */
 
 /**
@@ -47,7 +50,7 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
  *   listeners: Map<string, Set<(status: string) => void>>,
  *   committed: Map<string, object>,
  *   clock: import("./clock.js").Clock,
- *   transport: (message: {clientMessageId: string, body: string, replyToMessageId?: string}) => Promise<TransportResult>,
+ *   transport: (message: {clientMessageId: string, body: string, replyToMessageId?: string, attachmentIds?: string[]}) => Promise<TransportResult>,
  *   onQueueFull: (() => void) | undefined,
  *   onAuthExpired: (() => void) | undefined,
  *   draining: boolean,
@@ -211,6 +214,9 @@ export async function attemptSend(state, message) {
       ...(message.replyToMessageId === undefined
         ? {}
         : { replyToMessageId: message.replyToMessageId }),
+      ...(message.attachmentIds === undefined
+        ? {}
+        : { attachmentIds: message.attachmentIds }),
     });
   } catch {
     result = { ok: false, retryable: true };

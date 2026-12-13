@@ -92,6 +92,13 @@ export async function resetScenario(): Promise<void> {
 
 const AYAH = (): Member => otherMember("Ayah");
 
+/** Refusals other than the attachmentIds shape the rolled-back fallback recovers from. */
+function unrecoveredRefusals(): string[] {
+  return server().rejectedDocuments.filter(
+    (refusal) => !refusal.includes("attachmentIds"),
+  );
+}
+
 function expect(condition: boolean, message: string): void {
   if (!condition) throw new Error(message);
 }
@@ -1434,8 +1441,8 @@ step("the room loads", async () => {
     "the room did not finish loading",
   );
   expect(
-    server().rejectedDocuments.length === 0,
-    `the server refused ${JSON.stringify(server().rejectedDocuments)}`,
+    unrecoveredRefusals().length === 0,
+    `the server refused ${JSON.stringify(unrecoveredRefusals())}`,
   );
   // Every message the server holds is on screen with its text, so a field
   // the room needs cannot go missing without a failure.
@@ -1454,10 +1461,7 @@ step("the visitor can send a message normally", async () => {
   const committed = committedFor(id);
   expect(committed?.body === "Masih bisa kirim", "the message did not commit");
   expect(rowFor(committed?.id ?? "") !== null, "the sent message is not shown");
-  expect(
-    server().rejectedDocuments.length === 0,
-    "the server refused the send",
-  );
+  expect(unrecoveredRefusals().length === 0, "the server refused the send");
   expectPreviousBundle();
 });
 
@@ -1490,9 +1494,13 @@ step("the visitor replies again with the bundle it still holds", async () => {
   expect(hasActivePage(), "the held page was closed");
   const id = await replyThroughMenu(requireTarget(), "Jam lima ya");
   await settle();
+  // The held bundle names attachmentIds until the rolled-back slot refuses
+  // it once; that refusal is the detection signal its fallback recovers
+  // from, so only a refusal of some other shape fails the held bundle.
+  const unrecovered = unrecoveredRefusals();
   expect(
-    server().rejectedDocuments.length === 0,
-    `the rolled-back slot refused the held bundle: ${JSON.stringify(server().rejectedDocuments)}`,
+    unrecovered.length === 0,
+    `the rolled-back slot refused the held bundle: ${JSON.stringify(unrecovered)}`,
   );
   await waitFor(
     () => committedFor(id ?? "") !== undefined,

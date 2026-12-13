@@ -25,6 +25,8 @@ function rowKey(namespace, clientMessageId) {
  *   clientMessageId: string,
  *   body: string,
  *   replyToMessageId?: string,
+ *   attachmentIds?: string[],
+ *   attachmentBlobs?: Blob[],
  *   status: string,
  *   attempt: number,
  *   retryCount: number,
@@ -50,6 +52,16 @@ export function toRow(namespace, message) {
     ...(message.replyToMessageId === undefined
       ? {}
       : { replyToMessageId: message.replyToMessageId }),
+    // Likewise only when the message carries photos: the ids and their
+    // blobs ride along so a reload can resume the send and re-show the
+    // previews. `QUEUE_SCHEMA_VERSION` 2 names this row shape; a version-1
+    // row has neither key and hydrates as a text-only message.
+    ...(message.attachmentIds === undefined
+      ? {}
+      : {
+          attachmentIds: message.attachmentIds,
+          attachmentBlobs: message.attachmentBlobs ?? [],
+        }),
     status: message.status,
     attempt: message.attempt,
     retryCount: message.retryCount,

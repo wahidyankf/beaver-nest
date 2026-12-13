@@ -20,6 +20,23 @@ export const MESSAGE_FIELDS_BASE = `
   senderDisplayName
   body
   bodyHtml
+  attachmentIds
+  committedAt
+`;
+
+// The same field list without the attachment ids, for a slot rolled back
+// to a schema that predates photos: asking that slot for the field refuses
+// the whole document, so the transport falls back to this shape (and a
+// photo message against such a slot fails visibly instead of going out
+// text-only).
+export const MESSAGE_FIELDS_WITHOUT_ATTACHMENTS = `
+  id
+  roomSlug
+  senderKind
+  senderId
+  senderDisplayName
+  body
+  bodyHtml
   committedAt
 `;
 
@@ -35,8 +52,11 @@ export const REPLY_FIELDS = `
  * so there is no state in which the browser asks for a field it will not
  * render, or renders a quote it did not ask for.
  */
-export function messageFields() {
-  return `${MESSAGE_FIELDS_BASE}${REPLY_FIELDS}`;
+export function messageFields(includeAttachments = true) {
+  const base = includeAttachments
+    ? MESSAGE_FIELDS_BASE
+    : MESSAGE_FIELDS_WITHOUT_ATTACHMENTS;
+  return `${base}${REPLY_FIELDS}`;
 }
 
 export const FAMILY_CHAT_ROOM_QUERY = `
@@ -63,14 +83,28 @@ export function familyChatMessagesQuery() {
 `;
 }
 
-export function sendFamilyChatMessageMutation() {
-  return `
+/** @param {boolean} [includeAttachments] false only for a rolled-back slot that predates photos */
+export function sendFamilyChatMessageMutation(includeAttachments = true) {
+  if (!includeAttachments) {
+    return `
   mutation SendFamilyChatMessage($roomSlug: String!, $clientMessageId: ID!, $body: String!, $replyToMessageId: ID) {
     sendFamilyChatMessage(
       roomSlug: $roomSlug
       clientMessageId: $clientMessageId
       body: $body
       replyToMessageId: $replyToMessageId
+    ) { ${messageFields(false)} }
+  }
+`;
+  }
+  return `
+  mutation SendFamilyChatMessage($roomSlug: String!, $clientMessageId: ID!, $body: String!, $replyToMessageId: ID, $attachmentIds: [ID!]) {
+    sendFamilyChatMessage(
+      roomSlug: $roomSlug
+      clientMessageId: $clientMessageId
+      body: $body
+      replyToMessageId: $replyToMessageId
+      attachmentIds: $attachmentIds
     ) { ${messageFields()} }
   }
 `;

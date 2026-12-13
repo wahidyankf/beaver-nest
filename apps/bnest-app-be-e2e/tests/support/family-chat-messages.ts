@@ -8,6 +8,7 @@ import { requireResponse, scenario } from "./family-chat-state";
 import {
   pageNodes,
   queryFamilyChatMessages,
+  readCsrfToken,
   sendFamilyChatMessage,
   type FamilyChatMessage,
   type GraphQlResponse,
@@ -20,6 +21,7 @@ export async function sendFromPage(
   body: string,
   clientMessageId: string,
   replyToMessageId: string | null = null,
+  attachmentIds: string[] | null = null,
 ): Promise<FamilyChatMessage | null> {
   const response = await sendFamilyChatMessage(
     page,
@@ -27,6 +29,7 @@ export async function sendFromPage(
     body,
     clientMessageId,
     replyToMessageId,
+    attachmentIds,
   );
   scenario.response = response;
   return response.data?.sendFamilyChatMessage ?? null;
@@ -46,6 +49,38 @@ export async function commitFromPage(
   );
   expect(message, JSON.stringify(requireResponse().errors)).not.toBeNull();
   return message?.id ?? "";
+}
+
+/**
+ * Stores one photo through the real attachments endpoint in the page's
+ * session and returns its id. The draft never touches the browser here: the
+ * endpoint takes the multipart body a real photo input would send.
+ */
+export async function uploadPhotoFromPage(
+  page: Page,
+  bytes: Buffer,
+): Promise<string> {
+  const csrfToken = await readCsrfToken(page);
+  const response = await page
+    .context()
+    .request.post("/family-chat/attachments", {
+      headers: { "x-csrf-token": csrfToken },
+      multipart: {
+        photo: {
+          name: "family-photo.png",
+          mimeType: "image/png",
+          buffer: bytes,
+        },
+      },
+    });
+  expect(response.status(), "the photo stored").toBe(201);
+  const stored = (await response.json()) as {
+    id?: string;
+    content_type?: string;
+  };
+  expect(stored.id, "the stored photo has an id").toBeTruthy();
+  expect(stored.content_type, "the stored photo is a PNG").toBe("image/png");
+  return stored.id ?? "";
 }
 
 /** The message the scenario's last send answered, or null for a refusal. */

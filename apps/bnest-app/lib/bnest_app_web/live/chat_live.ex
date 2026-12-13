@@ -326,8 +326,13 @@ defmodule BnestAppWeb.ChatLive do
       |> CodexChat.delete_attachments(removed)
       |> log_photo_cleanup("deleting a conversation's photos")
 
+      # Family Chat keeps its photos in the same per-owner directory, so the
+      # sweep's keep set carries every photo a committed family message
+      # holds; without it this sweep would delete them as orphans.
+      family_kept = BnestApp.FamilyChat.committed_attachment_ids(owner_id)
+
       owner_id
-      |> CodexChat.prune_attachments(socket.assigns.conversations, keep: pending)
+      |> CodexChat.prune_attachments(socket.assigns.conversations, keep: pending ++ family_kept)
       |> log_photo_cleanup("sweeping orphan photos")
     end
 
@@ -802,104 +807,46 @@ defmodule BnestAppWeb.ChatLive do
 
         <p :if={@chat.error} class="chat-error" role="alert">{@chat.error}</p>
 
-        <.form
-          for={@form}
+        <ChatComponents.composer
           id="chat-composer-form"
+          class="composer"
           phx-change="recover_draft"
           phx-auto-recover="recover_draft"
           phx-submit="send"
-          class="composer"
-          data-attach={to_string(attach_offered?(assigns))}
+          attach_offered={attach_offered?(assigns)}
+          pending_attachments={@pending_attachments}
+          remove_event="remove_attachment"
+          refusals={visible_refusals(assigns)}
+          send_label={if @chat.busy, do: "Working…", else: "Send"}
+          send_disabled={@chat.busy or not @model_access.available?}
+          send_class="send-button"
+          hint_id="chat-composer-hint"
         >
-          <div :if={attach_offered?(assigns)} data-role="attach-row">
-            <%!-- The photos and refusals come first, as they are drawn, so Tab follows the screen. The row is `display: contents`,
-                 so Attach joins the message box and Send on one line and an empty draft costs no extra row. --%>
-            <ul :if={@pending_attachments != []} data-role="attachment-previews">
-              <li
-                :for={{photo, position} <- Enum.with_index(@pending_attachments, 1)}
-                data-role="attachment-preview"
-              >
-                <img
-                  src={"/chat/attachments/#{photo.id}"}
-                  alt="Photo to send"
-                  width="112"
-                  height="112"
-                  data-role="attachment-image"
-                />
-                <button
-                  type="button"
-                  data-role="attachment-remove"
-                  phx-click="remove_attachment"
-                  phx-value-id={photo.id}
-                  aria-label={
-                    ChatComponents.attachment_remove_label(position, length(@pending_attachments))
-                  }
-                >
-                  <span aria-hidden="true">×</span>
-                </button>
-              </li>
-            </ul>
-            <div :if={@attachment_refusals != []} data-role="attachment-errors">
-              <ChatComponents.inline_notice
-                :for={refusal <- visible_refusals(assigns)}
-                message={refusal.message}
-                row_role="attachment-error-item"
-                text_role="attachment-error"
-                dismiss_role="attachment-dismiss"
-                dismiss={refusal.dismiss}
-              />
-            </div>
-            <button
-              type="button"
-              data-role="attach-toggle"
-              aria-haspopup="menu"
-              aria-expanded="false"
-              aria-controls="attach-menu"
-            >
-              Attach
-            </button>
-            <div id="attach-menu" data-role="attach-menu" role="menu" hidden>
-              <button type="button" role="menuitem" data-role="attach-library">
-                Photo library
-              </button>
-              <button type="button" role="menuitem" data-role="attach-camera">
-                Camera
-              </button>
-            </div>
+          <:attach_input>
             <.live_file_input
               upload={@uploads.images}
               data-role="attach-input"
               data-upload-revision={@upload_revision}
               hidden
             />
-          </div>
-          <.input
-            field={@form[:prompt]}
-            type="textarea"
-            label="Message"
-            placeholder="Ask Codex…"
-            rows="1"
-            data-role="chat-composer"
-            data-has-attachments={to_string(@pending_attachments != [])}
-            phx-hook="ChatComposer"
-            aria-describedby="chat-composer-hint"
-            disabled={not @model_access.available?}
-            readonly={@chat.busy}
-            required={@pending_attachments == []}
-          />
-          <button
-            type="submit"
-            class="send-button"
-            disabled={@chat.busy or not @model_access.available?}
-          >
-            <span :if={!@chat.busy}>Send</span>
-            <span :if={@chat.busy}>Working…</span>
-          </button>
-          <p id="chat-composer-hint" class="composer-hint" data-role="composer-hint">
-            <span class="hint-keyboard">Enter to send, Shift+Enter for a new line</span>
-            <span class="hint-touch">Shift+Enter to send</span>
-          </p>
-        </.form>
+          </:attach_input>
+          <:textarea>
+            <.input
+              field={@form[:prompt]}
+              type="textarea"
+              label="Message"
+              placeholder="Ask Codex…"
+              rows="1"
+              data-role="chat-composer"
+              data-has-attachments={to_string(@pending_attachments != [])}
+              phx-hook="ChatComposer"
+              aria-describedby="chat-composer-hint"
+              disabled={not @model_access.available?}
+              readonly={@chat.busy}
+              required={@pending_attachments == []}
+            />
+          </:textarea>
+        </ChatComponents.composer>
       </section>
     </main>
     """
