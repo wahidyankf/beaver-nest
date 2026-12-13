@@ -199,8 +199,11 @@ Given(
 
 Then("the room shows the control {string}", async ({ page }, text: string) => {
   await waitForRoomReady(page);
-  const control = page.locator('[data-role="family-chat-push-control"]');
-  await expect(control).toHaveText(text);
+  // The control's accessible name: its full text before the compact header,
+  // its aria-label after it. Either way the named control is what the
+  // member finds.
+  const control = page.getByRole("button", { name: text, exact: true });
+  await expect(control).toBeVisible();
   // Informational: nothing to press, and nothing to turn off.
   await expect(control).toBeDisabled();
   await expect(
