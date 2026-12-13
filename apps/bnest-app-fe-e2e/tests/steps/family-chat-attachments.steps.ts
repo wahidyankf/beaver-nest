@@ -4,6 +4,7 @@ import { createBdd } from "playwright-bdd";
 import { login } from "../support/authentication";
 import { openChatAsAdmin } from "../support/codex-diagrams";
 import { corruptPhotoBytes, photoBytes } from "../support/codex-photo-bytes";
+import { delivery, sendAttempts } from "../support/family-chat-delivery";
 import {
   instanceIdentities,
   type InstanceIdentities,
@@ -26,7 +27,11 @@ import { openFamilyChatRoom } from "../support/family-chat";
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A failed photo upload keeps the draft and can be retried
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A received photo message shows the photo at a fixed size
 
-const { Given, Then, When } = createBdd();
+const { Before, Given, Then, When } = createBdd();
+
+Before(() => {
+  uploadsFailing = false;
+});
 
 const PHOTO_INPUT = '[data-role="attach-input"]';
 const PREVIEW = '[data-role="attachment-preview"]';
@@ -49,7 +54,16 @@ const onePhoto = () => [
 ];
 
 When("the visitor attaches a photo to the draft", async ({ page }) => {
+  // A preview renders on pick, before the upload answers. The send steps
+  // below refuse a photo that is still uploading, so a passing run waits
+  // for the upload's answer here. While uploads are failing the request is
+  // aborted and never answers; the failure assertion after this step is the
+  // wait for that path instead.
+  const upload = uploadsFailing
+    ? null
+    : page.waitForResponse("**/family-chat/attachments");
   await attachFiles(page, onePhoto());
+  await upload;
   await expect(page.locator(PREVIEW)).toHaveCount(1);
 });
 
@@ -96,11 +110,19 @@ When(
   "the visitor types {string} and sends the draft",
   async ({ page }, text: string) => {
     await page.locator(MESSAGE_INPUT).fill(text);
+    // The shared "reaches status" assertion follows the send by its body,
+    // so the body is recorded (and the send log attached) before the click.
+    delivery.body = text;
+    sendAttempts(page);
     await page.locator(SEND).click();
   },
 );
 
 When("the visitor sends the draft with its photo", async ({ page }) => {
+  // A photo-only draft sends an empty body; the input's own value is what
+  // the send carries, so the status assertion follows that.
+  delivery.body = await page.locator(MESSAGE_INPUT).inputValue();
+  sendAttempts(page);
   await page.locator(SEND).click();
 });
 
@@ -139,7 +161,11 @@ Then(
 
 When("the visitor retries the photo upload", async ({ page }) => {
   uploadsFailing = false;
+  // The retry control clears while the replacement upload is still in
+  // flight, so the send after this step waits for the upload's answer.
+  const upload = page.waitForResponse("**/family-chat/attachments");
   await page.locator('[data-role="attachment-retry"]').click();
+  await upload;
   await expect(page.locator('[data-role="attachment-retry"]')).toHaveCount(0, {
     timeout: 15_000,
   });
