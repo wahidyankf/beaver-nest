@@ -31,6 +31,12 @@ function storeDouble(): {
   };
 }
 
+/** The id of a message the outbox accepted; a refusal stops the scenario with its reason. */
+function requireSent(id: string | null | undefined, refusal: string): string {
+  if (!id) throw new Error(refusal);
+  return id;
+}
+
 describe("rendering the sends a reopened room resumed", () => {
   it("shows the committed message of a resumed send that reached Sent before the room rendered", async () => {
     const clock = createFakeClock();
@@ -44,8 +50,10 @@ describe("rendering the sends a reopened room resumed", () => {
           message: { id: `server-${clientMessageId}`, body },
         }),
     });
-    const id = await outbox.send("Sent while the history loaded");
-    if (!id) throw new Error("the outbox refused the message");
+    const id = requireSent(
+      await outbox.send("Sent while the history loaded"),
+      "the outbox refused the message",
+    );
     await outbox.waitForStatus(id, STATUS.SENT);
     expect(outbox.pendingMessages()).toEqual([]);
 
@@ -82,11 +90,13 @@ describe("rendering a resumed photo send", () => {
       transport: () => new Promise(() => {}),
     });
     const blob = new Blob(["photo"], { type: "image/png" });
-    const id = await outbox.send("", {
-      attachmentIds: ["a".repeat(32)],
-      attachmentBlobs: [blob],
-    });
-    if (!id) throw new Error("the outbox refused the photo message");
+    requireSent(
+      await outbox.send("", {
+        attachmentIds: ["a".repeat(32)],
+        attachmentBlobs: [blob],
+      }),
+      "the outbox refused the photo message",
+    );
 
     const rendered: { attachmentIds?: string[]; attachments?: unknown[] }[] =
       [];

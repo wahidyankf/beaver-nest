@@ -237,62 +237,6 @@
         "vitest/valid-title": "error",
         "vitest/warn-todo": "error"
       }
-    },
-    // PR #274: the vitest and import rules enabled for assets/test stay off for these files, so PR #274 keeps
-    // its own lint state. Every other test file gets the full gate; remove this override when PR #274 lands.
-    {
-      "files": [
-        "assets/test/behaviour/codex_attachments.steps.ts",
-        "assets/test/behaviour/codex_layout.steps.ts",
-        "assets/test/behaviour/family_chat_attachments.steps.ts",
-        "assets/test/behaviour/family_chat_reply.steps.ts",
-        "assets/test/behaviour/support/browser_room.ts",
-        "assets/test/behaviour/support/send_hint.ts",
-        "assets/test/behaviour/verify.ts",
-        "assets/test/support/graphql_server.ts",
-        "assets/test/unit/app_entry.test.ts",
-        "assets/test/unit/chat_attach.test.ts",
-        "assets/test/unit/chat_attach_draft.test.ts",
-        "assets/test/unit/chat_attachment_css.test.ts",
-        "assets/test/unit/chat_keys.test.ts",
-        "assets/test/unit/family_chat/composer_attachments.test.ts",
-        "assets/test/unit/family_chat/graphql_request.test.ts",
-        "assets/test/unit/family_chat/mount_attach_draft.test.ts",
-        "assets/test/unit/family_chat/outbox.test.ts",
-        "assets/test/unit/family_chat/resumed_render.test.ts",
-        "assets/test/unit/family_chat/transport.test.ts"
-      ],
-      "plugins": ["vitest", "import"],
-      "rules": {
-        "import/default": "off",
-        "import/max-dependencies": "off",
-        "import/namespace": "off",
-        "import/no-absolute-path": "off",
-        "import/no-empty-named-blocks": "off",
-        "import/no-named-as-default": "off",
-        "import/no-named-as-default-member": "off",
-        "import/no-self-import": "off",
-        "import/no-unassigned-import": "off",
-        "vitest/expect-expect": "off",
-        "vitest/hoisted-apis-on-top": "off",
-        "vitest/no-commented-out-tests": "off",
-        "vitest/no-conditional-expect": "off",
-        "vitest/no-conditional-in-test": "off",
-        "vitest/no-conditional-tests": "off",
-        "vitest/no-disabled-tests": "off",
-        "vitest/no-focused-tests": "off",
-        "vitest/no-standalone-expect": "off",
-        "vitest/prefer-snapshot-hint": "off",
-        "vitest/require-awaited-expect-poll": "off",
-        "vitest/require-local-test-context-for-concurrent-snapshots": "off",
-        "vitest/require-mock-type-parameters": "off",
-        "vitest/require-to-throw-message": "off",
-        "vitest/valid-describe-callback": "off",
-        "vitest/valid-expect": "off",
-        "vitest/valid-expect-in-promise": "off",
-        "vitest/valid-title": "off",
-        "vitest/warn-todo": "off"
-      }
     }
   ]
 }

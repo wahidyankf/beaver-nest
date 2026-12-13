@@ -101,6 +101,7 @@ import {
   request,
 } from "../../../js/family_chat/graphql.js";
 import { asDouble } from "../../support/boundary";
+import { nthReply } from "../../support/nth_reply";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -152,13 +153,15 @@ describe("request: rolled-back slot fallback", () => {
       bodies.push(asDouble<string>(init.body));
       return {
         json: () =>
-          calls === 1
-            ? {
-                errors: [
-                  { message: "FamilyChatMessage has no field attachmentIds" },
-                ],
-              }
-            : { data: { ok: true } },
+          nthReply(
+            calls,
+            {
+              errors: [
+                { message: "FamilyChatMessage has no field attachmentIds" },
+              ],
+            },
+            { data: { ok: true } },
+          ),
       };
     });
 

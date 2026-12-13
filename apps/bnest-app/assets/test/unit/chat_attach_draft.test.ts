@@ -45,6 +45,23 @@ async function settled(): Promise<void> {
   await Promise.resolve();
 }
 
+/** The key of the draft's only item; a draft with no item fails the scenario. */
+function firstKey(draft: ReturnType<typeof draftWith>["draft"]): string {
+  const [item] = draft.items();
+  if (!item) throw new Error("the draft holds no item");
+  return item.key;
+}
+
+/** An upload the server refuses: the draft keeps the photo and its failed status. */
+function failingUpload(): Promise<{ id: string }> {
+  return Promise.reject(new Error("down"));
+}
+
+/** An upload the server accepts, answering with the photo's id. */
+function succeedingUpload(): Promise<{ id: string }> {
+  return Promise.resolve({ id: "b".repeat(32) });
+}
+
 describe("createAttachDraft", () => {
   it("accepts a PNG by its bytes and records the server id", async () => {
     const { draft } = draftWith(() => Promise.resolve({ id: "a".repeat(32) }));
@@ -123,19 +140,15 @@ describe("createAttachDraft: the limit", () => {
 
 describe("createAttachDraft: retry and removal", () => {
   it("keeps a failed upload on the draft and retries it from its file", async () => {
-    let fail = true;
-    const { draft } = draftWith(() =>
-      fail
-        ? Promise.reject(new Error("down"))
-        : Promise.resolve({ id: "b".repeat(32) }),
-    );
+    let upload: () => Promise<{ id: string }> = failingUpload;
+    const { draft } = draftWith(() => upload());
     await draft.add([png("a.png")]);
     await settled();
     expect(draft.items()[0]?.status).toBe("failed");
     expect(draft.hasUnready()).toBe(true);
 
-    fail = false;
-    expect(draft.retry(draft.items()[0]?.key ?? "")).toBe(true);
+    upload = succeedingUpload;
+    expect(draft.retry(firstKey(draft))).toBe(true);
     await settled();
     expect(draft.items()[0]?.status).toBe("ready");
     expect(draft.readyIds()).toEqual(["b".repeat(32)]);
@@ -149,7 +162,7 @@ describe("createAttachDraft: retry and removal", () => {
     );
     await draft.add([png("a.png")]);
     await settled();
-    const key = draft.items()[0]?.key ?? "";
+    const key = firstKey(draft);
     expect(draft.remove(key)).toBe(true);
     expect(draft.items()).toEqual([]);
     expect(discarded).toEqual(["c".repeat(32)]);

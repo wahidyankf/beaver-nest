@@ -27,7 +27,11 @@ const doubles = vi.hoisted(() => {
       };
     },
     colocatedHooks: {},
-    topbar: { config: vi.fn(), show: vi.fn(), hide: vi.fn() },
+    topbar: {
+      config: vi.fn<(...args: unknown[]) => void>(),
+      show: vi.fn<(...args: unknown[]) => void>(),
+      hide: vi.fn<(...args: unknown[]) => void>(),
+    },
   };
 });
 
@@ -81,9 +85,9 @@ function withRefusingStorage(check: () => void): void {
 
 function exerciseLiveReloader(): void {
   const reloader = {
-    enableServerLogs: vi.fn(),
-    openEditorAtCaller: vi.fn(),
-    openEditorAtDef: vi.fn(),
+    enableServerLogs: vi.fn<() => void>(),
+    openEditorAtCaller: vi.fn<(...args: unknown[]) => void>(),
+    openEditorAtDef: vi.fn<(...args: unknown[]) => void>(),
   };
   window.dispatchEvent(
     new CustomEvent("phx:live_reload:attached", { detail: reloader }),
@@ -132,13 +136,26 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+type PatchHooks = {
+  onBeforeElUpdated(from: unknown, to: unknown): boolean | void;
+};
+
+/** The DOM hooks app.js hands LiveView; the entry must have wired them. */
+function patchHooks(last: unknown[] | undefined): PatchHooks {
+  const options = asDouble<{ dom?: PatchHooks }>(last?.[2]);
+  const dom = options?.dom;
+  if (typeof dom?.onBeforeElUpdated !== "function")
+    throw new Error("no dom hook");
+  return dom;
+}
+
 describe("app bundle entry: wiring the bundle", () => {
   it("wires hooks, persistence, and the live socket", async () => {
     document.head.innerHTML = `<meta name="csrf-token" content="test-token">`;
     document.documentElement.dataset["browserPersistence"] = "true";
     Object.defineProperty(window.navigator, "serviceWorker", {
       configurable: true,
-      value: { register: vi.fn(async () => {}) },
+      value: { register: vi.fn<() => Promise<void>>(async () => {}) },
     });
     vi.stubEnv("NODE_ENV", "development");
     try {
@@ -197,19 +214,15 @@ describe("app bundle entry: patch keepers", () => {
     await import("../../js/app.js");
 
     const last = asDouble<unknown[]>(doubles.constructed.at(-1));
-    const options = asDouble<{
-      dom?: {
-        onBeforeElUpdated(from: unknown, to: unknown): boolean | void;
-      };
-    }>(last?.[2]);
-    if (typeof options?.dom?.onBeforeElUpdated !== "function")
-      throw new Error("no dom hook");
+    const dom = patchHooks(last);
 
     const from = document.createElement("div");
-    from.innerHTML = `<div data-role="attach-menu"></div>`;
+    from.dataset["role"] = "attach-menu";
+    from.hidden = true;
     const to = document.createElement("div");
-    to.innerHTML = `<div data-role="attach-menu"></div>`;
-    options.dom?.onBeforeElUpdated(from, to);
+    to.dataset["role"] = "attach-menu";
+    dom.onBeforeElUpdated(from, to);
+    expect(to.hidden).toBe(true);
   });
 });
 
