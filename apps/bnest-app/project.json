@@ -24,7 +24,7 @@
       "options": {
         "commands": [
           {
-            "command": "node --test --test-skip-pattern=integration tools/release-scenarios-*.test.mjs tools/continuity-contract.test.mjs tools/test-data-cleanup.test.mjs tools/test-data-cleanup-legacy.test.mjs",
+            "command": "node --test tools/release-scenarios-*.test.mjs tools/continuity-contract.test.mjs tools/test-data-cleanup.test.mjs tools/test-data-cleanup-legacy.test.mjs",
             "forwardAllArgs": false
           },
           {
@@ -224,6 +224,13 @@
     },
     "lint": {
       "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "{workspaceRoot}/scripts/**/*",
+        "{workspaceRoot}/.agents/skills/monitor-ci/scripts/**/*",
+        "{workspaceRoot}/apps/bnest-app-fe-e2e/tools/**/*",
+        "{workspaceRoot}/apps/bnest-app-be-e2e/tools/**/*"
+      ],
       "options": {
         "commands": [
           {
@@ -260,6 +267,10 @@
           },
           {
             "command": "tools/lint/node_modules/.bin/eslint --config tools/lint/eslint.config.mjs assets/js assets/test",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "tools/lint/node_modules/.bin/tsc --project tools/lint/tsconfig.json --noEmit",
             "forwardAllArgs": false
           },
           {

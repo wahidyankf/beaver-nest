@@ -36,5 +36,5 @@
     "../assets/vitest*.mts",
     "../priv/codex/*.mjs"
   ],
-  "exclude": ["lint/node_modules", "fixtures/**"]
+  "exclude": ["lint/node_modules", "lint/eslint.config.mjs", "fixtures/**"]
 }
