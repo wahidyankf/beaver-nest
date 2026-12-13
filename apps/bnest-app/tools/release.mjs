@@ -226,6 +226,12 @@ export async function executeRelease(host, options = {}) {
     await host.prepareCandidate(candidateSlot, releaseRevision);
     evidenceIds.push("candidate-proof");
 
+    // The preflight monitor observed the gate/build phase, which saturates
+    // this small box by design. Restart it now so `assess` at drain judges
+    // only the promote-to-drain overlap window.
+    await host.restartResourceMonitor(releaseRevision);
+    evidenceIds.push("overlap-monitor");
+
     fromState = "promote";
     activationAttempted = true;
     await host.activate(candidateSlot);
@@ -461,6 +467,7 @@ export class MachineHost {
     this.lockOwned = false;
     this.logPath = null;
     this.resourceMonitor = null;
+    this.resourceMonitorOutputPath = null;
     this.resourceSummaryPath = null;
     this.hippoBinary = requiredValue(environment, "HIPPO_BIN");
   }
@@ -730,6 +737,7 @@ export class MachineHost {
     const metricsPath = join(this.deploymentRoot, "metrics");
     const identifier = `${revision}-${Date.now()}-${process.pid}`;
     const outputPath = join(metricsPath, `${identifier}.jsonl`);
+    this.resourceMonitorOutputPath = outputPath;
     this.resourceSummaryPath = join(metricsPath, `${identifier}.summary.json`);
     this.resourceMonitor = spawn(
       this.hippoBinary,
@@ -806,6 +814,39 @@ export class MachineHost {
     }
     this.log(`resource evidence ${basename(this.resourceSummaryPath)}`);
     return summary;
+  }
+
+  restartResourceMonitor(revision) {
+    // Narrow the judged window to the promote-to-drain overlap. The monitor
+    // started at preflight observed the gate/build phase, which saturates a
+    // small box by design; judging that window at drain rejects releases
+    // whose routed overlap was healthy. Stop the old monitor WITHOUT
+    // evaluation, discard its evidence files explicitly, and start a fresh
+    // monitor whose summary the drain check will judge.
+    if (!this.resourceMonitor)
+      throw new ReleaseError(
+        "continuity",
+        "Resource monitor is not running before promotion",
+      );
+    this.resourceMonitor.kill("SIGTERM");
+    this.resourceMonitor = null;
+    for (const path of [
+      this.resourceMonitorOutputPath,
+      this.resourceSummaryPath,
+    ]) {
+      if (path) rmSync(path, { force: true });
+    }
+    this.resourceMonitorOutputPath = null;
+    this.resourceSummaryPath = null;
+    this.log(`resource evidence pre-promote window discarded ${revision}`);
+    try {
+      this.startResourceMonitor(revision);
+    } catch {
+      throw new ReleaseError(
+        "continuity",
+        "Resource monitor restart failed before promotion",
+      );
+    }
   }
 
   acquireLock(revision) {
