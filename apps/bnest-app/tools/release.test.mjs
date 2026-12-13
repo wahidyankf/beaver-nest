@@ -908,6 +908,7 @@ function fakeHost(overrides = {}) {
       return "not-required";
     },
     prepareCandidate: async (slot) => calls.push(`candidate:${slot}`),
+    restartResourceMonitor: async (rev) => calls.push(`restart:${rev}`),
     discardCandidate: async (slot) => calls.push(`discard:${slot}`),
     discardArtifact: async () => calls.push("discard-artifact"),
     recoverActivation: async () => {
@@ -949,6 +950,7 @@ test("runs one ordered transaction and releases the lock", async () => {
     "build",
     "migration",
     "candidate:green",
+    `restart:${revision}`,
     "activate:green",
     "routed",
     "cleanup:blue",
@@ -1092,6 +1094,72 @@ test("rolls back when resource evidence finds a continuity failure", async () =>
     "discard-artifact",
     "unlock",
   ]);
+});
+
+test("restarts the resource monitor between candidate proof and promotion", async () => {
+  // The preflight monitor also observes the gate/build phase, which saturates
+  // this 2-CPU box by design; `assess` at drain must judge only the
+  // promote-to-drain overlap, so the release restarts the monitor after the
+  // candidate is proven and before promotion.
+  const host = fakeHost();
+  const result = await executeRelease(host, { drainMs: 0 });
+  assert.equal(result.outcome, "passed");
+  assert.deepEqual(host.calls, [
+    "preflight",
+    "gates",
+    "build",
+    "migration",
+    "candidate:green",
+    `restart:${revision}`,
+    "activate:green",
+    "routed",
+    "cleanup:blue",
+    `converge:${revision}`,
+    "unlock",
+  ]);
+  const restart = result.evidenceIds.indexOf("overlap-monitor");
+  assert.ok(restart > result.evidenceIds.indexOf("candidate-proof"));
+  assert.ok(restart < result.evidenceIds.indexOf("promotion"));
+});
+
+test("aborts before promotion when the overlap monitor restart fails", async () => {
+  // A restart failure fails closed: no promotion, the candidate is retired,
+  // and the release never reaches the routed path.
+  const host = fakeHost({
+    restartResourceMonitor: async (rev) => {
+      host.calls.push(`restart:${rev}`);
+      throw new ReleaseError("continuity", "restart failed");
+    },
+  });
+  const result = await executeRelease(host);
+  assert.equal(result.outcome, "failed");
+  assert.equal(result.errorCategory, "continuity");
+  assert.equal(result.nextTransition, "diagnose");
+  assert.deepEqual(host.calls.slice(-5), [
+    "candidate:green",
+    `restart:${revision}`,
+    "discard:green",
+    "discard-artifact",
+    "unlock",
+  ]);
+  assert.ok(!host.calls.some((call) => call.startsWith("activate")));
+});
+
+test("discards the pre-promote evidence without assessing it", () => {
+  // Restarting must stop the preflight monitor without calling `assess` (its
+  // gate-phase window would reject every release on this 2-CPU box), drop its
+  // evidence files, and start a fresh monitor for the overlap window.
+  const source = readFileSync(
+    new URL("./release.mjs", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("restartResourceMonitor(revision) {");
+  assert.ok(start >= 0);
+  const body = source.slice(start, source.indexOf("\n  }", start));
+  assert.match(body, /SIGTERM/u);
+  assert.match(body, /startResourceMonitor\(revision\)/u);
+  assert.match(body, /discarded/u);
+  assert.doesNotMatch(body, /assess/u);
 });
 
 test("runs three serialized release transactions without residual state", async () => {
@@ -2254,6 +2322,7 @@ test("release: run builds an immutable artifact, promotes it, and prints one JSO
     "build",
     "migration",
     "candidate:green",
+    `restart:${revision}`,
     "activate:green",
     "routed",
     "cleanup:blue",
@@ -2267,6 +2336,7 @@ test("release: run builds an immutable artifact, promotes it, and prints one JSO
     "artifact-manifest",
     "migration-proof",
     "candidate-proof",
+    "overlap-monitor",
     "promotion",
     "routed-liveview",
     "cleanup",
