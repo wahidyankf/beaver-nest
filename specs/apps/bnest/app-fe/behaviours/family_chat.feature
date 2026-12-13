@@ -1778,6 +1778,38 @@ Feature: Family chat room
     And the sent message shows 1 photo
 
   @fe-vitest-unit
+  Scenario: A member sends a photo while its upload is still in flight
+    Given a visitor opens "/family-chat/ruang-keluarga"
+    Given photo uploads are held
+    When the visitor attaches a photo to the draft
+    And the visitor types "Slow photo" and sends the draft without waiting
+    And the held photo uploads complete
+    Then the message reaches status "Sent"
+    And the sent message shows 1 photo
+
+  @fe-vitest-unit
+  Scenario: A photo picked while a send waits for uploads goes with that message
+    Given a visitor opens "/family-chat/ruang-keluarga"
+    Given photo uploads are held
+    When the visitor attaches a photo to the draft
+    And the visitor types "Two photos" and sends the draft without waiting
+    And the visitor attaches another photo to the draft
+    And the held photo uploads complete
+    Then the message reaches status "Sent"
+    And the sent message shows 2 photos
+
+  @fe-vitest-unit
+  Scenario: A photo that fails while sending keeps the draft with one explanation
+    Given a visitor opens "/family-chat/ruang-keluarga"
+    Given photo uploads are held
+    When the visitor attaches a photo to the draft
+    And the visitor types "Keep this photo" and sends the draft without waiting
+    And the held photo uploads fail
+    Then the composer explains "A photo could not be saved yet. Try again or remove it."
+    And the message input still holds "Keep this photo"
+    And the composer shows 1 photo previews
+
+  @fe-vitest-unit
   Scenario: A received photo message shows the photo at a fixed size
     Given another member has sent a photo message
     When a visitor opens "/family-chat/ruang-keluarga"

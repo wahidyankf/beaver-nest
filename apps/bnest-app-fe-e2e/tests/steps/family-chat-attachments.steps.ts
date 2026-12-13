@@ -26,6 +26,8 @@ import { openFamilyChatRoom } from "../support/family-chat";
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A non-photo file is refused and the draft text remains
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A failed photo upload keeps the draft and can be retried
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A received photo message shows the photo at a fixed size
+// The send-while-uploading scenarios live in
+// family-chat-attachments-held.steps.ts beside the held-upload helpers.
 
 const { Before, Given, Then, When } = createBdd();
 
@@ -54,16 +56,11 @@ const onePhoto = () => [
 ];
 
 When("the visitor attaches a photo to the draft", async ({ page }) => {
-  // A preview renders on pick, before the upload answers. The send steps
-  // below refuse a photo that is still uploading, so a passing run waits
-  // for the upload's answer here. While uploads are failing the request is
-  // aborted and never answers; the failure assertion after this step is the
-  // wait for that path instead.
-  const upload = uploadsFailing
-    ? null
-    : page.waitForResponse("**/family-chat/attachments");
+  // A preview renders on pick, before the upload answers. Send now
+  // waits for the upload itself, so no step waits for its answer here;
+  // while uploads are held or failing the request does not answer yet
+  // either, and the scenario's own later step is the wait for that path.
   await attachFiles(page, onePhoto());
-  await upload;
   await expect(page.locator(PREVIEW)).toHaveCount(1);
 });
 
@@ -162,10 +159,9 @@ Then(
 When("the visitor retries the photo upload", async ({ page }) => {
   uploadsFailing = false;
   // The retry control clears while the replacement upload is still in
-  // flight, so the send after this step waits for the upload's answer.
-  const upload = page.waitForResponse("**/family-chat/attachments");
+  // flight; Send waits for its answer itself, so this step only waits
+  // for the control to clear.
   await page.locator('[data-role="attachment-retry"]').click();
-  await upload;
   await expect(page.locator('[data-role="attachment-retry"]')).toHaveCount(0, {
     timeout: 15_000,
   });

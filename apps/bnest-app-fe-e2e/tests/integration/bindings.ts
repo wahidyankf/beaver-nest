@@ -288,4 +288,7 @@ export const bindingLevel = "integration";
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A member sends a photo with no caption
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Removing the pending photo sends only the text
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A failed photo upload keeps the draft and can be retried
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A member sends a photo while its upload is still in flight
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A photo picked while a send waits for uploads goes with that message
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A photo that fails while sending keeps the draft with one explanation
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A received photo message shows the photo at a fixed size

@@ -240,13 +240,29 @@ export interface World {
  */
 export const uploadControl: {
   fail: boolean;
+  hold: boolean;
+  held: {
+    memberId: string;
+    name: string;
+    complete: () => void;
+    failUpload: () => void;
+  }[];
   uploads: { memberId: string; name: string; id: string }[];
   discards: { memberId: string; id: string }[];
   sequence: number;
-} = { fail: false, uploads: [], discards: [], sequence: 0 };
+} = {
+  fail: false,
+  hold: false,
+  held: [],
+  uploads: [],
+  discards: [],
+  sequence: 0,
+};
 
 export function resetUploadControl(): void {
   uploadControl.fail = false;
+  uploadControl.hold = false;
+  uploadControl.held = [];
   uploadControl.uploads = [];
   uploadControl.discards = [];
 }

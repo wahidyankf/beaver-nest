@@ -4,6 +4,7 @@ import { verifyCorpus } from "./corpus_runner";
 import {
   familyChatSteps,
   familyChatAttachmentSteps,
+  familyChatAttachmentHeldSteps,
   familyChatReplySteps,
   resetScenario,
   familyChatMarkdownSteps,
@@ -48,6 +49,7 @@ verifyCorpus({
   steps: [
     ...familyChatSteps(),
     ...familyChatAttachmentSteps(),
+    ...familyChatAttachmentHeldSteps(),
     ...familyChatReplySteps(),
     ...familyChatMarkdownSteps(),
     ...familyChatDiagramSteps(),

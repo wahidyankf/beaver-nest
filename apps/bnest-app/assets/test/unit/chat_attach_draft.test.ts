@@ -23,8 +23,14 @@ type DraftWithResult = {
   discarded: string[];
 };
 
+type TimerHooks = {
+  setTimer: (fn: () => void, delayMs: number) => unknown;
+  clearTimer: (handle: unknown) => void;
+};
+
 function draftWith(
   upload: (file: File) => Promise<{ id: string }>,
+  timers?: TimerHooks,
 ): DraftWithResult {
   const discarded: string[] = [];
   const draft = createAttachDraft({
@@ -35,14 +41,55 @@ function draftWith(
     },
     createObjectURL: () => "blob:preview",
     revokeObjectURL: () => {},
+    ...(timers ? timers : {}),
   });
   return { draft, discarded };
+}
+
+// Manual timers: the unit layer is hermetic, so the bounded-wait test
+// fires the timeout by hand instead of waiting on a real clock.
+function manualTimers(): TimerHooks & { fireAll: () => void } {
+  const pending = new Map<number, () => void>();
+  let sequence = 0;
+  return {
+    setTimer: (fn: () => void) => {
+      sequence += 1;
+      pending.set(sequence, fn);
+      return sequence;
+    },
+    clearTimer: (handle: unknown) => {
+      if (typeof handle === "number") pending.delete(handle);
+    },
+    fireAll: () => {
+      const due = [...pending.values()];
+      pending.clear();
+      due.forEach((fn) => fn());
+    },
+  };
 }
 
 // Let the injected uploader's promise land on the item.
 async function settled(): Promise<void> {
   await Promise.resolve();
   await Promise.resolve();
+}
+
+type Deferred<T> = {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+  reject: (error: unknown) => void;
+};
+
+const noop: () => void = () => {};
+
+function deferred<T>(): Deferred<T> {
+  let resolve: (value: T) => void = noop;
+  let reject: (error: unknown) => void = noop;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
 }
 
 /** The key of the draft's only item; a draft with no item fails the scenario. */
@@ -166,5 +213,82 @@ describe("createAttachDraft: retry and removal", () => {
     expect(draft.remove(key)).toBe(true);
     expect(draft.items()).toEqual([]);
     expect(discarded).toEqual(["c".repeat(32)]);
+  });
+});
+
+// The send path waits on this: Send while an upload is still in flight
+// must finish queued with the photo once the upload lands, cover a photo
+// picked during the wait, settle (not hang) on failure, and stay bounded
+// by a timeout so a hung upload never hangs Send.
+describe("createAttachDraft: waiting for uploads to settle", () => {
+  it("resolves ready once an in-flight upload completes", async () => {
+    const upload = deferred<{ id: string }>();
+    const { draft } = draftWith(() => upload.promise);
+    await draft.add([png("a.png")]);
+    expect(draft.items()[0]?.status).toBe("uploading");
+
+    const waiting = draft.waitForUploadsToSettle();
+    upload.resolve({ id: "a".repeat(32) });
+
+    await expect(waiting).resolves.toBe("ready");
+    expect(draft.readyIds()).toEqual(["a".repeat(32)]);
+  });
+
+  it("covers a photo picked while waiting", async () => {
+    const uploads: Deferred<{ id: string }>[] = [];
+    const { draft } = draftWith(() => {
+      const next = deferred<{ id: string }>();
+      uploads.push(next);
+      return next.promise;
+    });
+    await draft.add([png("1.png")]);
+    const waiting = draft.waitForUploadsToSettle();
+
+    await draft.add([png("2.png")]);
+    uploads[0]?.resolve({ id: "a".repeat(32) });
+    await settled();
+    expect(draft.items()[1]?.status).toBe("uploading");
+
+    uploads[1]?.resolve({ id: "b".repeat(32) });
+    await expect(waiting).resolves.toBe("ready");
+    expect(draft.readyIds()).toEqual(["a".repeat(32), "b".repeat(32)]);
+  });
+});
+
+describe("createAttachDraft: waiting for uploads to settle, failure", () => {
+  it("settles as failed when an upload fails, without hanging", async () => {
+    const upload = deferred<{ id: string }>();
+    const { draft } = draftWith(() => upload.promise);
+    await draft.add([png("a.png")]);
+    const waiting = draft.waitForUploadsToSettle();
+
+    upload.reject(new Error("down"));
+
+    await expect(waiting).resolves.toBe("failed");
+    expect(draft.items()[0]?.status).toBe("failed");
+    expect(draft.hasUnready()).toBe(true);
+  });
+
+  it("times out bounded while an upload never settles", async () => {
+    const timers = manualTimers();
+    const { draft } = draftWith(
+      () => new Promise<{ id: string }>(() => {}),
+      timers,
+    );
+    await draft.add([png("a.png")]);
+
+    const waiting = draft.waitForUploadsToSettle(30_000);
+    timers.fireAll();
+
+    await expect(waiting).resolves.toBe("timeout");
+    expect(draft.items()[0]?.status).toBe("uploading");
+  });
+
+  it("is ready at once when nothing is uploading", async () => {
+    const { draft } = draftWith(() => Promise.resolve({ id: "a".repeat(32) }));
+    await expect(draft.waitForUploadsToSettle()).resolves.toBe("ready");
+    await draft.add([png("a.png")]);
+    await settled();
+    await expect(draft.waitForUploadsToSettle()).resolves.toBe("ready");
   });
 });
