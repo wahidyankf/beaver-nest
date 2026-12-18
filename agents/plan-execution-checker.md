@@ -22,8 +22,8 @@ Audits what execution actually produced, against what the plan said it would.
 
 ## Responsibility
 
-Read the Technical Plan through `./retriever` at the revision number the check froze, per
-[Frozen Revision](../repo-governance/conventions/technical-plan.md#frozen-revision). Evaluate in this fixed order —
+Read the Technical Plan through `./retriever` at the revision number the check froze, per [Revisions and
+Ledger](../repo-governance/conventions/technical-plan/011-revisions-and-ledger.md). Evaluate in this fixed order —
 scope, requirements, checklist evidence, gates, cleanup, knowledge capture, Design Documents — and return one terminal
 verdict, which the caller records in the [Technical Plan Ledger](../docs/reference/technical-plan-ledger.md).
 

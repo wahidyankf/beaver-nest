@@ -59,8 +59,10 @@ compatibility: Requires the pinned ./retriever wrapper at the repository root, w
 1. Every other write needs the owner's approval, in the order the next items give for a delete: any other command of
    those groups, such as `duplicate`, `restore`, `archive`, `unpublish`, or `templatize`, and every write of any
    other group, such as `shares`, `users`, `groups`, `comments`, `oauth-clients`, `webhook-subscriptions`,
-   `access-requests`, or `api-keys`. A listed write that changes access, through `--permission` or `--sharing`,
-   needs approval too.
+   `access-requests`, or `api-keys`. A listed write that changes access needs approval too: `--permission` or
+   `--sharing`, and a move to another collection, by `documents move` or by `--collection-id` on `documents update`,
+   because the collection decides who can read the document. A move within the same collection, such as a reorder with
+   `--index`, runs directly.
 1. Run a dry run only when the owner asks for one. Then run the same command under the global `--dry-run`, for example
    `./retriever --dry-run outline documents create --source <id> --title Example`, show the owner the plan that came
    back, and write only after the owner approves that plan. The wrapper admits the outline write shapes under
@@ -91,11 +93,17 @@ compatibility: Requires the pinned ./retriever wrapper at the repository root, w
      --parent-document-id <parent-uuid> --index <n>
    ```
 
+   For a document at the top of its collection, pass an empty parent, `--parent-document-id ''`, which the CLI reads
+   as the top of the collection. `--collection-id` names the document's current collection unless the owner approved
+   the move to another.
+
 1. Update an existing document only from the revision just read: read it with
    `./retriever -o json outline documents get <id>`, take its revision number, and pass it as `--last-revision <n>` to
    `outline documents update`, so the wiki refuses the write if the document moved on. On that refusal, read the
    document again and redo the change on the new text; never retry the same write without the flag. Followed: every
-   update carries `--last-revision` from a read in the same task. Violated: an update runs without it.
+   update carries `--last-revision` from a read in the same task. Violated: an update runs without it. For a Technical
+   Plan, which revision to pass and what a mismatch means follow
+   [Revisions and Ledger](../../../repo-governance/conventions/technical-plan/011-revisions-and-ledger.md).
 1. Write document text worth reading, not bland: open with a one-line takeaway, use headings, tables for comparisons,
    and callouts for warnings, in every create and every update that writes text. Add a Mermaid diagram where a flow,
    sequence, structure, or relationship reads faster as a picture than as prose, and add none where it would not,

@@ -4,7 +4,7 @@
 
 Every substantive item in the TP's Delivery section is terminal, and the TP is not yet at `Status: Done`. The check
 reads the TP at one frozen revision, per the
-[Technical Plan Convention](../../conventions/technical-plan.md#frozen-revision).
+[Revisions and Ledger](../../conventions/technical-plan/011-revisions-and-ledger.md).
 
 ## Sequence
 

@@ -29,8 +29,10 @@ part. It never changes, even when the title does.
 Before creating a TP, list every title starting with `TP-{YYYY}-` for the current year:
 `./retriever -o json outline documents search-titles "TP-{YYYY}-" --status-filter published,archived,draft`, reading
 every page. The number is one more than the highest found there, drafts and archived TPs included, or in the
-[ledger](#ledger), whichever is higher; `0001` when neither has one. After the create, search that id again; a
-duplicate stops the work for the owner. A number is never reused.
+[tracked ledger](../../docs/reference/technical-plan-ledger.md), whichever is higher; `0001` when neither has one.
+After the create, search that id again. When two TPs carry it, the one created first keeps it, and the other writer
+stops and reports to the owner. A number with a tracked-ledger row is never reused; the number of a deleted TP that has
+no row can be taken again, because nothing records it.
 
 ## Status
 
@@ -77,24 +79,12 @@ masked; a placeholder such as `<api-token>` stands in for one. The wiki host and
 repository file, commit, and pull request that names a TP, under
 [public-repository data safety](public-repository-data-safety.md).
 
-## Frozen Revision
+## Revisions and Ledger
 
-`plan-checker`, `plan-fixer`, and `plan-execution-checker` judge a TP at one Outline revision number. The caller reads
-the TP with `./retriever -o json outline documents get <id>` and records its revision number before the first audit.
-Every audit reads that revision's text. Each `plan-fixer` write raises the revision, so before each write the fixer
-reads the TP again and passes that revision as `--last-revision <n>`. The caller freezes again at the start of every
-cycle and records each cycle's revision in the ledger; only a change by someone else ends the gate `BLOCKED` with cause
-`input-changed`.
-
-## Ledger
-
-Each gate verdict on a TP becomes one row of the tracked [Technical Plan
-Ledger](../../docs/reference/technical-plan-ledger.md): the TP id, the TP's revision at the verdict, read after the last
-repair, the gate, the verdict (`PASS`, `PASS_WITH_FINDINGS`, `FAIL`, or `BLOCKED`), the evidence, the commit SHA of this
-repository the gate ran against, and the date. The row lands through the [integration path](integration-path.md), in the
-pull request of the work it judges or one of its own. The ledger names no wiki host or workspace address and holds no
-credential. The gate's row-by-row working ledger stays uncommitted under `local-tmp/`, per the [Quality Gate
-Contract](../development/quality-gate-contract.md).
+Every write to a TP returns a revision number, which gates and execution use to detect an edit by someone else. Each
+gate verdict becomes one row of the tracked [Technical Plan Ledger](../../docs/reference/technical-plan-ledger.md), and
+each run keeps an uncommitted working ledger under `local-tmp/`. [Revisions and
+Ledger](technical-plan/011-revisions-and-ledger.md) is the one definition of both.
 
 ## Modules
 
@@ -108,6 +98,7 @@ Contract](../development/quality-gate-contract.md).
 8. [Bug-Fix Plan](technical-plan/008-bug-fix-plan.md)
 9. [Dependency Graph and Recovery](technical-plan/009-dependency-graph-and-recovery.md)
 10. [Project Pages](technical-plan/010-project-pages.md)
+11. [Revisions and Ledger](technical-plan/011-revisions-and-ledger.md)
 
 ## What This Convention Does Not Decide
 

@@ -13,7 +13,7 @@ compatibility: Requires read access to the repository and the ability to re-run 
 
 The temporal sibling of validating a draft. The same domains, asked after the fact, against the repository instead of
 against the text. The text is the Technical Plan, read at its frozen revision per the
-[Technical Plan Convention](../../../repo-governance/conventions/technical-plan.md#frozen-revision).
+[Revisions and Ledger](../../../repo-governance/conventions/technical-plan/011-revisions-and-ledger.md).
 
 ## Verify Against the Repository, Not the Checklist
 

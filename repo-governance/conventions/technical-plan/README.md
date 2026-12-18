@@ -15,3 +15,4 @@ Read in order. Each module is a self-contained part of the rule the
 - [008 Bug-Fix Plan](008-bug-fix-plan.md)
 - [009 Dependency Graph and Recovery](009-dependency-graph-and-recovery.md)
 - [010 Project Pages](010-project-pages.md)
+- [011 Revisions and Ledger](011-revisions-and-ledger.md)

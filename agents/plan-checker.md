@@ -24,9 +24,8 @@ Audits a frozen plan draft and reports. It changes nothing.
 
 ## Responsibility
 
-1. Read the Technical Plan through `./retriever` at the revision number the gate froze, per
-   [Frozen Revision](../repo-governance/conventions/technical-plan.md#frozen-revision). A moving draft cannot be
-   audited.
+1. Read the Technical Plan through `./retriever` at the revision number the gate froze, per [Revisions and
+   Ledger](../repo-governance/conventions/technical-plan/011-revisions-and-ledger.md). A moving draft cannot be audited.
 2. Check the TP's status line and the parts the
    [Technical Plan Convention](../repo-governance/conventions/technical-plan.md#parts-of-a-tp) requires, and report
    each gap as found. No plan structural validator exists, so this check is its own.

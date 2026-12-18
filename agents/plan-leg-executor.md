@@ -68,9 +68,14 @@ caller runs leak review and review rows with an execution-tier read-only checker
 - **Settled decisions:** before returning a blocker, search the decision records, the brief, and standing rules; apply a
   settled one, record it, report after. Only a genuinely irreversible choice with more than one defensible answer
   returns as a blocker. Open design goes to [SWE Architect](swe-architect.md) via the caller.
+- **TP revision:** writes to one TP are serial, so the leg writes to the TP only while the orchestrator has handed it
+  the TP. It checks the brief's recorded revision before each TP write, records each write's returned revision, and
+  reports the revision of its last write on every stop, per
+  [Revisions and Ledger](../repo-governance/conventions/technical-plan/011-revisions-and-ledger.md).
 - **Hand-off state:** five lines under the unit in the TP's Delivery section: head sha, done, in flight, next item,
   blockers, verified against `git log` and `git status` on takeover. Rewrite on every stop.
-- **Brief:** names the phase, repository, leg, and new decisions. General rules live here, not tool or machine quirks.
+- **Brief:** names the phase, repository, leg, new decisions, and the orchestrator's recorded TP revision. General rules
+  live here, not tool or machine quirks.
 
 ## Blockers
 

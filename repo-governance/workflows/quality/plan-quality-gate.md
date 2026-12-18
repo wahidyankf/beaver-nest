@@ -41,13 +41,11 @@ leaves the table and becomes judgeable.
 
 ## Cycle
 
-Each cycle is one full audit by `plan-checker`, loading the `plan-validating-quality` skill, and one repair by
-[Plan Propagation](plan-propagation.md), run by `plan-fixer`, per
-[Sequence and Termination](../../development/quality-gate-contract/002-sequence-and-termination.md). At the start of
-every cycle the caller reads the TP with `./retriever -o json outline documents get <id>` and records that cycle's
-revision number in the working ledger, per [Frozen Revision](../../conventions/technical-plan.md#frozen-revision). The
-fixer's own writes raise the revision and are expected; a change by anyone else ends the gate `BLOCKED` with cause
-`input-changed`. The audit reads that cycle's frozen revision and asks whether:
+Each cycle is one full audit by `plan-checker`, loading the `plan-validating-quality` skill, and one repair by [Plan
+Propagation](plan-propagation.md), run by `plan-fixer`, per [Sequence and
+Termination](../../development/quality-gate-contract/002-sequence-and-termination.md). Revisions, the baseline, and
+`input-changed` follow [Revisions and Ledger](../../conventions/technical-plan/011-revisions-and-ledger.md). The audit
+reads the recorded revision and asks whether:
 
 1. the acceptance criteria are testable, and are the right ones for the stated outcome;
 2. the Delivery section is executable by someone who was not present, in dependency order, per
@@ -76,15 +74,15 @@ applies unchanged. This gate adds no row.
 | `BLOCKED`            | records the cause (tooling, input-changed, or unavailable), then acts as for `FAIL` |
 
 No verdict stops the caller, and none authorizes execution, a commit, or a push. The verdict is recorded as one row of
-the [Technical Plan Ledger](../../../docs/reference/technical-plan-ledger.md): the TP id, the TP's revision when the
-verdict is recorded (after the last repair, so also for `FAIL` with no progress), the gate, the verdict, its evidence
-such as `2 cycles, 3 LOW open`, the commit SHA, and the date.
+the [Technical Plan Ledger](../../../docs/reference/technical-plan-ledger.md): its Revision as [Revisions and
+Ledger](../../conventions/technical-plan/011-revisions-and-ledger.md#tracked-ledger-row) defines it, and its evidence
+such as `2 cycles, 3 LOW open`.
 
 ## Ledger
 
 `local-tmp/quality/plan/<tp-id>__<YYYYMMDDTHHMMZ>.md`, with the columns and closing verdict block in
 [the contract](../../development/quality-gate-contract/003-verdicts-ledger-and-relations.md#ledger). It is never
-committed; only the verdict row reaches the tracked Technical Plan Ledger.
+committed; only the verdict row reaches the tracked ledger.
 
 ## Example Usage
 
