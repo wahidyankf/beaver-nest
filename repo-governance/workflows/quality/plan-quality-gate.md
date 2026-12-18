@@ -76,8 +76,9 @@ applies unchanged. This gate adds no row.
 | `BLOCKED`            | records the cause (tooling, input-changed, or unavailable), then acts as for `FAIL` |
 
 No verdict stops the caller, and none authorizes execution, a commit, or a push. The verdict is recorded as one row of
-the [Technical Plan Ledger](../../../docs/reference/technical-plan-ledger.md): the TP id, the last cycle's revision, the
-gate, the verdict, its evidence such as `2 cycles, 3 LOW open`, the commit SHA, and the date.
+the [Technical Plan Ledger](../../../docs/reference/technical-plan-ledger.md): the TP id, the TP's revision when the
+verdict is recorded (after the last repair, so also for `FAIL` with no progress), the gate, the verdict, its evidence
+such as `2 cycles, 3 LOW open`, the commit SHA, and the date.
 
 ## Ledger
 

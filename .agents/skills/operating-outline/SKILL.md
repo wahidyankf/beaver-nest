@@ -49,12 +49,18 @@ compatibility: Requires the pinned ./retriever wrapper at the repository root, w
 
 1. A write is any command that changes a document, collection, or other Outline object. `./retriever describe` names
    each command's effect: `additive`, `update`, or `destructive`.
-1. Run a create or an update of a document or collection directly, with `--allow-write` as the wrapper's first argument,
-   before every other flag. Run no `--dry-run` first and ask no approval question, because the owner wants creates and
-   updates without extra rounds. The wrapper consumes `--allow-write` and never forwards it, and it refuses it anywhere
-   else. Followed: the first command run for a create or an update carries `--allow-write`, and no plan or question came
-   before it. Violated: a dry run or an approval question precedes a create or an update the owner did not ask to
-   preview.
+1. Exactly these writes run directly, and the list is closed: `outline documents create`, `outline documents update`,
+   `outline documents move`, `outline collections create`, `outline collections update`, `outline collections move`,
+   and `outline attachments upload`. Run one with `--allow-write` as the wrapper's first argument, before every other
+   flag. Run no `--dry-run` first and ask no approval question, because the owner wants these without extra rounds. The
+   wrapper consumes `--allow-write` and never forwards it, and it refuses it anywhere else. Followed: the first command
+   run for a listed write carries `--allow-write`, and no plan or question came before it. Violated: a dry run or an
+   approval question precedes a listed write the owner did not ask to preview.
+1. Every other write needs the owner's approval, in the order the next items give for a delete: any other command of
+   those groups, such as `duplicate`, `restore`, `archive`, `unpublish`, or `templatize`, and every write of any
+   other group, such as `shares`, `users`, `groups`, `comments`, `oauth-clients`, `webhook-subscriptions`,
+   `access-requests`, or `api-keys`. A listed write that changes access, through `--permission` or `--sharing`,
+   needs approval too.
 1. Run a dry run only when the owner asks for one. Then run the same command under the global `--dry-run`, for example
    `./retriever --dry-run outline documents create --source <id> --title Example`, show the owner the plan that came
    back, and write only after the owner approves that plan. The wrapper admits the outline write shapes under
@@ -77,6 +83,13 @@ compatibility: Requires the pinned ./retriever wrapper at the repository root, w
    explicit request for that document. Followed: every create carries `--publish true`, `--collection-id`, and
    `--full-width true`, and `--parent-document-id` whenever the document has a parent. Violated: a create lands as a
    draft, outside its collection or parent, or at the default width.
+
+1. Move a document with its full placement, the same shape every time:
+
+   ```sh
+   ./retriever --allow-write outline documents move <id> --source <id> --collection-id <collection-uuid> \
+     --parent-document-id <parent-uuid> --index <n>
+   ```
 
 1. Update an existing document only from the revision just read: read it with
    `./retriever -o json outline documents get <id>`, take its revision number, and pass it as `--last-revision <n>` to

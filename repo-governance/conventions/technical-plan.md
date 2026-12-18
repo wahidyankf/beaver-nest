@@ -28,8 +28,9 @@ part. It never changes, even when the title does.
 
 Before creating a TP, list every title starting with `TP-{YYYY}-` for the current year:
 `./retriever -o json outline documents search-titles "TP-{YYYY}-" --status-filter published,archived,draft`, reading
-every page. Take the highest number found plus one, or `0001` when there is none. Repeat the search just before the
-create; when another TP took the number in between, take the next free one. A number is never reused.
+every page. The number is one more than the highest found there, drafts and archived TPs included, or in the
+[ledger](#ledger), whichever is higher; `0001` when neither has one. After the create, search that id again; a
+duplicate stops the work for the owner. A number is never reused.
 
 ## Status
 
@@ -87,13 +88,13 @@ cycle and records each cycle's revision in the ledger; only a change by someone 
 
 ## Ledger
 
-Each gate verdict on a TP becomes one row of the tracked
-[Technical Plan Ledger](../../docs/reference/technical-plan-ledger.md): the TP id, the revision number judged, the gate,
-the verdict (`PASS`, `PASS_WITH_FINDINGS`, `FAIL`, or `BLOCKED`), the evidence, the commit SHA of this repository the
-gate ran against, and the date. The row lands through the
-[integration path](integration-path.md), in the pull request of the work it judges or one of its own. The ledger names
-no wiki host or workspace address and holds no credential. The gate's row-by-row working ledger stays uncommitted under
-`local-tmp/`, per the [Quality Gate Contract](../development/quality-gate-contract.md).
+Each gate verdict on a TP becomes one row of the tracked [Technical Plan
+Ledger](../../docs/reference/technical-plan-ledger.md): the TP id, the TP's revision at the verdict, read after the last
+repair, the gate, the verdict (`PASS`, `PASS_WITH_FINDINGS`, `FAIL`, or `BLOCKED`), the evidence, the commit SHA of this
+repository the gate ran against, and the date. The row lands through the [integration path](integration-path.md), in the
+pull request of the work it judges or one of its own. The ledger names no wiki host or workspace address and holds no
+credential. The gate's row-by-row working ledger stays uncommitted under `local-tmp/`, per the [Quality Gate
+Contract](../development/quality-gate-contract.md).
 
 ## Modules
 
