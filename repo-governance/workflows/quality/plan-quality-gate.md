@@ -43,10 +43,11 @@ leaves the table and becomes judgeable.
 
 Each cycle is one full audit by `plan-checker`, loading the `plan-validating-quality` skill, and one repair by
 [Plan Propagation](plan-propagation.md), run by `plan-fixer`, per
-[Sequence and Termination](../../development/quality-gate-contract/002-sequence-and-termination.md). Before the first
-cycle the caller reads the TP with `./retriever -o json outline documents get <id>` and records its revision number, per
-[Frozen Revision](../../conventions/technical-plan.md#frozen-revision); a revision that moves outside the gate ends it
-`BLOCKED` with cause `input-changed`. The audit reads that frozen revision and asks whether:
+[Sequence and Termination](../../development/quality-gate-contract/002-sequence-and-termination.md). At the start of
+every cycle the caller reads the TP with `./retriever -o json outline documents get <id>` and records that cycle's
+revision number in the working ledger, per [Frozen Revision](../../conventions/technical-plan.md#frozen-revision). The
+fixer's own writes raise the revision and are expected; a change by anyone else ends the gate `BLOCKED` with cause
+`input-changed`. The audit reads that cycle's frozen revision and asks whether:
 
 1. the acceptance criteria are testable, and are the right ones for the stated outcome;
 2. the Delivery section is executable by someone who was not present, in dependency order, per
@@ -75,8 +76,8 @@ applies unchanged. This gate adds no row.
 | `BLOCKED`            | records the cause (tooling, input-changed, or unavailable), then acts as for `FAIL` |
 
 No verdict stops the caller, and none authorizes execution, a commit, or a push. The verdict is recorded as one row of
-the [Technical Plan Ledger](../../../docs/reference/technical-plan-ledger.md): the TP id, the frozen revision, the gate,
-the verdict, its evidence such as `2 cycles, 3 LOW open`, the commit SHA, and the date.
+the [Technical Plan Ledger](../../../docs/reference/technical-plan-ledger.md): the TP id, the last cycle's revision, the
+gate, the verdict, its evidence such as `2 cycles, 3 LOW open`, the commit SHA, and the date.
 
 ## Ledger
 

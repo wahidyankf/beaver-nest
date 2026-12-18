@@ -33,8 +33,8 @@ the plan's owner.
 
 ## Procedure
 
-1. **Confirm the plan is the one audited.** A Technical Plan whose revision moved since the ledger froze ends the
-   run `input-changed`, with nothing edited.
+1. **Confirm the plan is the one audited.** A Technical Plan whose revision moved since the ledger froze, by a change
+   other than this gate's own repairs, ends the run `input-changed`, with nothing edited.
 2. **Order by priority,** as
    [Assessing Criticality and Confidence](../.agents/skills/assessing-criticality-confidence/SKILL.md) explains.
 3. **Re-validate each row** against the current plan, and rate its confidence per Confidence and Re-Validation. The
@@ -44,9 +44,10 @@ the plan's owner.
    a testable one, following [Writing Gherkin Criteria](../.agents/skills/plan-writing-gherkin-criteria/SKILL.md); a
    delivery item reordered or split; a recorded decision copied into the document that needs it. A repair never changes
    the plan's stated outcome, scope, or acceptance.
-5. **Verify each row** by writing each repair through `./retriever` with `--last-revision`, per the
-   [Technical Plan Convention](../repo-governance/conventions/technical-plan.md#frozen-revision), and rereading the TP,
-   then record each row's status and evidence on the ledger.
+5. **Verify each row** by writing each repair through `./retriever`: read the TP again just before each write, since
+   every write raises its revision, and pass the revision just read as `--last-revision`, per the
+   [Technical Plan Convention](../repo-governance/conventions/technical-plan.md#frozen-revision). Reread the TP after
+   the write, then record each row's status and evidence on the ledger.
 
 ## Policy Stays With the Owner
 

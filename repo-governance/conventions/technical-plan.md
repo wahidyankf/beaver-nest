@@ -65,6 +65,9 @@ module, workflow, skill, or agent names a plan file, read the TP part with the s
 | `learnings.md`             | `Learnings` section                                    |
 | `evidence/` or a plan path | the TP itself: inline text, or an attachment of the TP |
 
+A TP that needs other TPs finished first names them in one `Overview` line, `Depends-on: TP-YYYY-NNNN[, ...]`, which
+`plan-checker` audits and [Plan Execution](../workflows/plan/plan-execution.md) resolves before starting.
+
 ## Permitted Content
 
 A TP may carry what a cold executor needs: commands, repository paths, revisions, host names, and LAN and tailnet
@@ -77,8 +80,10 @@ repository file, commit, and pull request that names a TP, under
 
 `plan-checker`, `plan-fixer`, and `plan-execution-checker` judge a TP at one Outline revision number. The caller reads
 the TP with `./retriever -o json outline documents get <id>` and records its revision number before the first audit.
-Every audit reads that revision's text, and every repair passes `--last-revision <n>` so the wiki refuses a write over a
-document that moved. A TP whose revision changed outside the gate ends it `BLOCKED` with cause `input-changed`.
+Every audit reads that revision's text. Each `plan-fixer` write raises the revision, so before each write the fixer
+reads the TP again and passes that revision as `--last-revision <n>`. The caller freezes again at the start of every
+cycle and records each cycle's revision in the ledger; only a change by someone else ends the gate `BLOCKED` with cause
+`input-changed`.
 
 ## Ledger
 

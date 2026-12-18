@@ -65,9 +65,24 @@ compatibility: Requires the pinned ./retriever wrapper at the repository root, w
    such as `add-user`, `add-group`, `--permission`, or `--sharing`, keeps the same order. Followed: such a write is
    preceded by a dry run and an owner approval, or a standing instruction covers it. Violated: it runs directly without
    either.
-1. Create every document at full width: pass `--full-width true` to `outline documents create`, in the dry run, if any,
-   and in the write, because the owner wants pages to read at full width by default and the wiki's own default is not
-   full width. Another width needs the owner's explicit request for that document.
+1. Create a document with all of its placement and display flags, so it lands published, in place, and at full width:
+
+   ```sh
+   ./retriever --allow-write outline documents create --source <id> --collection-id <collection-uuid> \
+     --parent-document-id <parent-uuid> --title <title> --text - --publish true --full-width true
+   ```
+
+   Omit `--parent-document-id` only for a document at the top of its collection. The wiki keeps a document without
+   `--publish true` as an unlisted draft, and its own default is not full width; another width needs the owner's
+   explicit request for that document. Followed: every create carries `--publish true`, `--collection-id`, and
+   `--full-width true`, and `--parent-document-id` whenever the document has a parent. Violated: a create lands as a
+   draft, outside its collection or parent, or at the default width.
+
+1. Update an existing document only from the revision just read: read it with
+   `./retriever -o json outline documents get <id>`, take its revision number, and pass it as `--last-revision <n>` to
+   `outline documents update`, so the wiki refuses the write if the document moved on. On that refusal, read the
+   document again and redo the change on the new text; never retry the same write without the flag. Followed: every
+   update carries `--last-revision` from a read in the same task. Violated: an update runs without it.
 1. Write document text worth reading, not bland: open with a one-line takeaway, use headings, tables for comparisons,
    and callouts for warnings, in every create and every update that writes text. Add a Mermaid diagram where a flow,
    sequence, structure, or relationship reads faster as a picture than as prose, and add none where it would not,
@@ -77,11 +92,21 @@ compatibility: Requires the pinned ./retriever wrapper at the repository root, w
 1. Style every Mermaid diagram written to the wiki with the repository palette, never plain: the colours of
    `policies.markdown.mermaid` in `repo-config.yml`, each fill with its paired text colour and a black outline, per
    [Mermaid Accessibility](../../../repo-governance/conventions/markdown-visualizations.md#mermaid-accessibility), a
-   `classDef default`, and `accTitle` and `accDescr`. Before the write, save the text as a Markdown file under
-   `local-tmp/`, run
-   `./hippo run --class ephemeral --resource-tier light --disk-path . -- ./rhino md mermaid validate --file <file>`, and
-   write that checked text only after the validator exits 0. Followed: every diagram written carries palette classes,
-   `accTitle`, and `accDescr`, and passed the validator. Violated: a diagram reaches the wiki unstyled or unchecked.
+   `classDef default`, and `accTitle` and `accDescr`, with no `%%{init}%%` theme override, which the validator refuses.
+   Before the write, check the text in a scratch root, so no exclude glob in the repository's
+   `policies.markdown.mermaid.exclude` can skip it: make a directory under `local-tmp/`, copy `repo-config.yml` into
+   it, save the text there as `draft.md`, and run:
+
+   ```sh
+   ./hippo run --class ephemeral --resource-tier light --disk-path . -- \
+     ./rhino md mermaid validate --root <scratch> --file draft.md
+   ```
+
+   Write that checked text only after the validator exits 0 and reports `checked <n> diagram` with `<n>` equal to the
+   number of diagram blocks in the text; `checked 0 diagrams` means nothing was checked and is a failure. Followed:
+   every diagram written carries palette classes, `accTitle`, and `accDescr`, and the validator counted and passed every
+   one. Violated: a diagram reaches the wiki unstyled, or after a run that checked fewer diagrams than the text holds.
+
 1. Draw an infrastructure diagram as a `flowchart` in area style: a titled `subgraph` for each area, such as a project,
    namespace, or environment; each node a card reading its name and its service kind; a label on every arrow; and a
    distinct palette fill for each service kind, such as compute, database, storage, network or edge, and external,

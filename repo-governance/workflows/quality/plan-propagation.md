@@ -32,12 +32,13 @@ The [Plan Quality Gate](plan-quality-gate.md) hands over a frozen ledger, or an 
 
 ### Sequence
 
-1. **Confirm the plan is the one audited.** A TP whose revision moved since the ledger froze ends the run
-   `input-changed`, with nothing edited.
+1. **Confirm the plan is the one audited.** A TP whose revision moved since the ledger froze, by a change other than
+   this gate's own repairs, ends the run `input-changed`, with nothing edited.
 2. **Repair within the plan's own decisions.** Rewrite an untestable criterion as a testable one, reorder or split a
    delivery item, or copy a decision the plan already records into the part that needs it. A repair never changes
-   the plan's stated outcome, scope, or acceptance. Each repair goes through `./retriever` and passes `--last-revision`
-   with the revision it read, so the wiki refuses a write over a TP that moved.
+   the plan's stated outcome, scope, or acceptance. Each repair goes through `./retriever`. Each write raises the
+   revision, so read the TP again just before every write and pass that revision as `--last-revision`; the wiki then
+   refuses a write over a TP someone else moved.
 3. **Leave policy to the owner.** A row whose repair needs a decision the plan does not record, such as a new scope
    boundary, a choice between designs, or a missing root cause, is `needs-decision`. The owner settles it through the
    `grill-me` skill after the verdict, never inside a cycle.

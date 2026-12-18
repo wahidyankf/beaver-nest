@@ -100,17 +100,17 @@
     {
       "id": "skill/operating-outline",
       "path": ".agents/skills/operating-outline/SKILL.md",
-      "digest": "4ecbcf5f5fdbfb232ee01578a0ec5109e8d6506bf2bc9a375417102cc0d6fa14"
+      "digest": "3d09b45537400e459025b92c43d2d0a10b2bb030adb68dc9e6e7c5e42f739f55"
     },
     {
       "id": "skill/plan-creating-project-plans",
       "path": ".agents/skills/plan-creating-project-plans/SKILL.md",
-      "digest": "7c423fc642fa33252ec6fe842a48cfe2bc3282ce40abd8348e3d8824154e679c"
+      "digest": "f1fa8b89ddae6f0631a6cb22db7bab0ad63eb754df290492e105dcf7f3a50daf"
     },
     {
       "id": "skill/plan-validating-quality",
       "path": ".agents/skills/plan-validating-quality/SKILL.md",
-      "digest": "11e90d4cbd2a7498543efcb39acbed2362a422e30b4c36ec4c71b18a28c69a4d"
+      "digest": "350f192a73c2b00c1c11c1de2c51afe41af76fc7b5a873427730f5b16bf7cee3"
     },
     {
       "id": "skill/plan-verifying-execution",
@@ -220,7 +220,7 @@
     {
       "id": "agent/plan-fixer",
       "path": "agents/plan-fixer.md",
-      "digest": "16e049e8ba7379156f3d19a63a8d8faf7f88a8e9a71ec38fa4db390cf498c1ea"
+      "digest": "858482c406bf391ae48ac497948c306c2579f476bc88aca59ac54fc6d348241d"
     },
     {
       "id": "agent/plan-leg-executor",

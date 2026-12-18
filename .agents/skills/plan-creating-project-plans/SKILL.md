@@ -35,8 +35,9 @@ the plan is then reverse-engineered to justify it.
 
 Sequence in the file is not dependency. Express phases and items as the dependency graph that [Dependency Graph and
 Recovery](../../../repo-governance/conventions/technical-plan/009-dependency-graph-and-recovery.md) defines, with a
-Parallelization Model section, so independent nodes can run concurrently. Name any other TP this one depends on by its
-id, so execution can check it first.
+Parallelization Model section, so independent nodes can run concurrently. Name any other TP this one depends on in the
+`Overview` line `Depends-on: TP-YYYY-NNNN[, ...]` that [Parts of a
+TP](../../../repo-governance/conventions/technical-plan.md#parts-of-a-tp) defines, so execution can check it first.
 
 ## Granularity Is the Hard Part
 
