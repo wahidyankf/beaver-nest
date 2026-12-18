@@ -15,16 +15,17 @@ recorded. Workflows, agents, and skills link here and do not restate it.
 ## Recorded Revision
 
 1. Every write to a TP goes through `./retriever` and returns the TP's new revision number. Each writer, `plan-fixer` in
-   a gate or the orchestrator in execution, records in its working ledger the revision that its own last write returned.
-   That number is its recorded revision.
-2. Before its next write, and at the start of every gate cycle or resumed run, the writer reads the TP again with
-   `./retriever -o json outline documents get <id>` and compares the revision read with its recorded revision, or with
-   the baseline before its first write.
+   a gate and the orchestrator or the one active `plan-leg-executor` in execution, records the revision that its own
+   last write returned. That number is its recorded revision.
+2. Before each write, and at the start of every gate cycle or resumed run, the writer reads the TP again with
+   `./retriever -o json outline documents get <id>` and compares the revision read with its recorded revision, which is
+   its baseline before its first write.
    - **Equal:** nobody else edited. The writer continues and passes that number as `--last-revision <n>`, so the wiki
      refuses the write if the TP moves in between.
-   - **Different:** someone else edited. A gate ends `BLOCKED` with cause `input-changed`. Execution asks the owner
-     whether to continue on the edited TP, records the answer in its working ledger, and takes the read revision as its
-     recorded revision.
+   - **Different:** someone else edited. A gate ends `BLOCKED` with cause `input-changed`. A leg stops with the blocker
+     `tp-revision-changed` and puts its hand-off in its stop report, since a TP write would be refused. The
+     orchestrator asks the owner whether to continue on the edited TP, records the answer in its working ledger, and
+     takes the read revision as its recorded revision.
 
 ## Baseline
 
@@ -32,18 +33,18 @@ recorded. Workflows, agents, and skills link here and do not restate it.
   of the recorded revision.
 - **Execution:** the Revision of the TP's latest tracked-ledger row when one exists. Without a row, the revision read at
   the first Start, recorded in the working ledger without asking the owner.
+- **Leg:** the orchestrator's recorded revision, given in the leg's brief.
 - **Execution Check:** the revision the caller froze at the start of the check.
 - **Resume**, including after the `In progress` to `Ready` edge: the revision recorded in the working ledger. Without a
   working ledger, as in a new session or worktree, the orchestrator asks the owner once whether to continue on the
-  revision read now, and records the answer and that revision.
+  revision read now, and records the answer and that revision. After a leg ended without a stop report, the orchestrator
+  takes the TP as it stands and its revision as recorded; at most the leg's item in flight is lost.
 
-## One Writer During Execution
+## One Leg at a Time
 
-Delivery legs may work in parallel, but the orchestrator is the only writer of the TP while they run; no leg writes it.
-The orchestrator puts its recorded revision in each leg's brief. The leg reads the TP once at its start; when the
-revision differs from the brief, it adds the blocker `tp-revision-changed`, stops, and reports, without asking the
-owner. A leg returns its evidence and hand-off state in its stop report, and the orchestrator writes them to the TP one
-at a time, each through the check above.
+Legs of one TP run one at a time: work on other TPs or repositories may overlap, but two legs that write the same TP are
+never active together. Each leg writes the TP itself, item by item, and reports the revision of its last write in its
+stop report; the orchestrator records that revision.
 
 ## Tracked-Ledger Row
 
