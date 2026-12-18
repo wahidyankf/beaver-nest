@@ -1,0 +1,514 @@
+#!/usr/bin/env bash
+# The pinned retriever CLI for this repository, and the only route to its Outline catalog through this wrapper.
+#
+# The CLI has a large write surface: teams, users, API keys, and webhooks can all be changed through it, and some
+# outline commands write Markdown or attachment files into a folder. The pinned CLI enforces read-only itself when its
+# environment sets RETRIEVER_READ_ONLY, and this wrapper sets that variable in every mode except write mode. The
+# wrapper also keeps its own deny-by-default allowlist, checked before anything runs, as a second layer. A pin whose
+# release does not read RETRIEVER_READ_ONLY leaves that allowlist as the only read-only layer, so a repin must confirm
+# that the release honours the variable.
+#
+# Modes. Default mode is read-only. The CLI gets RETRIEVER_READ_ONLY=1, and the wrapper admits the read commands and
+# describe. Under a global --dry-run it also admits the outline write shapes, except the two that write a local file:
+# outline export and outline attachments get. A write needs the wrapper's own first argument, --allow-write. The wrapper
+# consumes that argument and never forwards it, and it is refused anywhere else. Write mode sets no read-only flag and
+# admits every outline command, so the CLI enforces the rest: a destructive command needs --confirm <id>, and --dry-run
+# plans a write without sending it. --values can carry flags the allowlist never sees, so it is accepted only in write
+# mode. Every mode refuses serve, mcp, connector, and anything unknown.
+#
+# The catalog is generated at run time and never committed. Its one source takes its endpoint from OUTLINE_URL, read
+# from the process environment or, failing that, from the one line of the repository's .env.local that starts with
+# OUTLINE_URL=. No other line of that file is read, printed, or sourced, and no key is written anywhere. The CLI reads
+# OUTLINE_API_KEY itself, from the process environment or from the env file the wrapper names by path.
+#
+# Trust. retriever.lock pins two SHA-256 digests for each platform: the release archive (<os>-<arch>) and the retriever
+# executable inside it (binary-<os>-<arch>). A download is refused unless its archive matches the first, and an install
+# is refused unless its executable matches the second. Every run checks the cached executable against the second digest,
+# and against the pinned identity, before the CLI starts. No stamp, record, or file beside the executable is trusted.
+# The cache directory is keyed by version, platform, and binary digest, so a changed pin never reuses an older install,
+# and the directories the wrapper creates are private (mode 0700).
+#
+# The check is not atomic with the start. Between it and the CLI's start, a process running as the same user could still
+# replace the executable. Other unprivileged accounts cannot, because the directories are private to their owner.
+# Closing the window needs a start from a verified file descriptor, which this wrapper does not attempt.
+#
+# Environment. Before any command runs, the wrapper removes every exported shell function, every RETRIEVER_* variable
+# except its two test seams, and LD_*, DYLD_*, BASH_ENV, and ENV. Bash and the loader read those before the first line
+# of this file, so they can still affect the wrapper's own shell; the removal keeps them from reaching anything it
+# starts. Each external tool the wrapper runs starts with an empty environment, and resolves through
+# PATH=/usr/bin:/bin (or its test seam). The CLI, for its identity check and for each command, gets only the names
+# listed in run_cli: HOME, TMPDIR, LANG, LC_ALL, TERM, XDG_CACHE_HOME, XDG_CONFIG_HOME, NO_COLOR, and OUTLINE_API_KEY,
+# plus RETRIEVER_READ_ONLY=1 in default mode. It never receives a RETRIEVER_* test seam or any other RETRIEVER_* name,
+# a loader variable such as LD_* or DYLD_*, PATH, or OUTLINE_URL.
+#
+# Exit statuses:
+#   125  the wrapper refused to run: a malformed or missing pin, no usable OUTLINE_URL, no HOME or XDG_CACHE_HOME to
+#        place a cache, an unsupported platform, a digest or identity mismatch, a cached executable that does not match
+#        the pin, a bad archive, or an unexpected failure inside the wrapper itself.
+#   126  the wrapper refused the command: the mode does not allow it, or it passes a flag the wrapper sets itself, or
+#        --values outside write mode.
+#   any other status is the CLI's own, passed through unchanged. The pinned CLI can also return 125, and its help
+#   documents that status in its EXIT STATUS block, so a 125 alone does not show which program refused. A wrapper
+#   refusal starts its stderr line with "[retriever]". Read that prefix, not the status alone, to tell the two apart.
+#
+# Test seams. RETRIEVER_INSTALL_CACHE moves the cache, and RETRIEVER_TEST_TOOL_PATH replaces /usr/bin:/bin for the
+# wrapper's own commands. Neither changes a check, and neither reaches the CLI.
+#
+# The commands that only report identity or help (--version, -V, --help, -h, help) and describe need no catalog, so they
+# run without OUTLINE_URL. Every other command gets a private catalog, which is removed when the CLI exits.
+# An inherited SHELLOPTS=xtrace would print the key to stderr; turn tracing off before anything else runs.
+set +o xtrace
+set -euo pipefail
+set -E
+unset CDPATH
+
+# Before any command runs, drop what the caller's environment could use to change one. Bash has already imported any
+# exported function, and the loader has already read LD_* and DYLD_*, before this line. The two test seams are the only
+# RETRIEVER_* names kept.
+while IFS= read -r name; do
+	unset -f -- "$name"
+done < <(compgen -A function)
+while IFS= read -r name; do
+	case $name in
+	RETRIEVER_INSTALL_CACHE | RETRIEVER_TEST_TOOL_PATH) ;;
+	RETRIEVER_* | LD_* | DYLD_* | BASH_ENV | ENV) unset -- "$name" ;;
+	esac
+done < <(compgen -e)
+
+# Every command the wrapper runs resolves through this PATH. A test may point it at stand-ins; nothing else changes it.
+tool_path=${RETRIEVER_TEST_TOOL_PATH:-/usr/bin:/bin}
+PATH=$tool_path
+export PATH
+
+# run_tool COMMAND ARG...: runs one of the wrapper's own tools with PATH and nothing else inherited from the environment.
+run_tool() {
+	env -i PATH="$PATH" "$@"
+}
+
+tool_dir=$(cd -- "$(run_tool dirname -- "$0")" && pwd)
+lock_file="$tool_dir/retriever.lock"
+env_file="$tool_dir/.env.local"
+
+version=""
+expected_identity=""
+os=""
+arch=""
+target=""
+digest=""
+binary_digest=""
+cache_root=""
+install_dir=""
+binary=""
+staging=""
+catalog_dir=""
+endpoint=""
+cli_globals=()
+cli_command=()
+write_mode=0
+dry_run=0
+
+refuse() {
+	printf '[retriever] %s\n' "$1" >&2
+	exit 125
+}
+
+# A caller's command is refused without echoing it, so a secret typed into an argument never reaches the terminal.
+refuse_command() {
+	printf '[retriever] refused: %s\n' "$1" >&2
+	exit 126
+}
+
+# An unexpected failure stops the wrapper with 125 and names the line. The CLI never runs under this trap: its status is
+# captured with || and passed through unchanged.
+internal_failure() {
+	printf '[retriever] internal failure at wrapper line %s; the wrapper stopped with status 125\n' "$1" >&2
+	exit 125
+}
+
+cleanup() {
+	if [[ -n $staging ]]; then
+		run_tool rm -rf -- "$staging"
+	fi
+	if [[ -n $catalog_dir ]]; then
+		run_tool rm -rf -- "$catalog_dir"
+	fi
+}
+
+# lock_value KEY: prints the value of KEY. A key must resolve exactly once, because a duplicate is ambiguous, and an
+# ambiguous pin is a configuration error rather than something to resolve by preferring the first or the last.
+lock_value() {
+	local key=$1 value
+	value=$(run_tool awk -F= -v key="$key" '$0 !~ /^#/ && $1 == key { print substr($0, index($0, "=") + 1) }' "$lock_file")
+	[[ -n $value ]] || refuse "the pin declares no $key"
+	[[ $value != *$'\n'* ]] || refuse "the pin declares $key more than once"
+	printf '%s' "$value"
+}
+
+read_pin() {
+	[[ -r $lock_file ]] || refuse "there is no pin at retriever.lock, and an unpinned CLI is not run"
+	local line key
+	while IFS= read -r line || [[ -n $line ]]; do
+		case "$line" in
+		'' | '#'*) continue ;;
+		esac
+		[[ $line =~ ^(version|(darwin|linux)-(amd64|arm64)|binary-(darwin|linux)-(amd64|arm64))=[^[:space:]=]+$ ]] ||
+			refuse "the pin has a line that is not a known key=value pair"
+	done <"$lock_file"
+	for key in version darwin-amd64 darwin-arm64 linux-amd64 linux-arm64 \
+		binary-darwin-amd64 binary-darwin-arm64 binary-linux-amd64 binary-linux-arm64; do
+		lock_value "$key" >/dev/null
+	done
+	version=$(lock_value version)
+	[[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || refuse "the pin declares an invalid stable version"
+	# Every platform's digests are checked, not only this machine's, so a malformed pin is refused wherever it sits.
+	for key in darwin-amd64 darwin-arm64 linux-amd64 linux-arm64; do
+		[[ $(lock_value "$key") =~ ^[0-9a-f]{64}$ ]] || refuse "the pin declares an invalid digest for $key"
+		[[ $(lock_value "binary-$key") =~ ^[0-9a-f]{64}$ ]] || refuse "the pin declares an invalid binary digest for $key"
+	done
+	# The identity the executable must report: its name and version, then the alpha notice the release prints.
+	expected_identity=$(printf 'retriever %s\nALPHA: expect breaking changes' "${version#v}")
+}
+
+# read_verb GROUP VERB AFTER: VERB is the token after GROUP, and AFTER counts the tokens from VERB on. The verb is
+# matched as a whole word in the position the CLI uses for it. A help flag may stand in for it only as the last token.
+read_verb() {
+	local group=$1 verb=$2 after=$3
+	if [[ $verb == -h || $verb == --help ]]; then
+		[[ $after -eq 1 ]]
+		return
+	fi
+	case "$group:$verb" in
+	auth:whoami | installation:get) return 0 ;;
+	collections:list | collections:info | collections:documents | collections:memberships) return 0 ;;
+	collections:group-memberships) return 0 ;;
+	documents:get | documents:list | documents:search | documents:search-titles | documents:archived) return 0 ;;
+	documents:children | documents:deleted | documents:drafts | documents:insights | documents:memberships) return 0 ;;
+	documents:group-memberships | documents:users | documents:viewed) return 0 ;;
+	comments:get | comments:list | revisions:get | revisions:list | users:get | users:list) return 0 ;;
+	groups:get | groups:list | groups:members | templates:get | templates:list | pins:get | pins:list) return 0 ;;
+	stars:list | shares:get | shares:list | subscriptions:get | subscriptions:list) return 0 ;;
+	relationships:get | relationships:list | attachments:list | events:list | views:list) return 0 ;;
+	reactions:list | suggestions:mention | searches:list) return 0 ;;
+	esac
+	return 1
+}
+
+# outline_command TOKENS...: the outline commands the allowlist admits, given the tokens that follow the word outline.
+# "export" is not among them: it writes Markdown files into a folder the caller names, so it is refused like any write.
+outline_command() {
+	local group=${1-} after
+	(($# >= 1)) || return 1
+	after=$(($# - 1))
+	case "$group" in
+	-h | --help) ((after == 0)) ;;
+	tree) return 0 ;;
+	auth | installation | collections | documents | comments | revisions | users | groups | templates) read_verb "$group" "${2-}" "$after" ;;
+	pins | stars | shares | subscriptions | relationships | attachments | events | views | reactions) read_verb "$group" "${2-}" "$after" ;;
+	suggestions | searches) read_verb "$group" "${2-}" "$after" ;;
+	*) return 1 ;;
+	esac
+}
+
+# allowed_command TOKENS...: whether the command the caller named is allowed in the mode the wrapper runs in. Deny by
+# default. Default mode admits the read allowlist and describe, and under --dry-run the outline write shapes that do not
+# write a local file. Write mode admits every outline command. Both refuse everything else.
+allowed_command() {
+	local first=${1-}
+	(($# >= 1)) || return 1
+	case "$first" in
+	--version | -V | --help | -h) (($# == 1)) ;;
+	help | describe) return 0 ;;
+	sources) [[ ${2-} == list ]] ;;
+	document) [[ ${2-} == get ]] ;;
+	outline)
+		shift
+		outline_command "$@" || outline_admitted "$@"
+		;;
+	*) return 1 ;;
+	esac
+}
+
+# outline_admitted TOKENS...: the outline commands a mode admits beyond the read allowlist. Write mode admits any
+# group and verb. Default mode admits them only under a global --dry-run, which plans a write and sends nothing, and
+# never admits a command that writes a local file.
+outline_admitted() {
+	if ((write_mode)); then
+		outline_shape "$@"
+	elif ((dry_run)); then
+		outline_shape "$@" && ! local_file_command "$@"
+	else
+		return 1
+	fi
+}
+
+# outline_shape TOKENS...: whether the tokens name an outline group and a verb. The group is a lowercase word, and the
+# verb is any token after it, so the CLI's own parser decides what the command means.
+outline_shape() {
+	local group=${1-} verb=${2-}
+	(($# >= 2)) || return 1
+	[[ $group =~ ^[a-z][a-z0-9-]*$ && -n $verb ]]
+}
+
+# local_file_command TOKENS...: the outline commands that write a file on this machine. A dry run does not stop them, so
+# default mode refuses them even under --dry-run.
+local_file_command() {
+	local group=${1-} verb=${2-}
+	[[ $group == export || ($group == attachments && $verb == get) ]]
+}
+
+# split_invocation TOKENS...: sets cli_globals to the flags the CLI takes before its command, and cli_command to the
+# rest. Only -o, --output, --color, and --values may come first, each with one value, and --dry-run with none.
+split_invocation() {
+	cli_globals=()
+	dry_run=0
+	while (($# > 0)); do
+		case "$1" in
+		-o | --output | --color | --values)
+			(($# >= 2)) || refuse_command "$1 needs a value"
+			cli_globals+=("$1" "$2")
+			shift 2
+			;;
+		--dry-run)
+			dry_run=1
+			cli_globals+=("$1")
+			shift
+			;;
+		-V | --version | -h | --help) break ;;
+		-*) refuse_command "only -o, --output, --color, --values and --dry-run may come before the command" ;;
+		*) break ;;
+		esac
+	done
+	cli_command=("$@")
+}
+
+# check_invocation TOKENS...: refuses any flag this wrapper sets itself, in any position or form, then --allow-write
+# anywhere but first, and --values outside write mode. Then it refuses any command the mode does not allow. Nothing is
+# echoed, so a refusal cannot leak what the caller typed.
+check_invocation() {
+	local token
+	shopt -s nocasematch
+	for token in "$@"; do
+		if [[ $token =~ ^-+(catalog|env-file|connectors-dir|profile)(=|$) ]]; then
+			refuse_command "--catalog, --env-file, --connectors-dir and --profile are set by this wrapper"
+		fi
+		if [[ $token == --allow-write ]]; then
+			refuse_command "--allow-write is accepted only as the first argument"
+		fi
+		if ((!write_mode)) && [[ $token =~ ^-+values(=|$) ]]; then
+			refuse_command "--values is accepted only with --allow-write"
+		fi
+	done
+	shopt -u nocasematch
+	split_invocation "$@"
+	((${#cli_command[@]} > 0)) || refuse_command "no command was named"
+	allowed_command "${cli_command[@]}" || refuse_command "this wrapper does not allow that command in this mode"
+}
+
+needs_catalog() {
+	case "${cli_command[0]}" in
+	--version | -V | --help | -h | help | describe) return 1 ;;
+	*) return 0 ;;
+	esac
+}
+
+# resolve_endpoint: sets endpoint from OUTLINE_URL, taken from the process environment first, else from the one line of
+# the env file that starts with OUTLINE_URL=. The value is checked against a bare https host, and is never echoed.
+resolve_endpoint() {
+	local value=${OUTLINE_URL-}
+	if [[ -z $value && -r $env_file ]]; then
+		value=$(run_tool grep -m1 -- '^OUTLINE_URL=' "$env_file" || true)
+		value=${value#OUTLINE_URL=}
+	fi
+	[[ -n $value ]] ||
+		refuse "set OUTLINE_URL to the Outline host, in the process environment or in the repository's .env.local"
+	[[ $value =~ ^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?/?$ ]] ||
+		refuse "OUTLINE_URL must be a bare https host, with no path, port, or user part"
+	endpoint=${value%/}
+}
+
+# write_catalog PATH: writes the one outline source. The endpoint has passed the host check, so it cannot carry YAML.
+write_catalog() {
+	(
+		umask 077
+		printf 'version: 1\nsources:\n  - id: ose-outline\n    kind: outline\n    endpoint: %s\n    credential_env: OUTLINE_API_KEY\n' \
+			"$endpoint" >"$1"
+	)
+	run_tool chmod 0600 "$1"
+}
+
+choose_platform() {
+	case "$(run_tool uname -s)" in
+	Darwin) os=darwin ;;
+	Linux) os=linux ;;
+	*) refuse "there is no pinned retriever for this operating system" ;;
+	esac
+	case "$(run_tool uname -m)" in
+	x86_64 | amd64) arch=amd64 ;;
+	arm64 | aarch64) arch=arm64 ;;
+	*) refuse "there is no pinned retriever for this architecture" ;;
+	esac
+	target="$os-$arch"
+	digest=$(lock_value "$target")
+	[[ $digest =~ ^[0-9a-f]{64}$ ]] || refuse "the pin declares an invalid digest for $target"
+	binary_digest=$(lock_value "binary-$target")
+	[[ $binary_digest =~ ^[0-9a-f]{64}$ ]] || refuse "the pin declares an invalid binary digest for $target"
+
+	# Downloaded binaries stay outside the repository. A test may redirect the cache; no check depends on where it is.
+	if [[ -n ${RETRIEVER_INSTALL_CACHE:-} ]]; then
+		cache_root=${RETRIEVER_INSTALL_CACHE}
+	elif [[ -n ${XDG_CACHE_HOME:-} ]]; then
+		cache_root=${XDG_CACHE_HOME}/ose-retriever
+	elif [[ -n ${HOME:-} && $os == darwin ]]; then
+		cache_root=${HOME}/Library/Caches/ose-retriever
+	elif [[ -n ${HOME:-} ]]; then
+		cache_root=${HOME}/.cache/ose-retriever
+	else
+		refuse "set HOME or XDG_CACHE_HOME so the wrapper has a cache directory"
+	fi
+	# Keyed by the binary digest, so a changed pin looks in a new place and never reuses an older executable.
+	install_dir="$cache_root/$version/$target/$binary_digest"
+	binary="$install_dir/retriever"
+}
+
+# run_cli EXECUTABLE ARG...: runs the pinned CLI with only the allowlisted names that are set in the wrapper's
+# environment, and RETRIEVER_READ_ONLY=1 in default mode. PATH is not among them, so the CLI starts without one.
+run_cli() {
+	local name
+	local -a child_env
+	child_env=()
+	if ((!write_mode)); then
+		child_env+=("RETRIEVER_READ_ONLY=1")
+	fi
+	for name in HOME TMPDIR LANG LC_ALL TERM XDG_CACHE_HOME XDG_CONFIG_HOME NO_COLOR OUTLINE_API_KEY; do
+		if [[ -n ${!name-} ]]; then
+			child_env+=("${name}=${!name}")
+		fi
+	done
+	env -i ${child_env[@]+"${child_env[@]}"} "$@"
+}
+
+# digest_of FILE: prints the SHA-256 of FILE, using the digest utility on the wrapper's PATH.
+digest_of() {
+	if command -v sha256sum >/dev/null 2>&1; then
+		run_tool sha256sum "$1" | run_tool awk '{ print $1 }'
+	else
+		run_tool shasum -a 256 "$1" | run_tool awk '{ print $1 }'
+	fi
+}
+
+identity_matches() {
+	local reported
+	reported=$(run_cli "$1" --version 2>/dev/null) || return 1
+	[[ $reported == "$expected_identity" ]]
+}
+
+# verify_cached: the cached executable must be a regular file whose SHA-256 is the pinned binary digest and whose identity
+# is the pinned one. Nothing else is consulted, so a replaced executable fails here even with a matching record beside it.
+verify_cached() {
+	[[ -f $binary && ! -L $binary && -x $binary ]] ||
+		refuse "the cached retriever is not a regular executable; remove $install_dir to reinstall"
+	[[ $(digest_of "$binary") == "$binary_digest" ]] ||
+		refuse "the cached retriever does not match the pinned binary digest, so it was not run; remove $install_dir to reinstall"
+	identity_matches "$binary" || refuse "the cached retriever does not report the pinned identity"
+}
+
+# make_private_dirs DIR: creates DIR and any missing parent as directories that only their owner can enter. A
+# directory that a concurrent run creates first is accepted, so simultaneous first installs do not fail.
+make_private_dirs() {
+	local dir=$1 parent
+	local -a missing=()
+	while [[ ! -d $dir ]]; do
+		missing=("$dir" ${missing[@]+"${missing[@]}"})
+		parent=${dir%/*}
+		[[ -n $parent && $parent != "$dir" ]] || break
+		dir=$parent
+	done
+	for dir in ${missing[@]+"${missing[@]}"}; do
+		run_tool mkdir -m 0700 -- "$dir" 2>/dev/null || [[ -d $dir ]] ||
+			refuse "the cache directory $dir could not be created"
+	done
+}
+
+# ensure_installed: installs the pinned executable when the cache has none. An executable already present is checked in
+# run_child, immediately before it runs.
+ensure_installed() {
+	if [[ -e $binary || -L $binary ]]; then
+		return 0
+	fi
+	command -v curl >/dev/null 2>&1 || refuse "curl is required to install the pinned retriever"
+	staging=$(run_tool mktemp -d "${TMPDIR:-/tmp}/retriever-install.XXXXXX")
+	local asset archive url actual entries published
+	asset="retriever_${version}_${os}_${arch}.tar.gz"
+	archive="$staging/$asset"
+	url="https://github.com/wahidyankf/super-agent/releases/download/$version/$asset"
+	run_tool curl -fsSL --retry 2 -o "$archive" "$url" ||
+		refuse "the pinned retriever could not be fetched, and this wrapper will not fall back to an unpinned one"
+
+	# Verify the archive before extracting it. Verifying afterwards would tell you what you had already unpacked.
+	actual=$(digest_of "$archive")
+	[[ $actual == "$digest" ]] || refuse "the fetched archive does not match the pinned digest for $target"
+
+	# The release archive holds one executable and nothing else, so anything more is refused before extraction.
+	entries=$(run_tool tar -tzf "$archive") || refuse "the pinned archive could not be listed"
+	[[ $entries == retriever || $entries == ./retriever ]] ||
+		refuse "the pinned archive does not hold exactly one executable named retriever"
+	run_tool tar -xzf "$archive" -C "$staging" || refuse "the pinned archive could not be extracted"
+	[[ -f "$staging/retriever" && ! -L "$staging/retriever" ]] ||
+		refuse "the pinned archive does not carry a regular executable named retriever"
+	run_tool chmod 0755 "$staging/retriever"
+
+	# The archive digest proves the archive. The binary digest proves the executable inside it, which the release does not
+	# publish; both come from retriever.lock, and the executable must match before it is installed.
+	[[ $(digest_of "$staging/retriever") == "$binary_digest" ]] ||
+		refuse "the pinned archive does not hold the pinned executable for $target"
+	identity_matches "$staging/retriever" || refuse "the pinned archive reports an identity the pin does not name"
+
+	# Publish atomically, so a concurrent run sees either no executable or a complete, verified one.
+	make_private_dirs "$install_dir"
+	published=$(run_tool mktemp "$install_dir/.retriever.XXXXXX")
+	run_tool cp -- "$staging/retriever" "$published"
+	run_tool chmod 0755 "$published"
+	run_tool mv -f -- "$published" "$binary"
+	run_tool rm -rf -- "$staging"
+	staging=""
+}
+
+# run_child: runs the CLI as a child, not with exec, so the catalog it reads is removed when it exits. The catalog and
+# env-file paths come first, then the caller's global flags, then the caller's command. Commands that need no catalog
+# get only the caller's arguments.
+run_child() {
+	local status=0
+	if needs_catalog; then
+		catalog_dir=$(run_tool mktemp -d "${TMPDIR:-/tmp}/retriever-catalog.XXXXXX")
+		write_catalog "$catalog_dir/sources.yml"
+		verify_cached
+		run_cli "$binary" --catalog "$catalog_dir/sources.yml" --env-file "$env_file" \
+			${cli_globals[@]+"${cli_globals[@]}"} "${cli_command[@]}" || status=$?
+	else
+		verify_cached
+		run_cli "$binary" ${cli_globals[@]+"${cli_globals[@]}"} "${cli_command[@]}" || status=$?
+	fi
+	exit "$status"
+}
+
+main() {
+	trap cleanup EXIT
+	trap 'exit 129' HUP
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+	trap 'internal_failure $LINENO' ERR
+	read_pin
+	if [[ ${1-} == --allow-write ]]; then
+		write_mode=1
+		shift
+	fi
+	check_invocation "$@"
+	if needs_catalog; then
+		resolve_endpoint
+	fi
+	choose_platform
+	ensure_installed
+	run_child
+}
+
+main "$@"

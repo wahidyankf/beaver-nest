@@ -1,15 +1,15 @@
 # Plan Lifecycle
 
-What this repository adds to the [Plans Convention](plans.md). The lifecycle roots, the six required documents, the
-technical shape and its three-digit ordered companions, the delivery contract, the terminal verdicts and the archival
-sequence are stated there once and are not restated here.
+What this repository adds to the [Technical Plan Convention](technical-plan.md). The identifier, status, required
+parts, technical shape and its three-digit ordered companions, delivery contract, terminal verdicts, ledger, and
+archival sequence are stated there once and are not restated here.
 
 ## Authorization
 
-A plan requires an explicit user request; Plan mode never authorizes a plan document. The one
-standing request is [Upstream Tool Defects](../development/upstream-tool-defects.md): it covers a defect's record
-and a blocking defect's [bug-fix plan](plans/010-bug-fix-plan.md) at the tool's owner, including that plan's quality
-gate, execution, archival, and release.
+Creating or changing a Technical Plan (TP) in the oseplatform wiki requires an explicit user request; Plan mode never
+authorizes one. The one standing request is [Upstream Tool Defects](../development/upstream-tool-defects.md): it covers
+a defect's `Ready` TP and a blocking defect's [bug-fix plan](technical-plan/008-bug-fix-plan.md) at the tool's owner,
+including that plan's quality gate, execution, archival, and release.
 
 ## Scope of a Plan
 
@@ -19,7 +19,7 @@ trade-offs considered, the selected decision, and how delivery and proof will wo
 Cross-repository work is planned here; each affected repository then executes its own change under its own rules. A plan
 never edits another repository directly.
 
-Follow [maps](directory-maps.md). Plans have no word limit but exclude secrets and sensitive runtime data. Write for
+A TP has no word limit but excludes secrets and sensitive runtime data. Write for
 juniors. Record File Impact as exact paths: `[E]` updated, `[N]` new, `[M]` moved, `[D]` deleted; discover unknowns.
 Follow the applicable [migration](plan-migrations.md), [specification-change](plan-specification-changes.md) and
 [UI-design](plan-ui-design.md) conventions.
@@ -58,9 +58,10 @@ on explicit user direction or from planning, the caller its Entry lists; it neve
 
 ## Transitions and Specifications
 
-Refuse an existing dated destination: a second plan completing on the same date under the same slug is a collision, not
-an overwrite. What must be reconciled before archival, and the order of the archival transaction itself, are stated in
-[knowledge capture and archival](plans/008-knowledge-capture-and-archival.md).
+A TP changes status in place and never moves. What must be reconciled before archival, and the order of the archival
+transaction itself, are stated in [knowledge capture and
+archival](technical-plan/006-knowledge-capture-and-archival.md).
 
-Plans may propose architecture and behaviour, but `specs/` remains as-built truth. Execution updates every affected
-specification with the implementation under [specification maintenance](../development/specification-maintenance.md).
+A TP may propose architecture and behaviour, but `specs/` remains as-built truth. Execution updates every affected
+specification with the implementation under [specification maintenance](../development/specification-maintenance.md),
+and the project's wiki Design Documents to match, per [Project Pages](technical-plan/010-project-pages.md).

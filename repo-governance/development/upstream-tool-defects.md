@@ -1,7 +1,7 @@
 ---
 description: >-
   Fixes what happens when a pinned upstream tool misbehaves: watch for defects in every use, check for an existing
-  report, file a plan or issue at the owner and continue, and fix through a bug-fix plan only a defect that blocks the
+  report, file a Ready Technical Plan for the owner and continue, and fix through a bug-fix plan only a defect that blocks the
   work with no workaround.
 when_to_use: >-
   Use when HIPPO, RHINO, or FERRET behaves unexpectedly here, or when recording which consumed tools this standard
@@ -32,25 +32,24 @@ surprised the same way; its fix may be documentation.
 
 1. **Reproduce** on the pinned version, then on the owner's latest trunk. A defect already fixed there needs a repin,
    not a plan.
-2. **Check for duplicates** in the owning repository — open issues, open pull requests, and the owner's plans — per
-   [Bug Reports](../conventions/bug-reports.md).
+2. **Check for duplicates** in the owning repository — open issues, open pull requests, and the owner's Technical Plans
+   — per [Bug Reports](../conventions/bug-reports.md).
 3. **When a match exists, wait for it.** Link it from the current work, add to it what it lacks, and continue on a
    workaround. Repin once it lands, releasing it first per step 5 if no release carries it. With no workaround, a match
-   already in repair leaves the current work blocked on that link, while a match that is only a plan not yet started
-   becomes a bug-fix plan as in step 5.
-4. **When the defect has a workaround or does not block the work in hand, file it and continue.** Record it at the
-   owner as a plan not yet started, or as an issue where the owner keeps no plans, carrying the report, the duplicate
-   check, and the references. Then resume the current work on the workaround.
-5. **Only when the defect blocks the work in hand and no workaround exists, fix it.** Write a
-   [bug-fix plan](../conventions/plans/010-bug-fix-plan.md) in the owning repository, researching the cause and the
-   solution and citing every source. Land the plan alone on the owner's trunk through its route first, run the plan
-   quality gate on it, and once its verdict is recorded and every open blocking row has an owner, execute it through the
-   owner's delivery, regression test first. Once that test and the owner's full release gate pass on the exact revision,
-   release the fix through the owner's release process without a further prompt, skipping no step, and repin every
-   consumer.
+   already in repair leaves the current work blocked on that link, while a match that is only a `Ready` TP becomes a
+   bug-fix plan as in step 5.
+4. **When the defect has a workaround or does not block the work in hand, file it and continue.** Write a
+   [Technical Plan](../conventions/technical-plan.md) with status `Ready` in the owner project's Technical Plan section,
+   carrying the report, the duplicate check, and the references. Then resume the current work on the workaround.
+5. **Only when the defect blocks the work in hand and no workaround exists, fix it.** Write a [bug-fix
+   plan](../conventions/technical-plan/008-bug-fix-plan.md) as a TP in the owner project's Technical Plan section,
+   researching the cause and the solution and citing every source. Create it before any fix lands, run the plan quality
+   gate on it, and once its verdict is recorded and every open blocking row has an owner, execute it through the owner's
+   delivery, regression test first. Once that test and the owner's full release gate pass on the exact revision, release
+   the fix through the owner's release process without a further prompt, skipping no step, and repin every consumer.
 
 A workaround is any route to the current work's outcome that does not edit the tool or its pin: another option or
-command, a documented manual step, or a retry that reliably succeeds. It is recorded beside the link or record so the
+command, a documented manual step, or a retry that reliably succeeds. It is recorded beside the link or TP so the
 next consumer reuses it.
 
 A security defect skips every public step and goes through the owner's private security channel.
@@ -68,6 +67,6 @@ work that found the defect continues on a workaround rather than absorbing the f
 | RHINO  | `rhino.lock`  | [rhino](https://github.com/wahidyankf/rhino)                              |
 | FERRET | `ferret.lock` | [ose-public](https://github.com/wahidyankf/ose-public), `apps/ferret-cli` |
 
-Each owner's route is a pull request to its `origin/main`; a defect's record or bug-fix plan follows that owner's own
-plan rules. Adopting this standard is the standing request under which a defect's record, a blocking defect's bug-fix
+Each owner's route is a pull request to its `origin/main`; a defect's TP or bug-fix plan follows that owner's own plan
+rules. Adopting this standard is the standing request under which a defect's `Ready` TP, a blocking defect's bug-fix
 plan, and a merged fix's release once its tests pass need no further authorization.

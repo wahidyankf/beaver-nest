@@ -42,6 +42,8 @@ because it includes the static behaviour check.
 | `behaviour-coverage`          | `pull-request` | global        | `behaviour coverage validate`    | none, static     |
 | `hippo-bootstrap-test`        | `pull-request` | global        | `test-hippo-bootstrap.sh`        | integration      |
 | `rhino-bootstrap-lint`        | `pull-request` | global        | `shellcheck` on the bootstrap    | none             |
+| `retriever-wrapper-lint`      | `pull-request` | global        | `shellcheck` on the wrapper      | none             |
+| `retriever-wrapper-tests`     | `pull-request` | global        | `retriever-wrapper.test.sh`      | unit             |
 | `rhino-consumer-repo`         | `pull-request` | global        | `rhino-consumer` `test:repo`     | none             |
 | `test-quick-bnest-app`        | `pull-request` | project       | `bnest-app` `test:quick`         | unit plus static |
 | `test-quick-bnest-app-be-e2e` | `pull-request` | project       | `bnest-app-be-e2e` `test:quick`  | unit plus static |

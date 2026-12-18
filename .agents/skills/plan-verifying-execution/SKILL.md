@@ -4,14 +4,16 @@ description: >-
   Guides judging whether completed execution actually did what the plan said, by checking claims against the repository
   rather than against the checklist.
 when_to_use: >-
-  Use when auditing finished plan execution before archival, or when extending an execution checker's methodology.
+  Use when auditing finished plan execution before a Technical Plan is set to Done, or when extending an execution
+  checker's methodology.
 compatibility: Requires read access to the repository and the ability to re-run its checks.
 ---
 
 # Verifying Plan Execution
 
 The temporal sibling of validating a draft. The same domains, asked after the fact, against the repository instead of
-against the text.
+against the text. The text is the Technical Plan, read at its frozen revision per the
+[Technical Plan Convention](../../../repo-governance/conventions/technical-plan.md#frozen-revision).
 
 ## Verify Against the Repository, Not the Checklist
 
@@ -53,9 +55,17 @@ Every learning must reach a durable owner or be discarded with a reason. An unro
 this is the step most often waived, and the one whose omission costs the most later, because the discovery is lost at
 exactly the moment it was cheapest to keep.
 
+## Design Documents Match the Result
+
+Read the project's Design Documents in the wiki (`Context`, `Container`, and `Component`) and the affected
+`specs/apps/` `architecture.md` files, and compare them with what the work left in place. They are the latest snapshot
+of the system, so a TP whose result they do not yet show cannot be set to `Status: Done`, unless its Delivery records
+that none needed a change, per
+[Project Pages](../../../repo-governance/conventions/technical-plan/010-project-pages.md).
+
 ## Blocking Is the Default
 
 Report what is unresolved plainly rather than passing with a caveat. A caveat in a verdict is read as a pass by everyone
 who skims it.
 
-[current-behaviour-over-past-proof]: ../../../repo-governance/conventions/plans/007-evidence-and-quality.md#current-behaviour-over-past-proof
+[current-behaviour-over-past-proof]: ../../../repo-governance/conventions/technical-plan/005-evidence-and-quality.md#current-behaviour-over-past-proof

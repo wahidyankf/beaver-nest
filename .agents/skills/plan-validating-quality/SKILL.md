@@ -10,8 +10,10 @@ compatibility: Requires read access to the repositories the plan will touch.
 
 # Validating Plan Quality
 
-Structure is checked mechanically. This is about the part that is not: whether a structurally valid plan is actually a
-good one.
+Structure is the TP's status line and the parts the
+[Technical Plan Convention](../../../repo-governance/conventions/technical-plan.md) requires, checked against the TP
+read at its frozen revision. This is about the part that is not: whether a structurally valid plan is actually a good
+one.
 
 ## Executable by Someone Who Was Not There
 
@@ -43,9 +45,9 @@ be verified without doing the next one, and finishing it would take longer than 
 
 ## Dependencies and Declared Parallelism
 
-A `Depends-on` naming a plan that does not exist, or one already archived where a live plan was meant, is a finding
-naming the declaration. A node set the Parallelization Model declares parallel while sharing a write — an output file,
-a branch, or an ordering constraint — is `HIGH`: the declaration promises concurrency the resources forbid.
+A `Depends-on` naming a plan that does not exist, or one already at `Status: Done` where a live plan was meant, is a
+finding naming the declaration. A node set the Parallelization Model declares parallel while sharing a write — an output
+file, a branch, or an ordering constraint — is `HIGH`: the declaration promises concurrency the resources forbid.
 
 ## What This Skill Deliberately Does Not Judge
 

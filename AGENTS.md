@@ -53,9 +53,10 @@ Use clear, simple, natural English that non-native speakers can understand, incl
   `repo-governance/`.
 - Use ignored `local-tmp/` for scratch and `generated-reports/` for requested pre-plan reports; neither is
   authoritative.
-- Write a plan only on explicit user request or for HIPPO or RHINO
-  [defects](repo-governance/development/upstream-tool-defects.md); Plan mode alone does not authorize it. Follow the
-  [plans convention](repo-governance/conventions/plans.md) (six documents, no estimates),
+- Plans are Technical Plans (TP) in the oseplatform Outline wiki, never repository files. Create or change one only on
+  explicit user request or for HIPPO or RHINO [defects](repo-governance/development/upstream-tool-defects.md); Plan mode
+  alone does not authorize it. Follow the [TP convention](repo-governance/conventions/technical-plan.md) (six parts, no
+  estimates, gate verdicts in the [ledger](docs/reference/technical-plan-ledger.md)),
   [lifecycle](repo-governance/conventions/plan-lifecycle.md), and
   [planning capabilities](repo-governance/development/planning-capabilities.md).
 - Bnest active-service plans carry Caddy, drain, reconnect, and revision-proof clauses; never assume refresh.

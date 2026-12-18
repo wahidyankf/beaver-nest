@@ -14,6 +14,10 @@ The structural rules — six documents, one technical shape, ordered companions 
 about writing ones worth executing. A bug-fix plan is one document whose sections take these roles; the plans
 convention's Bug-Fix Plan module says what makes each useful.
 
+Every plan is one Technical Plan (TP) in the oseplatform wiki, written through `./retriever` per the
+[operating-outline skill](../operating-outline/SKILL.md). The file names below name its parts, as the
+[Technical Plan Convention](../../../repo-governance/conventions/technical-plan.md#parts-of-a-tp) maps them.
+
 ## Each Document Answers Its Own Question
 
 Each of the six documents answers one question, and a document that answers another's is the commonest defect.
@@ -29,10 +33,10 @@ the plan is then reverse-engineered to justify it.
 
 ## Order the Checklist by Dependency
 
-Sequence in the file is not dependency. Express phases and items as the dependency graph
-[Dependency Graph and Recovery](../../../repo-governance/conventions/plans/011-dependency-graph-and-recovery.md)
-defines, with a Parallelization Model section, so independent nodes can run concurrently. Name any other plan this
-one depends on, so execution can check it first.
+Sequence in the file is not dependency. Express phases and items as the dependency graph that [Dependency Graph and
+Recovery](../../../repo-governance/conventions/technical-plan/009-dependency-graph-and-recovery.md) defines, with a
+Parallelization Model section, so independent nodes can run concurrently. Name any other TP this one depends on by its
+id, so execution can check it first.
 
 ## Granularity Is the Hard Part
 
@@ -47,7 +51,9 @@ Two tests:
 
 A delivery unit that changes what a README, documentation page, or specification describes also carries a
 [Docs Propagation](../../../repo-governance/workflows/quality/docs-propagation.md) item, landing in the same commit as
-the change.
+the change. A TP whose work changes what its project's Design Documents describe carries a Delivery item updating them,
+and the affected `specs/apps/` architecture files, before `Status: Done`, per
+[Project Pages](../../../repo-governance/conventions/technical-plan/010-project-pages.md).
 
 ## Write for a Cold Executor
 

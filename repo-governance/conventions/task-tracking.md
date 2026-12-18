@@ -27,8 +27,8 @@ of the work.
 
 ## Written Progress Record
 
-Plan-mediated work records its progress in the plan's `delivery.md`, under the
-[delivery contract](plans/004-delivery-contract.md#single-progress-surface). Outside plan-mediated work, a progress file
+Plan-mediated work records its progress in the plan's `delivery.md`, under the [delivery
+contract](technical-plan/003-delivery-contract.md#single-progress-surface). Outside plan-mediated work, a progress file
 in `local-tmp/` is the written progress record. Open it before the task's first action, record the goal, every active
 rule decision, and each item with its status, and update it as items resolve, so a session that breaks off resumes from
 it. It stays until the whole task has ended, delivery and cleanup in every repository included, and is then removed
@@ -57,7 +57,7 @@ and new direction becomes visible; carrying both silently resolves it by acciden
 
 ## Concurrent Ownership
 
-At any time, parallel tasks may create, update, or delete plans, change repository rules, or
+At any time, parallel tasks may create, update, or delete Technical Plans in the wiki, change repository rules, or
 modify `repo-governance/`. Before relying on or editing those areas, refresh their state. Treat unfamiliar concurrent
 changes as expected work owned by another task; preserve and reconcile around them rather than reverting, overwriting,
 or treating them as an error.

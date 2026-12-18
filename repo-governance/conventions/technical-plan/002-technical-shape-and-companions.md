@@ -9,7 +9,7 @@ A plan carries exactly one technical shape:
   - Form: `tech-docs/README.md` plus ordered companions
   - Choose when: it does not
 
-Never both. A plan root containing `tech-docs.md` _and_ `tech-docs/` is a validation failure, not a transitional state,
+Never both. A plan containing `tech-docs.md` _and_ `tech-docs/` is a quality failure, not a transitional state,
 because the two will diverge and nothing decides which is authoritative.
 
 Growing out of the single-file shape is normal. Converting means deleting `tech-docs.md` in the same change that creates
@@ -31,6 +31,9 @@ NNN-descriptive-kebab-case.md
 
 Three digits rather than two because a companion set that outgrows `99` would otherwise have to be renumbered wholesale,
 and one that outgrows `9` under two digits sorts `10` before `2` in every tool that sorts lexically.
+
+In a TP, the directory shape is child documents under the TP, titled `NNN - Title` with the same numbering, and the
+`Tech Docs` section stands in for `tech-docs/README.md`.
 
 ## The Entrypoint Declares the Order
 

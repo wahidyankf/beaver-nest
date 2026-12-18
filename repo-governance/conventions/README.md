@@ -47,16 +47,17 @@ Prefer one canonical convention over repeating a rule.
   contrast, and non-color cues.
 - [Git safety](no-destructive-git-operations.md) requires approval outside task sync.
 - [Task sync](no-destructive-git-operations/README.md) bounds owned delivery.
-- [Plan lifecycle](plan-lifecycle.md) adds authorization, active-service clauses, and local delivery rules to the plans
-  convention.
+- [Plan lifecycle](plan-lifecycle.md) adds authorization, active-service clauses, and local delivery rules to the
+  Technical Plan convention.
 - [Plan migrations](plan-migrations.md) preserves sources, maps compatibility, proves recovery.
 - [Plan migration numbers](plan-migrations/README.md).
 - [Plan specification changes](plan-specification-changes.md) makes behaviour, C4, test-binding, and file-impact work
   executable before implementation.
 - [Plan UI design](plan-ui-design.md) requires lo-fi comparison and selected-direction hi-fi assets for UI-affecting
   formal plans.
-- [Plans](plans.md) defines the six required documents, delivery, evidence, and archival.
-- [Plans modules](plans/README.md) hold the ordered modules that carry the complete plans rule.
+- [Technical plans](technical-plan.md) defines the Technical Plan in the oseplatform wiki: identifier, status, six
+  parts, frozen revision, ledger, delivery, evidence, and archival.
+- [Technical plan modules](technical-plan/README.md) hold the ordered modules that carry the complete rule.
 - [PR review agent procedures](pr-review-agent-procedures/README.md) hold the procedure of the `pr-review-checker`
   agent.
 - [Production data access](production-data-access.md) bars agents from connecting to production data.

@@ -26,7 +26,10 @@ rather than retried. Extending the budget because the next attempt feels close i
 
 ## Evidence Records
 
-Evidence is a file, not a claim in conversation. Each record carries:
+Evidence is a written record, not a claim in conversation. It lives in the TP itself, inline or as an attachment of
+the TP document; a gate's verdict and its evidence also go to the
+[Technical Plan Ledger](../../../docs/reference/technical-plan-ledger.md). No TP cites a `local-tmp/` path as evidence,
+because a later reviewer finds nothing there. Each record carries:
 
 - the exact command that was run;
 - the commit it was run against;
@@ -59,7 +62,7 @@ about how the work behaves now, and that can be observed.
   it can fail, per [Test-Driven Development](../../development/test-driven-development.md).
 - Never re-stage a past state, back-date a record, or present a new run as an old one.
 - When the behaviour itself can no longer be observed, this does not apply; use
-  [Accepting a Permanently Unmet Item](008-knowledge-capture-and-archival.md#accepting-a-permanently-unmet-item).
+  [Accepting a Permanently Unmet Item](006-knowledge-capture-and-archival.md#accepting-a-permanently-unmet-item).
 
 Followed: the record holds a current command, commit, time, and result that establish the criterion, plus the
 substitution line. Violated: a past artefact is rebuilt or back-dated; a verdict blocks only on unrecoverable history

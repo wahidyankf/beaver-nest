@@ -8,7 +8,7 @@ every difference is recorded here with its reason.
 
 | Family      | Subject here                                                     |
 | ----------- | ---------------------------------------------------------------- |
-| `plan`      | one formal plan                                                  |
+| `plan`      | one Technical Plan in the wiki, at one frozen revision           |
 | `docs`      | every `README.md`, `docs/`, `specs/`, and project documents      |
 | `rules`     | `AGENTS.md`, `repo-governance/`, agents, and skills              |
 | `harness`   | the Claude Code, Codex, and OpenCode bindings                    |
@@ -64,6 +64,8 @@ Delegation, Deterministic and Judgement Validation, Preexisting Error Resolution
   parity boundary is declared, so step 9 records no sibling obligation.
 - **Harness propagation.** It keeps its earlier automatic trigger, every canonical change, as its
   [Canonical Change](../workflows/quality/harness-propagation/001-canonical-change.md) module.
-- **Plan gate.** The plans convention it audits includes the local [plan lifecycle](../conventions/plan-lifecycle.md),
-  migrations, specification changes, UI design, API testing, and live-service clauses `AGENTS.md` lists.
+- **Plan gate.** It reads the TP through `./retriever` and records each verdict in the [Technical Plan
+  Ledger](../../docs/reference/technical-plan-ledger.md). The convention it audits includes the local [plan
+  lifecycle](../conventions/plan-lifecycle.md), migrations, specification changes, UI design, API testing, and
+  live-service clauses `AGENTS.md` lists.
 - **Shape.** Adopted files drop front matter, as every governance document here does.

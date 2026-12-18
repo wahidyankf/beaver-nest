@@ -18,7 +18,7 @@ Every plan with more than one phase, or with any node that runs concurrently wit
   writes, not merely that it is listed later;
 - the concurrency cap the plan declares, and why the plan departs from it where it does; and
 - cleanup as the terminal node, depending on every delivery node, so cleanup never removes a working copy, branch, or
-  artifact that an in-flight node still needs. Cleanup completes, and is recorded, before the archival move, so no
+  artifact that an in-flight node still needs. Cleanup completes, and is recorded, before archival, so no
   cleanup record is ever added to a plan already done, per
   [Dev Artifact Clean-Up](../../workflows/maintenance/dev-artifact-clean-up.md).
 

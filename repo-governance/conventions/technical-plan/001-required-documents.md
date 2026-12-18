@@ -1,20 +1,20 @@
 # Required Documents
 
-Every formal plan contains six documents. Not five, and not five
-plus an optional sixth. The one exception is a [Bug-Fix Plan](010-bug-fix-plan.md), whose single document carries the
-six roles as sections.
+Every formal plan contains six documents, which its TP holds as the parts the [Technical Plan
+Convention](../technical-plan.md#parts-of-a-tp) maps. Not five, and not five plus an optional sixth. The one exception
+is a [Bug-Fix Plan](008-bug-fix-plan.md), whose single document carries the six roles as sections.
 
 | Document            | Answers                                                                                      |
 | ------------------- | -------------------------------------------------------------------------------------------- |
 | `README.md`         | status, context, scope, approach, dependencies, and how to navigate the plan                 |
 | `brd.md`            | the business goal, the roles it serves, the outcomes, the non-goals, the business risks      |
 | `prd.md`            | personas, user stories, testable acceptance criteria, product scope, product risks           |
-| one technical shape | how it will actually be built — see [Technical Shape](003-technical-shape-and-companions.md) |
+| one technical shape | how it will actually be built — see [Technical Shape](002-technical-shape-and-companions.md) |
 | `delivery.md`       | the ordered, granular, execution-grade checklist and its proof                               |
 | `learnings.md`      | what was discovered while executing, held until it is routed somewhere durable               |
 
-The technical shape is one of the six, not an addition to them. A plan root therefore holds six documents when the
-technical shape is a single file, and five files plus one directory when it is a directory.
+The technical shape is one of the six, not an addition to them. A TP therefore holds six sections when the technical
+shape is one section, and five sections plus child documents when it is split.
 
 ## Why Six
 
@@ -27,7 +27,7 @@ exactly the document nobody can review.
 `learnings.md` is the sixth and the one most often dropped. Execution always discovers things — a wrong assumption, a
 tool that does not behave as documented, a rule that turned out to be load-bearing. Without a place to put them, those
 discoveries are lost at exactly the moment they are most valuable, and the next plan rediscovers them. It is transient
-by design: see [Knowledge Capture and Archival](008-knowledge-capture-and-archival.md).
+by design: see [Knowledge Capture and Archival](006-knowledge-capture-and-archival.md).
 
 ## No Five-Document Rule
 
@@ -44,8 +44,8 @@ Any five-document description that remains is a defect regardless of where it li
 
 ## No Time Estimates
 
-Every plan document except `learnings.md` state no time estimate, duration, or date as an effort
-commitment, at any stage; they order work by dependency, sequence, and resource. An estimate there reads as a commitment
+Every plan document except `learnings.md` states no time estimate, duration, or date as an effort commitment,
+at any stage; they order work by dependency, sequence, and resource. An estimate there reads as a commitment
 the plan system does not make, and nothing verifies it. Everywhere else — conversation, execution status, evidence, and
 `learnings.md` — an estimate is permitted when labelled as one. No automated check exists; the plan quality gate's
 semantic audit covers it.

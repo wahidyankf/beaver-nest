@@ -1113,6 +1113,26 @@ gates:
       run-on:
         pull-request:
           reason: "C6: the RHINO bootstrap is linted at pull-request, where its shell is wired."
+    - id: retriever-wrapper-lint
+      type: check
+      command:
+        executable: shellcheck
+        args:
+          - { literal: --severity=warning }
+          - { literal: retriever }
+          - { literal: scripts/retriever-wrapper.test.sh }
+      run-on:
+        pull-request:
+          reason: "C6: the pinned retriever wrapper and its test are linted at pull-request, where its shell is wired."
+    - id: retriever-wrapper-tests
+      type: check
+      command:
+        executable: bash
+        args:
+          - { literal: scripts/retriever-wrapper.test.sh }
+      run-on:
+        pull-request:
+          reason: "C6: the offline retriever wrapper test runs at pull-request, where its shell is wired."
     - id: rhino-consumer-repo
       type: check
       command:

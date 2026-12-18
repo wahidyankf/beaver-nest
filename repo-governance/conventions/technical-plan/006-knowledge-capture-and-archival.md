@@ -7,7 +7,7 @@ go immediately, without stopping to decide where it belongs.
 
 Deciding where it belongs is deferred, not skipped. Before a plan is archived, every entry is resolved: promoted to a
 durable owner, or discarded with a reason. "Interesting, keep it here" is not a resolution — it archives the entry into
-a folder nobody will open again.
+a document nobody will open again.
 
 ## Durable Owners
 
@@ -20,7 +20,7 @@ An entry is promoted to exactly one owner:
 | test                    | a case that should fail if the thing regresses              |
 | code comment            | context a future reader needs at that exact line            |
 | permanent documentation | something a user or operator needs to know                  |
-| new plan                | work worth considering but out of this plan's scope         |
+| follow-up TP            | work worth considering but out of this plan's scope         |
 
 One owner, not several. An entry copied into three places creates three things that can drift, and no rule for which is
 authoritative when they do.
@@ -31,7 +31,8 @@ same thing has no way to learn it was already considered.
 
 ## Follow-Ups
 
-A learning that describes work rather than knowledge becomes a new plan, deduplicated against existing ones. It does
+A learning that describes work rather than knowledge becomes a follow-up TP with status `Ready`, deduplicated against
+existing TPs. It does
 not become an unowned item at the end of the plan, and it does not extend the plan's own scope after execution has
 finished. A defect in a consumed tool goes to the tool's owner instead, per
 [Upstream Tool Defects](../../development/upstream-tool-defects.md).
@@ -60,7 +61,7 @@ For the plan that is substantively finished and whose only gap is evidence that 
 slot promoted and retired cannot be sampled again. Available only when all of these hold:
 
 1. the evidence is unobtainable rather than unobtained, current behaviour cannot
-   [establish it](007-evidence-and-quality.md#current-behaviour-over-past-proof), and the disposition says why — running
+   [establish it](005-evidence-and-quality.md#current-behaviour-over-past-proof), and the disposition says why — running
    out of time is an unfinished plan, not this;
 2. the plan's authority accepts it, as a dated decision naming what was put to them and what they chose; an
    executor never accepts away its own missing evidence, and asserting that the authority agreed is not a
@@ -77,12 +78,9 @@ longer shows is unfinished work.
 Archival is one transaction, in this order:
 
 1. confirm the recorded execution verdict permits it;
-2. mark the plan done, with the completion date;
-3. update every live reference that still treats the plan as open;
-4. run the repository's complete validation from the archived state; and
-5. commit the move.
+2. confirm the project's Design Documents and the affected `specs/` architecture files match the result, per
+   [Project Pages](010-project-pages.md);
+3. set the TP's status line to `Status: Done`; and
+4. correct every live statement that still describes the plan as active.
 
-Step 3 is the one most often missed and the one most worth doing. A reference that still treats the plan as
-open after archival misleads the reader who follows it.
-
-Step 4 runs _after_ the change, not before, because the change is what can break references.
+Nothing moves. A repository file names a TP by its id, so archival breaks no link.

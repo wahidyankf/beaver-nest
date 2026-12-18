@@ -75,8 +75,10 @@ command-line product, so every surface here is at the floor:
 | Surface                                       | Tier  | Why                                                          |
 | --------------------------------------------- | ----- | ------------------------------------------------------------ |
 | `./hippo`, `./rhino`                          | Floor | Wrappers run from a shell; each `exec`s the tool it installs |
+| `./retriever`                                 | Floor | Wrapper run from a shell; it starts the tool it installs     |
 | `.husky/commit-msg`, `pre-commit`, `pre-push` | Floor | Git invokes them and branches on what they return            |
 | `scripts/*.sh`                                | Floor | Shipped scripts a gate or a hook calls                       |
 
-The wrappers start the tool they install and return `125` when they refuse. No other surface here starts another
-program, so none of them returns the supervisor statuses.
+The wrappers start the tool they install and return `125` when they refuse. `./retriever` also returns `126` when
+its allowlist refuses the command it was given, and its header documents both statuses. No other surface here starts
+another program, so none of them returns the supervisor statuses.

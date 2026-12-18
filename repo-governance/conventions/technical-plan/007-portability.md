@@ -19,9 +19,13 @@ The plan system must not require:
 A rule that cannot be stated without one of those is not portable, and it belongs to the repository that needs it rather
 than to this specification.
 
-Examples and placeholders are semantic: `<slug>`, `<plan>/delivery.md`, `YYYY-MM-DD`. They stand for a
-shape, and a reader substitutes their own. They are never a real path from somewhere else with the identifying parts
+Examples and placeholders are semantic: `<slug>`, `TP-YYYY-NNNN`, `YYYY-MM-DD`. They stand for a shape, and a reader
+substitutes their own. They are never a real path from somewhere else with the identifying parts
 lightly changed.
+
+This repository diverges on purpose: the owner chose the oseplatform wiki as the one home for plans, so a TP depends on
+that wiki and on the pinned `./retriever` wrapper, and its gate verdicts go to a tracked ledger here. The divergence is
+recorded in the [Technical Plan Convention](../technical-plan.md) and stays local.
 
 ## Delivery Mode Is the Adopter's
 
