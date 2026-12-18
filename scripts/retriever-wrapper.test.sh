@@ -200,6 +200,7 @@ fake_exit() {
 reset_fixture() {
 	rm -rf -- "$fixture" "$cache" "$curl_record" "$curl_record.env" "$work/fake-exit" "$work/tmp"
 	mkdir -p -- "$fixture" "$cache" "$work/tmp"
+	chmod 0700 -- "$cache"
 	cp -- "$repo/retriever" "$fixture/retriever"
 	chmod 0755 "$fixture/retriever"
 	pin_text v0.3.0 >"$fixture/retriever.lock"
@@ -291,6 +292,22 @@ expect_refused() {
 	[[ $status == "$want" ]] || fail "$name: exit $status, expected $want"
 	[[ ! -e $record ]] || fail "$name: the executable ran"
 	grep -Fq '[retriever]' "$output" || fail "$name: no refusal named the wrapper"
+	return 0
+}
+
+# expect_identity_refused NAME ARG...: the wrapper exits 125 with an identity refusal that names the wrapper, and the
+# executable was asked only its identity: no other command ran.
+expect_identity_refused() {
+	local name=$1
+	shift
+	clear_record
+	run "$@"
+	[[ $status == 125 ]] || fail "$name: exit $status, expected 125"
+	grep -Fq '[retriever]' "$output" || fail "$name: no refusal named the wrapper"
+	grep -Fq 'identity' "$output" || fail "$name: the refusal does not name the identity"
+	if [[ -f $record ]] && grep -Evq '^\[--version\] $' -- "$record"; then
+		fail "$name: the executable ran a command after its identity did not match"
+	fi
 	return 0
 }
 
@@ -647,6 +664,34 @@ run_env+=("RETRIEVER_TEST_TOOL_PATH=$freebsd:$shims:/usr/bin:/bin")
 expect_refused 'an unsupported operating system is refused' 125 sources list
 [[ ! -f $curl_record ]] || fail 'an unsupported platform still downloaded'
 
+# 8a. The identity the pin names must be the one the executable reports, on install and for a cached executable. A
+# mismatch is refused with the wrapper's own line, and the executable is only asked its identity, never run as a
+# command.
+reset_fixture
+pin_text v0.3.1 >"$fixture/retriever.lock"
+expect_identity_refused 'an archive that reports another identity is refused on install' sources list
+[[ -z "$(find "$cache" -type f)" ]] || fail 'an identity mismatch on install left an executable in the cache'
+
+reset_fixture
+pin_text v0.3.1 >"$fixture/retriever.lock"
+cached_dir="$cache/v0.3.1/$host/$(digest_of "$work/fake-$host")"
+mkdir -p -- "$cached_dir"
+chmod 0700 -- "$cache/v0.3.1" "$cache/v0.3.1/$host" "$cached_dir"
+cp -- "$work/fake-$host" "$cached_dir/retriever"
+chmod 0755 -- "$cached_dir/retriever"
+expect_identity_refused 'a cached executable that reports another identity is refused' sources list
+[[ ! -f $curl_record ]] || fail 'a cached identity mismatch downloaded the archive'
+
+# 8b. A failed fetch is refused with 125. The wrapper has no fallback: a retriever on the PATH never runs in its place.
+reset_fixture
+write_fake "$shims/retriever"
+chmod 0755 -- "$shims/retriever"
+use_serve "$work/absent.tar.gz"
+expect_refused 'a failed fetch is refused, and no unpinned retriever on the PATH runs' 125 sources list
+grep -Fq 'could not be fetched' "$output" || fail 'the failed fetch has no refusal naming the fetch'
+rm -f -- "$shims/retriever"
+[[ -z "$(find "$cache" -type f)" ]] || fail 'a failed fetch left an executable in the cache'
+
 # 9. The pin: missing, malformed, duplicated, or incomplete pins are refused before anything runs. The four platforms
 # carry four distinct archive digests and four distinct executable digests, so a swapped mapping cannot pass.
 reset_fixture
@@ -699,6 +744,8 @@ committed_version=$(sed -n 's/^version=//p' "$repo/retriever.lock")
 committed_binary=$(sed -n "s/^binary-$host=//p" "$repo/retriever.lock")
 [[ $committed_binary =~ ^[0-9a-f]{64}$ ]] || fail 'the committed pin holds no executable digest for this platform'
 mkdir -p -- "$cache/$committed_version/$host/$committed_binary"
+chmod 0700 -- "$cache/$committed_version" "$cache/$committed_version/$host" \
+	"$cache/$committed_version/$host/$committed_binary"
 cp -- "$work/fake-$host" "$cache/$committed_version/$host/$committed_binary/retriever"
 chmod 0755 "$cache/$committed_version/$host/$committed_binary/retriever"
 expect_refused 'the committed pin refuses a cached executable that is not its binary' 125 sources list
@@ -793,6 +840,44 @@ if [[ -n $(find "$work/fresh" -type d ! -perm 700) ]]; then
 	fail 'a cache directory the wrapper created is not private (mode 0700)'
 fi
 
+# 15a. A cache directory from the cache root down to the install directory must be a real directory, owned by the
+# current user, and not writable by group or others. The check runs on every run, before any download.
+reset_fixture
+chmod 0777 -- "$cache"
+expect_refused 'a pre-existing cache directory with mode 0777 is refused' 125 sources list
+grep -Fq 'cache directory' "$output" || fail 'the 0777 cache refusal does not name the cache directory'
+[[ ! -f $curl_record ]] || fail 'a 0777 cache directory was refused only after a download'
+
+reset_fixture
+chmod 0775 -- "$cache"
+expect_refused 'a pre-existing group-writable cache directory is refused' 125 sources list
+
+reset_fixture
+mkdir -p -- "$cache/v0.3.0/$host"
+chmod 0700 -- "$cache/v0.3.0"
+chmod 0777 -- "$cache/v0.3.0/$host"
+expect_refused 'a writable install directory is refused' 125 sources list
+
+symtarget="$work/symtarget"
+rm -rf -- "$symtarget"
+mkdir -p -- "$symtarget"
+chmod 0700 -- "$symtarget"
+reset_fixture
+mkdir -p -- "$cache/v0.3.0/$host"
+chmod 0700 -- "$cache/v0.3.0" "$cache/v0.3.0/$host"
+ln -s -- "$symtarget" "$cache/v0.3.0/$host/$(digest_of "$work/fake-$host")"
+expect_refused 'a symlinked install directory is refused' 125 sources list
+[[ ! -f $curl_record ]] || fail 'a symlinked install directory was refused only after a download'
+[[ -z "$(find "$symtarget" -mindepth 1)" ]] || fail 'a symlinked install directory wrote into its target'
+
+reset_fixture
+rm -rf -- "$cache"
+ln -s -- "$symtarget" "$cache"
+expect_refused 'a symlinked cache directory is refused' 125 sources list
+
+reset_fixture
+expect_runs 'a private pre-existing cache directory is accepted' sources list
+
 # Tracing inherited through SHELLOPTS must not print the key. The sentinel is built at run time.
 reset_fixture
 sentinel=$(printf 'trace-%s-%s' 'sentinel' 'value')
@@ -871,6 +956,10 @@ default_refused=(
 	'-o json --values values.yml outline documents list'
 	'--values values.yml outline documents create --title Example'
 	'--dry-run --values values.yml outline documents create --title Example'
+	'--dry-run outline attachments -o json get abc123 --out ./out'
+	'--dry-run outline attachments --output json get abc123 --out ./out'
+	'--dry-run outline export -o json abc123 --out ./out'
+	'--dry-run outline export --output json abc123 --out ./out'
 )
 reset_fixture
 for entry in "${default_refused[@]}"; do
@@ -920,6 +1009,7 @@ dry_admitted=(
 	'--dry-run outline collections update abc123 --name Example'
 	'--dry-run outline documents list'
 	'--dry-run sources list'
+	'--dry-run outline attachments -o json upload ./file.txt --document-id abc123'
 )
 for entry in "${dry_admitted[@]}"; do
 	reset_fixture

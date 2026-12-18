@@ -9,12 +9,12 @@
 # that the release honours the variable.
 #
 # Modes. Default mode is read-only. The CLI gets RETRIEVER_READ_ONLY=1, and the wrapper admits the read commands and
-# describe. Under a global --dry-run it also admits the outline write shapes, except the two that write a local file:
-# outline export and outline attachments get. A write needs the wrapper's own first argument, --allow-write. The wrapper
-# consumes that argument and never forwards it, and it is refused anywhere else. Write mode sets no read-only flag and
-# admits every outline command, so the CLI enforces the rest: a destructive command needs --confirm <id>, and --dry-run
-# plans a write without sending it. --values can carry flags the allowlist never sees, so it is accepted only in write
-# mode. Every mode refuses serve, mcp, connector, and anything unknown.
+# describe. Under a global --dry-run it also admits the outline write shapes, except those that write a local file: the
+# export group, and attachments with get anywhere after the group. A write needs the wrapper's own first argument,
+# --allow-write. The wrapper consumes that argument and never forwards it, and it is refused anywhere else. Write mode
+# sets no read-only flag and admits every outline command, so the CLI enforces the rest: a destructive command needs
+# --confirm <id>, and --dry-run plans a write without sending it. --values can carry flags the allowlist never sees, so
+# it is accepted only in write mode. Every mode refuses serve, mcp, connector, and anything unknown.
 #
 # The catalog is generated at run time and never committed. Its one source takes its endpoint from OUTLINE_URL, read
 # from the process environment or, failing that, from the one line of the repository's .env.local that starts with
@@ -25,12 +25,15 @@
 # executable inside it (binary-<os>-<arch>). A download is refused unless its archive matches the first, and an install
 # is refused unless its executable matches the second. Every run checks the cached executable against the second digest,
 # and against the pinned identity, before the CLI starts. No stamp, record, or file beside the executable is trusted.
-# The cache directory is keyed by version, platform, and binary digest, so a changed pin never reuses an older install,
-# and the directories the wrapper creates are private (mode 0700).
+# The cache directory is keyed by version, platform, and binary digest, so a changed pin never reuses an older install.
+# The wrapper creates each missing directory from the cache root down to the install directory with mode 0700. On every
+# run it refuses, with status 125, any of those directories that is a symlink, is not owned by the current user, or is
+# writable by group or others. Directories above the cache root, such as HOME or ~/.cache, are not checked.
 #
 # The check is not atomic with the start. Between it and the CLI's start, a process running as the same user could still
-# replace the executable. Other unprivileged accounts cannot, because the directories are private to their owner.
-# Closing the window needs a start from a verified file descriptor, which this wrapper does not attempt.
+# replace the executable. Other unprivileged accounts cannot write into them, because every cache directory on the path
+# is owned by the current user and not writable by group or others. Closing the window needs a start from a verified
+# file descriptor, which this wrapper does not attempt.
 #
 # Environment. Before any command runs, the wrapper removes every exported shell function, every RETRIEVER_* variable
 # except its two test seams, and LD_*, DYLD_*, BASH_ENV, and ENV. Bash and the loader read those before the first line
@@ -44,7 +47,8 @@
 # Exit statuses:
 #   125  the wrapper refused to run: a malformed or missing pin, no usable OUTLINE_URL, no HOME or XDG_CACHE_HOME to
 #        place a cache, an unsupported platform, a digest or identity mismatch, a cached executable that does not match
-#        the pin, a bad archive, or an unexpected failure inside the wrapper itself.
+#        the pin, a bad archive, a cache directory that is a symlink or is not private, or an unexpected failure inside
+#        the wrapper itself.
 #   126  the wrapper refused the command: the mode does not allow it, or it passes a flag the wrapper sets itself, or
 #        --values outside write mode.
 #   any other status is the CLI's own, passed through unchanged. The pinned CLI can also return 125, and its help
@@ -249,11 +253,26 @@ outline_shape() {
 	[[ $group =~ ^[a-z][a-z0-9-]*$ && -n $verb ]]
 }
 
-# local_file_command TOKENS...: the outline commands that write a file on this machine. A dry run does not stop them, so
-# default mode refuses them even under --dry-run.
+# local_file_command TOKENS...: the outline commands that write a file on this machine. The export group writes Markdown
+# files, and attachments with get anywhere after the group writes an attachment to a path the caller names. A dry run
+# does not stop them, so default mode refuses them even under --dry-run. Every later token is checked, so a valued flag
+# between the group and the verb cannot hide the verb, and the match ignores case.
 local_file_command() {
-	local group=${1-} verb=${2-}
-	[[ $group == export || ($group == attachments && $verb == get) ]]
+	local group=${1-} token
+	if [[ $group == export ]]; then
+		return 0
+	fi
+	[[ $group == attachments ]] || return 1
+	shift
+	shopt -s nocasematch
+	for token in "$@"; do
+		if [[ $token == get ]]; then
+			shopt -u nocasematch
+			return 0
+		fi
+	done
+	shopt -u nocasematch
+	return 1
 }
 
 # split_invocation TOKENS...: sets cli_globals to the flags the CLI takes before its command, and cli_command to the
@@ -294,7 +313,7 @@ check_invocation() {
 		if [[ $token == --allow-write ]]; then
 			refuse_command "--allow-write is accepted only as the first argument"
 		fi
-		if ((!write_mode)) && [[ $token =~ ^-+values(=|$) ]]; then
+		if ((! write_mode)) && [[ $token =~ ^-+values(=|$) ]]; then
 			refuse_command "--values is accepted only with --allow-write"
 		fi
 	done
@@ -376,7 +395,7 @@ run_cli() {
 	local name
 	local -a child_env
 	child_env=()
-	if ((!write_mode)); then
+	if ((! write_mode)); then
 		child_env+=("RETRIEVER_READ_ONLY=1")
 	fi
 	for name in HOME TMPDIR LANG LC_ALL TERM XDG_CACHE_HOME XDG_CONFIG_HOME NO_COLOR OUTLINE_API_KEY; do
@@ -412,6 +431,29 @@ verify_cached() {
 	identity_matches "$binary" || refuse "the cached retriever does not report the pinned identity"
 }
 
+# private_dir_ok DIR: whether DIR is a real directory, not a symlink, owned by the current user, and not writable by
+# group or others. -d follows a symlink, so the symlink test comes first. The numeric modes read the same on GNU and BSD
+# find.
+private_dir_ok() {
+	local dir=$1 uid match
+	[[ -d $dir && ! -L $dir ]] || return 1
+	uid=$(run_tool id -u) || return 1
+	match=$(run_tool find "$dir" -maxdepth 0 -user "$uid" ! -perm -020 ! -perm -002 -print 2>/dev/null) || true
+	[[ -n $match ]]
+}
+
+# check_cache_chain: refuses, with status 125, any directory from the cache root down to the install directory that
+# exists and is not private. A missing one is not refused here: make_private_dirs creates it, and a second check
+# follows.
+check_cache_chain() {
+	local dir
+	for dir in "$cache_root" "$cache_root/$version" "$cache_root/$version/$target" "$install_dir"; do
+		if [[ -e $dir || -L $dir ]] && ! private_dir_ok "$dir"; then
+			refuse "the cache directory $dir must be a real directory owned by you, not writable by group or others"
+		fi
+	done
+}
+
 # make_private_dirs DIR: creates DIR and any missing parent as directories that only their owner can enter. A
 # directory that a concurrent run creates first is accepted, so simultaneous first installs do not fail.
 make_private_dirs() {
@@ -432,6 +474,7 @@ make_private_dirs() {
 # ensure_installed: installs the pinned executable when the cache has none. An executable already present is checked in
 # run_child, immediately before it runs.
 ensure_installed() {
+	check_cache_chain
 	if [[ -e $binary || -L $binary ]]; then
 		return 0
 	fi
@@ -465,6 +508,7 @@ ensure_installed() {
 
 	# Publish atomically, so a concurrent run sees either no executable or a complete, verified one.
 	make_private_dirs "$install_dir"
+	check_cache_chain
 	published=$(run_tool mktemp "$install_dir/.retriever.XXXXXX")
 	run_tool cp -- "$staging/retriever" "$published"
 	run_tool chmod 0755 "$published"
