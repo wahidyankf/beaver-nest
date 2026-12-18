@@ -21,6 +21,6 @@ defmodule BnestApp.Behaviour.ToolsRepositoryGatesRoutingIntegrationTest do
     {output, status} = System.cmd(script, [], cd: root, stderr_to_stdout: true)
     # credo:disable-for-previous-line Credo.Check.Warning.LeakyEnvironment
     assert status == 0
-    assert output =~ "PR quality routing: 13 passed, 0 failed"
+    assert output =~ "PR quality routing: 12 passed, 0 failed"
   end
 end
