@@ -50,7 +50,7 @@ commits the repairs. A rerun on unchanged inputs changes nothing.
 ## Example Usage
 
 ```text
-Run plan-propagation on plans/in-progress/billing-retry with the ledger the plan quality gate froze.
+Run plan-propagation on the billing-retry plan with the ledger the plan quality gate froze.
 ```
 
 ## Related Workflows

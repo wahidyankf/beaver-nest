@@ -34,9 +34,8 @@ The checker reports none of these properties. The entry and exit checks run thei
 | Directory maps             | the map validator         | `rhino governance directory-map validate` |
 | Mermaid diagrams           | the diagram validator     | `rhino md mermaid validate`               |
 
-The plan structural validator that [Structural Validation](../../conventions/plans/006-structural-validation.md)
-describes is not built here, so plan layout, documents, and labels are judgeable. A property no tool of its own owns
-leaves the table and becomes judgeable.
+No plan structural validator exists, so plan layout, documents, and labels are judgeable. A property no tool of its own
+owns leaves the table and becomes judgeable.
 
 ## Cycle
 
@@ -68,7 +67,7 @@ applies unchanged. This gate adds no row.
 | -------------------- | ----------------------------------------------------------------------------------- |
 | `PASS`               | records the verdict and continues                                                   |
 | `PASS_WITH_FINDINGS` | records the verdict and the open non-blocking rows, and continues                   |
-| `FAIL`               | gives each open blocking row an owner (idea brief, plan item, or issue), continues  |
+| `FAIL`               | gives each open blocking row an owner (new plan, plan item, or issue), continues    |
 | `BLOCKED`            | records the cause (tooling, input-changed, or unavailable), then acts as for `FAIL` |
 
 No verdict stops the caller, and none authorizes execution, a commit, or a push. The plan records one line in its
@@ -83,7 +82,7 @@ committed.
 ## Example Usage
 
 ```text
-Run plan-quality-gate on plans/in-progress/billing-retry with mode normal.
+Run plan-quality-gate on the billing-retry plan with mode normal.
 ```
 
 ## Related Workflows

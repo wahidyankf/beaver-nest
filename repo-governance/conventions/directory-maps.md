@@ -26,23 +26,10 @@ defined above. A directory link may target the child directory's required `READM
 Markdown files under `specs/` have no word limit. The [1000-word governance budget](#word-budget) applies only to root
 `AGENTS.md` and Markdown under `repo-governance/`.
 
-## Planning Trees
-
-Every directory recursively under `plans/`, including `plans/` itself, must contain a `README.md` with a
-`## Directory Map` section. Each planning map must link to every direct sibling file and directory other than its own
-README, regardless of file type.
-
-Use relative links, concise descriptions, and the same empty-map statement and same-change maintenance requirements
-defined above. A directory link may target the child directory's required `README.md`.
-
-Markdown files under `plans/` have no word limit. Organize and split plan content according to reader needs and the
-[plan-lifecycle convention](plan-lifecycle.md), never an arbitrary file-length ceiling.
-
 ## Word Budget
 
 Root `AGENTS.md` and every Markdown file under `repo-governance/` must contain no more than 1000 words. The budget
-keeps high-visibility rules scannable; it is a maximum, not a target. Markdown under `docs/`, `specs/`, and `plans/` is
-exempt.
+keeps high-visibility rules scannable; it is a maximum, not a target. Markdown under `docs/` and `specs/` is exempt.
 
 Split or redistribute governance content when one document has distinct reader tasks, ownership, or navigation needs; do
 not split merely to use or avoid the budget. If a complete governance README would exceed 1000 words, divide it into

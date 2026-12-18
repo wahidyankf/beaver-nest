@@ -110,8 +110,8 @@ to the canonical document that owns the detail; this page never restates a rule.
 
 ## Planning and governance
 
-- **Plan lifecycle** — `ideas/` → `backlog/` → `in-progress/` → `done/`. A plan moves; it is never copied between
-  stages. See the [plans convention](../../repo-governance/conventions/plans.md) and the local
+- **Plan lifecycle** — a plan is ready, then in progress, then done. See the
+  [plans convention](../../repo-governance/conventions/plans.md) and the local
   [lifecycle](../../repo-governance/conventions/plan-lifecycle.md).
 - **`[AI]` / `[HUMAN]`** — who executes a delivery task. `[HUMAN]` is only for a decision, credential, physical action,
   or authority unavailable to an agent, never to postpone discovery.

@@ -20,7 +20,7 @@ An entry is promoted to exactly one owner:
 | test                    | a case that should fail if the thing regresses              |
 | code comment            | context a future reader needs at that exact line            |
 | permanent documentation | something a user or operator needs to know                  |
-| idea brief              | work worth considering but out of this plan's scope         |
+| new plan                | work worth considering but out of this plan's scope         |
 
 One owner, not several. An entry copied into three places creates three things that can drift, and no rule for which is
 authoritative when they do.
@@ -31,7 +31,7 @@ same thing has no way to learn it was already considered.
 
 ## Follow-Ups
 
-A learning that describes work rather than knowledge becomes an idea brief, deduplicated against existing ones. It does
+A learning that describes work rather than knowledge becomes a new plan, deduplicated against existing ones. It does
 not become an unowned item at the end of the plan, and it does not extend the plan's own scope after execution has
 finished. A defect in a consumed tool goes to the tool's owner instead, per
 [Upstream Tool Defects](../../development/upstream-tool-defects.md).
@@ -77,12 +77,12 @@ longer shows is unfinished work.
 Archival is one transaction, in this order:
 
 1. confirm the recorded execution verdict permits it;
-2. move the plan folder to `plans/done/YYYY-MM-DD__<slug>`, using the completion date;
-3. update every lifecycle index and every live reference to the old path;
+2. mark the plan done, with the completion date;
+3. update every live reference that still treats the plan as open;
 4. run the repository's complete validation from the archived state; and
 5. commit the move.
 
-Step 3 is the one most often missed and the one most worth doing. A reference to `plans/in-progress/<slug>` that
-survives archival points at nothing, and the reader who follows it concludes the plan was deleted rather than finished.
+Step 3 is the one most often missed and the one most worth doing. A reference that still treats the plan as
+open after archival misleads the reader who follows it.
 
-Step 4 runs _after_ the move, not before, because moving the folder is exactly what breaks links.
+Step 4 runs _after_ the change, not before, because the change is what can break references.

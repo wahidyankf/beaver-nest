@@ -57,7 +57,7 @@ and new direction becomes visible; carrying both silently resolves it by acciden
 
 ## Concurrent Ownership
 
-At any time, parallel tasks may create, update, move, or delete artifacts under `plans/`, change repository rules, or
+At any time, parallel tasks may create, update, or delete plans, change repository rules, or
 modify `repo-governance/`. Before relying on or editing those areas, refresh their state. Treat unfamiliar concurrent
 changes as expected work owned by another task; preserve and reconcile around them rather than reverting, overwriting,
 or treating them as an error.

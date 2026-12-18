@@ -2,9 +2,7 @@
 
 Date: 2026-11-25
 
-Status: Accepted (2026-11-25). Supersedes the release procedures of tech-docs 007/009 and the
-[release-stage flag posture brief](../../../plans/ideas/q1-urgent-important/release-stage-flag-posture.md),
-which are history and are not rewritten.
+Status: Accepted (2026-11-25).
 
 ## Context
 
@@ -14,7 +12,7 @@ the experience stage re-promoted the same artifact with `BNEST_FAMILY_CHAT_ENABL
 reply-aware GraphQL document whichever way the reply flag was set, so the reply bundle shipped one release ahead
 of the revealing flag.
 
-The posture brief measured the cost: every two-stage release left a 6–44 minute window in which the room was
+Measured, every two-stage release left a 6–44 minute window in which the room was
 absent from production while readiness stayed green, bounded only by how quickly an operator ran the second
 command. Its proposed fix (carry the flag posture forward) was rejected: it couples each release to the slot it
 replaces, needs an empty-host default, and requires the operator to declare what is new per release.

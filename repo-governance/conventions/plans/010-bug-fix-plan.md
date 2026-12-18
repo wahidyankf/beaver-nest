@@ -4,18 +4,18 @@ A bug-fix plan is the compressed formal plan for one defect. The defect already 
 what the result must do — the behaviour should not happen — so separate business and product documents would only
 restate the report. What a cold executor still needs is the evidence, the cause, and the change.
 
-It is reserved for a defect that blocks the work in hand with no workaround. Any other defect is filed as an idea brief
-and waits for grooming, per [Upstream Tool Defects](../../development/upstream-tool-defects.md) where that standard
+It is reserved for a defect that blocks the work in hand with no workaround. Any other defect is filed as a plan not yet
+started, per [Upstream Tool Defects](../../development/upstream-tool-defects.md) where that standard
 applies.
 
 ## Shape
 
-One document, `plans/in-progress/fix-<slug>/README.md`, with these sections in this order:
+One document, with these sections in this order:
 
 - **Bug Report**
   - Contains: every field [Bug Reports](../bug-reports.md) requires, the version and commit included
 - **Duplicate Check**
-  - Contains: each search of open issues, pull requests, plans, and idea briefs, with its query and result
+  - Contains: each search of open issues, pull requests, and plans, with its query and result
 - **Root Cause**
   - Contains: the mechanism that produces the symptom, with evidence a reviewer can check
 - **Solution**
@@ -46,8 +46,7 @@ asserted. Each item carries its executor label, as the [Delivery Contract](004-d
 
 - **[Required Documents](002-required-documents.md):** it is the one plan with one document; its sections take the six
   documents' roles.
-- **[Lifecycle and Folders](001-lifecycle-and-folders.md):** it starts in `in-progress/`, with no idea or backlog stage,
-  and moves to `done/` like any plan.
+- **The not-yet-started stage:** it starts in progress and is archived like any plan.
 - **The decision gates in [Workflows and Skills](005-workflows-and-skills.md):** a defect has one correct behaviour, so
   there is nothing to interview about.
 - **Authorization in the [plan lifecycle](../plan-lifecycle.md#authorization):** it needs no separate request when

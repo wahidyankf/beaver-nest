@@ -199,7 +199,6 @@ data/        Ignored legacy production sources and isolated flat-file test fixtu
 docs/        Diátaxis-organized, non-rule documentation
 generated-reports/ Ignored user-requested, non-authoritative audits and reports
 local-tmp/    Ignored disposable development and agent scratch work
-plans/       Ideas and plans organized by delivery lifecycle
 ```
 
 ## Privacy and availability
@@ -215,7 +214,8 @@ ownership, retention, and validation rules follow the
 [runtime flat-file-data convention](repo-governance/conventions/runtime-flat-file-data.md).
 
 For the current architecture, see the [Bnest specifications](specs/apps/bnest/README.md), split by backend and frontend
-C4 model. Proposed future changes belong in the [plans lifecycle](plans/README.md).
+C4 model. Proposed future changes belong in a plan, per the
+[plans convention](repo-governance/conventions/plans.md).
 
 ## Development checks
 

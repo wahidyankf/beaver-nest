@@ -100,17 +100,12 @@
     {
       "id": "skill/plan-creating-project-plans",
       "path": ".agents/skills/plan-creating-project-plans/SKILL.md",
-      "digest": "550b6ce39dbda21f0e2852213d07a769c4fdf56f59261fb56276b197fe9604e2"
-    },
-    {
-      "id": "skill/plan-grooming-idea-briefs",
-      "path": ".agents/skills/plan-grooming-idea-briefs/SKILL.md",
-      "digest": "26f4ae89d4ae1189f58bf5d84ffdc5879166f3586fc678f28c41eeba09a28e14"
+      "digest": "93474f80360da9bbda43d728a461809be9285de9162c0cb981d7c0126a6c572f"
     },
     {
       "id": "skill/plan-validating-quality",
       "path": ".agents/skills/plan-validating-quality/SKILL.md",
-      "digest": "11de7d44de6ec73f7250e549f55e58516d86b7569eb3542557bda2130f9e7060"
+      "digest": "f188fba5dab80b92878a24949ccf3d38dff2b54de63d8edc29ce6f30449b1e66"
     },
     {
       "id": "skill/plan-verifying-execution",
@@ -165,7 +160,7 @@
     {
       "id": "instruction",
       "path": "AGENTS.md",
-      "digest": "bffb11b096c72b3ccfe70c8d1c62b038725a4e9ad5a972365d640befd9f38d5d"
+      "digest": "9064690a7f3b6cbdb3ec37cd48e7680ce3987a6fe89d709cf858b6a084af53e6"
     },
     {
       "id": "agent/ci-checker",
@@ -230,7 +225,7 @@
     {
       "id": "agent/plan-maker",
       "path": "agents/plan-maker.md",
-      "digest": "efb3905e3ebad43cdb1dd747f4d9219419c1d4b381f0782a17d9ffc9f2db599c"
+      "digest": "81ad6be5293ff2ee55b4a9066297b5f8a52641ff7f6bd700c6e99a33aca52e4c"
     },
     {
       "id": "agent/pr-review-checker",

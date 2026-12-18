@@ -58,10 +58,10 @@ grep -Fq 'drain or' "$resource_rule"
 # Keep every tracked active example compatible with schema 3 and prevent the
 # self-contention caused by wrapping an already-guarded package script.
 # The development_commands parsing test carries a command string as data,
-# not a real invocation, so it is excluded like plans.
+# not a real invocation, so it is excluded.
 tier_findings=$(git -C "$repository_root" grep -n -E \
 	'\./hippo run --class (ephemeral|service|transactional)' -- \
-	. ':(exclude)plans/**' ':(exclude).github/scripts/test-hippo-bootstrap.sh' \
+	. ':(exclude).github/scripts/test-hippo-bootstrap.sh' \
 	':(exclude)apps/bnest-app/test/unit/behaviour/development_commands_test.exs' | \
 	grep -v -- '--resource-tier' || true)
 if [ -n "$tier_findings" ]; then
@@ -70,7 +70,7 @@ if [ -n "$tier_findings" ]; then
 fi
 nested_findings=$(git -C "$repository_root" grep -n -E \
 	'\./hippo run .*-- (rtk )?npm (run|test)( |$)' -- \
-	. ':(exclude)plans/done/**' ':(exclude).github/scripts/test-hippo-bootstrap.sh' || true)
+	. ':(exclude).github/scripts/test-hippo-bootstrap.sh' || true)
 if [ -n "$nested_findings" ]; then
 	printf '%s\n%s\n' 'HIPPO commands double-guard package scripts:' "$nested_findings" >&2
 	exit 1

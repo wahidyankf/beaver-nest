@@ -19,7 +19,7 @@ The plan system must not require:
 A rule that cannot be stated without one of those is not portable, and it belongs to the repository that needs it rather
 than to this specification.
 
-Examples and placeholders are semantic: `<slug>`, `plans/in-progress/<slug>/delivery.md`, `YYYY-MM-DD`. They stand for a
+Examples and placeholders are semantic: `<slug>`, `<plan>/delivery.md`, `YYYY-MM-DD`. They stand for a
 shape, and a reader substitutes their own. They are never a real path from somewhere else with the identifying parts
 lightly changed.
 

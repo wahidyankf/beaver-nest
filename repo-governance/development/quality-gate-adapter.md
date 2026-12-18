@@ -8,7 +8,7 @@ every difference is recorded here with its reason.
 
 | Family      | Subject here                                                     |
 | ----------- | ---------------------------------------------------------------- |
-| `plan`      | one plan folder under `plans/`                                   |
+| `plan`      | one formal plan                                                  |
 | `docs`      | every `README.md`, `docs/`, `specs/`, and project documents      |
 | `rules`     | `AGENTS.md`, `repo-governance/`, agents, and skills              |
 | `harness`   | the Claude Code, Codex, and OpenCode bindings                    |

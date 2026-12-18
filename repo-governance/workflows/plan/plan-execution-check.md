@@ -31,9 +31,9 @@ One terminal verdict is recorded. Archival proceeds only on a verdict that permi
 
 An unresolved acceptance criterion, an unproven cleanup, or an unrouted learning blocks archival outright.
 
-This is stricter than it looks, and deliberately so. A plan in `plans/done/` reads as finished — that is the entire
-signal the lifecycle root carries. Filing an unfinished plan does not merely record something inaccurate; it destroys
-the meaning of the root for every plan already in it.
+This is stricter than it looks, and deliberately so. A plan marked done reads as finished — that is the entire
+signal the status carries. Filing an unfinished plan does not merely record something inaccurate; it destroys the
+meaning of that status for every plan already carrying it.
 
 The remedy is always the same: resolve the item, then re-run the check. There is no partial archival and no archival
 with a note explaining what was left open.

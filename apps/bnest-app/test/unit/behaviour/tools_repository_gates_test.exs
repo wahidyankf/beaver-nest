@@ -68,7 +68,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesModel do
   defp governed?(path) do
     String.starts_with?(path, ".claude/") or String.starts_with?(path, ".agents/") or
       String.ends_with?(path, ".md") or String.starts_with?(path, "specs/") or
-      String.starts_with?(path, "plans/") or String.starts_with?(path, "docs/") or
+      String.starts_with?(path, "docs/") or
       path == "repo-config.yml" or path == ".github/workflows/pr-quality-gate.yml"
   end
 

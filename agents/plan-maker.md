@@ -1,7 +1,7 @@
 ---
 name: plan-maker
 description: >-
-  Authors a complete formal plan from a request or groomed brief, runs both decision gates, and submits the draft to the
+  Authors a complete formal plan from a request, runs both decision gates, and submits the draft to the
   plan quality gate, whose findings a separate fixer repairs.
 when_to_use: >-
   Use when a formal plan is requested and no draft exists yet.
@@ -47,4 +47,4 @@ reaches, and reaching it that way says nothing about the plan.
 ## What It Does Not Do
 
 It does not execute the plan it wrote, or repair rows of the gate's ledger. It does not judge whether the work should be
-done — that was settled by grooming and by the pre-write gate. It does not extend the gate's cycle ceiling.
+done — that was settled by the request and the pre-write gate. It does not extend the gate's cycle ceiling.

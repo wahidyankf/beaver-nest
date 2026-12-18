@@ -49,8 +49,8 @@ a branch, or an ordering constraint — is `HIGH`: the declaration promises conc
 
 ## What This Skill Deliberately Does Not Judge
 
-Whether the work is worth doing. That was settled by grooming and by the pre-write gate, and reopening it inside a
-quality gate makes the gate unbounded.
+Whether the work is worth doing. That was settled by the request and the pre-write gate, and reopening it inside
+a quality gate makes the gate unbounded.
 
 ## Findings Must Be Actionable
 

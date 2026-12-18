@@ -47,19 +47,15 @@ Prefer one canonical convention over repeating a rule.
   contrast, and non-color cues.
 - [Git safety](no-destructive-git-operations.md) requires approval outside task sync.
 - [Task sync](no-destructive-git-operations/README.md) bounds owned delivery.
-- [Plan lifecycle](plan-lifecycle.md) adds idea quadrants, active-service clauses, and local delivery rules to the
-  plans convention.
+- [Plan lifecycle](plan-lifecycle.md) adds authorization, active-service clauses, and local delivery rules to the plans
+  convention.
 - [Plan migrations](plan-migrations.md) preserves sources, maps compatibility, proves recovery.
 - [Plan migration numbers](plan-migrations/README.md).
 - [Plan specification changes](plan-specification-changes.md) makes behaviour, C4, test-binding, and file-impact work
   executable before implementation.
 - [Plan UI design](plan-ui-design.md) requires lo-fi comparison and selected-direction hi-fi assets for UI-affecting
   formal plans.
-- [Plan validator contract](plan-validator-contract.md) freezes what a plan-structure validator reads, the rule
-  identifiers it emits, and the exits it returns.
-- [Plan validator contract modules](plan-validator-contract/README.md) hold the ordered modules of that contract.
-- [Plans](plans.md) defines the plan lifecycle, the six required documents, delivery, validation, evidence, and
-  archival.
+- [Plans](plans.md) defines the six required documents, delivery, evidence, and archival.
 - [Plans modules](plans/README.md) hold the ordered modules that carry the complete plans rule.
 - [PR review agent procedures](pr-review-agent-procedures/README.md) hold the procedure of the `pr-review-checker`
   agent.

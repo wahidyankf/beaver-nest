@@ -2,7 +2,7 @@
 
 ## Entry
 
-Someone has asked for a formal plan, or a brief has been promoted by [Ideas Grooming](plan-ideas-grooming.md).
+Someone has asked for a formal plan.
 
 ## Sequence
 

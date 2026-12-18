@@ -1,6 +1,6 @@
 # Required Documents
 
-Every formal plan — one in `plans/backlog/` or `plans/in-progress/` — contains six documents. Not five, and not five
+Every formal plan contains six documents. Not five, and not five
 plus an optional sixth. The one exception is a [Bug-Fix Plan](010-bug-fix-plan.md), whose single document carries the
 six roles as sections.
 
@@ -44,7 +44,7 @@ Any five-document description that remains is a defect regardless of where it li
 
 ## No Time Estimates
 
-An idea brief and every plan document except `learnings.md` state no time estimate, duration, or date as an effort
+Every plan document except `learnings.md` state no time estimate, duration, or date as an effort
 commitment, at any stage; they order work by dependency, sequence, and resource. An estimate there reads as a commitment
 the plan system does not make, and nothing verifies it. Everywhere else — conversation, execution status, evidence, and
 `learnings.md` — an estimate is permitted when labelled as one. No automated check exists; the plan quality gate's

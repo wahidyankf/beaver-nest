@@ -630,7 +630,7 @@ policies:
         - glob: "agents/**/README.md"
           schema: governance
     internal-link:
-      exclude-sources: ["specs/fixtures/**", "plans/done/**"]
+      exclude-sources: ["specs/fixtures/**"]
     mermaid:
       authoring-rule: rendered
       node-label-graphemes: 32
@@ -663,7 +663,6 @@ policies:
         - "#000000"
         - "#FFFFFF"
       exclude:
-        - "plans/done/**"
         - ".git/**"
         - "**/worktrees/**"
         - "**/node_modules/**"
@@ -725,7 +724,6 @@ policies:
         - { path: repo-governance }
         - { path: docs }
         - { path: specs/apps }
-        - { path: plans }
     # Owner: repo-governance/development/quality-gate-adapter.md
     quality-gates:
       root: repo-governance/workflows

@@ -6,19 +6,10 @@ sequence are stated there once and are not restated here.
 
 ## Authorization
 
-`plans/` artifacts require an explicit user request; Plan mode never authorizes a repository plan document. The one
-standing request is [Upstream Tool Defects](../development/upstream-tool-defects.md): it covers a defect's idea brief
+A plan requires an explicit user request; Plan mode never authorizes a plan document. The one
+standing request is [Upstream Tool Defects](../development/upstream-tool-defects.md): it covers a defect's record
 and a blocking defect's [bug-fix plan](plans/010-bug-fix-plan.md) at the tool's owner, including that plan's quality
 gate, execution, archival, and release.
-
-## Ideas
-
-Store rough two-pagers at `plans/ideas/<quadrant>/<slug>.md` and select `q1`–`q4` from dated urgency and importance
-evidence. The quadrant directory is this repository's own layout; the convention fixes the root, not what sits beneath
-it.
-
-Include summary, evidence, timing, prior art, direction, scope and non-goals, risks, success, and promotion signal.
-Exclude implementation detail, Gherkin, and delivery checklists; search and consolidate first.
 
 ## Scope of a Plan
 

@@ -19,7 +19,7 @@ Every plan with more than one phase, or with any node that runs concurrently wit
 - the concurrency cap the plan declares, and why the plan departs from it where it does; and
 - cleanup as the terminal node, depending on every delivery node, so cleanup never removes a working copy, branch, or
   artifact that an in-flight node still needs. Cleanup completes, and is recorded, before the archival move, so no
-  cleanup record is ever added to a plan in `done/`, per
+  cleanup record is ever added to a plan already done, per
   [Dev Artifact Clean-Up](../../workflows/maintenance/dev-artifact-clean-up.md).
 
 Two nodes are independent only when neither reads what the other writes. A shared output file, a shared branch, or a
@@ -68,4 +68,4 @@ The disposition closes the item, not the checkbox. An item with no disposition i
 never needed look identical. A bare tick is worse, because it claims a recovery ran when it did not.
 
 Whether a reference resolves depends on the main line when its unit lands, so no plan-time check can decide it, and
-dependency order stays a review question per [Structural Validation](006-structural-validation.md).
+dependency order stays a review question.

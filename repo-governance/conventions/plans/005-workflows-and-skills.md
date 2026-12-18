@@ -1,25 +1,20 @@
 # Workflows and Skills
 
 The plan system describes documents; workflows and skills are what act on them. A repository that has adopted the
-document rules but cannot groom, execute, review, or archive a plan has adopted half of it.
+document rules but cannot execute, review, or archive a plan has adopted half of it.
 
 ## Required Capabilities
 
-Seven capabilities cover the lifecycle. Each must be reachable — by a named workflow, an equivalent local procedure, or
+Five capabilities cover the lifecycle. Each must be reachable — by a named workflow, an equivalent local procedure, or
 a documented decision that it does not apply.
 
 | Stage            | Capability                                                               |
 | ---------------- | ------------------------------------------------------------------------ |
-| idea grooming    | turn raw ideas into briefs, and retire the ones not worth keeping        |
-| backlog grooming | keep backlog plans current, ordered, and still worth doing               |
-| plan creation    | author a complete formal plan from a brief or a request                  |
+| plan creation    | author a complete formal plan from a request                             |
 | plan execution   | work through `delivery.md`, recording results as it goes                 |
 | quality review   | judge a plan against the specification and return a terminal verdict     |
 | execution review | judge finished execution before the plan is archived                     |
 | cleanup          | remove the artifacts the work created but the repository should not keep |
-
-Grooming and creation are separate because a brief that survives grooming has been judged worth planning, and a plan
-authored from an unexamined idea inherits that lack of judgement.
 
 Quality review and execution review are separate because they ask different questions at different times: whether the
 plan is sound before work starts, and whether the work matched the plan after it finishes.

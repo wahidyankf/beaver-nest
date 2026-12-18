@@ -4,12 +4,11 @@ Use only after explicit direction to execute one formal plan. Keep its records t
 
 ## Start
 
-1. Select one backlog or in-progress plan. A manually invoked
+1. Select one plan that is ready or in progress. A manually invoked
    [quality-gate](../quality/plan-quality-gate.md) verdict is advisory history when recorded; execution never runs
    the gate; a missing verdict records as `plan-quality-gate: not run (manual-only)`. Upstream Tool Defects stays
-   available on explicit bug-fix invocation. Resolve declared dependencies per
-   [Plan-Order Graph](../../conventions/plans/012-plan-order-graph.md): each satisfied, or stop, naming the unmet one;
-   a mid-run graph change in a reviewed merged PR is authoritative — adapt.
+   available on explicit bug-fix invocation. Resolve the plan's declared dependencies on other
+   plans: each satisfied, or stop, naming the unmet one.
 2. Enter the plan's declared `worktrees/<name>/` checkout before any file or Git mutation, initializing if new,
    passing the [integration path](../../conventions/integration-path.md) sync gate there — never a stale branch or the
    primary checkout, save the exempted release invocation; an unclean tree stops it.
@@ -17,8 +16,7 @@ Use only after explicit direction to execute one formal plan. Keep its records t
    [owned task sync](../../conventions/no-destructive-git-operations/001-authorized-task-branch-sync.md). Sync from
    latest `origin/main`, then prove access from the plan's scope — least privilege, infra secrets only
    for infra scope, portable versus machine-bound per need; missing access stops it.
-3. Promote a backlogged plan by its own pull request moving only it to `plans/in-progress/<slug>/` with status,
-   stage maps, graph node, before Phase 0. Worktree from that trunk; the promotion branch dies at merge.
+3. Mark a ready plan as in progress before Phase 0.
 4. Read the plan documents. Mirror each unchecked executable item into the task list — wording, label,
    references, graph order — per
    [Dependency Graph and Recovery](../../conventions/plans/011-dependency-graph-and-recovery.md); conditional recovery
@@ -42,7 +40,7 @@ Use only after explicit direction to execute one formal plan. Keep its records t
    record product, change, surprise. Ship code in batched cycles — one RED plus one GREEN per batch, selection
    frozen — per [Batched Cycles](../../development/test-driven-development/001-batched-cycles-in-planned-delivery.md).
 3. Synchronize both lists, activating conditionals; discoveries join both labelled, only for an existing outcome.
-4. Capture learnings: search the owning repository's `plans/ideas/`; merge overlap or link one distinct brief.
+4. Capture learnings: search the owner's existing plans; merge overlap or link one distinct new plan.
 5. Run required automation and manual AI journeys. For UI work, execute the exact-origin route, state, and
    viewport matrix after implementation, recording each pass or fail — inference never replaces it. Record only
    safe evidence.
