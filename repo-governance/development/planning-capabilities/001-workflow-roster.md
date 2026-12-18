@@ -1,12 +1,10 @@
 # Workflow Roster
 
-Seven capabilities cover the plan lifecycle. Each must be **reachable**: a named workflow in the repository, or an
+Five capabilities cover the plan lifecycle. Each must be **reachable**: a named workflow in the repository, or an
 equivalent local procedure recorded as a deviation.
 
 | Capability       | Canonical workflow                                                              |
 | ---------------- | ------------------------------------------------------------------------------- |
-| idea grooming    | [`plan-ideas-grooming`](../../workflows/plan/plan-ideas-grooming.md)            |
-| backlog grooming | [`plan-backlog-grooming`](../../workflows/plan/plan-backlog-grooming.md)        |
 | plan creation    | [`plan-planning`](../../workflows/plan/plan-planning.md)                        |
 | plan execution   | [`plan-execution`](../../workflows/plan/plan-execution.md)                      |
 | quality review   | [`plan-quality-gate`](../../workflows/quality/plan-quality-gate.md)             |
@@ -17,12 +15,9 @@ A repository that supports Gherkin acceptance criteria additionally exposes exac
 [`gherkin-implementation-review`](../../workflows/quality/gherkin-implementation-review.md). One, not several: the
 review's value is that every scenario is walked, and two overlapping reviews each assume the other covered the gap.
 
-## Why These Seven
+## Why These Five
 
 Each boundary marks a point where the question genuinely changes.
-
-Grooming ideas asks whether something is worth planning. Grooming the backlog asks whether a plan is still true. Those
-are different judgements about different artifacts, and merging them means one of the two stops being asked.
 
 Creation and execution split at the point where intent becomes action — the last moment a mistake is cheap.
 

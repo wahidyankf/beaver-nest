@@ -14,7 +14,7 @@ chosen for that, and anything that does not help reproduce or judge the failure 
 
 ## Before Filing
 
-1. **Search the existing reports** — open issues, open pull requests, in-flight plans, and idea briefs in the owning
+1. **Search the existing reports** — open issues, open pull requests, and Technical Plans of the owning
    repository. The same failure may already be filed or in repair, and its discussion is usually further along than a
    fresh report would be. Add what is new to that report rather than opening a second one, and record each query and its
    result so a reader can trust the search rather than repeat it.
@@ -57,9 +57,10 @@ Pasted logs and environment details are outbound material, and
 ## From Report to Fix
 
 A report says what fails; a fix also needs why and how. When the reporter will fix the defect at its owner, the report
-becomes the first section of a [bug-fix plan](plans/010-bug-fix-plan.md), which adds the root cause and a referenced
-solution. A defect not fixed now is filed as an idea brief carrying the report. A defect in a consumed tool follows
-[Upstream Tool Defects](../development/upstream-tool-defects.md).
+becomes the first section of a [bug-fix plan](technical-plan/008-bug-fix-plan.md), which adds the root cause and a
+referenced solution. A defect not fixed now is filed as a [Technical Plan](technical-plan.md) with status `Ready`,
+carrying the report. A defect in a consumed tool follows [Upstream Tool
+Defects](../development/upstream-tool-defects.md).
 
 ## Enforcement
 

@@ -1,7 +1,7 @@
 ---
 name: plan-maker
 description: >-
-  Authors a complete formal plan from a request or groomed brief, runs both decision gates, and submits the draft to the
+  Authors a complete formal plan from a request, runs both decision gates, and submits the draft to the
   plan quality gate, whose findings a separate fixer repairs.
 when_to_use: >-
   Use when a formal plan is requested and no draft exists yet.
@@ -12,6 +12,7 @@ capabilities:
   - shell
 skills:
   - grill-me
+  - operating-outline
   - plan-creating-project-plans
   - plan-writing-gherkin-criteria
 ---
@@ -24,11 +25,13 @@ Authors formal plans end to end.
 
 1. Inspect the repositories the plan will touch before asking anything.
 2. Run the pre-write decision gate; author nothing until it closes.
-3. Write the six documents, `delivery.md` last; a bug-fix plan is one document per the plans convention's Bug-Fix Plan
-   module.
+3. Write the six documents, `delivery.md` last, as the parts of one Technical Plan (TP) created through
+   `./retriever` in the owning project's Technical Plan section after its existing TPs, numbered and given its status
+   line per the [Technical Plan Convention](../repo-governance/conventions/technical-plan.md); a bug-fix plan is one
+   document per its Bug-Fix Plan module.
 4. Run the post-write decision gate on the complete draft.
 5. Submit the draft to the [Plan Quality Gate](../repo-governance/workflows/quality/plan-quality-gate.md) and record
-   its verdict line in `delivery.md`.
+   its verdict row in the [Technical Plan Ledger](../docs/reference/technical-plan-ledger.md).
 
 ## It Does Not Repair Gate Findings
 
@@ -47,4 +50,4 @@ reaches, and reaching it that way says nothing about the plan.
 ## What It Does Not Do
 
 It does not execute the plan it wrote, or repair rows of the gate's ledger. It does not judge whether the work should be
-done — that was settled by grooming and by the pre-write gate. It does not extend the gate's cycle ceiling.
+done — that was settled by the request and the pre-write gate. It does not extend the gate's cycle ceiling.

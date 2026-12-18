@@ -2,30 +2,42 @@
 
 ## Entry
 
-Someone has asked for a formal plan, or a brief has been promoted by [Ideas Grooming](plan-ideas-grooming.md).
+Someone has explicitly asked for a formal plan, per the
+[plan lifecycle](../../conventions/plan-lifecycle.md#authorization); Plan mode alone never authorizes one. Every plan is
+a Technical Plan (TP) in the oseplatform wiki, per the
+[Technical Plan Convention](../../conventions/technical-plan.md).
 
 ## Sequence
 
 1. **Inspect before asking.** Read the repository — its instructions, its current state, the surfaces the work touches —
    so the first gate presents real choices rather than questions the repository already answers.
-2. **Run the pre-write gate.** Every material branch is resolved here, and **no plan document is authored until it
-   completes**. A plan written first and questioned afterwards has already committed to the answers. The gate also asks
-   whether each delivery unit changes what a document describes; one that does carries a
-   [Docs Propagation](../quality/docs-propagation.md) item.
-3. **Author all six documents.** `README.md`, `brd.md`, `prd.md`, one technical shape, `delivery.md`, `learnings.md`.
-   A [Bug-Fix Plan](../../conventions/plans/010-bug-fix-plan.md) is not planned through this workflow. The document set
-   and its rules are the [Plans Convention](../../conventions/plans.md)'s; this workflow does not restate them.
-4. **Write `delivery.md` last.** It depends on every other document, and writing it first produces a checklist for a
+2. **Run the pre-write gate.** Every material branch is resolved here, and **no plan part is written until it
+   completes**. A plan written first and questioned afterwards has already committed to the answers. The gate also
+   confirms the TP title and the owning project, and asks whether each delivery unit changes what a document describes;
+   one that does carries a [Docs Propagation](../quality/docs-propagation.md) item. A unit that changes what the
+   project's Design Documents or a `specs/apps/**/architecture.md` file describes carries an item that updates them,
+   per [Project Pages](../../conventions/technical-plan/010-project-pages.md).
+3. **Author all six parts as one TP.** Overview, BRD, PRD, one technical shape, Delivery, and Learnings, each a section
+   of the TP, as the convention's [Parts of a TP](../../conventions/technical-plan.md#parts-of-a-tp) table maps them.
+   Create the TP in the owning project's `Technical Plan` section through `./retriever`, per the `operating-outline`
+   skill, numbered per [Number Allocation](../../conventions/technical-plan.md#number-allocation), with
+   `Status: Ready` as its first line. A [Bug-Fix Plan](../../conventions/technical-plan/008-bug-fix-plan.md) is not
+   planned through this workflow. The parts and their rules are the
+   [Technical Plan Convention](../../conventions/technical-plan.md)'s; this workflow does not restate them.
+4. **Write the Delivery section last.** It depends on every other part, and writing it first produces a checklist for a
    plan that does not exist yet.
-5. **Run the post-write gate.** A separate gate, on the complete draft, resolving what only became visible once the plan
+5. **Read the TP back** through `./retriever` and confirm its status line and every required part, so later gates
+   judge substance, not missing sections.
+6. **Run the post-write gate.** A separate gate, on the complete draft, resolving what only became visible once the plan
    existed. It does not merge into the first gate — see
    [Decision Gates](../../development/planning-capabilities/003-decision-gates.md).
-6. **Run the [Quality Gate](../quality/plan-quality-gate.md)** and record its verdict.
+7. **Run the [Quality Gate](../quality/plan-quality-gate.md)** and record its verdict as a row of the
+   [Technical Plan Ledger](../../../docs/reference/technical-plan-ledger.md).
 
 ## Exit
 
-Six documents exist, both gates have completed and left decision records, and the quality gate has returned a terminal
-verdict.
+The TP exists in the wiki at `Status: Ready` with all six parts, both gates have completed and left decision records,
+and the quality gate has returned a terminal verdict, recorded in the ledger.
 
 ## Gate Ordering Is Not Negotiable
 

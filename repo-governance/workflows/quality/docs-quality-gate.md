@@ -67,7 +67,7 @@ applies unchanged. This gate adds no row.
 | -------------------- | ----------------------------------------------------------------------------------- |
 | `PASS`               | records the verdict and continues                                                   |
 | `PASS_WITH_FINDINGS` | records the verdict and the open non-blocking rows, and continues                   |
-| `FAIL`               | gives each open blocking row an owner (idea brief, plan item, or issue), continues  |
+| `FAIL`               | gives each open blocking row an owner (TP, plan item, or issue), continues          |
 | `BLOCKED`            | records the cause (tooling, input-changed, or unavailable), then acts as for `FAIL` |
 
 No verdict stops the caller, and none authorizes a commit or a push.

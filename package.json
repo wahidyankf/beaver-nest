@@ -4,9 +4,6 @@
   "private": true,
   "description": "Private Phoenix LiveView family app for Tailscale-based home hosting.",
   "main": "index.js",
-  "directories": {
-    "doc": "plans"
-  },
   "workspaces": [
     "apps/*",
     "libs/*"

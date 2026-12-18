@@ -24,7 +24,7 @@ When composing workflows:
 
 ## Directory Map
 
-- [Plan](plan/README.md) holds the plan lifecycle: planning, execution, grooming, and the execution check.
+- [Plan](plan/README.md) holds the plan lifecycle: planning, execution, and the execution check.
 - [Quality](quality/README.md) holds every quality gate with its propagation, and every single-pass review.
 - [Maintenance](maintenance/README.md) holds upkeep and delivery: clean-up, rules grooming, and the development server,
   proxy, and deployment procedures.

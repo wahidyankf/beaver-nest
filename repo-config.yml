@@ -630,7 +630,7 @@ policies:
         - glob: "agents/**/README.md"
           schema: governance
     internal-link:
-      exclude-sources: ["specs/fixtures/**", "plans/done/**"]
+      exclude-sources: ["specs/fixtures/**"]
     mermaid:
       authoring-rule: rendered
       node-label-graphemes: 32
@@ -663,7 +663,6 @@ policies:
         - "#000000"
         - "#FFFFFF"
       exclude:
-        - "plans/done/**"
         - ".git/**"
         - "**/worktrees/**"
         - "**/node_modules/**"
@@ -725,7 +724,6 @@ policies:
         - { path: repo-governance }
         - { path: docs }
         - { path: specs/apps }
-        - { path: plans }
     # Owner: repo-governance/development/quality-gate-adapter.md
     quality-gates:
       root: repo-governance/workflows
@@ -1115,6 +1113,26 @@ gates:
       run-on:
         pull-request:
           reason: "C6: the RHINO bootstrap is linted at pull-request, where its shell is wired."
+    - id: retriever-wrapper-lint
+      type: check
+      command:
+        executable: shellcheck
+        args:
+          - { literal: --severity=warning }
+          - { literal: retriever }
+          - { literal: scripts/retriever-wrapper.test.sh }
+      run-on:
+        pull-request:
+          reason: "C6: the pinned retriever wrapper and its test are linted at pull-request, where its shell is wired."
+    - id: retriever-wrapper-tests
+      type: check
+      command:
+        executable: bash
+        args:
+          - { literal: scripts/retriever-wrapper.test.sh }
+      run-on:
+        pull-request:
+          reason: "C6: the offline retriever wrapper test runs at pull-request, where its shell is wired."
     - id: rhino-consumer-repo
       type: check
       command:

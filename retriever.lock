@@ -1,0 +1,16 @@
+# The pinned retriever CLI for ./retriever: one stable release, with two SHA-256 digests for each platform.
+#
+# A key with no prefix, <os>-<arch>, is the digest of that platform's release archive, from the release's SHA256SUMS.
+# A key with the binary- prefix is the digest of the retriever executable inside that archive. The release does not
+# publish that digest; it was computed from the archive for this pin, and every run checks the cached executable
+# against it. os is darwin or linux and arch is amd64 or arm64, matching the release's asset names. Each key appears
+# exactly once, and every other line is refused.
+version=v0.4.2
+darwin-amd64=2089806322865014c51c9b67473b245ad3fc832bf017e7ef3c1cfa61b005e863
+darwin-arm64=ad5fbfe7c285d6c955bcf772116fb2eae0aea55b9cbda129c567aac15bb4ec9f
+linux-amd64=2042f26be6789ed49ca1c25d1c0d1a2989b2567f0552444d9db4048e86ee30bb
+linux-arm64=145a97b69443c9cd41b8daf09daa5127ef23cc560aef8550f488a40e348c92e5
+binary-darwin-amd64=d3d87fc9d6a99ae032a10646959214cf74bfc398a4f1586224eaf698cab78327
+binary-darwin-arm64=87742528e43f3d3aaf3279bc091b9e627b4621530977019fa5c854783b8c85c7
+binary-linux-amd64=a1733f2702d940142298fe69658af2a1b0f57d14afd7c593a387e4c3d8b48c32
+binary-linux-arm64=3da41929c90ef1473a4388038c2a7f6ee67963d681c14f82251403e22ea92be7

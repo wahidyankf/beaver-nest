@@ -11,6 +11,9 @@ when_to_use: >-
 Moved verbatim from [plan-creating-project-plans](../SKILL.md), which links each section here, per
 [Document Word Budget][catalog-document-word-budget].
 
+Each file name is a part of the Technical Plan, as the
+[Technical Plan Convention](../../../../repo-governance/conventions/technical-plan.md#parts-of-a-tp) maps it.
+
 ## Each Document Answers Its Own Question
 
 | Document        | Answers                           | Fails by                                    |

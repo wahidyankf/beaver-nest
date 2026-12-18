@@ -187,6 +187,32 @@ only affected end-to-end cases during development. At 06:00 and 18:00 WIB, sched
 E2E suite and each front-end browser project as separate jobs; integration runs on every pull request, and ExBdd's own
 engine coverage runs in its own repository.
 
+## Pinned retriever (`./retriever`)
+
+`./retriever` is the checksum-pinned release of `retriever`, the sourcing CLI from
+[super-agent](https://github.com/wahidyankf/super-agent). The plan agents use it to read and write Technical Plans in
+the project's Outline wiki, as the [Technical Plans convention](repo-governance/conventions/technical-plan.md)
+describes. `retriever.lock` pins one version with two SHA-256 digests for each platform: one for the release archive and
+one for the executable inside it. The wrapper refuses to run an unpinned or unverified binary, and checks the cached
+executable against its digest on every run. It keeps the verified binary in a per-user cache outside the repository.
+
+The wrapper is read-only by default. It sets `RETRIEVER_READ_ONLY=1` for the CLI, and it keeps its own allowlist of read
+commands as a second layer. A write needs the wrapper's own first argument, `--allow-write`, and `--dry-run` plans a
+change without sending it. Status 126 means the wrapper refused the command. Status 125 can come from the wrapper,
+when it refused to run, or from the CLI itself, so read stderr: a line that starts with `[retriever]` marks a wrapper
+refusal. Any other status is the CLI's own.
+
+Set `OUTLINE_URL` and `OUTLINE_API_KEY` in the process environment. `OUTLINE_URL` may instead be the one
+`OUTLINE_URL=` line of the repository-root `.env.local` file, which Git ignores; it must be a bare `https` host with no
+path. No host or key is ever committed. `./retriever --version` and `./retriever describe` need neither. To list the
+collections, run:
+
+```sh
+./retriever -o json outline collections list
+```
+
+The wrapper test runs offline, with no endpoint and no key: `bash scripts/retriever-wrapper.test.sh`.
+
 ## Repository layout
 
 ```text
@@ -199,7 +225,6 @@ data/        Ignored legacy production sources and isolated flat-file test fixtu
 docs/        Diátaxis-organized, non-rule documentation
 generated-reports/ Ignored user-requested, non-authoritative audits and reports
 local-tmp/    Ignored disposable development and agent scratch work
-plans/       Ideas and plans organized by delivery lifecycle
 ```
 
 ## Privacy and availability
@@ -215,7 +240,8 @@ ownership, retention, and validation rules follow the
 [runtime flat-file-data convention](repo-governance/conventions/runtime-flat-file-data.md).
 
 For the current architecture, see the [Bnest specifications](specs/apps/bnest/README.md), split by backend and frontend
-C4 model. Proposed future changes belong in the [plans lifecycle](plans/README.md).
+C4 model. Proposed future changes belong in a Technical Plan in the
+oseplatform wiki, per the [Technical Plan convention](repo-governance/conventions/technical-plan.md).
 
 ## Development checks
 

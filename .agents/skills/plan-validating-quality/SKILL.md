@@ -1,8 +1,8 @@
 ---
 name: plan-validating-quality
 description: >-
-  Guides judging whether a plan draft is complete, clear, and executable, beyond what structural validation can
-  mechanically check.
+  Guides judging whether a plan draft is complete, clear, and executable, beyond its structure: the Technical Plan's
+  status line and required parts.
 when_to_use: >-
   Use when auditing a plan draft before execution, or when extending the methodology a plan checker follows.
 compatibility: Requires read access to the repositories the plan will touch.
@@ -10,8 +10,10 @@ compatibility: Requires read access to the repositories the plan will touch.
 
 # Validating Plan Quality
 
-Structure is checked mechanically. This is about the part that is not: whether a structurally valid plan is actually a
-good one.
+Structure is the TP's status line and the parts the
+[Technical Plan Convention](../../../repo-governance/conventions/technical-plan.md) requires, checked against the TP
+read at its frozen revision. This is about the part that is not: whether a structurally valid plan is actually a good
+one.
 
 ## Executable by Someone Who Was Not There
 
@@ -43,14 +45,15 @@ be verified without doing the next one, and finishing it would take longer than 
 
 ## Dependencies and Declared Parallelism
 
-A `Depends-on` naming a plan that does not exist, or one already archived where a live plan was meant, is a finding
-naming the declaration. A node set the Parallelization Model declares parallel while sharing a write — an output file,
-a branch, or an ordering constraint — is `HIGH`: the declaration promises concurrency the resources forbid.
+A `Depends-on` line, as [Parts of a TP](../../../repo-governance/conventions/technical-plan.md#parts-of-a-tp) defines
+it, naming a plan that does not exist, or one already at `Status: Done` where a live plan was meant, is a finding naming
+the declaration. A node set the Parallelization Model declares parallel while sharing a write — an output file, a
+branch, or an ordering constraint — is `HIGH`: the declaration promises concurrency the resources forbid.
 
 ## What This Skill Deliberately Does Not Judge
 
-Whether the work is worth doing. That was settled by grooming and by the pre-write gate, and reopening it inside a
-quality gate makes the gate unbounded.
+Whether the work is worth doing. That was settled by the request and the pre-write gate, and reopening it inside
+a quality gate makes the gate unbounded.
 
 ## Findings Must Be Actionable
 

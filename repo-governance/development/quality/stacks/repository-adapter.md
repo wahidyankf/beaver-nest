@@ -77,7 +77,7 @@ Adopted `swe-*` agents keep catalog skill names. `cutting-releases` is not adopt
   Module boundaries inside `bnest-app` are enforced by the `boundary` compiler under
   [Hexagonal Architecture](../code/hexagonal-architecture.md).
 - **Shell formatter.** No formatter gate runs over shell yet, and ShellCheck runs only in the pull-request gate over the
-  bootstrap wrappers and their suites.
+  bootstrap wrappers, the retriever wrapper, and their suites.
 
 Closing the last two is separate work; this adoption changed no project configuration.
 

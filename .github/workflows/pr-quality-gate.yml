@@ -65,9 +65,10 @@ jobs:
       - name: Build the shipped stylesheet bundle
         run: ./hippo run --class ephemeral --resource-tier standard --disk-path . -- npm exec -- nx run bnest-app:assets:build
 
-      # The `rhino-bootstrap-lint` entry lints the RHINO bootstrap. Pinned to the
-      # version this workstation runs: the runner image ships an older ShellCheck
-      # that emits SC2015 for `A && B || C`, an idiom the bootstrap uses correctly.
+      # The `rhino-bootstrap-lint` and `retriever-wrapper-lint` entries lint the RHINO
+      # bootstrap and the retriever wrapper. Pinned to the version this workstation
+      # runs: the runner image ships an older ShellCheck that emits SC2015 for
+      # `A && B || C`, an idiom the bootstrap uses correctly.
       # Checksum-verified, because an unverified download in a gate is a supply
       # chain this repository did not choose.
       - name: Install the pinned ShellCheck
@@ -109,6 +110,7 @@ jobs:
               --entry quality-gates --entry harness-adapters --entry internal-links \
               --entry mermaid --entry markdownlint --entry behaviour-coverage \
               --entry hippo-bootstrap-test --entry rhino-bootstrap-lint \
+              --entry retriever-wrapper-lint --entry retriever-wrapper-tests \
               --entry rhino-consumer-repo \
               --entry ui-class-coverage --entry ui-class-coverage-tests \
               --entry e2e-failure-summary-tests \

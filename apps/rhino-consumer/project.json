@@ -20,7 +20,6 @@
         "{workspaceRoot}/CLAUDE.md",
         "{workspaceRoot}/opencode.json",
         "{workspaceRoot}/opencode.jsonc",
-        "{workspaceRoot}/plans/**/*",
         "{workspaceRoot}/specs/**/*",
         "{workspaceRoot}/scripts/public-safety/**/*"
       ],

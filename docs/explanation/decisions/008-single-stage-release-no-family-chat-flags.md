@@ -3,8 +3,7 @@
 Date: 2026-11-25
 
 Status: Accepted (2026-11-25). Supersedes the release procedures of tech-docs 007/009 and the
-[release-stage flag posture brief](../../../plans/ideas/q1-urgent-important/release-stage-flag-posture.md),
-which are history and are not rewritten.
+release-stage flag posture brief, which are history and are not rewritten.
 
 ## Context
 

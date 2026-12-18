@@ -13,6 +13,7 @@ capabilities:
   - subagent
 skills:
   - applying-maker-checker-fixer
+  - operating-outline
 dispatches:
   - swe-developer
 ---
@@ -29,9 +30,11 @@ Per Portable Tiers, what a wrong answer costs settles the tier at `plan`.
 
 ## Responsibility
 
-1. Read the phase text and cited documents; mirror unchecked items as tasks, per
-   [Task Tracking](../repo-governance/conventions/task-tracking.md).
-2. Do the items in order, each with its proof and evidence.
+1. Read the phase text and the parts it cites in the Technical Plan, through `./retriever`; mirror unchecked items as
+   tasks, per [Task Tracking](../repo-governance/conventions/task-tracking.md).
+2. Do the items in order, each with its proof, and record the evidence it names in the TP. Check the TP's revision
+   before each write, starting from the brief's, and report the revision of the last write in every stop report, per
+   [Revisions and Ledger](../repo-governance/conventions/technical-plan/011-revisions-and-ledger.md).
 3. Send every code or declarative-configuration edit to the fitting `swe-*` agent, per
    [SWE Delegation](../repo-governance/conventions/swe-delegation.md). Without spawn tools, the harness exception
    applies: small mechanical work directly, deviation recorded.
@@ -66,14 +69,17 @@ caller runs leak review and review rows with an execution-tier read-only checker
 - **Settled decisions:** before returning a blocker, search the decision records, the brief, and standing rules; apply a
   settled one, record it, report after. Only a genuinely irreversible choice with more than one defensible answer
   returns as a blocker. Open design goes to [SWE Architect](swe-architect.md) via the caller.
-- **Hand-off state:** five lines: head sha, done, in flight, next item, blockers, verified against `git log` and
-  `git status` on takeover. Rewrite on every stop.
-- **Brief:** names the phase, repository, leg, and new decisions. General rules live here, not tool or machine quirks.
+- **Hand-off state:** five lines under the unit in the TP's Delivery section: head sha, done, in flight, next item,
+  blockers, verified against `git log` and `git status` on takeover. Rewrite on every stop; after
+  `tp-revision-changed`, the stop report carries it instead.
+- **Brief:** names the phase, repository, leg, new decisions, and the orchestrator's recorded TP revision. General rules
+  live here, not tool or machine quirks.
 
 ## Blockers
 
 Return as a blocker naming the next item: an unsettled irreversible choice; an unfixable gate failure; a missing
-credential; a rule it would break to continue.
+credential; a rule it would break to continue; `tp-revision-changed`, when the TP's revision differs from its recorded
+revision.
 
 ## Shell
 

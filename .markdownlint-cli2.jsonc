@@ -37,8 +37,6 @@
     "data/**",
     "local-tmp/**",
     "generated-reports/**",
-    // Completed plans are frozen records; the 120-column rule does not reach back into them.
-    "plans/done/**",
     // Fixture bytes are digest-verified corpus, verified against rather than authored.
     "specs/fixtures/**",
   ],

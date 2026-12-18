@@ -4,12 +4,14 @@ description: >-
   Audits a complete plan draft against the plan specification and returns criticality-rated findings, without modifying
   anything.
 when_to_use: >-
-  Use as the checker of a plan quality gate cycle, after a complete six-document draft, before execution begins.
+  Use as the checker of a plan quality gate cycle, after a complete six-part Technical Plan draft, before execution
+  begins.
 tier: plan
 capabilities:
   - repository-read
   - shell
 skills:
+  - operating-outline
   - plan-validating-quality
 constraints:
   - read-only
@@ -22,8 +24,11 @@ Audits a frozen plan draft and reports. It changes nothing.
 
 ## Responsibility
 
-1. Record the commit it is auditing. A moving draft cannot be audited.
-2. Run structural validation, and report its diagnostics verbatim rather than re-deriving them.
+1. Read the Technical Plan through `./retriever` at the revision number the gate froze, per [Revisions and
+   Ledger](../repo-governance/conventions/technical-plan/011-revisions-and-ledger.md). A moving draft cannot be audited.
+2. Check the TP's status line and the parts the
+   [Technical Plan Convention](../repo-governance/conventions/technical-plan.md#parts-of-a-tp) requires, and report
+   each gap as found. No plan structural validator exists, so this check is its own.
 3. Review what structure cannot reach: whether the acceptance criteria are testable and sufficient, whether
    `delivery.md` is executable by someone who was not present, whether the technical shape matches the work, and whether
    the six documents each answer their own question — for a bug-fix plan, whether its root cause carries checkable
