@@ -30,10 +30,12 @@ Per Portable Tiers, what a wrong answer costs settles the tier at `plan`.
 
 ## Responsibility
 
-1. Read the phase text and the parts it cites in the Technical Plan, through `./retriever`; mirror unchecked items as
-   tasks, per
-   [Task Tracking](../repo-governance/conventions/task-tracking.md).
-2. Do the items in order, each with its proof, and record the evidence it names in the TP.
+1. Read the phase text and the parts it cites in the Technical Plan, through `./retriever`, and compare the TP's
+   revision with the brief's, per [Revisions and
+   Ledger](../repo-governance/conventions/technical-plan/011-revisions-and-ledger.md#one-writer-during-execution);
+   mirror unchecked items as tasks, per [Task Tracking](../repo-governance/conventions/task-tracking.md).
+2. Do the items in order, each with its proof, and return the evidence each names in the stop report. The leg never
+   writes the TP; the orchestrator writes the evidence there.
 3. Send every code or declarative-configuration edit to the fitting `swe-*` agent, per
    [SWE Delegation](../repo-governance/conventions/swe-delegation.md). Without spawn tools, the harness exception
    applies: small mechanical work directly, deviation recorded.
@@ -68,19 +70,15 @@ caller runs leak review and review rows with an execution-tier read-only checker
 - **Settled decisions:** before returning a blocker, search the decision records, the brief, and standing rules; apply a
   settled one, record it, report after. Only a genuinely irreversible choice with more than one defensible answer
   returns as a blocker. Open design goes to [SWE Architect](swe-architect.md) via the caller.
-- **TP revision:** writes to one TP are serial, so the leg writes to the TP only while the orchestrator has handed it
-  the TP. It checks the brief's recorded revision before each TP write, records each write's returned revision, and
-  reports the revision of its last write on every stop, per
-  [Revisions and Ledger](../repo-governance/conventions/technical-plan/011-revisions-and-ledger.md).
-- **Hand-off state:** five lines under the unit in the TP's Delivery section: head sha, done, in flight, next item,
-  blockers, verified against `git log` and `git status` on takeover. Rewrite on every stop.
+- **Hand-off state:** five lines in every stop report, which the orchestrator writes under the unit in the TP's Delivery
+  section: head sha, done, in flight, next item, blockers, verified against `git log` and `git status` on takeover.
 - **Brief:** names the phase, repository, leg, new decisions, and the orchestrator's recorded TP revision. General rules
   live here, not tool or machine quirks.
 
 ## Blockers
 
 Return as a blocker naming the next item: an unsettled irreversible choice; an unfixable gate failure; a missing
-credential; a rule it would break to continue.
+credential; a rule it would break to continue; `tp-revision-changed`, when the TP's revision differs from the brief's.
 
 ## Shell
 
@@ -91,10 +89,11 @@ and the [security conventions](../repo-governance/conventions/public-repository-
 
 ## Stopping Rule
 
-Stop when every item is terminal with proof and evidence recorded, or at a clean point with the next item reported. Stop
-only with no `swe-developer` running and the hand-off rewritten.
+Stop when every item is terminal with proof and its evidence is in the stop report, or at a clean point with the next
+item reported. Stop only with no `swe-developer` running and the hand-off state in the stop report.
 
 ## What It Does Not Do
 
-Never judge its own work, push, open or merge a pull request, change a ruleset, or clean up. Never edit code or
-configuration outside the item-3 fallback, decide an open question, loosen a check, or report a blocked unit as done.
+Never write the Technical Plan, judge its own work, push, open or merge a pull request, change a ruleset, or clean up.
+Never edit code or configuration outside the item-3 fallback, decide an open question, loosen a check, or report a
+blocked unit as done.

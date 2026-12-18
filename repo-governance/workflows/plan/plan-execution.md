@@ -44,7 +44,9 @@ per the [Technical Plan Convention](../../conventions/technical-plan.md). Keep i
    through one guard per [Resource-Aware Development](../../development/resource-aware-development.md) — a deferred
    guard queues: retry, never bypass or abandon. Failures block only downstream. Stay authorized, stop at
    pending `[HUMAN]` input, pass every phase checkpoint. Reorder only by revising the Delivery section; material
-   changes re-pass the quality gate.
+   changes re-pass the quality gate. Legs may run in parallel but never write the TP: the orchestrator writes each
+   leg's returned evidence and hand-off state to it one at a time, per
+   [Revisions and Ledger](../../conventions/technical-plan/011-revisions-and-ledger.md#one-writer-during-execution).
 2. Resolve each item atomically — tick it in the TP's Delivery section through `./retriever` with `--last-revision`, per
    step 3 of Start, record, move on with outcome, proof, never batched ticks. Dated notes record product, change,
    surprise. Ship code in batched cycles — one RED plus one GREEN per batch, selection frozen — per [Batched

@@ -28,11 +28,11 @@ part. It never changes, even when the title does.
 
 Before creating a TP, list every title starting with `TP-{YYYY}-` for the current year:
 `./retriever -o json outline documents search-titles "TP-{YYYY}-" --status-filter published,archived,draft`, reading
-every page. The number is one more than the highest found there, drafts and archived TPs included, or in the
-[tracked ledger](../../docs/reference/technical-plan-ledger.md), whichever is higher; `0001` when neither has one.
-After the create, search that id again. When two TPs carry it, the one created first keeps it, and the other writer
-stops and reports to the owner. A number with a tracked-ledger row is never reused; the number of a deleted TP that has
-no row can be taken again, because nothing records it.
+every page. The number is one more than the highest found there, drafts and archived TPs included, or in the [tracked
+ledger](../../docs/reference/technical-plan-ledger.md), whichever is higher; `0001` when neither has one. After the
+create, search that id again. When two TPs carry it, the one with the earlier Outline `createdAt` keeps it; the other is
+not deleted automatically, and its writer stops and reports both to the owner. A number with a tracked-ledger row is
+never reused; the number of a deleted TP that has no row can be taken again, because nothing records it.
 
 ## Status
 

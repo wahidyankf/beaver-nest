@@ -14,9 +14,9 @@ recorded. Workflows, agents, and skills link here and do not restate it.
 
 ## Recorded Revision
 
-1. Every write to a TP goes through `./retriever` and returns the TP's new revision number. Each writer, such as
-   `plan-fixer`, the execution orchestrator, or `plan-leg-executor`, records in its working ledger the revision that
-   its own last write returned. That number is its recorded revision.
+1. Every write to a TP goes through `./retriever` and returns the TP's new revision number. Each writer, `plan-fixer` in
+   a gate or the orchestrator in execution, records in its working ledger the revision that its own last write returned.
+   That number is its recorded revision.
 2. Before its next write, and at the start of every gate cycle or resumed run, the writer reads the TP again with
    `./retriever -o json outline documents get <id>` and compares the revision read with its recorded revision, or with
    the baseline before its first write.
@@ -32,14 +32,18 @@ recorded. Workflows, agents, and skills link here and do not restate it.
   of the recorded revision.
 - **Execution:** the Revision of the TP's latest tracked-ledger row when one exists. Without a row, the revision read at
   the first Start, recorded in the working ledger without asking the owner.
-- **Resume**, including after the `In progress` to `Ready` edge: the revision recorded in the working ledger.
+- **Execution Check:** the revision the caller froze at the start of the check.
+- **Resume**, including after the `In progress` to `Ready` edge: the revision recorded in the working ledger. Without a
+  working ledger, as in a new session or worktree, the orchestrator asks the owner once whether to continue on the
+  revision read now, and records the answer and that revision.
 
-## One Writer at a Time
+## One Writer During Execution
 
-Writes to one TP are serial: one writer holds the TP at a time. The orchestrator puts its recorded revision in each
-leg's brief, the leg reports the revision of its last write, and the orchestrator records that number. Legs that run in
-parallel queue their TP writes through the orchestrator. This rule detects edits by someone else; it does not make
-concurrent writes to one TP safe.
+Delivery legs may work in parallel, but the orchestrator is the only writer of the TP while they run; no leg writes it.
+The orchestrator puts its recorded revision in each leg's brief. The leg reads the TP once at its start; when the
+revision differs from the brief, it adds the blocker `tp-revision-changed`, stops, and reports, without asking the
+owner. A leg returns its evidence and hand-off state in its stop report, and the orchestrator writes them to the TP one
+at a time, each through the check above.
 
 ## Tracked-Ledger Row
 
