@@ -10,9 +10,10 @@ compatibility: Requires read access to every repository the plan will touch.
 
 # Creating Project Plans
 
-The structural rules — six documents, one technical shape, ordered companions — belong to the plan convention. This is
-about writing ones worth executing. A bug-fix plan is one document whose sections take these roles; the plans
-convention's Bug-Fix Plan module says what makes each useful.
+The structural rules — six documents, one technical shape, ordered companions — belong to the Technical Plan
+Convention. This is about writing ones worth executing. A bug-fix plan is one document whose sections take these roles;
+the convention's [Bug-Fix Plan](../../../repo-governance/conventions/technical-plan/008-bug-fix-plan.md) module says
+what makes each useful.
 
 Every plan is one Technical Plan (TP) in the oseplatform wiki, written through `./retriever` per the
 [operating-outline skill](../operating-outline/SKILL.md). The file names below name its parts, as the

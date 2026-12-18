@@ -1,8 +1,8 @@
 ---
 name: plan-validating-quality
 description: >-
-  Guides judging whether a plan draft is complete, clear, and executable, beyond what structural validation can
-  mechanically check.
+  Guides judging whether a plan draft is complete, clear, and executable, beyond its structure: the Technical Plan's
+  status line and required parts.
 when_to_use: >-
   Use when auditing a plan draft before execution, or when extending the methodology a plan checker follows.
 compatibility: Requires read access to the repositories the plan will touch.

@@ -198,8 +198,9 @@ executable against its digest on every run. It keeps the verified binary in a pe
 
 The wrapper is read-only by default. It sets `RETRIEVER_READ_ONLY=1` for the CLI, and it keeps its own allowlist of read
 commands as a second layer. A write needs the wrapper's own first argument, `--allow-write`, and `--dry-run` plans a
-change without sending it. Status 126 means the wrapper refused the command, and status 125 means it refused to run. A
-line that starts with `[retriever]` on stderr marks either refusal; any other status is the CLI's own.
+change without sending it. Status 126 means the wrapper refused the command. Status 125 can come from the wrapper,
+when it refused to run, or from the CLI itself, so read stderr: a line that starts with `[retriever]` marks a wrapper
+refusal. Any other status is the CLI's own.
 
 Set `OUTLINE_URL` and `OUTLINE_API_KEY` in the process environment. `OUTLINE_URL` may instead be the one
 `OUTLINE_URL=` line of the repository-root `.env.local` file, which Git ignores; it must be a bare `https` host with no

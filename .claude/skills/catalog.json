@@ -105,12 +105,12 @@
     {
       "id": "skill/plan-creating-project-plans",
       "path": ".agents/skills/plan-creating-project-plans/SKILL.md",
-      "digest": "f1fa8b89ddae6f0631a6cb22db7bab0ad63eb754df290492e105dcf7f3a50daf"
+      "digest": "cf651adfa999cfe0ed95285854ff6d33335a536b9582f3d012689945cd3f9825"
     },
     {
       "id": "skill/plan-validating-quality",
       "path": ".agents/skills/plan-validating-quality/SKILL.md",
-      "digest": "350f192a73c2b00c1c11c1de2c51afe41af76fc7b5a873427730f5b16bf7cee3"
+      "digest": "c09cab5cf674e053219cbb256fb38217b65a7a249e6cb9504213e00e3131326d"
     },
     {
       "id": "skill/plan-verifying-execution",
