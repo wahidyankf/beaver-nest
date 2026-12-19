@@ -791,10 +791,10 @@ belong in representative evals with outcome-based graders.
 - `test/unit/` contains unit tests and the system-resource-free unit driver.
 - `test/integration/` contains local-only integration tests and the in-process Phoenix driver.
 - `assets/test/unit/` holds the hermetic Vitest specs: they use no real timer, clock, or randomness, and they
-  read no repository file and spawn no process. The oxlint override in `.oxlintrc.json` enforces that. Six specs
-  whose scenarios assert on shipped source or a shipped command carry a per-file `no-restricted-imports` waiver,
-  with the reason on line 1. `assets/test/integration/` holds the Vitest specs that need repository files or child
-  processes; `test:integration` runs them.
+  read no repository file and spawn no process. The unit-test override in the root `.oxlintrc.json` enforces that.
+  Six specs whose scenarios assert on shipped source or a shipped command carry a per-file
+  `no-restricted-imports` waiver, with the reason on line 1. `assets/test/integration/` holds the Vitest specs that
+  need repository files or child processes; `test:integration` runs them.
 - `test/support/` contains marked runtime-root and synthetic-identity helpers, plus deterministic Codex runners. The
   canned Codex replies in `codex_fixture_replies.json` are shared by the fixture runner and
   `BnestApp.Test.CodexFixtureConversation`, and `BnestApp.Test.CodexReplyPage` reads a rendered reply for the unit and

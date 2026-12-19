@@ -1041,6 +1041,52 @@ gates:
       run-on:
         pull-request:
           reason: "C6: the format gate walks the working tree, so it runs at pull-request only."
+    - id: js-toolchain
+      type: check
+      command:
+        executable: node
+        args:
+          - { literal: scripts/check-js-toolchain.mjs }
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+    - id: js-lint
+      type: check
+      command:
+        executable: pnpm
+        args:
+          - { literal: exec }
+          - { literal: oxlint }
+          - { literal: -c }
+          - { literal: .oxlintrc.json }
+          - { literal: --deny-warnings }
+          - { literal: --type-aware }
+          - { literal: . }
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+    - id: js-typecheck
+      type: check
+      command:
+        executable: pnpm
+        args:
+          - { literal: exec }
+          - { literal: tsc }
+          - { literal: -p }
+          - { literal: tsconfig.json }
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+    - id: js-audit
+      type: check
+      command:
+        executable: pnpm
+        args:
+          - { literal: audit }
+          - { literal: --audit-level=moderate }
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
     - id: format-elixir
       type: check
       command:

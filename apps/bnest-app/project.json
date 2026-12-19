@@ -212,7 +212,19 @@
             "forwardAllArgs": false
           },
           {
+            "command": "pnpm exec tsc --project priv/codex/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec tsc --project test/support/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
             "command": "pnpm exec tsc --project ../../scripts/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec tsc --project ../../.agents/skills/monitor-ci/scripts/tsconfig.json --noEmit",
             "forwardAllArgs": false
           },
           {
@@ -228,13 +240,7 @@
     },
     "lint": {
       "executor": "nx:run-commands",
-      "inputs": [
-        "default",
-        "{workspaceRoot}/scripts/**/*",
-        "{workspaceRoot}/.agents/skills/monitor-ci/scripts/**/*",
-        "{workspaceRoot}/apps/bnest-app-fe-e2e/tools/**/*",
-        "{workspaceRoot}/apps/bnest-app-be-e2e/tools/**/*"
-      ],
+      "inputs": ["default", "{workspaceRoot}/.oxlintrc.json"],
       "options": {
         "commands": [
           {
@@ -246,27 +252,7 @@
             "forwardAllArgs": false
           },
           {
-            "command": "pnpm exec oxlint --deny correctness --deny suspicious --deny pedantic --deny perf --deny-warnings --report-unused-disable-directives assets/js",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "pnpm exec oxlint -A all -D no-restricted-globals -D no-restricted-imports -D no-restricted-properties --deny-warnings assets/test/unit",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "pnpm exec oxlint --deny correctness --deny suspicious --deny pedantic --deny perf --deny-warnings assets/test",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "pnpm exec oxlint -c tools/oxlintrc.tools.json --deny-warnings --report-unused-disable-directives tools/*.mjs tools/*.mts",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "cd ../.. && pnpm exec oxlint -c apps/bnest-app/tools/oxlintrc.tools.json --deny-warnings --report-unused-disable-directives --ignore-pattern 'scripts/agent-policy-*' --ignore-pattern scripts/agent-secret-guard.mjs scripts/*.mjs .agents/skills/monitor-ci/scripts/*.mjs apps/bnest-app-fe-e2e/tools/*.mts apps/bnest-app-be-e2e/tools/*.mts",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "pnpm exec oxlint -c tools/oxlintrc.typed.json --type-aware --deny-warnings assets/js assets/test",
+            "command": "cd ../.. && pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware apps/bnest-app",
             "forwardAllArgs": false
           },
           {

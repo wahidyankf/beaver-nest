@@ -37,7 +37,10 @@
         "scripts/agent-policy-*",
         "scripts/agent-secret-guard.mjs",
         ".opencode/plugins/*.ts",
-        ".pi/extensions/*.js"
+        ".pi/extensions/*.js",
+        "scripts/check-js-toolchain.mjs",
+        "commitlint.config.mjs",
+        ".oxlintrc.json"
       ],
       "options": {
         "printWidth": 120,

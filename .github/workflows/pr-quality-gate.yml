@@ -28,8 +28,11 @@ env:
 
 jobs:
   # The global checks: the tree, range, and document checks, the repository
-  # contract, the bootstrap tests, and the behaviour binding check. Each one reads
-  # the whole repository or the explicit range, so none is narrowed to a project.
+  # contract, the bootstrap tests, the behaviour binding check, and the JavaScript
+  # toolchain: the convention's checks, the strict oxlint run, the type check, and
+  # the dependency audit. Each one reads the whole repository or the explicit
+  # range, so none is narrowed to a project. The typed oxlint run resolves the
+  # Phoenix JavaScript packages, so it needs the dependencies installed below.
   global-checks:
     name: Global checks
     runs-on: ubuntu-24.04
@@ -115,6 +118,7 @@ jobs:
               --entry rhino-consumer-repo \
               --entry ui-class-coverage --entry ui-class-coverage-tests \
               --entry e2e-failure-summary-tests \
+              --entry js-toolchain --entry js-lint --entry js-typecheck --entry js-audit \
               --base "${BASE_SHA}" --head "${HEAD_SHA}"
 
   # The commit-message lint, per commit and over the range. Both entries read the

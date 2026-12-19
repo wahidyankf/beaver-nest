@@ -1,5 +1,5 @@
 {
-  "$comment": "Type scope for the policy copies synced from ose-rules: they keep ose-rules' compiler options, with bundler resolution because this package is not an ES module package, and the bnest-app typecheck target runs tsc -p over this file. scripts/tsconfig.json covers the repository's own scripts.",
+  "$comment": "Type scope for the policy copies and the js-toolchain check synced from ose-rules: they keep ose-rules' compiler options, with bundler resolution because this package is not an ES module package, and the bnest-app typecheck target and the js-typecheck gate run tsc -p over this file. scripts/tsconfig.json covers the repository's own scripts.",
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
@@ -20,7 +20,9 @@
     "scripts/agent-policy-*.mjs",
     "scripts/agent-policy-client.ts",
     "scripts/agent-secret-guard.mjs",
+    "scripts/check-js-toolchain.mjs",
     ".opencode/plugins/**/*",
-    ".pi/extensions/**/*"
+    ".pi/extensions/**/*",
+    "commitlint.config.mjs"
   ]
 }
