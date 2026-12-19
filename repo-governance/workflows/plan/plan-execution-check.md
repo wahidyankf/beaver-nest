@@ -19,8 +19,8 @@ produces findings that contradict each other.
 5. **Cleanup.** Are the task-owned artifacts gone, and is their absence proven rather than assumed?
 6. **Knowledge capture.** Is every entry of the TP's Learnings section resolved to a durable owner or discarded with a
    reason?
-7. **Design Documents.** Do the project's Design Documents (the wiki pages `Context`, `Container`, and `Component`)
-   and the affected `specs/apps/**/architecture.md` files describe the system as this TP's work left it, or does the
+7. **Design Documents.** Do the affected Design Documents, including Deployment, the collection's System Landscape,
+   and `specs/apps/**/architecture.md` files describe the system as this TP's work left it, or does the
    Delivery section record that none needed a change, per
    [Project Pages](../../conventions/technical-plan/010-project-pages.md)?
 

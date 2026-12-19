@@ -36,7 +36,8 @@ The checker reports none of these properties. The entry and exit checks run thei
 | Mermaid diagrams           | the diagram validator     | `rhino md mermaid validate`               |
 
 These tools read repository files; a TP lives in the wiki, so they cover only the repository changes made beside it. No
-tool validates a TP's structure, so its status line, parts, and labels are judgeable. A property no tool of its own owns
+tool validates a TP's structure, so `plan-checker` judges its status line, parts, companion order, executor labels and
+item proofs against the Technical Plan Convention in every cycle. A property no tool of its own owns
 leaves the table and becomes judgeable.
 
 ## Cycle

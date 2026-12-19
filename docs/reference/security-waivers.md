@@ -2,8 +2,8 @@
 
 The owner's dependency rule (2026-12-12) requires every dependency that the repository adds or upgrades to be at least
 14 days old, published on or before 2026-11-28, and free of known advisories. Where no release meets both, the release
-that closes a known advisory is taken and listed here; for a pinned tool, so is the release that first carries what the
-repository needs. Ages are counted on 2026-12-12, except for the absinthe and
+that closes a known advisory is taken and listed here. The retriever waiver applies to the specific listed release.
+Ages are counted on 2026-12-12, except for the absinthe and
 phoenix_live_view rows, which were updated on 2026-12-18 and count on that date, and the retriever row, which counts on
 2026-12-18.
 
@@ -18,7 +18,7 @@ phoenix_live_view rows, which were updated on 2026-12-18 and count on that date,
 | mdex_native           | 0.3.6   | 2026-12-04 | 8          | Required by mdex 0.15.1             |
 | mint                  | 1.12.0  | 2026-12-12 | 0          | Closes 5 advisories of 1.10.2       |
 | minimatch (lint tool) | 11.0.12 | 2026-12-08 | 4          | Owner direction; no advisory closed |
-| retriever (CLI tool)  | v0.4.2  | 2026-12-17 | 1          | Needs v0.4.1 or later; see Notes    |
+| retriever (CLI tool)  | v0.4.2  | 2026-12-17 | 1          | TP input and address safeguards     |
 
 ## Advisory IDs
 
@@ -45,7 +45,9 @@ phoenix_live_view rows, which were updated on 2026-12-18 and count on that date,
   input, and a destructive command needs `--confirm`, both first shipped in v0.4.1 (2026-12-17; v0.4.0 was never
   published). v0.4.2 adds no breaking change over v0.4.1 and widens the address check that guards every request. OSV
   lists no advisory for the retriever CLI at v0.4.2, checked 2026-12-18. The lock's digests match the release's
-  SHA256SUMS.
+  SHA256SUMS. The repository's `./retriever` wrapper is a local integration with additional cache-directory ownership
+  checks and refusal of local-file commands. Its lint and wrapper-test gate verify those safeguards; the binary is
+  pinned separately.
 - minimatch 11.0.12 is kept on the owner's direction. The 10.x line has two advisories, and 11.0.11 is clean.
 - cross-spawn 7.1.1 was published on 2026-11-28 at 23:09 UTC. The owner's date rule accepts it, but by clock time it is
   about 13.5 days old on 2026-12-12, which is the closest case. The owner can ask for 7.1.0 instead.

@@ -15,7 +15,8 @@ a Technical Plan (TP) in the oseplatform wiki, per the
    completes**. A plan written first and questioned afterwards has already committed to the answers. The gate also
    confirms the TP title and the owning project, and asks whether each delivery unit changes what a document describes;
    one that does carries a [Docs Propagation](../quality/docs-propagation.md) item. A unit that changes what the
-   project's Design Documents or a `specs/apps/**/architecture.md` file describes carries an item that updates them,
+   project's Design Documents, its collection's System Landscape, or a `specs/apps/**/architecture.md` file describes
+   carries an item that updates them,
    per [Project Pages](../../conventions/technical-plan/010-project-pages.md).
 3. **Author all six parts as one TP.** Overview, BRD, PRD, one technical shape, Delivery, and Learnings, each a section
    of the TP, as the convention's [Parts of a TP](../../conventions/technical-plan.md#parts-of-a-tp) table maps them.

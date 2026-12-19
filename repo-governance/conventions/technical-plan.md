@@ -11,7 +11,7 @@ work. No repository folder holds plans, and no plan content is committed here. R
 `./retriever`, per the [operating-outline skill](../../.agents/skills/operating-outline/SKILL.md). A repository file
 names a TP by its id, never by the wiki host or a workspace address.
 
-A project's wiki pages, their order, and its Design Documents, the latest snapshot of its system, follow
+A project's wiki pages, their order, its Design Documents, and its collection's System Landscape follow
 [Project Pages](technical-plan/010-project-pages.md); a TP is a record of work, not that snapshot.
 
 A TP is created or changed only on an explicit user request, per the
