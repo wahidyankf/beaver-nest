@@ -46,9 +46,9 @@ describe("CONTENT_SELECTORS", () => {
 describe("syncContentStops: a message that is not the stop", () => {
   it("keeps its links, quote card, diagram source, and scroll regions out of the tab order", () => {
     const quoted = messageWith("2", LINK_TABLE_CODE_HTML, {
+      bodyPreview: "earlier",
       id: "1",
       senderDisplayName: "Bunda",
-      bodyPreview: "earlier",
     });
     const stop = messageWith("3", `${BODY_OPEN}<p>plain</p></div>`);
     const list = listOf(quoted, stop);
@@ -79,9 +79,9 @@ describe("syncContentStops: a message that is not the stop", () => {
 describe("syncContentStops: what the stop raises", () => {
   it("raises its quote card, links, and diagram source", () => {
     const stop = messageWith("3", LINK_TABLE_CODE_HTML, {
+      bodyPreview: "earlier",
       id: "1",
       senderDisplayName: "Bunda",
-      bodyPreview: "earlier",
     });
     const list = listOf(stop);
 

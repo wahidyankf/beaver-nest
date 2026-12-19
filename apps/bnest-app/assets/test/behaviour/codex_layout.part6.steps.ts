@@ -1,10 +1,6 @@
 import { expect } from "vitest";
-import {
-  declarationsFor,
-  lengthPx,
-  resolveVars,
-  type Environment,
-} from "../support/shipped_css";
+import { declarationsFor, lengthPx, resolveVars } from "../support/shipped_css";
+import type { Environment } from "../support/shipped_css";
 import { laidOut, step } from "./codex_layout.part1.steps";
 import {
   codexTemplateIndex,
@@ -15,11 +11,18 @@ import {
 } from "./codex_layout.part5.steps";
 import { conversationParts } from "./codex_layout.part10.steps";
 
+/** A percentage of a whole. */
+const PERCENT = 100;
+/** The widest window that lays the Codex out as a phone. */
+const PHONE_WIDTH_MAX_PX = 767;
+/** The tallest a one-row Codex header may be. */
+const HEADER_HEIGHT_MAX_PX = 110;
+
 // The {int} values below are read here, from the shipped CSS and the window: the conversation's room is the panel less
 // the header and the composer, and the header and the composer take the pixels their declared rules give. Chromium
 // measures the rendered boxes in codex-phone-layout.steps.ts, which holds the same floors.
 function shareOfWindow(pixelCount: number, env: Environment): number {
-  return (pixelCount / env.height) * 100;
+  return (pixelCount / env.height) * PERCENT;
 }
 
 step(
@@ -107,7 +110,7 @@ step("the Codex header keeps its controls on wrapping rows", () => {
 step("the Codex header is at most 110 pixels tall", () => {
   const env = laidOut();
   const header = declarationsFor(".chat-header", env);
-  if (env.width <= 767) {
+  if (env.width <= PHONE_WIDTH_MAX_PX) {
     // A phone: the rows wrap, so the height follows them and no fixed height can hold a third row.
     expect(header["height"], "the header has a fixed height on a phone").toBe(
       "auto",
@@ -121,7 +124,7 @@ step("the Codex header is at most 110 pixels tall", () => {
     expect(
       height,
       "the one-row header is taller than 110 px",
-    ).toBeLessThanOrEqual(110);
+    ).toBeLessThanOrEqual(HEADER_HEIGHT_MAX_PX);
   }
 });
 

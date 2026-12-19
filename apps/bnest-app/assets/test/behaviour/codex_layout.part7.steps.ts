@@ -15,6 +15,7 @@ import {
   COMPOSER_TEXTAREA,
   SEND_BUTTON,
 } from "./codex_layout.part8.steps";
+import { TEXT_CONTRAST_MIN } from "../support/wcag_contrast";
 
 // --- Then: the Send button, the box's resize handle and placeholder, and the Send colour (ADR 005) ---------
 // The rendered edges are measured by the Playwright adapter. Here the shipped rules must put Send on the box's last
@@ -158,6 +159,6 @@ step(
     expect(
       contrastRatio(ink, background),
       `${ink} on ${background}`,
-    ).toBeGreaterThanOrEqual(4.5);
+    ).toBeGreaterThanOrEqual(TEXT_CONTRAST_MIN);
   },
 );

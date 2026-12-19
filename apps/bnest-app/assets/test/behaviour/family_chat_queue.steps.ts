@@ -28,21 +28,44 @@ import {
   step,
 } from "./family_chat_steps_base.steps";
 
+/** One second, one minute, and the ten minutes a stalled queue is left alone for, in milliseconds. */
+const SECOND_MS = 1000;
+const MINUTE_MS = 60_000;
+const TEN_MINUTES_MS = 600_000;
+/** The send failures a scenario lets happen before the queue gives up retrying. */
+const FAILED_SENDS = 5;
+/** How far a shown wait may stray from its backoff base: the client adds 20 percent jitter either way. */
+const JITTER_LOW = 0.8;
+const JITTER_HIGH = 1.2;
+/** A week, the age past which a queued message counts as stale. */
+const STALE_DAYS = 7;
+/** The backoff bases the shown waits follow: one second, doubling for each failure (1, 2, 4, 8, and 16 seconds). */
+const BACKOFF_GROWTH = 2;
+const BACKOFF_BASES_MS = Array.from(
+  { length: FAILED_SENDS },
+  (_unused, failure) => SECOND_MS * BACKOFF_GROWTH ** failure,
+);
+
 // --- Rule: Resume, online reaction, backoff, and seven-day expiry ------------------
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 86_400_000;
 
-/** A row a tab closed earlier left in IndexedDB, in the shape it writes. */
+/**
+ * A row a tab closed earlier left in IndexedDB, in the shape it writes.
+ * @param {string} id - The row's client message id.
+ * @param {string} body - The message text.
+ * @param {number} createdAgoMs - How long ago the row was written.
+ */
 function seedQueuedRow(id: string, body: string, createdAgoMs: number): void {
-  const now = device().now;
+  const { now } = device();
   device().persistence.seed(namespaceOf(visitor()), {
-    clientMessageId: id,
-    body,
-    status: STATUS.RETRYING,
     attempt: 1,
-    retryCount: 0,
+    body,
+    clientMessageId: id,
     createdAt: now - createdAgoMs,
-    nextRetryAt: now + 1000,
+    nextRetryAt: now + SECOND_MS,
+    retryCount: 0,
+    status: STATUS.RETRYING,
   });
   remember("clientMessageId", id);
 }
@@ -53,7 +76,7 @@ step("the visitor has a queued message left over from a closed session", () => {
   seedQueuedRow(
     "a1b2c3d4-0000-4000-8000-000000000040",
     "Left over from a closed tab",
-    60_000,
+    MINUTE_MS,
   );
 });
 
@@ -150,7 +173,7 @@ step("a queued message fails five times with a retryable result", async () => {
   const id = await sendThroughComposer("Retry me");
   assertThat(id !== null, "the room refused to queue the message");
   const waits: number[] = [];
-  for (let failure = 1; failure <= 5; failure += 1) {
+  for (let failure = 1; failure <= FAILED_SENDS; failure += 1) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- each result is recorded in order and feeds the next step
     await waitFor(
       () => attemptsFor(id ?? "").length === failure,
@@ -160,10 +183,13 @@ step("a queued message fails five times with a retryable result", async () => {
     await expectStatus(id ?? "", STATUS.RETRYING);
     const failedAt = attemptsFor(id ?? "").at(-1)?.at ?? 0;
     const due = page.clock.nextDueAt();
-    if (due === null)
+    if (due === null) {
       throw new Error(`no retry was scheduled after failure ${failure}`);
+    }
     waits.push(due - failedAt);
-    if (failure < 5) advanceToNextTimer(page);
+    if (failure < FAILED_SENDS) {
+      advanceToNextTimer(page);
+    }
   }
   remember("waits", waits);
 });
@@ -172,15 +198,17 @@ step(
   "the shown waits grow roughly 1, 2, 4, 8, 16 seconds and never exceed 60 seconds",
   () => {
     const waits = recall<number[]>("waits");
-    const bases = [1000, 2000, 4000, 8000, 16_000];
+    const bases = BACKOFF_BASES_MS;
     assertThat(waits.length === bases.length, `measured ${waits.length} waits`);
-    bases.forEach((base, index) => {
+    for (const [index, base] of bases.entries()) {
       const wait = waits[index] ?? Number.NaN;
       assertThat(
-        wait >= base * 0.8 && wait <= base * 1.2 && wait <= 60_000,
+        wait >= base * JITTER_LOW &&
+          wait <= base * JITTER_HIGH &&
+          wait <= MINUTE_MS,
         `wait ${index + 1} was ${wait} ms against a ${base} ms base`,
       );
-    });
+    }
   },
 );
 
@@ -191,7 +219,7 @@ step(
     seedQueuedRow(
       "a1b2c3d4-0000-4000-8000-000000000044",
       "Queued a week ago",
-      7 * DAY_MS + 60_000,
+      STALE_DAYS * DAY_MS + MINUTE_MS,
     );
     remember(
       "seededRows",
@@ -203,7 +231,7 @@ step(
 step("the message is not automatically retried", async () => {
   const id = clientMessageId();
   await expectStatus(id, STATUS.FAILED);
-  activePage().clock.advance(10 * 60 * 1000);
+  activePage().clock.advance(TEN_MINUTES_MS);
   await settle();
   const attempts = attemptsFor(id).length;
   assertThat(attempts === 0, `the expired message was sent ${attempts} times`);

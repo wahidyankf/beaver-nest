@@ -30,6 +30,9 @@ import {
   step,
 } from "./family_chat_steps_base.steps";
 
+/** Ten minutes, in milliseconds: longer than any retry wait. */
+const TEN_MINUTES_MS = 600_000;
+
 function manualControl(id: string, role: string): HTMLButtonElement {
   const control = requireRow(id).querySelector<HTMLButtonElement>(
     `[data-role="${role}"]`,
@@ -112,7 +115,7 @@ step("the message still shows status {string}", async (status) => {
   const page = activePage();
   // The server would take it again now; a paused queue does not ask.
   server().setSendOutcome(visitor().id, "commit");
-  page.clock.advance(10 * 60 * 1000);
+  page.clock.advance(TEN_MINUTES_MS);
   await settle();
   const attempts = attemptsFor(clientMessageId()).length;
   assertThat(
@@ -136,7 +139,7 @@ step(
     // Another member signs in on the same device, with the same IndexedDB.
     const other = otherMember("Bunda");
     const page = await openRoomPage({ member: other });
-    page.clock.advance(10 * 60 * 1000);
+    page.clock.advance(TEN_MINUTES_MS);
     await settle(page);
     const drained = server().sendAttempts.filter(
       (attempt) =>
@@ -169,7 +172,7 @@ step("queue draining pauses for that namespace", async () => {
   setDeviceOnline(device(), false);
   setDeviceOnline(device(), true);
   server().setSendOutcome(visitor().id, "commit");
-  page.clock.advance(10 * 60 * 1000);
+  page.clock.advance(TEN_MINUTES_MS);
   await settle();
   const attempts = attemptsFor(clientMessageId()).length;
   assertThat(
@@ -189,7 +192,7 @@ step("no other user's session drains that queued message", async () => {
   // Another member signs in on the same device, with the same IndexedDB.
   const other = otherMember("Bunda");
   const page = await openRoomPage({ member: other });
-  page.clock.advance(10 * 60 * 1000);
+  page.clock.advance(TEN_MINUTES_MS);
   await settle(page);
   const drained = server().sendAttempts.filter(
     (attempt) =>
@@ -223,7 +226,9 @@ step("the visitor logs out", async () => {
   const button = home.document.querySelector<HTMLButtonElement>(
     "form button[type=submit]",
   );
-  if (!button) throw new Error("the home page has no Log out button");
+  if (!button) {
+    throw new Error("the home page has no Log out button");
+  }
   await clickOn(button);
   await waitFor(() => home.navigatedTo === "/login", "the log-out to submit");
 });

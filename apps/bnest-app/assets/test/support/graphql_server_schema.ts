@@ -23,52 +23,56 @@
 // unanswered (`offline`, a rejected fetch), be rejected with a GraphQL error
 // code, or be held open. Everything the room asked for is recorded.
 export interface Quote {
-  id: string;
-  senderKind: string;
-  senderDisplayName: string;
-  bodyPreview: string;
+  readonly id: string;
+  readonly senderKind: string;
+  readonly senderDisplayName: string;
+  readonly bodyPreview: string;
 }
 
 export interface ServerMessage {
-  id: string;
-  roomSlug: string;
-  senderKind: string;
-  senderId: string;
-  senderDisplayName: string;
-  body: string;
+  readonly id: string;
+  readonly roomSlug: string;
+  readonly senderKind: string;
+  readonly senderId: string;
+  readonly senderDisplayName: string;
+  readonly body: string;
   /**
    * The server's `bodyHtml` for this body. Absent (`null`) when the stub has no recorded production
    * rendering for it, which the room must show as plain text (the fallback the field's absence exercises).
    */
-  bodyHtml?: string | null;
-  attachmentIds?: string[];
-  committedAt: string;
-  replyTo: Quote | null;
+  readonly bodyHtml?: string | null;
+  readonly attachmentIds?: readonly string[];
+  readonly committedAt: string;
+  readonly replyTo: Quote | null;
 }
 
 export interface Member {
-  id: string;
-  displayName: string;
+  readonly id: string;
+  readonly displayName: string;
 }
 
-export type SendOutcome = "commit" | "offline" | "hold" | { code: string };
+export type SendOutcome =
+  | "commit"
+  | "offline"
+  | "hold"
+  | { readonly code: string };
 
 export interface SendAttempt {
-  at: number;
-  memberId: string;
-  clientMessageId: string;
-  body: string;
-  attachmentIds: string[];
-  replyToMessageId: string | undefined;
-  outcome: string;
+  readonly at: number;
+  readonly memberId: string;
+  readonly clientMessageId: string;
+  readonly body: string;
+  readonly attachmentIds: readonly string[];
+  readonly replyToMessageId: string | undefined;
+  readonly outcome: string;
 }
 
 export interface QueryRecord {
-  memberId: string;
-  operation: string;
-  variables: Record<string, unknown>;
+  readonly memberId: string;
+  readonly operation: string;
+  readonly variables: Readonly<Record<string, unknown>>;
   /** The document text as it crossed the wire. */
-  document: string;
+  readonly document: string;
 }
 
 /** One request reaching the server, or its answer leaving it, in order. */
@@ -77,11 +81,11 @@ export interface WireEvent extends QueryRecord {
 }
 
 export interface PostOptions {
-  body: string;
-  sender?: Member;
-  senderKind?: string;
-  attachmentIds?: string[];
-  replyToMessageId?: string | undefined;
+  readonly body: string;
+  readonly sender?: Member;
+  readonly senderKind?: string;
+  readonly attachmentIds?: readonly string[];
+  readonly replyToMessageId?: string | undefined;
 }
 
 // The quote bound, restated rather than imported from the module under
@@ -101,7 +105,9 @@ export function serverPreview(body: string): string {
   const collapsed = body.replaceAll(/\s+/gu, " ").trim();
   const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
   const graphemes = [...segmenter.segment(collapsed)];
-  if (graphemes.length <= PREVIEW_BUDGET) return collapsed;
+  if (graphemes.length <= PREVIEW_BUDGET) {
+    return collapsed;
+  }
   const kept = graphemes
     .slice(0, PREVIEW_BUDGET)
     .map((part) => part.segment)
@@ -114,76 +120,76 @@ export function serverPreview(body: string): string {
 // The revision's GraphQL surface the room's documents touch, copied from
 // `lib/bnest_app_web/schema/types/family_chat_types.ex` and
 // `web_push_types.ex` (and the root fields in `schema.ex`).
-export type FieldSet = Record<string, string | null>;
+export type FieldSet = Readonly<Record<string, string | null>>;
 
 const OBJECT_FIELDS: Record<string, FieldSet> = {
   FamilyChatMessage: {
-    id: null,
-    roomSlug: null,
-    senderKind: null,
-    senderId: null,
-    senderDisplayName: null,
+    attachmentIds: null,
     body: null,
     bodyHtml: null,
-    attachmentIds: null,
     committedAt: null,
-    replyTo: "FamilyChatMessageQuote",
-  },
-  FamilyChatMessageQuote: {
     id: null,
-    senderKind: null,
+    replyTo: "FamilyChatMessageQuote",
+    roomSlug: null,
     senderDisplayName: null,
-    bodyPreview: null,
+    senderId: null,
+    senderKind: null,
   },
   FamilyChatMessageConnection: {
-    nodes: "FamilyChatMessage",
-    hasOlder: null,
     hasNewer: null,
+    hasOlder: null,
+    nodes: "FamilyChatMessage",
+  },
+  FamilyChatMessageQuote: {
+    bodyPreview: null,
+    id: null,
+    senderDisplayName: null,
+    senderKind: null,
   },
   WebPushConfiguration: { available: null, publicKey: null },
   WebPushSubscription: { enabled: null, expirationTime: null },
 };
 
 export interface RootField {
-  type: string;
-  args: Record<string, string>;
+  readonly type: string;
+  readonly args: Readonly<Record<string, string>>;
 }
 
 export const REVISION_SCHEMA: Record<string, RootField> = {
-  familyChatMessages: {
-    type: "FamilyChatMessageConnection",
-    args: { roomSlug: "String!", beforeId: "ID", afterId: "ID", limit: "Int" },
-  },
-  sendFamilyChatMessage: {
-    type: "FamilyChatMessage",
-    args: {
-      roomSlug: "String!",
-      clientMessageId: "ID!",
-      body: "String!",
-      replyToMessageId: "ID",
-      attachmentIds: "[ID!]",
-    },
+  currentWebPushSubscription: { args: {}, type: "WebPushSubscription" },
+  disableCurrentWebPushSubscription: {
+    args: {},
+    type: "WebPushSubscription",
   },
   familyChatMessageCommitted: {
-    type: "FamilyChatMessage",
     args: { roomSlug: "String!" },
+    type: "FamilyChatMessage",
   },
-  webPushConfiguration: { type: "WebPushConfiguration", args: {} },
-  currentWebPushSubscription: { type: "WebPushSubscription", args: {} },
+  familyChatMessages: {
+    args: { afterId: "ID", beforeId: "ID", limit: "Int", roomSlug: "String!" },
+    type: "FamilyChatMessageConnection",
+  },
+  sendFamilyChatMessage: {
+    args: {
+      attachmentIds: "[ID!]",
+      body: "String!",
+      clientMessageId: "ID!",
+      replyToMessageId: "ID",
+      roomSlug: "String!",
+    },
+    type: "FamilyChatMessage",
+  },
   upsertWebPushSubscription: {
+    args: { auth: "String!", endpoint: "String!", p256dh: "String!" },
     type: "WebPushSubscription",
-    args: { endpoint: "String!", p256dh: "String!", auth: "String!" },
   },
-  disableCurrentWebPushSubscription: {
-    type: "WebPushSubscription",
-    args: {},
-  },
+  webPushConfiguration: { args: {}, type: "WebPushConfiguration" },
 };
 
 /** A revision's GraphQL surface: the object types its documents select from, and the root fields they call. */
 export interface SchemaSnapshot {
-  objects: Record<string, FieldSet>;
-  roots: Record<string, RootField>;
+  readonly objects: Readonly<Record<string, FieldSet>>;
+  readonly roots: Readonly<Record<string, RootField>>;
 }
 
 export const CURRENT_SCHEMA: SchemaSnapshot = {

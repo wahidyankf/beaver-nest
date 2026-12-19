@@ -3,20 +3,29 @@
 // `real_store.js`) and records what it was asked to render, so a test can
 // read back which page the room landed on without a DOM.
 
-type RenderableMessage =
-  import("../../js/family_chat/real_store.js").RenderableMessage;
-type ResumedPage = import("../../js/family_chat/history.js").ResumedPage;
+import type { RenderableMessage } from "../../js/family_chat/real_store.js";
 
-function idOf(message: RenderableMessage): string {
+/** The fields of a message the double reads: it records ids only. */
+type MessageIds = Readonly<Pick<RenderableMessage, "id" | "clientMessageId">>;
+
+/** The parts of a resumed page (`history.js`'s `ResumedPage`) the double reads. */
+interface ResumedIds {
+  readonly contextNodes: readonly MessageIds[];
+  readonly unreadNodes: readonly MessageIds[];
+  readonly hasOlder: boolean;
+  readonly hasNewer: boolean;
+}
+
+function idOf(message: MessageIds): string {
   return message.id ?? message.clientMessageId ?? "";
 }
 
 export interface HistoryStore {
-  renderInitial(messages: RenderableMessage[], older?: boolean): void;
-  renderResumed(page: ResumedPage): void;
-  prependOlder(messages: RenderableMessage[], older?: boolean): void;
-  appendNewer(messages: RenderableMessage[], newer?: boolean): void;
-  scrolledToBottom(): void;
+  renderInitial: (messages: readonly MessageIds[], older?: boolean) => void;
+  renderResumed: (page: ResumedIds) => void;
+  prependOlder: (messages: readonly MessageIds[], older?: boolean) => void;
+  appendNewer: (messages: readonly MessageIds[], newer?: boolean) => void;
+  scrolledToBottom: () => void;
   newestId: () => string | null;
   oldestId: () => string | null;
   hasNewer: () => boolean;
@@ -42,7 +51,7 @@ function historyWriters(
   state: HistoryState,
 ): Pick<HistoryStore, "renderInitial" | "renderResumed"> {
   return {
-    renderInitial(messages: RenderableMessage[], older?: boolean): void {
+    renderInitial(messages: readonly MessageIds[], older?: boolean): void {
       state.ids = messages.map((item) => idOf(item));
       state.contextCount = 0;
       state.dividerBeforeId = null;
@@ -57,7 +66,7 @@ function historyWriters(
       unreadNodes,
       hasOlder: older,
       hasNewer: newer,
-    }: ResumedPage): void {
+    }: ResumedIds): void {
       state.ids = [...contextNodes, ...unreadNodes].map((item) => idOf(item));
       state.contextCount = contextNodes.length;
       state.dividerBeforeId = unreadNodes[0] ? idOf(unreadNodes[0]) : null;
@@ -73,21 +82,23 @@ function historyAppenders(
   state: HistoryState,
 ): Pick<HistoryStore, "prependOlder" | "appendNewer" | "scrolledToBottom"> {
   return {
-    prependOlder(messages: RenderableMessage[], older?: boolean): void {
-      state.ids = [...messages.map((item) => idOf(item)), ...state.ids];
-      state.contextCount += messages.length;
-      state.hasOlder = Boolean(older);
-    },
-
-    appendNewer(messages: RenderableMessage[], newer?: boolean): void {
+    appendNewer(messages: readonly MessageIds[], newer?: boolean): void {
       state.ids = [...state.ids, ...messages.map((item) => idOf(item))];
       state.hasNewer = Boolean(newer);
       state.atBottom = false;
     },
 
+    prependOlder(messages: readonly MessageIds[], older?: boolean): void {
+      state.ids = [...messages.map((item) => idOf(item)), ...state.ids];
+      state.contextCount += messages.length;
+      state.hasOlder = Boolean(older);
+    },
+
     scrolledToBottom(): void {
       state.atBottom = true;
-      if (!state.hasNewer) state.positionedOnId = state.ids.at(-1) ?? null;
+      if (!state.hasNewer) {
+        state.positionedOnId = state.ids.at(-1) ?? null;
+      }
     },
   };
 }
@@ -100,31 +111,39 @@ function historyReaders(
   | keyof ReturnType<typeof historyAppenders>
 > {
   return {
-    newestId: (): string | null => state.ids.at(-1) ?? null,
-    oldestId: (): string | null => state.ids[0] ?? null,
+    /**
+     * How many already-read messages were loaded above the unread marker.
+     * @returns {number} The count.
+     */
+    contextCount: (): number => state.contextCount,
+    /**
+     * The message the room placed the visitor on.
+     * @returns {string | null} The message id, or null.
+     */
+    firstMessageInViewId: (): string | null => state.positionedOnId,
     hasNewer: (): boolean => state.hasNewer,
     hasOlder: (): boolean => state.hasOlder,
-    isAtBottom: (): boolean => state.atBottom,
     hasRendered: (id: string): boolean => state.ids.includes(id),
-
-    /** The message the room placed the visitor on. */
-    firstMessageInViewId: (): string | null => state.positionedOnId,
-    /** The id the unread marker sits immediately above, if it is shown. */
+    isAtBottom: (): boolean => state.atBottom,
+    newestId: (): string | null => state.ids.at(-1) ?? null,
+    oldestId: (): string | null => state.ids[0] ?? null,
+    /**
+     * The id the unread marker sits immediately above, if it is shown.
+     * @returns {string | null} The message id, or null.
+     */
     unreadDividerBeforeId: (): string | null => state.dividerBeforeId,
-    /** How many already-read messages were loaded above the unread marker. */
-    contextCount: (): number => state.contextCount,
   };
 }
 
 export function createHistoryStore(): HistoryStore {
   const state: HistoryState = {
-    ids: [],
+    atBottom: true,
     contextCount: 0,
     dividerBeforeId: null,
-    positionedOnId: null,
-    hasOlder: false,
     hasNewer: false,
-    atBottom: true,
+    hasOlder: false,
+    ids: [],
+    positionedOnId: null,
   };
 
   return {

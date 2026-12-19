@@ -9,6 +9,7 @@ import {
   ownInlineContrast,
   ownTextColour,
 } from "../../support/own_bubble";
+import { ratioText } from "../../support/wcag_contrast";
 
 const MIN_BODY_CONTRAST = 4.5;
 
@@ -38,7 +39,7 @@ describe("the inline elements of a Markdown body inside an own bubble", () => {
 
       expect(
         ratio,
-        `${element} is ${ratio.toFixed(2)}:1 on the own fill`,
+        `${element} is ${ratioText(ratio)}:1 on the own fill`,
       ).toBeGreaterThanOrEqual(MIN_BODY_CONTRAST);
     },
   );

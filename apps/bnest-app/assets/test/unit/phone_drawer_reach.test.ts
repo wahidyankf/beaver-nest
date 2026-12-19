@@ -15,14 +15,10 @@ import { drawerIsOpen } from "../../js/conversation_drawer.js";
 // oxlint-disable-next-line no-restricted-imports -- reads shipped source: the scenario asserts on shipped chat CSS and markup, and the spec corpus names unit as its proof
 import { CODEX_TEMPLATE } from "../behaviour/support/send_hint";
 // oxlint-disable-next-line no-restricted-imports -- reads shipped source: the scenario asserts on shipped chat CSS and markup, and the spec corpus names unit as its proof
-import {
-  declarationsFor,
-  lengthPx,
-  resolveVars,
-  type Environment,
-} from "../support/shipped_css";
+import { declarationsFor, lengthPx, resolveVars } from "../support/shipped_css";
+import type { Environment } from "../support/shipped_css";
 
-const PHONE: Environment = { width: 390, height: 844, coarse: true };
+const PHONE: Environment = { coarse: true, height: 844, width: 390 };
 
 // The Chats toggle, its scrim and the conversation drawer, as chat_live.ex renders them.
 const PHONE_PAGE = `
@@ -33,9 +29,11 @@ const PHONE_PAGE = `
     <button type="button" data-role="new-conversation">New chat</button>
   </aside>`;
 
-function el<T extends HTMLElement = HTMLElement>(selector: string): T {
-  const found = document.querySelector<T>(selector);
-  if (!found) throw new Error(`missing ${selector}`);
+function el(selector: string): HTMLElement {
+  const found = document.querySelector<HTMLElement>(selector);
+  if (!found) {
+    throw new Error(`missing ${selector}`);
+  }
   return found;
 }
 
@@ -45,7 +43,13 @@ function click(selector: string): void {
   );
 }
 
-/** The place of a fragment in chat_live.ex, failing when the fragment is missing. */
+/**
+ * The place of a fragment in chat_live.ex, failing when the fragment is missing.
+ *
+ * @param {string} template - The template text.
+ * @param {string} fragment - The fragment to find.
+ * @returns {number} Where the fragment starts in the template.
+ */
 function templateIndex(template: string, fragment: string): number {
   const index = template.indexOf(fragment);
   expect(index, `chat_live.ex has no ${fragment}`).toBeGreaterThanOrEqual(0);

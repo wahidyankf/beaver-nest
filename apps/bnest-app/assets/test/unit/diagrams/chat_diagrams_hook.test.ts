@@ -4,21 +4,20 @@ import { asDouble, must } from "../../support/boundary";
 // with the focusable option the Codex chat needs. app.js must register the hook under its name.
 
 import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
+import { ChatDiagrams } from "../../../js/diagrams/chat_diagrams_hook.js";
 
 const observeDiagrams = vi.hoisted(() =>
-  vi.fn<(...args: unknown[]) => unknown>(),
+  vi.fn<(...args: readonly unknown[]) => unknown>(),
 );
 
 vi.mock("../../../js/diagrams/mermaid_diagrams.js", () => ({
   observeDiagrams,
 }));
 
-import { ChatDiagrams } from "../../../js/diagrams/chat_diagrams_hook.js";
-
 interface HookUnderTest {
   el: HTMLElement;
-  mounted(): void;
-  destroyed(): void;
+  mounted: () => void;
+  destroyed: () => void;
 }
 
 beforeEach(() => {
@@ -32,7 +31,7 @@ afterEach(() => {
 describe("ChatDiagrams hook", () => {
   it("starts watching the conversation on mount, with focusable true", () => {
     observeDiagrams.mockReset().mockReturnValue({
-      disconnect: vi.fn<(...args: unknown[]) => unknown>(),
+      disconnect: vi.fn<(...args: readonly unknown[]) => unknown>(),
     });
     const el = document.createElement("div");
     const hook = asDouble<HookUnderTest>({ el, ...ChatDiagrams });
@@ -44,7 +43,7 @@ describe("ChatDiagrams hook", () => {
   });
 
   it("stops watching when the element is destroyed", () => {
-    const disconnect = vi.fn<(...args: unknown[]) => unknown>();
+    const disconnect = vi.fn<(...args: readonly unknown[]) => unknown>();
     observeDiagrams.mockReset().mockReturnValue({ disconnect });
     const hook = asDouble<HookUnderTest>({
       el: document.createElement("div"),
@@ -63,19 +62,21 @@ describe("ChatDiagrams hook", () => {
       ...ChatDiagrams,
     });
 
-    expect(() => hook.destroyed()).not.toThrow();
+    expect(() => {
+      hook.destroyed();
+    }).not.toThrow();
   });
 });
 
 describe("ChatDiagrams hook, scroll region names", () => {
   it("names a table again when a patch removes the name the browser added", async () => {
     observeDiagrams.mockReset().mockReturnValue({
-      disconnect: vi.fn<(...args: unknown[]) => unknown>(),
+      disconnect: vi.fn<(...args: readonly unknown[]) => unknown>(),
     });
     const el = document.createElement("div");
     el.innerHTML = '<div class="markdown-body"><table></table></div>';
     const table = must(el.querySelector<HTMLTableElement>("table"), "table");
-    // happy-dom has no layout: the table is made to overflow, as a wide table does in a bubble.
+    // Happy-dom has no layout: the table is made to overflow, as a wide table does in a bubble.
     Object.defineProperty(table, "scrollWidth", {
       configurable: true,
       value: 500,

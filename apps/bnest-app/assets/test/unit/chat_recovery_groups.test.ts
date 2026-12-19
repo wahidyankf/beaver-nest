@@ -14,26 +14,26 @@ const doubles = vi.hoisted(() => {
   const constructed: unknown[] = [];
   const connected: unknown[] = [];
   return {
-    constructed,
-    connected,
-    Socket: function Socket(...args: unknown[]) {
-      constructed.push(args);
-    },
-    LiveSocket: function LiveSocket(
-      this: { args: unknown[]; connect(): void },
-      ...args: unknown[]
-    ) {
-      this.args = args;
-      constructed.push(args);
-      this.connect = () => {
+    LiveSocket: class LiveSocket {
+      public readonly args: readonly unknown[];
+      public constructor(...args: readonly unknown[]) {
+        this.args = args;
+        constructed.push(args);
+      }
+      public connect(): void {
         connected.push(this);
-      };
+      }
+    },
+    Socket: function Socket(...args: readonly unknown[]) {
+      constructed.push(args);
     },
     colocatedHooks: {},
+    connected,
+    constructed,
     topbar: {
-      config: vi.fn<(...args: unknown[]) => unknown>(),
-      show: vi.fn<(...args: unknown[]) => unknown>(),
-      hide: vi.fn<(...args: unknown[]) => unknown>(),
+      config: vi.fn<(...args: readonly unknown[]) => unknown>(),
+      hide: vi.fn<(...args: readonly unknown[]) => unknown>(),
+      show: vi.fn<(...args: readonly unknown[]) => unknown>(),
     },
   };
 });
@@ -41,7 +41,6 @@ const doubles = vi.hoisted(() => {
 // oxlint-disable-next-line typescript/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
 vi.mock("phoenix", () => ({ Socket: doubles.Socket }));
 vi.mock("phoenix_html", () => ({}));
-// oxlint-disable-next-line typescript/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
 vi.mock("phoenix_live_view", () => ({ LiveSocket: doubles.LiveSocket }));
 vi.mock("phoenix-colocated/bnest_app", () => ({
   hooks: doubles.colocatedHooks,
@@ -49,13 +48,17 @@ vi.mock("phoenix-colocated/bnest_app", () => ({
 vi.mock("../../vendor/topbar", () => ({ default: doubles.topbar }));
 
 interface Snapshot {
-  route: string;
-  draft: string;
-  group: number;
-  transcript: string[];
+  readonly route: string;
+  readonly draft: string;
+  readonly group: number;
+  readonly transcript: readonly string[];
 }
 
-/** One visitor's session store: a Map behind the Storage surface. */
+/**
+ * One visitor's session store: a Map behind the Storage surface.
+ *
+ * @returns {object} The visitor's storage double.
+ */
 function visitorStore(): {
   getItem: (key: string) => string | null;
   setItem: (key: string, value: string) => void;
@@ -64,34 +67,35 @@ function visitorStore(): {
   const backing = new Map<string, string>();
   return {
     getItem: (key: string): string | null => backing.get(key) ?? null,
-    setItem: (key: string, value: string): void => {
-      backing.set(key, value);
-    },
     removeItem: (key: string): void => {
       backing.delete(key);
+    },
+    setItem: (key: string, value: string): void => {
+      backing.set(key, value);
     },
   };
 }
 
-function installStore(store: ReturnType<typeof visitorStore>): void {
-  Object.defineProperty(window, "sessionStorage", {
+function installStore(store: Readonly<ReturnType<typeof visitorStore>>): void {
+  Object.defineProperty(globalThis, "sessionStorage", {
     configurable: true,
     value: store,
   });
 }
 
 function reconnectParams(): Record<string, unknown> {
-  const last = asDouble<unknown[]>(doubles.constructed.at(-1));
-  const options = asDouble<{ params?: () => Record<string, unknown> }>(
-    last?.[2],
-  );
-  if (typeof options?.params !== "function")
+  const last = asDouble<unknown[] | undefined>(doubles.constructed.at(-1));
+  const options = asDouble<
+    { params?: () => Record<string, unknown> } | undefined
+  >(last?.[2]);
+  if (typeof options?.params !== "function") {
     throw new TypeError("the LiveSocket has no reconnect params");
+  }
   return options.params();
 }
 
 function persist(snapshot: Snapshot): void {
-  window.dispatchEvent(
+  globalThis.dispatchEvent(
     new CustomEvent("phx:persist-chat", { detail: snapshot }),
   );
 }
@@ -102,7 +106,14 @@ function reconnectedSnapshot(): Snapshot {
   return fromJson<Snapshot>(asDouble<string>(raw));
 }
 
-/** The store and the snapshot a visitor was prepared with; a visitor missing either was never prepared. */
+/**
+ * The store and the snapshot a visitor was prepared with; a visitor missing either was never prepared.
+ *
+ * @param {ReadonlyMap<number, S>} stores - Each visitor's store, by visitor index.
+ * @param {ReadonlyMap<number, E>} snapshots - Each visitor's expected snapshot, by visitor index.
+ * @param {number} index - The visitor to look up.
+ * @returns {[S, E]} The visitor's store and expected snapshot.
+ */
 function preparedVisitor<S, E>(
   stores: ReadonlyMap<number, S>,
   snapshots: ReadonlyMap<number, E>,
@@ -110,8 +121,9 @@ function preparedVisitor<S, E>(
 ): [S, E] {
   const store = stores.get(index);
   const expected = snapshots.get(index);
-  if (!store || !expected)
+  if (store === undefined || expected === undefined) {
     throw new Error(`visitor ${index + 1} was not prepared`);
+  }
   return [store, expected];
 }
 
@@ -125,7 +137,6 @@ describe("ten recovery-group visitors keep their route and draft", () => {
     document.head.innerHTML = `<meta name="csrf-token" content="test-token">`;
     document.documentElement.dataset["browserPersistence"] = "true";
     await import("../../js/app.js");
-    // oxlint-disable-next-line vitest/no-standalone-expect -- the hook checks that the app connected once, before any test; a failure fails the suite
     expect(doubles.connected).toHaveLength(1);
   });
 
@@ -136,9 +147,9 @@ describe("ten recovery-group visitors keep their route and draft", () => {
     for (let index = 0; index < VISITOR_COUNT; index += 1) {
       const store = visitorStore();
       const snapshot: Snapshot = {
-        route: ROUTE,
         draft: `Recovery draft ${index + 1}`,
         group: (index % GROUP_COUNT) + 1,
+        route: ROUTE,
         transcript: [`Acknowledged exchange ${index + 1}`],
       };
       installStore(store);

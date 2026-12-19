@@ -19,6 +19,9 @@ import {
   step,
 } from "./codex_sticky_support";
 
+/** The lines the box's cap must hold at least. */
+const CAP_LINES_MIN = 2;
+
 // The seeded count lives in Chromium (the e2e binding seeds the conversation). Here the count is recorded, so the When
 // below can refuse a scenario that never set a conversation to scroll.
 step("a Codex conversation holds {int} messages", (count) => {
@@ -190,7 +193,7 @@ step("the Codex message box is at least two lines tall", () => {
   expect(
     cap,
     "the box's cap holds two lines and their chrome",
-  ).toBeGreaterThanOrEqual(2 * linePx + chromePx);
+  ).toBeGreaterThanOrEqual(CAP_LINES_MIN * linePx + chromePx);
 });
 
 step("the Codex message box is no taller than {int} lines", (lines) => {

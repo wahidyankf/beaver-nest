@@ -5,9 +5,9 @@ import { describe, expect, it } from "vitest";
 import { LIMITS, mermaidConfig } from "../../../js/diagrams/engine_config.js";
 
 const THEME = {
+  fontFamily: "system-ui, sans-serif",
   primaryColor: "rgb(216, 241, 236)",
   primaryTextColor: "rgb(21, 63, 66)",
-  fontFamily: "system-ui, sans-serif",
 };
 
 describe("mermaidConfig security", () => {
@@ -73,7 +73,7 @@ describe("mermaidConfig limits", () => {
   it("sets the 004 limits from one exported source", () => {
     const config = mermaidConfig(THEME);
 
-    expect(LIMITS).toEqual({ maxTextSize: 6000, maxEdges: 60 });
+    expect(LIMITS).toEqual({ maxEdges: 60, maxTextSize: 6000 });
     expect(config.maxTextSize).toBe(LIMITS.maxTextSize);
     expect(config.maxEdges).toBe(LIMITS.maxEdges);
   });
@@ -88,9 +88,9 @@ describe("mermaidConfig theme", () => {
 
   it("drops any theme value that is not a string", () => {
     const config = mermaidConfig({
-      primaryColor: "rgb(1, 2, 3)",
-      nested: { evil: true },
       count: 4,
+      nested: { evil: true },
+      primaryColor: "rgb(1, 2, 3)",
     });
 
     expect(config.themeVariables).toEqual({ primaryColor: "rgb(1, 2, 3)" });

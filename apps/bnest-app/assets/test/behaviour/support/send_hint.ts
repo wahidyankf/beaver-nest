@@ -9,8 +9,12 @@ import {
   declarationsFor,
   lengthPx,
   resolveVars,
-  type Environment,
 } from "../../support/shipped_css";
+import type { Environment } from "../../support/shipped_css";
+
+/** The desktop viewport a step assumes when no layout has been chosen. */
+const DEFAULT_VIEWPORT_HEIGHT = 768;
+const DEFAULT_VIEWPORT_WIDTH = 1024;
 
 // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -32,16 +36,28 @@ const SHARED_COMPOSER = path.join(
   "lib/bnest_app_web/components/chat_components.ex",
 );
 
-/** The text of one hint span in the template. A missing span fails: the wording must come from production. */
+/**
+ * The text of one hint span in the template. A missing span fails: the wording must come from production.
+ * @param {string} source - The template source.
+ * @param {string} role - The span's role.
+ * @returns {string} The span's text.
+ */
 function spanText(source: string, role: string): string {
   const match = new RegExp(`<span class="${role}">([^<]*)</span>`, "u").exec(
     source,
   );
-  if (!match?.[1]) throw new Error(`the template has no ${role} span`);
+  if (match?.[1] === undefined || match[1] === "") {
+    throw new Error(`the template has no ${role} span`);
+  }
   return match[1].trim();
 }
 
-/** The wordings a visitor sees: a span shows unless the shipped stylesheet sets its display to none for this pointer. */
+/**
+ * The wordings a visitor sees: a span shows unless the shipped stylesheet sets its display to none for this pointer.
+ * @param {string} template - The template holding the hint.
+ * @param {Environment} env - The viewport and pointer.
+ * @returns {string[]} The visible wordings.
+ */
 export function hintAsSeen(template: string, env: Environment): string[] {
   const source = `${readFileSync(template, "utf8")}\n${readFileSync(SHARED_COMPOSER, "utf8")}`;
   const shown: string[] = [];
@@ -54,7 +70,11 @@ export function hintAsSeen(template: string, env: Environment): string[] {
   return shown;
 }
 
-/** Asserts the hint box takes no row: the shipped stylesheet takes it out of flow and sizes it to at most one pixel. */
+/**
+ * Asserts the hint box takes no row: the shipped stylesheet takes it out of flow and sizes it to at most one pixel.
+ * @param {string} selector - The hint's selector.
+ * @param {Environment} env - The viewport and pointer.
+ */
 export function assertHintTakesNoRow(selector: string, env: Environment): void {
   const declared = declarationsFor(selector, env);
   expect(declared["position"], `${selector} is in the flow`).toBe("absolute");
@@ -70,14 +90,19 @@ export function assertHintTakesNoRow(selector: string, env: Environment): void {
 /**
  * The viewport and pointer a hint step reads. The hint's display rules depend on the pointer alone, so when a scenario
  * never laid the page out, a desktop viewport is enough.
+ * @param {Readonly<{ viewport: { width: number; height: number } }> | null} laidOut - The scenario's laid-out viewport, if any.
+ * @param {boolean} coarse - Whether the pointer is coarse.
+ * @returns {Environment} The environment.
  */
 export function hintEnvironment(
-  laidOut: { viewport: { width: number; height: number } } | null,
+  laidOut: Readonly<{
+    viewport: Readonly<{ width: number; height: number }>;
+  }> | null,
   coarse: boolean,
 ): Environment {
   return {
-    width: laidOut?.viewport.width ?? 1024,
-    height: laidOut?.viewport.height ?? 768,
     coarse,
+    height: laidOut?.viewport.height ?? DEFAULT_VIEWPORT_HEIGHT,
+    width: laidOut?.viewport.width ?? DEFAULT_VIEWPORT_WIDTH,
   };
 }

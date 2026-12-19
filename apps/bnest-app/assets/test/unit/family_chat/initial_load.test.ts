@@ -8,11 +8,12 @@ import {
   INITIAL_LOAD_ATTEMPTS,
   loadInitialMessages,
 } from "../../../js/family_chat/mount_browser_sync.js";
-import { createFakeClock, type FakeClock } from "../../support/fake_clock";
+import { createFakeClock } from "../../support/fake_clock";
+import type { FakeClock } from "../../support/fake_clock";
 import { asDouble } from "../../support/boundary";
 
 function roomDouble(
-  clock: FakeClock,
+  clock: Readonly<FakeClock>,
   failures: number,
 ): {
   room: {
@@ -26,14 +27,12 @@ function roomDouble(
   const room = {
     clock,
     history: {
-      loadInitial: () => {
+      loadInitial: async () => {
         state.attempts += 1;
         if (state.attempts <= failures) {
-          return Promise.reject(
-            new SyntaxError(`Unexpected token 'I', "Internal S"...`),
-          );
+          throw new SyntaxError(`Unexpected token 'I', "Internal S"...`);
         }
-        return Promise.resolve({ mode: "latest", newestId: "7" });
+        return { mode: "latest", newestId: "7" };
       },
     },
     reconnect: {
@@ -45,23 +44,34 @@ function roomDouble(
   return { room, state };
 }
 
-/** Lets each backoff wait elapse, the way real time would, until `done`. */
+/**
+ * Lets each backoff wait elapse, the way real time would, until `done`.
+ *
+ * @param {FakeClock} clock - The fake clock the room runs on.
+ * @param {Promise<unknown>} settled - The work whose settling ends the run.
+ * @returns {Promise<number>} How long the fake clock ran, in milliseconds.
+ */
 async function runClockUntil(
-  clock: FakeClock,
+  clock: Readonly<FakeClock>,
   settled: Promise<unknown>,
 ): Promise<number> {
   let finished = false;
   const isFinished = (): boolean => finished;
-  void settled.then(() => {
+  const watching = (async (): Promise<void> => {
+    await settled;
     finished = true;
-  });
+  })();
   const started = clock.now();
-  for (let turn = 0; turn < 200 && !isFinished(); turn += 1) {
+  const maxTurns = 200;
+  for (let turn = 0; turn < maxTurns && !isFinished(); turn += 1) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
     await vi.advanceTimersByTimeAsync(0);
     const due = clock.nextDueAt();
-    if (due !== null) clock.advance(due - clock.now());
+    if (due !== null) {
+      clock.advance(due - clock.now());
+    }
   }
+  await watching;
   return clock.now() - started;
 }
 
@@ -76,13 +86,14 @@ afterEach(() => {
 describe("the room's first history load", () => {
   it("retries a failed load and goes on with what the retry returned", async () => {
     const clock = createFakeClock();
-    const { room, state } = roomDouble(clock, 2);
+    const failures = 2;
+    const { room, state } = roomDouble(clock, failures);
 
     const loading = loadInitialMessages(asDouble<never>(room));
     await runClockUntil(clock, loading);
 
     expect(await loading).toBe(true);
-    expect(state.attempts).toBe(3);
+    expect(state.attempts).toBe(failures + 1);
     expect(state.highest).toBe("7");
   });
 
@@ -97,7 +108,8 @@ describe("the room's first history load", () => {
     expect(state.attempts).toBe(INITIAL_LOAD_ATTEMPTS);
     expect(state.highest).toBeNull();
     expect(waited).toBeGreaterThan(0);
-    expect(waited).toBeLessThanOrEqual(10_000);
+    const tenSecondsMs = 10_000;
+    expect(waited).toBeLessThanOrEqual(tenSecondsMs);
   });
 
   it("does not wait at all when the first attempt works", async () => {

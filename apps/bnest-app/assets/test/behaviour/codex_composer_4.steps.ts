@@ -9,6 +9,10 @@ import {
   step,
 } from "./codex_composer_support";
 import { laidOut } from "./codex_composer_support_2";
+import { TEXT_CONTRAST_MIN, ratioText } from "../support/wcag_contrast";
+
+/** How far the options panel sits from the window's right edge. */
+const OPTIONS_INSET_PX = 12;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex header is compact on a phone
 step("the brand link is not covered by any header control", () => {
@@ -169,7 +173,10 @@ step(
       ),
       env,
     );
-    check(inset === 12, `the options panel is ${inset} px from the right edge`);
+    check(
+      inset === OPTIONS_INSET_PX,
+      `the options panel is ${inset} px from the right edge`,
+    );
   },
 );
 
@@ -188,8 +195,8 @@ step(
     );
     const ratio = contrastRatio(ink, background);
     check(
-      ratio >= 4.5,
-      `the hint reads ${ratio.toFixed(2)} to 1 on the composer`,
+      ratio >= TEXT_CONTRAST_MIN,
+      `the hint reads ${ratioText(ratio)} to 1 on the composer`,
     );
   },
 );

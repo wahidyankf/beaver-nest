@@ -17,19 +17,19 @@ import {
 import { createReplyTarget } from "../../../js/family_chat/reply_target.js";
 import { asDouble } from "../../support/boundary";
 
-type ComposerWithResult = {
+interface ComposerWithResult {
   composer: {
-    submit(): Promise<SubmitResult>;
-    draft(): string;
-    remediation(): string | null;
-    type(body: string): void;
-    appendLine(text?: string): void;
+    submit: () => Promise<SubmitResult>;
+    draft: () => string;
+    remediation: () => string | null;
+    type: (body: string) => void;
+    appendLine: (text?: string) => void;
   };
   sent: { body: string; replyToMessageId?: string }[];
   state: { remediationMessage: string | null };
   replyTarget: ReplyTargetStore;
   bodies: { body: string; replyToMessageId?: string }[];
-};
+}
 
 function composerWith(sendResult: string | null): ComposerWithResult {
   const sent: { body: string; replyToMessageId?: string }[] = [];
@@ -39,19 +39,21 @@ function composerWith(sendResult: string | null): ComposerWithResult {
   const replyTarget = createReplyTarget();
   const composer = createComposer({
     outbox: {
-      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
-      send: async (body: string, opts: { replyToMessageId?: string } = {}) => {
+      send: async (
+        body: string,
+        opts: Readonly<{ replyToMessageId?: string }> = {},
+      ) => {
         sent.push({ body, ...opts });
         return sendResult;
       },
     },
-    state,
     replyTarget,
+    state,
   });
-  return { composer, sent, state, replyTarget, bodies: sent };
+  return { bodies: sent, composer, replyTarget, sent, state };
 }
 
-function bodiesOf(sent: { body: string }[]): string[] {
+function bodiesOf(sent: readonly Readonly<{ body: string }>[]): string[] {
   return sent.map((message) => message.body);
 }
 
@@ -63,8 +65,8 @@ describe("createComposer: sending", () => {
     const result = await composer.submit();
 
     expect(result).toEqual({
-      queued: true,
       clientMessageId: "client-id",
+      queued: true,
       remediation: null,
     });
     expect(bodiesOf(sent)).toEqual(["On my way"]);
@@ -84,7 +86,9 @@ describe("createComposer: sending", () => {
   });
   it("refuses an over-long draft and keeps what was written", async () => {
     const { composer, sent } = composerWith("client-id");
-    const tooLong = "x".repeat(4001);
+    // One character past the 4000-character limit.
+    const tooLongLength = 4001;
+    const tooLong = "x".repeat(tooLongLength);
 
     composer.type(tooLong);
     const result = await composer.submit();
@@ -130,9 +134,9 @@ describe("createComposer: refusals and draft editing", () => {
 
 describe("composing a reply: the target", () => {
   const AYAH = {
+    bodyPreview: "Nanti aku jemput jam 5",
     messageId: "1042",
     senderDisplayName: "Ayah",
-    bodyPreview: "Nanti aku jemput jam 5",
   };
   it("carries the reply target into the send", async () => {
     const { composer, sent, replyTarget } = composerWith("client-id");
@@ -166,9 +170,9 @@ describe("composing a reply: the target", () => {
 
 describe("composing a reply: keeping it when refused", () => {
   const AYAH = {
+    bodyPreview: "Nanti aku jemput jam 5",
     messageId: "1042",
     senderDisplayName: "Ayah",
-    bodyPreview: "Nanti aku jemput jam 5",
   };
   it("keeps the target and the text when the queue refuses", async () => {
     const { composer, replyTarget } = composerWith(null);
@@ -196,12 +200,12 @@ describe("composing a reply: keeping it when refused", () => {
     const state = { remediationMessage: asDouble<string | null>(null) };
     const replyTarget = createReplyTarget();
     const composer = createComposer({
-      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
+      onQueued: (message: Readonly<{ replyToMessageId?: string }>) => {
+        queued.push(message);
+      },
       outbox: { send: async () => "client-id" },
-      state,
       replyTarget,
-      onQueued: (message: { replyToMessageId?: string }) =>
-        queued.push(message),
+      state,
     });
 
     replyTarget.select(AYAH);
@@ -219,12 +223,12 @@ describe("composing a reply: no target wired", () => {
     const composer = createComposer({
       outbox: {
         // The contract this function implements returns a Promise.
-        send: (
+        send: async (
           body: string,
-          opts: { replyToMessageId?: string } = {},
+          opts: Readonly<{ replyToMessageId?: string }> = {},
         ): Promise<string> => {
           sent.push({ body, ...opts });
-          return Promise.resolve("client-id");
+          return "client-id";
         },
       },
       state,

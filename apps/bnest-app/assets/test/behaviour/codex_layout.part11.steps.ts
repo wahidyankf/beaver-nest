@@ -12,6 +12,11 @@ import {
   declaredComposerPacking,
 } from "./codex_layout.part10.steps";
 
+/** Decimal places a laid-out length is compared to. */
+const LENGTH_DIGITS = 3;
+/** A percentage of a whole. */
+const PERCENT = 100;
+
 step("the pending photos sit in one row of about {int} pixels", (width) => {
   const env = laidOut();
   expect(
@@ -21,7 +26,7 @@ step("the pending photos sit in one row of about {int} pixels", (width) => {
   expect(
     largestDeclared(PREVIEW_SELECTOR, ["width"], env),
     "the photo thumbnail width",
-  ).toBeCloseTo(Number(width), 3);
+  ).toBeCloseTo(Number(width), LENGTH_DIGITS);
   const row = declarationsFor(PREVIEWS_SELECTOR, env);
   expect(row["flex-wrap"], "the photos wrap onto more rows").toBe("nowrap");
   expect(row["overflow-x"], "the photo row does not scroll sideways").toBe(
@@ -42,7 +47,7 @@ step(
     expect(
       parts.room,
       `the conversation is ${parts.room} px of a ${env.height} px window (panel ${parts.panel}, header ${parts.header}, composer ${parts.composer})`,
-    ).toBeGreaterThanOrEqual((env.height * Number(percent)) / 100);
+    ).toBeGreaterThanOrEqual((env.height * Number(percent)) / PERCENT);
   },
 );
 

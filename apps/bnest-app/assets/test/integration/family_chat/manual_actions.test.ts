@@ -29,12 +29,20 @@ import {
 } from "../../behaviour/support/browser_room";
 import { asDom } from "../../support/boundary";
 
-/** Whether a control is rendered; null when the control is missing. */
+/**
+ * Whether a control is rendered; null when the control is missing.
+ * @param {HTMLElement | null} button - The control, or null when it is missing.
+ * @returns {boolean | null} Whether it is rendered, or null when it is missing.
+ */
 function isRenderedControl(button: HTMLElement | null): boolean | null {
   return button && isRendered(button);
 }
 
-/** The id of a committed message, or an empty string when it did not commit. */
+/**
+ * The id of a committed message, or an empty string when it did not commit.
+ * @param {{ readonly id: string } | undefined} message - The committed message, if any.
+ * @returns {string} Its id, or an empty string.
+ */
 function idOrEmpty(message: { readonly id: string } | undefined): string {
   return message?.id ?? "";
 }
@@ -43,7 +51,9 @@ async function failedMessage(): Promise<string> {
   await openRoomPage();
   server().setSendOutcome(visitor().id, { code: "VALIDATION_FAILED" });
   const id = await sendThroughComposer("Ditolak server");
-  if (!id) throw new Error("the room refused to queue the message");
+  if (id === null || id === "") {
+    throw new Error("the room refused to queue the message");
+  }
   await waitFor(
     () => shownStatus(requireRow(id)) === STATUS.FAILED,
     "the message to stop at Couldn't send",
@@ -72,7 +82,9 @@ async function chooseFromMenu(id: string, label: string): Promise<void> {
       '[data-role="family-chat-message-action"]',
     ),
   ].find((candidate) => candidate.textContent === label);
-  if (!item) throw new Error(`the menu offers no ${label}`);
+  if (!item) {
+    throw new Error(`the menu offers no ${label}`);
+  }
   item.focus();
   await pressKey("Enter");
   await settle();
@@ -155,7 +167,6 @@ describe("a message that couldn't send: discarding it", () => {
       activePage().elements.input,
     );
   });
-  // oxlint-disable-next-line vitest/expect-expect -- waitFor throws unless the retry commits, so the wait is the assertion
   it("offers Retry from the message's menu to a keyboard user", async () => {
     const id = await failedMessage();
 

@@ -16,27 +16,41 @@ function renderLogoutForm(userId: string | null = USER): HTMLFormElement {
       <button type="submit">Log out</button>
     </form>`;
   const form = document.querySelector("form");
-  if (!form) throw new Error("no form rendered");
+  if (!form) {
+    throw new Error("no form rendered");
+  }
   return form;
 }
 
-/** Records the order the browser saw things happen in. */
-function trackSubmit(form: HTMLFormElement, events: string[]): void {
+/**
+ * Records the order the browser saw things happen in.
+ *
+ * @param {HTMLFormElement} form - The log-out form.
+ * @param {(event: string) => void} record - Records what happened, in order.
+ */
+function trackSubmit(
+  form: HTMLFormElement,
+  record: (event: string) => void,
+): void {
   form.submit = () => {
-    events.push("submitted");
+    record("submitted");
   };
 }
 
-// oxlint-disable-next-line typescript/require-await -- the declared return type is a Promise
 async function submit(form: HTMLFormElement): Promise<boolean> {
   const event = new Event("submit", { bubbles: true, cancelable: true });
   form.dispatchEvent(event);
   return event.defaultPrevented;
 }
 
+// The most timer turns a test waits for the page to settle.
+const MAX_TURNS = 200;
+
 async function until(predicate: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    if (predicate()) return;
+  for (let attempt = 0; attempt < MAX_TURNS; attempt += 1) {
+    if (predicate()) {
+      return;
+    }
     // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
     await vi.advanceTimersByTimeAsync(1);
   }
@@ -59,7 +73,9 @@ describe("wireLogoutQueueClearing: clearing before the request", () => {
   it("clears the member's queue before the log-out request is sent", async () => {
     const events: string[] = [];
     const form = renderLogoutForm();
-    trackSubmit(form, events);
+    trackSubmit(form, (event) => {
+      events.push(event);
+    });
     wireLogoutQueueClearing({
       persistence: {
         clearUser: async (userId: string) => {
@@ -77,10 +93,11 @@ describe("wireLogoutQueueClearing: clearing before the request", () => {
   it("still logs out when the device refuses to clear", async () => {
     const events: string[] = [];
     const form = renderLogoutForm();
-    trackSubmit(form, events);
+    trackSubmit(form, (event) => {
+      events.push(event);
+    });
     wireLogoutQueueClearing({
       persistence: {
-        // oxlint-disable-next-line typescript/require-await -- the persistence contract returns a Promise; the double must reject, not throw synchronously
         clearUser: async () => {
           throw new Error("storage unavailable");
         },
@@ -98,9 +115,16 @@ describe("wireLogoutQueueClearing: a stuck clear and repeat presses", () => {
   it("does not hold the log-out hostage to a clear that never finishes", async () => {
     const events: string[] = [];
     const form = renderLogoutForm();
-    trackSubmit(form, events);
+    trackSubmit(form, (event) => {
+      events.push(event);
+    });
     wireLogoutQueueClearing({
-      persistence: { clearUser: () => new Promise<void>(() => {}) },
+      persistence: {
+        clearUser: async () =>
+          new Promise<void>(() => {
+            // Never settles, so the call stays pending.
+          }),
+      },
       timeoutMs: 5,
     });
 
@@ -112,11 +136,15 @@ describe("wireLogoutQueueClearing: a stuck clear and repeat presses", () => {
   it("submits only once however many times it is pressed", async () => {
     const events: string[] = [];
     const form = renderLogoutForm();
-    trackSubmit(form, events);
+    const clearMs = 5;
+    const laterMs = 20;
+    trackSubmit(form, (event) => {
+      events.push(event);
+    });
     wireLogoutQueueClearing({
       persistence: {
         clearUser: async () => {
-          await vi.advanceTimersByTimeAsync(5);
+          await vi.advanceTimersByTimeAsync(clearMs);
         },
       },
     });
@@ -124,7 +152,7 @@ describe("wireLogoutQueueClearing: a stuck clear and repeat presses", () => {
     await submit(form);
     expect(await submit(form)).toBe(true);
     await until(() => events.includes("submitted"));
-    await vi.advanceTimersByTimeAsync(20);
+    await vi.advanceTimersByTimeAsync(laterMs);
 
     expect(events).toEqual(["submitted"]);
   });
@@ -136,7 +164,6 @@ describe("wireLogoutQueueClearing: forms and pages", () => {
     let cleared = false;
     wireLogoutQueueClearing({
       persistence: {
-        // oxlint-disable-next-line typescript/require-await -- the persistence contract returns a Promise; the double must reject, not throw synchronously
         clearUser: async () => {
           cleared = true;
         },
@@ -149,8 +176,14 @@ describe("wireLogoutQueueClearing: forms and pages", () => {
   it("does nothing on a page without a log-out form", () => {
     document.body.innerHTML = "<main></main>";
 
-    expect(() =>
-      wireLogoutQueueClearing({ persistence: { clearUser: async () => {} } }),
-    ).not.toThrow();
+    expect(() => {
+      wireLogoutQueueClearing({
+        persistence: {
+          clearUser: async () => {
+            // Clearing succeeds at once.
+          },
+        },
+      });
+    }).not.toThrow();
   });
 });

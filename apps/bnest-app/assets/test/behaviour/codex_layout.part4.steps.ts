@@ -1,5 +1,6 @@
 import { expect } from "vitest";
-import { declarationsFor, type Environment } from "../support/shipped_css";
+import { declarationsFor } from "../support/shipped_css";
+import type { Environment } from "../support/shipped_css";
 import { remember } from "./support/scenario_memory";
 import { paddingBlockPx } from "./codex_layout.part2.steps";
 import {
@@ -19,10 +20,15 @@ import {
 } from "./codex_layout.part3.steps";
 import { CODEX_ROOM_TEMPLATE } from "./codex_layout.part5.steps";
 
+/** The message box's top and bottom borders, 2 px each. */
+const FIELD_BORDERS_PX = 4;
+
 /**
  * The heights the parts of the Codex panel take for the laid-out window and the recorded draft: the header, the
  * composer around the message box, and the message box, capped by the window. The conversation keeps what is left.
  * The header's controls count as one row here; the Playwright adapter measures the real rows of a wrapped header.
+ * @param {Environment} env - The viewport the page is laid out for.
+ * @returns {{ header: number; composer: number; box: number; list: number }} The heights of the panel's parts.
  */
 function codexPanelBudget(env: Environment): {
   header: number;
@@ -63,9 +69,9 @@ function codexPanelBudget(env: Environment): {
     env,
   );
   const wanted =
-    draftLines() * LINE_OF_TEXT_PX + fieldTop + fieldBottom + 2 * 2;
+    draftLines() * LINE_OF_TEXT_PX + fieldTop + fieldBottom + FIELD_BORDERS_PX;
   const box = Math.max(floor, Math.min(wanted, cap));
-  return { header, composer, box, list: env.height - header - composer - box };
+  return { box, composer, header, list: env.height - header - composer - box };
 }
 
 step("the conversation is at least 25 percent of the screen height", () => {

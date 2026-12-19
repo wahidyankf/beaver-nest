@@ -26,29 +26,29 @@ const ROOM_PATH = "/family-chat/ruang-keluarga";
 describe("resolveNotificationPayload: the fields", () => {
   it("returns the exact validated fields for a well-formed family-chat-message payload", () => {
     const payload = resolveNotificationPayload({
-      type: "family-chat-message",
-      messageId: 123,
-      title: "Aisha",
       body: "Dinner is ready.",
+      messageId: 123,
       tag: "family-chat-message-123",
+      title: "Aisha",
+      type: "family-chat-message",
       url: ROOM_PATH,
     });
 
     expect(payload).toEqual({
-      title: "Aisha",
       body: "Dinner is ready.",
       tag: "family-chat-message-123",
+      title: "Aisha",
       url: ROOM_PATH,
     });
   });
   it("ignores unknown keys instead of rejecting the payload", () => {
     const payload = resolveNotificationPayload({
-      type: "family-chat-message",
-      title: "Aisha",
       body: "Dinner is ready.",
       tag: "family-chat-message-1",
-      url: ROOM_PATH,
+      title: "Aisha",
+      type: "family-chat-message",
       unexpectedKey: "should be ignored",
+      url: ROOM_PATH,
     });
 
     expect(payload.title).toBe("Aisha");
@@ -61,29 +61,29 @@ describe("resolveNotificationPayload: malformed payloads", () => {
     ["a non-object", "not-an-object"],
     [
       "the wrong type discriminator",
-      { type: "other", title: "x", body: "y", tag: "z", url: ROOM_PATH },
+      { body: "y", tag: "z", title: "x", type: "other", url: ROOM_PATH },
     ],
     [
       "a missing title",
-      { type: "family-chat-message", body: "y", tag: "z", url: ROOM_PATH },
+      { body: "y", tag: "z", type: "family-chat-message", url: ROOM_PATH },
     ],
     [
       "a non-string body",
       {
-        type: "family-chat-message",
-        title: "x",
         body: 123,
         tag: "z",
+        title: "x",
+        type: "family-chat-message",
         url: ROOM_PATH,
       },
     ],
     [
       "a mismatched url",
       {
-        type: "family-chat-message",
-        title: "x",
         body: "y",
         tag: "z",
+        title: "x",
+        type: "family-chat-message",
         url: "https://evil.example.com/",
       },
     ],
@@ -93,9 +93,9 @@ describe("resolveNotificationPayload: malformed payloads", () => {
       const payload = resolveNotificationPayload(rawData);
 
       expect(payload).toEqual({
-        title: "New family message",
         body: "",
         tag: "family-chat-message",
+        title: "New family message",
         url: ROOM_PATH,
       });
     },
@@ -107,14 +107,14 @@ describe("urlBase64ToUint8Array", () => {
     // "hello" base64-encoded is "aGVsbG8=" -- URL-safe form strips the "="
     // padding this function must restore before decoding.
     const decoded = urlBase64ToUint8Array("aGVsbG8");
-    expect(Array.from(decoded)).toEqual([104, 101, 108, 108, 111]);
+    expect([...decoded]).toEqual([...new TextEncoder().encode("hello")]);
   });
 
   it("decodes URL-safe '-' and '_' characters identically to their standard '+' and '/' equivalents", () => {
     const standard = urlBase64ToUint8Array("+/+/");
     const urlSafe = urlBase64ToUint8Array("-_-_");
-    expect(Array.from(urlSafe)).toEqual(Array.from(standard));
-    expect(Array.from(urlSafe).length).toBeGreaterThan(0);
+    expect([...urlSafe]).toEqual([...standard]);
+    expect([...urlSafe].length).toBeGreaterThan(0);
   });
 });
 

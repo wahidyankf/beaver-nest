@@ -12,7 +12,12 @@ import {
 } from "../support/service_worker";
 import { installed, isStaticPath } from "./service_worker_support";
 
-/** The body of a response, or an empty string when there is no response. */
+/**
+ * The body of a response, or an empty string when there is no response.
+ *
+ * @param {Response | null | undefined} response - The response, if there is one.
+ * @returns {Promise<string>} The response body, or an empty string.
+ */
 async function textOrEmpty(
   response: Response | null | undefined,
 ): Promise<string> {

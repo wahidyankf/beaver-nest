@@ -33,13 +33,13 @@ import { fileURLToPath } from "node:url";
 // which is also what keeps one page's rendering out of another's document.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { Window } from "happy-dom";
-import { findElements } from "../../../js/family_chat/elements.js";
-import { type FakeClock } from "../../support/fake_clock";
-import {
-  type FakeSocket,
-  type GraphqlServer,
-  type Member,
+import type { Window } from "happy-dom";
+import type { findElements } from "../../../js/family_chat/elements.js";
+import type { FakeClock } from "../../support/fake_clock";
+import type {
+  FakeSocket,
+  GraphqlServer,
+  Member,
 } from "../../support/graphql_server";
 import type { WorkerHarness } from "../../support/service_worker";
 
@@ -78,25 +78,25 @@ export const RENDERED_BODY_HTML = fromJson<Record<string, string>>(
 );
 
 // --- Device ------------------------------------------------------------------
-export interface PersistedRow extends Record<string, unknown> {
-  namespace: string;
-  clientMessageId: string;
+export interface PersistedRow extends Readonly<Record<string, unknown>> {
+  readonly namespace: string;
+  readonly clientMessageId: string;
 }
 
-type DevicePersistenceShape = {
+interface DevicePersistenceShape {
   rows: Map<string, PersistedRow>;
   rowsFor: (namespace: string) => PersistedRow[];
-  seed(namespace: string, row: Record<string, unknown>): void;
-  loadAll(
+  seed: (namespace: string, row: Readonly<Record<string, unknown>>) => void;
+  loadAll: (
     namespace: string,
-  ): Promise<
+  ) => Promise<
     { timerHandle: undefined; namespace: string; clientMessageId: string }[]
   >;
-  save(namespace: string, message: Record<string, unknown>): void;
-  remove(namespace: string, clientMessageId: string): void;
-  clear(namespace: string): void;
-  clearUser(userId: string): Promise<void>;
-};
+  save: (namespace: string, message: Readonly<Record<string, unknown>>) => void;
+  remove: (namespace: string, clientMessageId: string) => void;
+  clear: (namespace: string) => void;
+  clearUser: (userId: string) => Promise<void>;
+}
 
 const keyOf = (namespace: string, clientMessageId: string): string =>
   `${namespace}::${clientMessageId}`;
@@ -107,45 +107,64 @@ const keyOf = (namespace: string, clientMessageId: string): string =>
  * `replyToMessageId` key unless there is a target), for every user who has
  * used this device.
  */
+/**
+ * A stored row as loaded back: the timer it was saved with belongs to the page that saved it.
+ * @param {PersistedRow} row - The stored row.
+ * @returns {PersistedRow &} The row without a timer handle.
+ */
+function withoutTimer(
+  row: PersistedRow,
+): PersistedRow & { timerHandle: undefined } {
+  return { ...row, timerHandle: undefined };
+}
+
 export function createDevicePersistence(): DevicePersistenceShape {
   const rows = new Map<string, PersistedRow>();
   return {
-    rows,
-    rowsFor: (namespace: string): PersistedRow[] =>
-      [...rows.values()].filter((row) => row.namespace === namespace),
-    /** What a tab closed earlier left behind. */
-    seed(namespace: string, row: Record<string, unknown>): void {
-      const stored = fromJson<PersistedRow>(
-        JSON.stringify({ ...row, namespace }),
-      );
-      rows.set(keyOf(namespace, stored.clientMessageId), stored);
+    clear(namespace: string): void {
+      for (const [key, row] of rows) {
+        if (row.namespace === namespace) {
+          rows.delete(key);
+        }
+      }
+    },
+    async clearUser(userId: string): Promise<void> {
+      await Promise.resolve();
+      for (const [key, row] of rows) {
+        if (row.namespace.startsWith(`${userId}:`)) {
+          rows.delete(key);
+        }
+      }
     },
     async loadAll(namespace: string) {
       await Promise.resolve();
       return [...rows.values()]
         .filter((row) => row.namespace === namespace)
-        .map((row) => Object.assign({}, row, { timerHandle: undefined }));
+        .map((row) => withoutTimer(row));
     },
-    save(namespace: string, message: Record<string, unknown>): void {
+    remove(namespace: string, clientMessageId: string): void {
+      rows.delete(keyOf(namespace, clientMessageId));
+    },
+    rows,
+    rowsFor: (namespace: string): PersistedRow[] =>
+      [...rows.values()].filter((row) => row.namespace === namespace),
+    save(namespace: string, message: Readonly<Record<string, unknown>>): void {
       const { timerHandle: _timer, ...row } = message;
       const stored = fromJson<PersistedRow>(
         JSON.stringify({ ...row, namespace }),
       );
       rows.set(keyOf(namespace, stored.clientMessageId), stored);
     },
-    remove(namespace: string, clientMessageId: string): void {
-      rows.delete(keyOf(namespace, clientMessageId));
-    },
-    clear(namespace: string): void {
-      for (const [key, row] of rows) {
-        if (row.namespace === namespace) rows.delete(key);
-      }
-    },
-    async clearUser(userId: string): Promise<void> {
-      await Promise.resolve();
-      for (const [key, row] of rows) {
-        if (row.namespace.startsWith(`${userId}:`)) rows.delete(key);
-      }
+    /**
+     * What a tab closed earlier left behind.
+     * @param {string} namespace - The outbox namespace.
+     * @param {Readonly<Record<string, unknown>>} row - The stored row.
+     */
+    seed(namespace: string, row: Readonly<Record<string, unknown>>): void {
+      const stored = fromJson<PersistedRow>(
+        JSON.stringify({ ...row, namespace }),
+      );
+      rows.set(keyOf(namespace, stored.clientMessageId), stored);
     },
   };
 }
@@ -251,12 +270,12 @@ export const uploadControl: {
   discards: { memberId: string; id: string }[];
   sequence: number;
 } = {
-  fail: false,
-  hold: false,
-  held: [],
-  uploads: [],
   discards: [],
+  fail: false,
+  held: [],
+  hold: false,
   sequence: 0,
+  uploads: [],
 };
 
 export function resetUploadControl(): void {

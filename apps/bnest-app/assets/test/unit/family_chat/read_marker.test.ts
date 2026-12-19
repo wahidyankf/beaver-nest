@@ -14,7 +14,13 @@ import {
   resolveReadStorage,
 } from "../../../js/family_chat/read_marker.js";
 
-/** The stored value for a key, or null when the store has none. */
+/**
+ * The stored value for a key, or null when the store has none.
+ *
+ * @param {ReadonlyMap<string, string>} entries - The stored entries.
+ * @param {string} key - The key to look up.
+ * @returns {string | null} The stored value, or null.
+ */
 function entryOrNull(
   entries: ReadonlyMap<string, string>,
   key: string,
@@ -22,24 +28,24 @@ function entryOrNull(
   return entries.get(key) ?? null;
 }
 
-type MarkerWithMemoryResult = {
+interface MarkerWithMemoryResult {
   storage: ReadMarkerStorage;
   marker: {
     lastReadId: () => string | null;
-    remember(messageId: string | null): void;
-    forget(): void;
+    remember: (messageId: string | null) => void;
+    forget: () => void;
   };
-};
+}
 
 function markerWithMemory(): MarkerWithMemoryResult {
   const storage = createMemoryReadStorage();
   return {
-    storage,
     marker: createReadMarker({
-      userId: "test-user-family-chat",
       roomSlug: "ruang-keluarga",
       storage,
+      userId: "test-user-family-chat",
     }),
+    storage,
   };
 }
 
@@ -86,14 +92,14 @@ describe("createReadMarker: separate positions and degrading", () => {
   it("keeps separate positions per member and per room", () => {
     const storage = createMemoryReadStorage();
     const mine = createReadMarker({
-      userId: "test-user-a",
       roomSlug: "ruang-keluarga",
       storage,
+      userId: "test-user-a",
     });
     const theirs = createReadMarker({
-      userId: "test-user-b",
       roomSlug: "ruang-keluarga",
       storage,
+      userId: "test-user-b",
     });
     mine.remember("31");
     expect(theirs.lastReadId()).toBeNull();
@@ -103,17 +109,17 @@ describe("createReadMarker: separate positions and degrading", () => {
       getItem() {
         throw new Error("blocked");
       },
-      setItem() {
+      removeItem() {
         throw new Error("blocked");
       },
-      removeItem() {
+      setItem() {
         throw new Error("blocked");
       },
     };
     const marker = createReadMarker({
-      userId: "test-user-family-chat",
       roomSlug: "ruang-keluarga",
       storage: hostile,
+      userId: "test-user-family-chat",
     });
     // Nothing throws out to the room, and the room simply behaves as if it
     // had never been opened on this device.
@@ -141,11 +147,11 @@ describe("createReadMarker: choosing storage", () => {
     vi.stubGlobal("localStorage", {
       getItem: (key: string) =>
         asDouble<string | null>(entryOrNull(entries, key)),
-      setItem: (key: string, value: string) => {
-        entries.set(key, value);
-      },
       removeItem: (key: string) => {
         entries.delete(key);
+      },
+      setItem: (key: string, value: string) => {
+        entries.set(key, value);
       },
     });
     const resolved = resolveReadStorage();
@@ -157,8 +163,12 @@ describe("createReadMarker: choosing storage", () => {
       getItem: () => {
         throw new Error("denied");
       },
-      setItem: () => {},
-      removeItem: () => {},
+      removeItem: () => {
+        // The double records nothing.
+      },
+      setItem: () => {
+        // The double records nothing.
+      },
     });
     const resolved = resolveReadStorage();
     resolved.setItem("k", "v");

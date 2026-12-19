@@ -8,23 +8,32 @@ export const LINK_TABLE_CODE_HTML = `${BODY_OPEN}<p><a href="https://example.tes
 export function messageWith(
   id: string,
   bodyHtml: string,
-  replyTo?: { id: string; senderDisplayName: string; bodyPreview: string },
+  replyTo?: Readonly<{
+    id: string;
+    senderDisplayName: string;
+    bodyPreview: string;
+  }>,
 ): HTMLLIElement {
   return messageNode(
     {
-      id,
       body: `message ${id}`,
       bodyHtml,
-      senderId: "u-ayah",
-      senderDisplayName: "Ayah",
+      id,
       replyTo: replyTo ?? null,
+      senderDisplayName: "Ayah",
+      senderId: "u-ayah",
     },
-    { pending: false, currentUserId: "u-me" },
+    { currentUserId: "u-me", pending: false },
   );
 }
 
-/** A list of committed messages, the last one the newest. */
-export function listOf(...items: HTMLElement[]): HTMLElement {
+/**
+ * A list of committed messages, the last one the newest.
+ *
+ * @param {...HTMLElement} items - The messages, oldest first.
+ * @returns {HTMLElement} The list element.
+ */
+export function listOf(...items: readonly HTMLElement[]): HTMLElement {
   const list = document.createElement("ol");
   list.append(...items);
   document.body.replaceChildren(list);
@@ -39,11 +48,17 @@ export function itemsOf(list: HTMLElement): HTMLElement[] {
 
 export function within(item: HTMLElement, selector: string): HTMLElement {
   const element = item.querySelector<HTMLElement>(selector);
-  if (!element) throw new Error(`no ${selector} in the message`);
+  if (!element) {
+    throw new Error(`no ${selector} in the message`);
+  }
   return element;
 }
 
-/** Declares an element as overflowing its box, the way a browser measures a wide table, code block or picture. */
+/**
+ * Declares an element as overflowing its box, the way a browser measures a wide table, code block or picture.
+ *
+ * @param {HTMLElement} element - The element to declare as overflowing.
+ */
 export function overflow(element: HTMLElement): void {
   Object.defineProperty(element, "scrollWidth", {
     configurable: true,
@@ -55,7 +70,11 @@ export function overflow(element: HTMLElement): void {
   });
 }
 
-/** Declares an element as exactly its box: no overflow, so a browser would not stop on it. */
+/**
+ * Declares an element as exactly its box: no overflow, so a browser would not stop on it.
+ *
+ * @param {HTMLElement} element - The element to declare as fitting its box.
+ */
 export function fits(element: HTMLElement): void {
   Object.defineProperty(element, "scrollWidth", {
     configurable: true,

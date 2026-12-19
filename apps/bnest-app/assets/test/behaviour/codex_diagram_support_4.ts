@@ -24,7 +24,10 @@ import {
   pictureTextSteps,
 } from "./codex_diagram_support_3";
 
-/** The picture size and its scrolling at 320 pixels. */
+/**
+ * The picture size and its scrolling at 320 pixels.
+ * @returns {StepDefinition[]} The step bindings.
+ */
 function pictureSizeSteps(): StepDefinition[] {
   return [
     step("the picture fits its own box at 320 pixels", (context) => {
@@ -61,7 +64,10 @@ function pictureSizeSteps(): StepDefinition[] {
   ];
 }
 
-/** The picture scrolling at 320 pixels, and the diagram engine being available. */
+/**
+ * The picture scrolling at 320 pixels, and the diagram engine being available.
+ * @returns {StepDefinition[]} The step bindings.
+ */
 function sizeAndEngineAvailabilitySteps(): StepDefinition[] {
   return [
     step("the picture scrolls inside its own box at 320 pixels", (context) => {
@@ -70,7 +76,7 @@ function sizeAndEngineAvailabilitySteps(): StepDefinition[] {
       const figure = latestFigure(ensureScene());
       const canvas = figure.querySelector(".bnest-diagram-canvas");
       const img = figure.querySelector("img");
-      // happy-dom has no layout: the canvas is given a wider picture than its box, then the product's own focus rule
+      // Happy-dom has no layout: the canvas is given a wider picture than its box, then the product's own focus rule
       // runs again. The overflow itself is measured in Chromium (codex_diagrams_layout.steps.ts).
       if (canvas instanceof HTMLElement) {
         Object.defineProperty(canvas, "scrollWidth", {
@@ -82,8 +88,9 @@ function sizeAndEngineAvailabilitySteps(): StepDefinition[] {
           value: 320,
         });
       }
-      if (!(figure instanceof HTMLElement))
+      if (!(figure instanceof HTMLElement)) {
         throw new TypeError("the latest figure is not an element");
+      }
       setFocusable(figure, true);
       expect(canvas?.getAttribute("tabindex")).toBe("0");
       expect(img?.getAttribute("width")).not.toBeNull();
@@ -107,7 +114,10 @@ function sizeAndEngineAvailabilitySteps(): StepDefinition[] {
   ];
 }
 
-/** The diagram engine not being requested. */
+/**
+ * The diagram engine not being requested.
+ * @returns {StepDefinition[]} The step bindings.
+ */
 function diagramEngineOffSteps(): StepDefinition[] {
   return [
     step("the diagram engine was not requested", (context) => {
@@ -129,7 +139,10 @@ function diagramEngineOffSteps(): StepDefinition[] {
   ];
 }
 
-/** The steps the diagram feature binds, in the order the feature file reads them. */
+/**
+ * The steps the diagram feature binds, in the order the feature file reads them.
+ * @returns {StepDefinition[]} The step bindings.
+ */
 export function codexDiagramSteps(): StepDefinition[] {
   return [
     ...engineAndReplyTextSteps(),

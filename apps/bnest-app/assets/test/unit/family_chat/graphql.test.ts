@@ -13,20 +13,19 @@ import { FakeSocket } from "../../support/fake_phoenix_socket";
 const CONTROL_TOPIC = "__absinthe__:control";
 const QUERY = "subscription { familyMessageAdded { id } }";
 
-type ClientOverResult = {
-  onReconnect(callback: () => void): () => void;
-  close(): void;
-  reconnectNow(): void;
+interface ClientOverResult {
+  onReconnect: (callback: () => void) => () => void;
+  close: () => void;
+  reconnectNow: () => void;
   subscribe: (
     query: string,
-    variables: Record<string, unknown>,
+    variables: Readonly<Record<string, unknown>>,
     onData: (result: unknown) => void,
   ) => Promise<{ unsubscribe: () => void }>;
-};
+}
 
 function clientOver(socket: FakeSocket): ClientOverResult {
   return createSubscriptionClient({
-    // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
     connectSocket: async () => asDouble<never>(socket),
   });
 }
@@ -36,7 +35,9 @@ describe("createSubscriptionClient / subscribe: joining", () => {
     const socket = new FakeSocket();
     const client = clientOver(socket);
 
-    await client.subscribe(QUERY, {}, () => {});
+    await client.subscribe(QUERY, {}, () => {
+      // The test reads no subscription data.
+    });
 
     expect(socket.joins).toEqual([CONTROL_TOPIC]);
   });
@@ -44,7 +45,9 @@ describe("createSubscriptionClient / subscribe: joining", () => {
     const socket = new FakeSocket();
     const client = clientOver(socket);
 
-    await client.subscribe(QUERY, {}, () => {});
+    await client.subscribe(QUERY, {}, () => {
+      // The test reads no subscription data.
+    });
 
     const dataChannels = socket.channels.filter(
       (channel) => channel.topic !== CONTROL_TOPIC,
@@ -65,10 +68,14 @@ describe("createSubscriptionClient / subscribe: reconnecting", () => {
       reconnects += 1;
     });
 
-    await client.subscribe(QUERY, {}, () => {});
+    await client.subscribe(QUERY, {}, () => {
+      // The test reads no subscription data.
+    });
     socket.open();
     socket.open();
-    await client.subscribe(QUERY, {}, () => {});
+    await client.subscribe(QUERY, {}, () => {
+      // The test reads no subscription data.
+    });
 
     expect(reconnects).toBe(1);
     expect(socket.joins).toEqual([CONTROL_TOPIC]);
@@ -77,10 +84,14 @@ describe("createSubscriptionClient / subscribe: reconnecting", () => {
     const socket = new FakeSocket();
     const client = clientOver(socket);
 
-    await client.subscribe(QUERY, {}, () => {});
+    await client.subscribe(QUERY, {}, () => {
+      // The test reads no subscription data.
+    });
     socket.open();
     socket.open();
-    await client.subscribe(QUERY, {}, () => {});
+    await client.subscribe(QUERY, {}, () => {
+      // The test reads no subscription data.
+    });
 
     const listening = socket.channels
       .filter((channel) => channel.listeners.has("subscription:data"))
@@ -95,7 +106,9 @@ describe("createSubscriptionClient / unsubscribe", () => {
     const socket = new FakeSocket();
     const client = clientOver(socket);
 
-    const { unsubscribe } = await client.subscribe(QUERY, {}, () => {});
+    const { unsubscribe } = await client.subscribe(QUERY, {}, () => {
+      // The test reads no subscription data.
+    });
     const dataChannel = socket.channels.find(
       (channel) => channel.topic !== CONTROL_TOPIC,
     );

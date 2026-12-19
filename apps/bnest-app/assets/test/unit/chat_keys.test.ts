@@ -13,6 +13,13 @@ import {
 } from "../../js/chat_keys.js";
 import { FINE, TOUCH, fakeBox, fakeKey, viewOf } from "./chat_keys_support";
 
+// The supported window widths: a small phone, a tablet, a laptop and a desktop.
+const SMALL_PHONE_WIDTH = 320;
+const TABLET_WIDTH = 768;
+const LAPTOP_WIDTH = 1024;
+const DESKTOP_WIDTH = 1440;
+const WIDTHS = [SMALL_PHONE_WIDTH, TABLET_WIDTH, LAPTOP_WIDTH, DESKTOP_WIDTH];
+
 describe("isTouchPointer", () => {
   it("reads the primary pointer only", () => {
     expect(isTouchPointer(viewOf({ coarse: TOUCH, width: 390 }))).toBe(true);
@@ -20,7 +27,7 @@ describe("isTouchPointer", () => {
   });
 
   it("gives the same answer at every width", () => {
-    for (const width of [320, 768, 1024, 1440]) {
+    for (const width of WIDTHS) {
       expect(isTouchPointer(viewOf({ coarse: TOUCH, width }))).toBe(true);
       expect(isTouchPointer(viewOf({ coarse: FINE, width }))).toBe(false);
     }
@@ -37,11 +44,11 @@ describe("keyIntent on a touch pointer", () => {
   });
 
   it("ignores Enter that confirms an IME composition, with or without Shift", () => {
-    expect(keyIntent({ key: "Enter", isComposing: true }, TOUCH)).toBe(
+    expect(keyIntent({ isComposing: true, key: "Enter" }, TOUCH)).toBe(
       "ignore",
     );
     expect(
-      keyIntent({ key: "Enter", shiftKey: true, isComposing: true }, TOUCH),
+      keyIntent({ isComposing: true, key: "Enter", shiftKey: true }, TOUCH),
     ).toBe("ignore");
   });
 
@@ -61,9 +68,9 @@ describe("keyIntent on a fine pointer", () => {
   });
 
   it("ignores Enter that confirms an IME composition, with or without Shift", () => {
-    expect(keyIntent({ key: "Enter", isComposing: true }, FINE)).toBe("ignore");
+    expect(keyIntent({ isComposing: true, key: "Enter" }, FINE)).toBe("ignore");
     expect(
-      keyIntent({ key: "Enter", shiftKey: true, isComposing: true }, FINE),
+      keyIntent({ isComposing: true, key: "Enter", shiftKey: true }, FINE),
     ).toBe("ignore");
   });
 
@@ -163,9 +170,9 @@ describe("handleComposerKey: blank drafts, a disabled box and IME", () => {
     for (const coarse of [TOUCH, FINE]) {
       const box = fakeBox("Compose");
       const keyPress = fakeKey({
+        isComposing: true,
         key: "Enter",
         shiftKey: coarse,
-        isComposing: true,
       });
 
       handleComposerKey(

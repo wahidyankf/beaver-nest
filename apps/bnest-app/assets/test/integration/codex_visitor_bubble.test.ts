@@ -7,7 +7,11 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { asDouble } from "../support/boundary";
+import {
+  NON_TEXT_CONTRAST_MIN,
+  TEXT_CONTRAST_MIN,
+  hexContrast,
+} from "../support/wcag_contrast";
 
 // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -17,49 +21,49 @@ const stylesheet = ["chat_shared.css", "app.css"]
   .join("\n")
   .replaceAll(/\/\*[\s\S]*?\*\//gu, "");
 
-/** The hex colour a token declares in the shared token layer. */
+/**
+ * The hex colour a token declares in the shared token layer.
+ * @param {string} name - The token name, without its leading dashes.
+ * @returns {string} The declared hex colour.
+ */
 function tokenHex(name: string): string {
   const match = new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`, "u").exec(
     stylesheet,
   );
-  if (!match?.[1]) throw new Error(`the stylesheets declare no --${name}`);
+  if (match?.[1] === undefined || match[1] === "") {
+    throw new Error(`the stylesheets declare no --${name}`);
+  }
   return match[1];
 }
 
-/** The declarations a selector takes from every rule that names exactly it, later rules winning as the cascade does. */
+/**
+ * The declarations a selector takes from every rule that names exactly it, later rules winning as the cascade does.
+ * @param {string} selector - The exact selector to collect.
+ * @returns {Record<string, string>} The declarations, by property.
+ */
 function declarationsOf(selector: string): Record<string, string> {
-  const escaped = selector.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  const escaped = selector.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
   const pattern = new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`, "gu");
   const declarations: Record<string, string> = {};
   for (const match of stylesheet.matchAll(pattern)) {
     for (const declaration of (match[1] ?? "").split(";")) {
       const separator = declaration.indexOf(":");
-      if (separator === -1) continue;
+      if (separator === -1) {
+        continue;
+      }
       declarations[declaration.slice(0, separator).trim()] = declaration
         .slice(separator + 1)
         .trim();
     }
   }
-  if (Object.keys(declarations).length === 0)
+  if (Object.keys(declarations).length === 0) {
     throw new Error(`no rule for ${selector}`);
+  }
   return declarations;
 }
 
-/** WCAG relative luminance of a `#rrggbb` colour. */
-function luminance(hex: string): number {
-  const channels = [1, 3, 5].map((offset) => {
-    const value = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  const [red = 0, green = 0, blue = 0] = channels;
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-}
-
 function contrast(first: string, second: string): number {
-  const [light, dark] = asDouble<[number, number]>(
-    [luminance(first), luminance(second)].toSorted((a, b) => b - a),
-  );
-  return (light + 0.05) / (dark + 0.05);
+  return hexContrast(first, second);
 }
 
 describe("the Codex visitor's own bubble", () => {
@@ -74,7 +78,7 @@ describe("the Codex visitor's own bubble", () => {
     const text = tokenHex("bnest-paper");
     const fill = tokenHex("bnest-ink");
 
-    expect(contrast(text, fill)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(text, fill)).toBeGreaterThanOrEqual(TEXT_CONTRAST_MIN);
   });
 
   it("reads the Show raw label in the light paper, not the bubble's dark ink", () => {
@@ -82,7 +86,7 @@ describe("the Codex visitor's own bubble", () => {
     expect(declarationsOf(".own-raw-toggle")["color"]).toBe("var(--chat-ink)");
     expect(
       contrast(tokenHex("bnest-paper"), tokenHex("bnest-ink")),
-    ).toBeGreaterThanOrEqual(4.5);
+    ).toBeGreaterThanOrEqual(TEXT_CONTRAST_MIN);
   });
 
   it("draws the Show raw focus ring in the light sun colour, 3 to 1 or more against the bubble", () => {
@@ -94,7 +98,7 @@ describe("the Codex visitor's own bubble", () => {
     ).toContain("var(--chat-focus-ring)");
     expect(
       contrast(tokenHex("bnest-sun-light"), tokenHex("bnest-ink")),
-    ).toBeGreaterThanOrEqual(3);
+    ).toBeGreaterThanOrEqual(NON_TEXT_CONTRAST_MIN);
   });
 });
 
@@ -108,6 +112,6 @@ describe("the Family own bubble", () => {
     expect(bubble["color"]).toBe("var(--bnest-paper)");
     expect(
       contrast(tokenHex("bnest-paper"), tokenHex("bnest-ink-soft")),
-    ).toBeGreaterThanOrEqual(4.5);
+    ).toBeGreaterThanOrEqual(TEXT_CONTRAST_MIN);
   });
 });

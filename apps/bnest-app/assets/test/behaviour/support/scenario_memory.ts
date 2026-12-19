@@ -9,6 +9,7 @@ export function remember(key: string, value: unknown): void {
   memory.set(key, value);
 }
 
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the type it stored under `key`; the memory holds unknown values
 export function recall<T>(key: string): T {
   if (!memory.has(key)) {
     throw new Error(`no earlier step in this scenario recorded ${key}`);

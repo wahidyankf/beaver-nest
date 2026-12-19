@@ -6,13 +6,7 @@
 // viewport (`support/shipped_css.ts`), and the composer's height is the value the real wiring writes. The rendered
 // boxes are measured in Chromium by `bnest-app-fe-e2e`, which owns the same step texts.
 
-import * as familyChatLayoutSupportModule from "./family_chat_layout_support";
-import * as familyChatLayout1StepsModule from "./family_chat_layout_1.steps";
-import * as familyChatLayout2StepsModule from "./family_chat_layout_2.steps";
-export { familyChatLayoutSteps } from "./family_chat_layout_support";
+import "./family_chat_layout_1.steps";
+import "./family_chat_layout_2.steps";
 
-export const loadedModules = [
-  familyChatLayoutSupportModule,
-  familyChatLayout1StepsModule,
-  familyChatLayout2StepsModule,
-];
+export { familyChatLayoutSteps } from "./family_chat_layout_support";

@@ -17,6 +17,21 @@ import {
   numberOf,
   step,
 } from "./family_chat_layout_support";
+import { TEXT_CONTRAST_MIN } from "../support/wcag_contrast";
+
+/** Both block margins, both side insets, or both vertical edges: a box has two of each. */
+const BOTH_SIDES = 2;
+/** A percentage of a whole. */
+const PERCENT = 100;
+/** The least share of the viewport width a message may take on a narrow phone. */
+const MESSAGE_WIDTH_MIN_SHARE = 0.8;
+/** The resting composer holds two lines; the cap holds five. */
+const RESTING_LINES = 2;
+const CAP_LINES = 5;
+/** Half a pixel: the rounding a declared length may lose when it is laid out. */
+const HALF_PX = 0.5;
+/** The most of a short window's height the composer may take. */
+const COMPOSER_HEIGHT_MAX_SHARE = 0.22;
 
 // --- Rule: Responsive and accessible presentation -------------------------------------
 
@@ -60,7 +75,7 @@ step("no vertical page scroll is present", () => {
   );
   const height = numberOf(room["height"], "the room's height");
   expect(
-    height + 2 * blockMargin,
+    height + BOTH_SIDES * blockMargin,
     `the room and its margins are taller than the ${env.height} px screen`,
   ).toBeLessThanOrEqual(env.height);
 });
@@ -87,11 +102,13 @@ step("the message takes at least 80 percent of the viewport width", () => {
     "the history's margin",
   );
   const share =
-    ((env.width - 2 * shell - 2 * history) * percent) / 100 / env.width;
+    ((env.width - BOTH_SIDES * shell - BOTH_SIDES * history) * percent) /
+    PERCENT /
+    env.width;
   expect(
     share,
-    `the message takes ${Math.round(share * 100)}% of the viewport`,
-  ).toBeGreaterThanOrEqual(0.8);
+    `the message takes ${Math.round(share * PERCENT)}% of the viewport`,
+  ).toBeGreaterThanOrEqual(MESSAGE_WIDTH_MIN_SHARE);
 });
 
 step(
@@ -109,10 +126,10 @@ step(
       return;
     }
     const page = activePage();
-    const input = page.elements.input;
+    const { input } = page.elements;
     // The page reads the window's height for a viewport-unit cap, so the window holds this scenario's height.
     page.window.innerHeight = device().viewport.height;
-    // happy-dom lays nothing out, so the content height a browser would measure is supplied for this draft.
+    // Happy-dom lays nothing out, so the content height a browser would measure is supplied for this draft.
     Object.defineProperty(input, "scrollHeight", {
       configurable: true,
       get: () => lines * line + padding,
@@ -131,18 +148,19 @@ step(
 step("the message composer is at least two lines tall", () => {
   const { line, padding, border } = composerGeometry();
   expect(composerHeight(), "the composer height").toBeGreaterThanOrEqual(
-    2 * line + padding + border,
+    RESTING_LINES * line + padding + border,
   );
 });
 
 step("the message composer is at most five lines tall", () => {
   const geometry = composerGeometry();
-  const fiveLines = 5 * geometry.line + geometry.padding + geometry.border;
+  const fiveLines =
+    CAP_LINES * geometry.line + geometry.padding + geometry.border;
   expect(geometry.cap, "the stylesheet's composer cap").toBeLessThanOrEqual(
-    fiveLines + 0.5,
+    fiveLines + HALF_PX,
   );
   expect(composerHeight(), "the composer height").toBeLessThanOrEqual(
-    geometry.cap + 0.5,
+    geometry.cap + HALF_PX,
   );
 });
 
@@ -152,15 +170,16 @@ step(
   "the message composer stops at its five-line cap and scrolls the rest of the draft",
   () => {
     const geometry = composerGeometry();
-    const fiveLines = 5 * geometry.line + geometry.padding + geometry.border;
+    const fiveLines =
+      CAP_LINES * geometry.line + geometry.padding + geometry.border;
     expect(
       Math.abs(geometry.cap - fiveLines),
       "the stylesheet's composer cap is five lines",
-    ).toBeLessThanOrEqual(0.5);
+    ).toBeLessThanOrEqual(HALF_PX);
     expect(
       composerHeight(),
       "the composer grows to its cap",
-    ).toBeGreaterThanOrEqual(fiveLines - 0.5);
+    ).toBeGreaterThanOrEqual(fiveLines - HALF_PX);
     expect(
       activePage().elements.input.style.overflowY,
       "the draft scrolls past the cap",
@@ -172,13 +191,13 @@ step(
 step("the message composer is at most 22 percent of the screen height", () => {
   // A short window keeps most of its height for the conversation: the box's cap is the smaller of its five-line cap and
   // 22 percent of the window, and the box never grows past that cap.
-  const share = 0.22 * environment().height;
+  const share = COMPOSER_HEIGHT_MAX_SHARE * environment().height;
   expect(
     composerGeometry().cap,
     "the composer's cap is not a share of the window",
-  ).toBeLessThanOrEqual(share + 0.5);
+  ).toBeLessThanOrEqual(share + HALF_PX);
   expect(composerHeight(), "the composer height").toBeLessThanOrEqual(
-    share + 0.5,
+    share + HALF_PX,
   );
 });
 
@@ -197,15 +216,18 @@ step("the Send button text has a contrast ratio of at least 4.5 to 1", () => {
   const background = resolveVars(declared["background"] ?? "");
   const text = resolveVars(declared["color"] ?? "");
   const ratio = contrastRatio(background, text);
-  expect(ratio, `${text} on ${background}`).toBeGreaterThanOrEqual(4.5);
+  expect(ratio, `${text} on ${background}`).toBeGreaterThanOrEqual(
+    TEXT_CONTRAST_MIN,
+  );
 });
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The Family Chat message box has an accessible name
 step("the Family Chat message box is named {string}", (name) => {
   // The accessible name is the label the template ties to the box. The label is visually hidden, not removed.
   const template = readFileSync(FAMILY_TEMPLATE, "utf8");
-  const label = /<label for="family-chat-message-input">([^<]*)<\/label>/u.exec(
-    template,
-  );
+  const label =
+    /<label for="family-chat-message-input">(?<label>[^<]*)<\/label>/u.exec(
+      template,
+    );
   expect(label?.[1]?.trim()).toBe(name);
 });

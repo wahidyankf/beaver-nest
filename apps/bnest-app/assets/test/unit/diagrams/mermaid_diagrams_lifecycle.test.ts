@@ -27,7 +27,10 @@ describe("a timed-out engine", () => {
   it("is discarded, so the next draw starts the engine again", async () => {
     const page = harness();
     page.renderDiagram.mockImplementationOnce(
-      () => new Promise<{ svg: string }>(() => {}),
+      async () =>
+        new Promise<{ svg: string }>(() => {
+          // Never settles, so the call stays pending.
+        }),
     );
     page.root.append(marked(SOURCE));
     page.renderer.observeDiagrams(page.root);
@@ -42,13 +45,13 @@ describe("a timed-out engine", () => {
     page.renderer.observeDiagrams(again);
     await flush();
 
-    expect(page.importEngine).toHaveBeenCalledTimes(2);
+    const imports = 2;
+    expect(page.importEngine).toHaveBeenCalledTimes(imports);
     expect(drawnIn(again)).toBe(1);
   });
 
   it("is kept when a draw fails for another reason", async () => {
     const page = harness();
-    // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
     page.renderDiagram.mockImplementationOnce(async () => {
       throw new Error("the render broke");
     });
@@ -83,9 +86,9 @@ describe("the page cap", () => {
 describe("removal and disconnect", () => {
   it("fills the cache but does not place a diagram whose node was removed while it drew", async () => {
     const page = harness();
-    let finish: ((value: { svg: string }) => void) | undefined;
+    let finish: ((value: Readonly<{ svg: string }>) => void) | undefined;
     page.renderDiagram.mockImplementationOnce(
-      () =>
+      async () =>
         new Promise((resolve) => {
           finish = resolve;
         }),

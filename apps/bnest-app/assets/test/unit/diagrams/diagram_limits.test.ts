@@ -17,17 +17,17 @@ const FLOW = "flowchart TD\n  A --> B";
 describe("limits", () => {
   it("sets the ADR 004 numbers, from one frozen object", () => {
     expect(LIMITS).toEqual({
-      maxSourceBytes: 6000,
-      maxLines: 200,
+      cacheEntries: 24,
+      engineRetryMs: 30_000,
+      engineStartTimeoutMs: 20_000,
       maxEdges: 60,
+      maxLines: 200,
       maxPerMessage: 4,
       maxPerPage: 30,
-      renderTimeoutMs: 8000,
-      engineStartTimeoutMs: 20000,
-      maxSvgChars: 300000,
-      cacheEntries: 24,
-      engineRetryMs: 30000,
+      maxSourceBytes: 6000,
+      maxSvgChars: 300_000,
       prefetchMarginPx: 300,
+      renderTimeoutMs: 8000,
     });
     expect(Object.isFrozen(LIMITS)).toBe(true);
   });
@@ -89,13 +89,17 @@ describe("checkSource size", () => {
   });
 
   it("refuses a source of more than 6000 bytes", () => {
-    expect(checkSource(`flowchart TD\n${"A".repeat(6000)}`)).toBe(false);
+    const limitBytes = 6000;
+    expect(checkSource(`flowchart TD\n${"A".repeat(limitBytes)}`)).toBe(false);
   });
 
   it("counts UTF-8 bytes, not characters", () => {
     // 13 bytes of header plus 2994 two-byte characters is 6001 bytes but only 3007 characters.
-    expect(checkSource(`flowchart TD\n${"é".repeat(2994)}`)).toBe(false);
-    expect(checkSource(`flowchart TD\n${"é".repeat(2993)}`)).toBe(true);
+    const overLimit = 2994;
+    expect(checkSource(`flowchart TD\n${"é".repeat(overLimit)}`)).toBe(false);
+    expect(checkSource(`flowchart TD\n${"é".repeat(overLimit - 1)}`)).toBe(
+      true,
+    );
   });
 
   it("accepts exactly 200 lines and refuses 201", () => {

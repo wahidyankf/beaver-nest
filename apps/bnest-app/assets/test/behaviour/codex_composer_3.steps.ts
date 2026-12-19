@@ -43,7 +43,7 @@ step(
       "[data-role='raw-toggle']",
     );
     check(
-      toggle?.textContent?.includes(label) === true,
+      toggle?.textContent.includes(label) === true,
       `the control does not read ${label}`,
     );
     const env = laidOut();
@@ -62,19 +62,22 @@ function ownMessageView(): string | undefined {
 }
 
 // The label names the view the visitor asks for. The toggle is clicked only when that view is not already showing, so
+// The own-message view each action shows.
+const OWN_MESSAGE_VIEWS = new Map<string, "raw" | "rendered">([
+  ["Show raw", "raw"],
+  ["Show rendered", "rendered"],
+]);
+
 // "Show raw" and "Show rendered" are different actions.
 step("the visitor chooses {string} on the visitor's message", (label) => {
-  const wanted =
-    label === "Show raw"
-      ? "raw"
-      : label === "Show rendered"
-        ? "rendered"
-        : null;
+  const wanted = OWN_MESSAGE_VIEWS.get(label) ?? null;
   check(
     wanted !== null,
     `no own-message view is named ${JSON.stringify(label)}`,
   );
-  if (ownMessageView() !== wanted) click("[data-role='raw-toggle']");
+  if (ownMessageView() !== wanted) {
+    click("[data-role='raw-toggle']");
+  }
   check(
     ownMessageView() === wanted,
     `the view is ${ownMessageView()} after choosing ${label}`,

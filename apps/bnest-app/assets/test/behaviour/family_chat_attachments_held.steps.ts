@@ -20,17 +20,21 @@ import {
   uploadControl,
   watchPendingRows,
   waitFor,
-  type Page,
 } from "./support/browser_room";
+import type { Page } from "./support/browser_room";
 import { remember } from "./support/scenario_memory";
 import type { StepDefinition, StepHandler } from "./family_chat.steps";
 import { asDouble } from "../support/boundary";
+import { onePixelPng } from "../support/png_fixture";
+
+/** Two photos: the held one and the one attached after it. */
+const TWO_PHOTOS = 2;
 
 const registry: StepDefinition[] = [];
 
 function step(
   expression: string,
-  handler: (...args: string[]) => void | Promise<void>,
+  handler: (...args: readonly string[]) => void | Promise<void>,
 ): void {
   const wrapped: StepHandler = async (context, ...args) => {
     await handler(...args);
@@ -44,20 +48,14 @@ export function familyChatAttachmentHeldSteps(): readonly StepDefinition[] {
 }
 
 function expect(condition: boolean, message: string): void {
-  if (!condition) throw new Error(message);
+  if (!condition) {
+    throw new Error(message);
+  }
 }
-
-// One-by-one real PNG bytes, as in `family_chat_attachments.steps.ts`.
-const PNG_BYTES = [
-  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0,
-  0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, 84, 120,
-  156, 99, 248, 207, 192, 0, 0, 3, 1, 1, 0, 201, 254, 146, 239, 0, 0, 0, 0, 73,
-  69, 78, 68, 174, 66, 96, 130,
-];
 
 function photoFile(page: Page, name: string): File {
   return asDouble<File>(
-    new page.window.File([new Uint8Array(PNG_BYTES)], name, {
+    new page.window.File([onePixelPng()], name, {
       type: "image/png",
     }),
   );
@@ -94,7 +92,7 @@ step("the visitor attaches another photo to the draft", async () => {
   const page = activePage();
   await attachFilesToDraft(page, [photoFile(page, "family-photo-2.png")]);
   expect(
-    previews(page).length === 2,
+    previews(page).length === TWO_PHOTOS,
     `the composer shows ${previews(page).length} photo previews, not 2`,
   );
 });

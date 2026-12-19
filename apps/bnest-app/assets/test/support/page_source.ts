@@ -6,26 +6,30 @@
 // Gherkin harness uses `graphql_server.ts`, which answers the same contract
 // over GraphQL.
 
-type RenderableMessage =
-  import("../../js/family_chat/real_store.js").RenderableMessage;
-type FetchPage = import("../../js/family_chat/history.js").FetchPage;
+import type { RenderableMessage } from "../../js/family_chat/real_store.js";
+import type { FetchPage } from "../../js/family_chat/history.js";
 
-function numericId(message: RenderableMessage): number {
+/** The year every fake message is committed in. */
+const FIXTURE_YEAR = 2026;
+
+function numericId(message: Readonly<Pick<RenderableMessage, "id">>): number {
   return Number(message.id ?? 0);
 }
 
-type TestPageSource = {
+interface TestPageSource {
   fetchPage: FetchPage;
-  append(arrivals: RenderableMessage[]): void;
-  all(): RenderableMessage[];
-};
+  append: (arrivals: readonly RenderableMessage[]) => void;
+  all: () => RenderableMessage[];
+}
 
 /**
  * A growable in-memory room. `append` exists so a test can say "messages
  * arrived while the visitor was away" between two opens of the same room.
+ * @param {readonly RenderableMessage[]} [seed] - The messages the room starts with.
+ * @returns {TestPageSource} The page source.
  */
 export function createTestPageSource(
-  seed: RenderableMessage[] = [],
+  seed: readonly RenderableMessage[] = [],
 ): TestPageSource {
   const messages: RenderableMessage[] = [...seed];
 
@@ -37,9 +41,9 @@ export function createTestPageSource(
       const cursor = Number(afterId);
       const newer = ordered.filter((message) => numericId(message) > cursor);
       return {
-        nodes: newer.slice(0, limit),
-        hasOlder: ordered.some((message) => numericId(message) < cursor),
         hasNewer: newer.length > limit,
+        hasOlder: ordered.some((message) => numericId(message) < cursor),
+        nodes: newer.slice(0, limit),
       };
     }
 
@@ -48,48 +52,53 @@ export function createTestPageSource(
         ? ordered
         : ordered.filter((message) => numericId(message) < Number(beforeId));
     return {
-      nodes: upTo.slice(Math.max(0, upTo.length - limit)),
-      hasOlder: upTo.length > limit,
       hasNewer: beforeId !== undefined && beforeId !== null,
+      hasOlder: upTo.length > limit,
+      nodes: upTo.slice(Math.max(0, upTo.length - limit)),
     };
   };
 
   return {
-    fetchPage,
-    append(arrivals: RenderableMessage[]): void {
-      messages.push(...arrivals);
-    },
     all(): RenderableMessage[] {
       return messages.toSorted((a, b) => numericId(a) - numericId(b));
     },
+    append(arrivals: readonly RenderableMessage[]): void {
+      messages.push(...arrivals);
+    },
+    fetchPage,
   };
 }
 
 /**
  * Builds `count` committed messages whose ids continue from `startId`,
  * matching the shape `real_store.js` renders.
+ * @param {Readonly<{ startId: number; count: number; body: string; senderId?: string; senderDisplayName?: string }>} options - Where the ids start, how many messages, their body text, and their sender.
+ * @returns {RenderableMessage[]} The messages.
  */
-export function buildTestMessages({
-  startId,
-  count,
-  body,
-  senderId = "test-user-family-chat-other",
-  senderDisplayName = "Other member",
-}: {
-  startId: number;
-  count: number;
-  body: string;
-  senderId?: string;
-  senderDisplayName?: string;
-}): RenderableMessage[] {
+export function buildTestMessages(
+  options: Readonly<{
+    startId: number;
+    count: number;
+    body: string;
+    senderId?: string;
+    senderDisplayName?: string;
+  }>,
+): RenderableMessage[] {
+  const {
+    startId,
+    count,
+    body,
+    senderId = "test-user-family-chat-other",
+    senderDisplayName = "Other member",
+  } = options;
   return Array.from({ length: count }, (_unused, index) => ({
-    id: String(startId + index),
     body: `${body} ${index + 1}`,
-    senderKind: "user",
-    senderId,
-    senderDisplayName,
     committedAt: new Date(
-      Date.UTC(2026, 0, 1, 0, 0, startId + index),
+      Date.UTC(FIXTURE_YEAR, 0, 1, 0, 0, startId + index),
     ).toISOString(),
+    id: String(startId + index),
+    senderDisplayName,
+    senderId,
+    senderKind: "user",
   }));
 }

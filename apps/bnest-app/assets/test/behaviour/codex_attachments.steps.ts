@@ -20,7 +20,7 @@ const registry: StepDefinition[] = [];
 
 function step(
   expression: string,
-  handler: (...args: string[]) => void | Promise<void>,
+  handler: (...args: readonly string[]) => void | Promise<void>,
 ): void {
   const wrapped: StepHandler = async (context, ...args) => {
     await handler(...args);
@@ -33,6 +33,12 @@ export function codexAttachmentSteps(): readonly StepDefinition[] {
   return registry;
 }
 
+let page: AttachPage | null = null;
+
+let hookInstalled = false;
+
+let lastComposerKind: string | null = null;
+
 /** Forgets the page a scenario built; `verify.ts` calls this after every scenario. */
 export async function resetCodexAttachments(): Promise<void> {
   page?.window.close();
@@ -44,9 +50,15 @@ export async function resetCodexAttachments(): Promise<void> {
   await closeWorld();
 }
 
-/** Fails the step when the condition does not hold. Vitest's `expect` without a matcher asserts nothing. */
+/**
+ * Fails the step when the condition does not hold. Vitest's `expect` without a matcher asserts nothing.
+ * @param {boolean} condition - The condition that must hold.
+ * @param {string} message - The failure message.
+ */
 function check(condition: boolean, message: string): void {
-  if (!condition) throw new Error(message);
+  if (!condition) {
+    throw new Error(message);
+  }
 }
 
 interface AttachPage {
@@ -54,12 +66,10 @@ interface AttachPage {
   readonly document: Document;
 }
 
-let page: AttachPage | null = null;
-let hookInstalled = false;
-let lastComposerKind: string | null = null;
-
 function attachPage(): AttachPage {
-  if (page !== null) return page;
+  if (page !== null) {
+    return page;
+  }
 
   const window = new Window();
   const document = asDouble<Document>(window.document);
@@ -72,7 +82,7 @@ function attachPage(): AttachPage {
       </div>
       <input type="file" name="images" accept="image/png,image/jpeg,image/gif,image/webp" data-role="attach-input" multiple>
     </form>`;
-  const created: AttachPage = { window, document };
+  const created: AttachPage = { document, window };
   page = created;
   return created;
 }
@@ -94,10 +104,16 @@ function menuItems(document: Document): Element[] {
   ];
 }
 
-/** The visible text of the element keyboard focus is on, for a failure message. */
+/**
+ * The visible text of the element keyboard focus is on, for a failure message.
+ * @param {Element | null} element - The focused element, if any.
+ * @returns {string} Its text, or a placeholder.
+ */
 function describeFocus(element: Element | null): string {
-  if (element === null) return "nothing";
-  return JSON.stringify(element.textContent?.trim() || element.tagName);
+  if (element === null) {
+    return "nothing";
+  }
+  return JSON.stringify(element.textContent.trim() || element.tagName);
 }
 
 step("the visitor opens the attach menu", async () => {
@@ -112,17 +128,17 @@ step("the visitor opens the attach menu", async () => {
     "the attach control does not report an open menu",
   );
   check(
-    !must(
+    must(
       document.querySelector<HTMLElement>("[data-role=attach-menu]"),
       "the attach menu",
-    ).hidden,
+    ).hidden !== true,
     "the attach menu stays hidden after the attach control opens it",
   );
 });
 
 step("the attach menu offers {string} and {string}", (library, camera) => {
   const items = menuItems(attachPage().document).map((item) =>
-    item.textContent?.trim(),
+    item.textContent.trim(),
   );
   check(
     items[0] === library && items[1] === camera,
@@ -132,7 +148,7 @@ step("the attach menu offers {string} and {string}", (library, camera) => {
 
 step("the visitor chooses {string} in the attach menu", (choice) => {
   const item = menuItems(attachPage().document).find(
-    (element) => element.textContent?.trim() === choice,
+    (element) => element.textContent.trim() === choice,
   );
   check(item !== undefined, `the attach menu has no ${choice} choice`);
   asDom<HTMLElement>(item).click();
@@ -142,15 +158,15 @@ step("the visitor chooses {string} in the attach menu", (choice) => {
 step("the visitor presses {string} in the attach menu", (key) => {
   const { window, document } = attachPage();
   const target = document.activeElement ?? document.body;
-  // happy-dom's own event class: the page is not the global document, so its events come from its window.
+  // Happy-dom's own event class: the page is not the global document, so its events come from its window.
   const KeyboardEventClass = asDouble<typeof KeyboardEvent>(
     window.KeyboardEvent,
   );
   target.dispatchEvent(
     new KeyboardEventClass("keydown", {
-      key,
       bubbles: true,
       cancelable: true,
+      key,
     }),
   );
 });
@@ -159,7 +175,7 @@ step("the focus is on the {string} choice", (name) => {
   const active = attachPage().document.activeElement;
   check(
     active?.getAttribute("role") === "menuitem" &&
-      active.textContent?.trim() === name,
+      active.textContent.trim() === name,
     `focus is on ${describeFocus(active)}, not the ${name} choice`,
   );
 });
@@ -167,7 +183,7 @@ step("the focus is on the {string} choice", (name) => {
 step("the focus is on the {string} button", (name) => {
   const active = attachPage().document.activeElement;
   check(
-    active?.tagName === "BUTTON" && active.textContent?.trim() === name,
+    active?.tagName === "BUTTON" && active.textContent.trim() === name,
     `focus is on ${describeFocus(active)}, not the ${name} button`,
   );
 });
@@ -231,14 +247,14 @@ step("its attach menu offers {string} and {string}", (library, camera) => {
       : attachPage().document;
   const items = [
     ...document.querySelectorAll("[data-role=attach-menu] [role=menuitem]"),
-  ].map((item) => item.textContent?.trim());
+  ].map((item) => item.textContent.trim());
   check(
     items[0] === library && items[1] === camera,
     `the ${lastComposerKind} attach menu offers ${JSON.stringify(items)}`,
   );
   const menu = document.querySelector<HTMLElement>("[data-role=attach-menu]");
   check(
-    menu !== null && !menu.hidden,
+    menu !== null && menu.hidden !== true,
     `the ${lastComposerKind} attach menu is not open`,
   );
 });

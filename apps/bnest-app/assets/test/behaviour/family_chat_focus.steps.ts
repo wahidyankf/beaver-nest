@@ -4,12 +4,12 @@ import {
   hintAsSeen,
   hintEnvironment,
 } from "./support/send_hint";
-import { declarationsFor, type Environment } from "../support/shipped_css";
+import { declarationsFor } from "../support/shipped_css";
+import type { Environment } from "../support/shipped_css";
 import {
   activePage,
   clickOn,
   openRoomPage,
-  type Page,
   pressKey,
   server,
   settle,
@@ -17,6 +17,7 @@ import {
   waitFor,
   watchPendingRows,
 } from "./support/browser_room";
+import type { Page } from "./support/browser_room";
 import { recall, recallOr, remember } from "./support/scenario_memory";
 import { asDom } from "../support/boundary";
 import {
@@ -25,12 +26,15 @@ import {
   step,
 } from "./family_chat_steps_base.steps";
 
+/** A conversation long enough to scroll. */
+const LONG_CONVERSATION = 30;
+
 // --- Rule: Composer focus and keyboard ---------------------------------------------
 
 step(
   "a visitor opens {string} with focus in the composer",
   async (pathname) => {
-    ensureConversation(30);
+    ensureConversation(LONG_CONVERSATION);
     const page = await openRoomPage({ pathname });
     await clickOn(page.elements.input);
     assertThat(
@@ -40,14 +44,22 @@ step(
   },
 );
 
-/** Counts every time focus leaves the input, or lands on Send. */
+/**
+ * Counts every time focus leaves the input, or lands on Send.
+ * @param {Page} page - The page to watch.
+ * @returns {{ inputBlurs: number; sendFocuses: number }} The live counts.
+ */
 function watchComposerFocus(page: Page): {
   inputBlurs: number;
   sendFocuses: number;
 } {
   const counts = { inputBlurs: 0, sendFocuses: 0 };
-  page.elements.input.addEventListener("blur", () => (counts.inputBlurs += 1));
-  page.elements.send.addEventListener("focus", () => (counts.sendFocuses += 1));
+  page.elements.input.addEventListener("blur", () => {
+    counts.inputBlurs += 1;
+  });
+  page.elements.send.addEventListener("focus", () => {
+    counts.sendFocuses += 1;
+  });
   return counts;
 }
 
@@ -70,7 +82,7 @@ step("the composer still holds keyboard focus", () => {
   const page = activePage();
   assertThat(
     page.document.activeElement === page.elements.input,
-    `focus is on ${String(asDom<HTMLElement | null>(page.document.activeElement)?.dataset?.["role"] ?? page.document.activeElement?.tagName)}`,
+    `focus is on ${String(asDom<HTMLElement | null>(page.document.activeElement)?.dataset["role"] ?? page.document.activeElement?.tagName)}`,
   );
 });
 
@@ -140,7 +152,7 @@ step("nothing is sent yet", async () => {
 });
 
 step("the family composer shows {string}", (shown) => {
-  const value = activePage().elements.input.value;
+  const { value } = activePage().elements.input;
   if (shown === "an empty box") {
     assertThat(value === "", `the box holds ${JSON.stringify(value)}`);
     return;

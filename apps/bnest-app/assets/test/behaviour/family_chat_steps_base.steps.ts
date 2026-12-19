@@ -19,7 +19,6 @@ import {
   messageRows,
   openRoomPage,
   otherMember,
-  type Page,
   post,
   requireRow,
   rowFor,
@@ -27,15 +26,18 @@ import {
   shownStatus,
   visitor,
   waitFor,
-  type Member,
 } from "./support/browser_room";
+import type { Page, Member } from "./support/browser_room";
 import { recall } from "./support/scenario_memory";
 
-export type StepContext = Record<string, unknown>;
+/** The messages a conversation holds when a step names no count. */
+const DEFAULT_CONVERSATION = 3;
+
+export type StepContext = Readonly<Record<string, unknown>>;
 
 export type StepHandler = (
   context: StepContext,
-  ...args: string[]
+  ...args: readonly string[]
 ) => StepContext | Promise<StepContext>;
 
 export interface StepDefinition {
@@ -47,7 +49,7 @@ const registry: StepDefinition[] = [];
 
 export function step(
   expression: string,
-  handler: (...args: string[]) => void | Promise<void>,
+  handler: (...args: readonly string[]) => void | Promise<void>,
 ): void {
   registry.push({
     expression,
@@ -63,22 +65,35 @@ export function familyChatSteps(): readonly StepDefinition[] {
 }
 
 export function assertThat(condition: boolean, message: string): void {
-  if (!condition) throw new Error(message);
-}
-
-export const AYAH = (): Member => otherMember("Ayah");
-
-/** The family room as a visitor usually finds it: a few messages in. */
-export function ensureConversation(count = 3): void {
-  if (server().messages.length > 0) return;
-  for (let index = 1; index <= count; index += 1) {
-    post({ body: `Kabar rumah ${index}`, sender: AYAH() });
+  if (!condition) {
+    throw new Error(message);
   }
 }
 
-/** Opens the room, closing whatever this member had open first. */
+export const ayah = (): Member => otherMember("Ayah");
+
+/**
+ * The family room as a visitor usually finds it: a few messages in.
+ * @param {number} [count] - How many messages the room holds.
+ */
+export function ensureConversation(count = DEFAULT_CONVERSATION): void {
+  if (server().messages.length > 0) {
+    return;
+  }
+  for (let index = 1; index <= count; index += 1) {
+    post({ body: `Kabar rumah ${index}`, sender: ayah() });
+  }
+}
+
+/**
+ * Opens the room, closing whatever this member had open first.
+ * @param {string} pathname - The room path to open.
+ * @returns {Promise<Page>} The opened page.
+ */
 export async function reopenRoom(pathname: string): Promise<Page> {
-  if (hasActivePage()) await closePage(activePage());
+  if (hasActivePage()) {
+    await closePage(activePage());
+  }
   return openRoomPage({ pathname });
 }
 
@@ -96,10 +111,16 @@ export function attemptsFor(
   );
 }
 
-/** Lets the page's timers run up to their next deadline. */
+/**
+ * Lets the page's timers run up to their next deadline.
+ * @param {Page} page - The page whose timers run.
+ * @returns {number} The milliseconds advanced.
+ */
 export function advanceToNextTimer(page: Page): number {
   const due = page.clock.nextDueAt();
-  if (due === null) throw new Error("the page has no timer pending");
+  if (due === null) {
+    throw new Error("the page has no timer pending");
+  }
   page.clock.advance(due - page.clock.now());
   return due;
 }

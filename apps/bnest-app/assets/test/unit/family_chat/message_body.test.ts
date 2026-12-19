@@ -109,17 +109,22 @@ describe("a committed message with server HTML: links, tables and classes", () =
     const node = committedBodyNode({ body: "x", bodyHtml });
     const controls = [...node.querySelectorAll<HTMLElement>("a[href], input")];
 
-    expect(controls).toHaveLength(2);
-    for (const control of controls) expect(control.tabIndex).toBe(-1);
+    const linkAndCheckbox = 2;
+    expect(controls).toHaveLength(linkAndCheckbox);
+    for (const control of controls) {
+      expect(control.tabIndex).toBe(-1);
+    }
   });
   it("makes every table and code block inside it untabbable until the history raises the stop", () => {
     const bodyHtml = `${WRAPPER_OPEN}<table><tr><td>Rice</td></tr></table><pre><code>rice for four</code></pre></div>`;
     const node = committedBodyNode({ body: "x", bodyHtml });
     const regions = [...node.querySelectorAll<HTMLElement>("table, pre")];
 
-    expect(regions).toHaveLength(2);
-    for (const region of regions)
+    const tableAndCode = 2;
+    expect(regions).toHaveLength(tableAndCode);
+    for (const region of regions) {
       expect(region.getAttribute("tabindex")).toBe("-1");
+    }
   });
   it("keeps the wrapper's classes and the body role the styles and actions read", () => {
     const node = committedBodyNode({ body: "x", bodyHtml: BOLD_LINK_HTML });
@@ -166,13 +171,13 @@ describe("copy and Reply read the source, not the rendered text", () => {
   it("reads the typed Markdown from a formatted committed message", () => {
     const row = messageNode(
       {
-        id: "1001",
         body: "**Dinner** is at [home](https://example.test/home)",
         bodyHtml: BOLD_LINK_HTML,
+        id: "1001",
         senderDisplayName: "Ayah",
         senderId: "u-ayah",
       },
-      { pending: false, currentUserId: "u-me" },
+      { currentUserId: "u-me", pending: false },
     );
 
     expect(messageFrom(row).body).toBe(
@@ -183,12 +188,12 @@ describe("copy and Reply read the source, not the rendered text", () => {
   it("reads the body of a message with no server HTML the way it did before", () => {
     const row = messageNode(
       {
-        id: "1002",
         body: "Dinner is ready",
+        id: "1002",
         senderDisplayName: "Ayah",
         senderId: "u-ayah",
       },
-      { pending: false, currentUserId: "u-me" },
+      { currentUserId: "u-me", pending: false },
     );
 
     expect(messageFrom(row).body).toBe("Dinner is ready");
@@ -199,14 +204,14 @@ describe("pending and failed rows", () => {
   it("are always the text paragraph, even when a bodyHtml arrives for the body", () => {
     const row = messageNode(
       {
-        clientMessageId: "c-1",
         body: "**not yet**",
         bodyHtml: BOLD_LINK_HTML,
-        status: "Sending",
-        senderId: "u-me",
+        clientMessageId: "c-1",
         senderDisplayName: "Me",
+        senderId: "u-me",
+        status: "Sending",
       },
-      { pending: true, currentUserId: "u-me" },
+      { currentUserId: "u-me", pending: true },
     );
     const body = row.querySelector<HTMLElement>(
       '[data-role="family-chat-message-body"]',
@@ -226,22 +231,22 @@ describe("the tab stop with formatted content", () => {
     list.append(
       messageNode(
         {
-          id: "2001",
           body: "- [ ] buy milk",
           bodyHtml,
-          senderId: "u-ayah",
+          id: "2001",
           senderDisplayName: "Ayah",
+          senderId: "u-ayah",
         },
-        { pending: false, currentUserId: "u-me" },
+        { currentUserId: "u-me", pending: false },
       ),
       messageNode(
         {
-          id: "2002",
           body: "next",
-          senderId: "u-ayah",
+          id: "2002",
           senderDisplayName: "Ayah",
+          senderId: "u-ayah",
         },
-        { pending: false, currentUserId: "u-me" },
+        { currentUserId: "u-me", pending: false },
       ),
     );
     const first = list.querySelector<HTMLElement>('[data-message-id="2001"]');

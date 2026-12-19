@@ -9,30 +9,18 @@
 // the connection going away -- and a Then reads what the room rendered or
 // what reached the server, never a flag the room keeps about itself.
 
-import * as familyChatStepsBaseModule from "./family_chat_steps_base.steps";
-import * as familyChatSendModule from "./family_chat_send.steps";
-import * as familyChatQueueModule from "./family_chat_queue.steps";
-import * as familyChatQueueControlsModule from "./family_chat_queue_controls.steps";
-import * as familyChatSocketModule from "./family_chat_socket.steps";
-import * as familyChatOfflineModule from "./family_chat_offline.steps";
-import * as familyChatUnreadModule from "./family_chat_unread.steps";
-import * as familyChatFocusModule from "./family_chat_focus.steps";
-import * as familyChatScrollModule from "./family_chat_scroll.steps";
-import * as familyChatRoomModule from "./family_chat_room.steps";
+import "./family_chat_steps_base.steps";
+import "./family_chat_send.steps";
+import "./family_chat_queue.steps";
+import "./family_chat_queue_controls.steps";
+import "./family_chat_socket.steps";
+import "./family_chat_offline.steps";
+import "./family_chat_unread.steps";
+import "./family_chat_focus.steps";
+import "./family_chat_scroll.steps";
+import "./family_chat_room.steps";
+
 export type { StepContext } from "./family_chat_steps_base.steps";
 export type { StepHandler } from "./family_chat_steps_base.steps";
 export type { StepDefinition } from "./family_chat_steps_base.steps";
 export { familyChatSteps } from "./family_chat_steps_base.steps";
-
-export const loadedModules = [
-  familyChatStepsBaseModule,
-  familyChatSendModule,
-  familyChatQueueModule,
-  familyChatQueueControlsModule,
-  familyChatSocketModule,
-  familyChatOfflineModule,
-  familyChatUnreadModule,
-  familyChatFocusModule,
-  familyChatScrollModule,
-  familyChatRoomModule,
-];

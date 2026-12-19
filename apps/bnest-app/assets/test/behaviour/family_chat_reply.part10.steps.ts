@@ -10,7 +10,7 @@ step("existing replies still render their quotes", () => {
   for (const key of ["firstReplyId", "secondReplyId"]) {
     const quote = quoteIn(messageElement(recall<string>(key)));
     expect(
-      quote.textContent?.includes("Jam berapa?") === true,
+      quote.textContent.includes("Jam berapa?"),
       `the quote lost the original message text: ${JSON.stringify(quote.textContent)}`,
     );
   }

@@ -25,24 +25,30 @@ interface FakeWindow {
   };
 }
 
+// Visual viewport heights: a phone, a phone in landscape, and a phone with its keyboard open.
+const PHONE_HEIGHT = 844;
+const LANDSCAPE_HEIGHT = 390;
+const KEYBOARD_OPEN_HEIGHT = 240;
+
 function fakeViewport(height: number): FakeViewport {
   return Object.assign(new EventTarget(), { height, scale: 1 });
 }
 
 // A window whose page has a room shell when `room` is true. The room is a flag, so a test can add it later.
-type FakeWindowResult = { win: FakeWindow; setProperty: Mock; scrollTo: Mock };
+interface FakeWindowResult {
+  win: FakeWindow;
+  setProperty: Mock;
+  scrollTo: Mock;
+}
 
 function fakeWindow(
-  viewport: FakeViewport | null,
-  room: { present: boolean },
+  viewport: Readonly<FakeViewport | null>,
+  room: Readonly<{ present: boolean }>,
 ): FakeWindowResult {
-  const setProperty = vi.fn<(...args: unknown[]) => unknown>();
-  const scrollTo = vi.fn<(...args: unknown[]) => unknown>();
+  const setProperty = vi.fn<(...args: readonly unknown[]) => unknown>();
+  const scrollTo = vi.fn<(...args: readonly unknown[]) => unknown>();
   const win: FakeWindow = asDouble<FakeWindow>(
     Object.assign(new EventTarget(), {
-      visualViewport: viewport,
-      scrollY: 0,
-      scrollTo,
       document: {
         documentElement: { style: { setProperty } },
         querySelector: (selector: string) => {
@@ -50,26 +56,36 @@ function fakeWindow(
           return room.present ? {} : null;
         },
       },
+      scrollTo,
+      scrollY: 0,
+      visualViewport: viewport,
     }),
   );
-  return { win, setProperty, scrollTo };
+  return { scrollTo, setProperty, win };
 }
 
 describe("installVisualViewportHeight: the variable and scrolling", () => {
   it("writes the visual viewport height to --vvh", () => {
-    const { win, setProperty } = fakeWindow(fakeViewport(240), {
-      present: true,
-    });
+    const { win, setProperty } = fakeWindow(
+      fakeViewport(KEYBOARD_OPEN_HEIGHT),
+      {
+        present: true,
+      },
+    );
     installVisualViewportHeight(asDouble<Window>(win));
     expect(setProperty).toHaveBeenCalledWith("--vvh", "240px");
   });
   it("does not scroll when the page is already at the top", () => {
-    const { win, scrollTo } = fakeWindow(fakeViewport(240), { present: true });
+    const { win, scrollTo } = fakeWindow(fakeViewport(KEYBOARD_OPEN_HEIGHT), {
+      present: true,
+    });
     installVisualViewportHeight(asDouble<Window>(win));
     expect(scrollTo).not.toHaveBeenCalled();
   });
   it("puts the page back at the top when it has scrolled", () => {
-    const { win, scrollTo } = fakeWindow(fakeViewport(240), { present: true });
+    const { win, scrollTo } = fakeWindow(fakeViewport(KEYBOARD_OPEN_HEIGHT), {
+      present: true,
+    });
     win.scrollY = 120;
     installVisualViewportHeight(asDouble<Window>(win));
     expect(scrollTo).toHaveBeenCalledWith(0, 0);
@@ -78,7 +94,7 @@ describe("installVisualViewportHeight: the variable and scrolling", () => {
 
 describe("installVisualViewportHeight: resize and LiveView", () => {
   it("follows the visual viewport on resize", () => {
-    const viewport = fakeViewport(844);
+    const viewport = fakeViewport(PHONE_HEIGHT);
     const { win, setProperty } = fakeWindow(viewport, { present: true });
     installVisualViewportHeight(asDouble<Window>(win));
     viewport.height = 430;
@@ -86,7 +102,7 @@ describe("installVisualViewportHeight: resize and LiveView", () => {
     expect(setProperty).toHaveBeenLastCalledWith("--vvh", "430px");
   });
   it("does not shrink --vvh while the visitor is pinch-zoomed, and follows again at scale 1", () => {
-    const viewport = fakeViewport(844);
+    const viewport = fakeViewport(PHONE_HEIGHT);
     const { win, setProperty } = fakeWindow(viewport, { present: true });
     installVisualViewportHeight(asDouble<Window>(win));
     setProperty.mockClear();
@@ -100,7 +116,7 @@ describe("installVisualViewportHeight: resize and LiveView", () => {
   });
   it("picks up a room that LiveView renders after the module was installed", () => {
     const room = { present: false };
-    const viewport = fakeViewport(390);
+    const viewport = fakeViewport(LANDSCAPE_HEIGHT);
     const { win, setProperty } = fakeWindow(viewport, room);
     installVisualViewportHeight(asDouble<Window>(win));
     expect(setProperty).not.toHaveBeenCalled();
@@ -112,7 +128,7 @@ describe("installVisualViewportHeight: resize and LiveView", () => {
 
 describe("installVisualViewportHeight on any other page", () => {
   it("writes nothing and does not scroll on a resize", () => {
-    const viewport = fakeViewport(844);
+    const viewport = fakeViewport(PHONE_HEIGHT);
     const { win, setProperty, scrollTo } = fakeWindow(viewport, {
       present: false,
     });
@@ -139,7 +155,7 @@ describe("installVisualViewportHeight in other situations", () => {
   });
 
   it("is harmless when installed a second time: one set of listeners, the same stop", () => {
-    const viewport = fakeViewport(844);
+    const viewport = fakeViewport(PHONE_HEIGHT);
     const { win, setProperty } = fakeWindow(viewport, { present: true });
     const first = installVisualViewportHeight(asDouble<Window>(win));
     const second = installVisualViewportHeight(asDouble<Window>(win));
@@ -151,7 +167,7 @@ describe("installVisualViewportHeight in other situations", () => {
   });
 
   it("stops following once the returned function runs, and can be installed again", () => {
-    const viewport = fakeViewport(844);
+    const viewport = fakeViewport(PHONE_HEIGHT);
     const { win, setProperty } = fakeWindow(viewport, { present: true });
     const stop = installVisualViewportHeight(asDouble<Window>(win));
     stop();

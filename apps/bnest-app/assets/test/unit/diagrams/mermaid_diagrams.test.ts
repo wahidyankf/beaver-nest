@@ -20,7 +20,12 @@ import {
   reasonIn,
 } from "./mermaid_diagrams_support";
 
-/** The first source of the page, or an empty one when there is none. */
+/**
+ * The first source of the page, or an empty one when there is none.
+ *
+ * @param {readonly string[]} sources - The diagram sources on the page.
+ * @returns {string} The first source, or an empty string.
+ */
 function firstSource(sources: readonly string[]): string {
   return sources[0] ?? "";
 }
@@ -97,9 +102,11 @@ describe("the serial draw queue", () => {
     const page = harness();
     const resolvers: (() => void)[] = [];
     page.renderDiagram.mockImplementation(
-      () =>
+      async () =>
         new Promise((resolve) => {
-          resolvers.push(() => resolve({ svg: OK_SVG }));
+          resolvers.push(() => {
+            resolve({ svg: OK_SVG });
+          });
         }),
     );
     page.root.append(
@@ -111,12 +118,13 @@ describe("the serial draw queue", () => {
     await flush();
     expect(page.renderDiagram).toHaveBeenCalledTimes(1);
 
+    const diagrams = 2;
     resolvers[0]?.();
     await flush();
-    expect(page.renderDiagram).toHaveBeenCalledTimes(2);
+    expect(page.renderDiagram).toHaveBeenCalledTimes(diagrams);
     resolvers[1]?.();
     await flush();
-    expect(drawnIn(page.root)).toBe(2);
+    expect(drawnIn(page.root)).toBe(diagrams);
   });
 
   it("yields to the event loop between draws", async () => {
@@ -129,7 +137,8 @@ describe("the serial draw queue", () => {
     page.renderer.observeDiagrams(page.root);
     await flush();
 
-    expect(page.yieldTurn).toHaveBeenCalledTimes(2);
+    const turnsBetweenDraws = 2;
+    expect(page.yieldTurn).toHaveBeenCalledTimes(turnsBetweenDraws);
   });
 });
 
@@ -184,7 +193,8 @@ describe("the cache: reusing drawn pictures", () => {
     page.renderer.observeDiagrams(page.root);
     await flush();
 
-    expect(page.renderDiagram).toHaveBeenCalledTimes(2);
+    const draws = 2;
+    expect(page.renderDiagram).toHaveBeenCalledTimes(draws);
   });
   it("draws one picture for two diagrams with the same source in one batch, and clones the second", async () => {
     const page = harness();
@@ -195,7 +205,8 @@ describe("the cache: reusing drawn pictures", () => {
 
     const figures = [...page.root.querySelectorAll("figure")];
     expect(page.renderDiagram).toHaveBeenCalledTimes(1);
-    expect(figures).toHaveLength(2);
+    const sameSourceDiagrams = 2;
+    expect(figures).toHaveLength(sameSourceDiagrams);
     expect(figures[0]).not.toBe(figures[1]);
   });
 });
@@ -233,7 +244,11 @@ describe("the cache: keeping failures and evicting", () => {
     page.renderer.observeDiagrams(again);
     await flush();
 
-    expect(page.renderDiagram).toHaveBeenCalledTimes(LIMITS.cacheEntries + 2);
+    // The evicted source and the one that evicted it are drawn again.
+    const redraws = 2;
+    expect(page.renderDiagram).toHaveBeenCalledTimes(
+      LIMITS.cacheEntries + redraws,
+    );
   });
 });
 

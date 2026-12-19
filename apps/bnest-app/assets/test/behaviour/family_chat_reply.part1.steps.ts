@@ -5,11 +5,8 @@ import {
   messageRows,
   openRoomPage,
   otherMember,
-  type Member,
-  type Page,
   pointerDown,
   post,
-  type PostOptions,
   requireRow,
   server,
   settle,
@@ -18,6 +15,7 @@ import {
   waitFor,
   watchPendingRows,
 } from "./support/browser_room";
+import type { Member, Page, PostOptions } from "./support/browser_room";
 import { recall, remember } from "./support/scenario_memory";
 
 // What the room says, word for word as a member reads it. Compared as
@@ -38,7 +36,7 @@ export const registry: StepDefinition[] = [];
 
 export function step(
   expression: string,
-  handler: (...args: string[]) => void | Promise<void>,
+  handler: (...args: readonly string[]) => void | Promise<void>,
 ): void {
   const wrapped: StepHandler = async (context, ...args) => {
     await handler(...args);
@@ -48,9 +46,12 @@ export function step(
 }
 
 // --- Shared helpers -------------------------------------------------------
-export const AYAH = (): Member => otherMember("Ayah");
+export const ayah = (): Member => otherMember("Ayah");
 
-/** Refusals other than the attachmentIds shape the rolled-back fallback recovers from. */
+/**
+ * Refusals other than the attachmentIds shape the rolled-back fallback recovers from.
+ * @returns {string[]} The refused documents that the fallback does not recover from.
+ */
 export function unrecoveredRefusals(): string[] {
   return server().rejectedDocuments.filter(
     (refusal) => !refusal.includes("attachmentIds"),
@@ -58,23 +59,29 @@ export function unrecoveredRefusals(): string[] {
 }
 
 export function expect(condition: boolean, message: string): void {
-  if (!condition) throw new Error(message);
+  if (!condition) {
+    throw new Error(message);
+  }
 }
 
-export type Seed = Omit<PostOptions, "sender"> & { from?: "visitor" | "ayah" };
+export type Seed = Omit<PostOptions, "sender"> & {
+  readonly from?: "visitor" | "ayah";
+};
 
 /**
  * Seeds the conversation the server holds and opens the room on it,
  * remembering the newest seeded message as the one the scenario names.
  * Every room serves replies: the shell always reports them on.
+ * @param {readonly Seed[]} [seed] - The messages the server holds before the room opens, oldest first.
+ * @returns {Promise<Page>} The opened room page.
  */
-export async function open(seed: Seed[] = []): Promise<Page> {
+export async function open(seed: readonly Seed[] = []): Promise<Page> {
   for (const { from, ...message } of seed) {
     post({
       ...message,
       ...(message.senderKind === "system"
         ? {}
-        : { sender: from === "visitor" ? visitor() : AYAH() }),
+        : { sender: from === "visitor" ? visitor() : ayah() }),
     });
   }
   const page = await openRoomPage();
@@ -116,13 +123,17 @@ export async function openMenuOn(element: HTMLElement): Promise<void> {
   const more = element.querySelector<HTMLElement>(
     '[data-role="family-chat-message-more"]',
   );
-  if (!more) throw new Error("the rendered message has no actions control");
+  if (!more) {
+    throw new Error("the rendered message has no actions control");
+  }
   await clickOn(more);
 }
 
 export async function chooseMenuItem(label: string): Promise<void> {
   const button = menuButtons().find((item) => item.textContent === label);
-  if (!button) throw new Error(`the menu offers no ${JSON.stringify(label)}`);
+  if (!button) {
+    throw new Error(`the menu offers no ${JSON.stringify(label)}`);
+  }
   await clickOn(button);
 }
 
@@ -130,7 +141,9 @@ export function quoteIn(element: HTMLElement): HTMLElement {
   const quote = element.querySelector<HTMLElement>(
     '[data-role="family-chat-message-quote"]',
   );
-  if (!quote) throw new Error("the rendered message carries no quote");
+  if (!quote) {
+    throw new Error("the rendered message carries no quote");
+  }
   return quote;
 }
 
@@ -140,7 +153,12 @@ export function graphemeCount(text: string): number {
   ].length;
 }
 
-/** Replies to the named message the way a member does: menu, Reply, type, Send. */
+/**
+ * Replies to the named message the way a member does: menu, Reply, type, Send.
+ * @param {HTMLElement} target - The message row to reply to.
+ * @param {string} body - The reply text to type.
+ * @returns {Promise<string | null>} The queued reply's client id, or null when nothing was queued.
+ */
 export async function replyThroughMenu(
   target: HTMLElement,
   body: string,

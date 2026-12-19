@@ -2,10 +2,8 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Window } from "happy-dom";
-import {
-  createDiagramRenderer,
-  type RendererDeps,
-} from "../../js/diagrams/mermaid_diagrams.js";
+import { createDiagramRenderer } from "../../js/diagrams/mermaid_diagrams.js";
+import type { RendererDeps } from "../../js/diagrams/mermaid_diagrams.js";
 import { renderDiagram as fakeRender } from "../support/fake_diagram_engine";
 import { fromJson } from "../support/boundary";
 
@@ -29,8 +27,9 @@ const RENDERED_REPLIES = fromJson<Record<string, string>>(
 
 export function renderedReply(prompt: string): Node[] {
   const html = RENDERED_REPLIES[prompt];
-  if (html === undefined)
+  if (html === undefined) {
     throw new Error(`no pinned rendering for ${JSON.stringify(prompt)}`);
+  }
   const holder = document.createElement("div");
   holder.innerHTML = html;
   return [...holder.childNodes];
@@ -51,22 +50,28 @@ const FIXTURES = fromJson<Record<string, { text: string }>>(
   readFileSync(FIXTURE_PATH, "utf8"),
 );
 
-/** The mermaid fences of one canned reply, in order. */
+/**
+ * The mermaid fences of one canned reply, in order.
+ * @param {string} prompt - The prompt the canned reply answers.
+ * @returns {string[]} The mermaid sources.
+ */
 function diagramsOf(prompt: string): string[] {
   const text = FIXTURES[prompt]?.text;
-  if (text === undefined)
+  if (text === undefined) {
     throw new Error(`no fixture reply for ${JSON.stringify(prompt)}`);
-  return [...text.matchAll(/```mermaid\n([\s\S]*?)\n```/gu)].map(
+  }
+  return [...text.matchAll(/```mermaid\n(?<source>[\s\S]*?)\n```/gu)].map(
     (match) => match[1] ?? "",
   );
 }
 
 export function sourceOf(prompt: string, index = 0): string {
   const source = diagramsOf(prompt)[index];
-  if (source === undefined)
+  if (source === undefined) {
     throw new Error(
       `fixture ${JSON.stringify(prompt)} has no diagram ${index}`,
     );
+  }
   return source;
 }
 
@@ -89,7 +94,7 @@ export interface Scene {
   window: Window;
   root: HTMLElement;
   renderer: ReturnType<typeof createDiagramRenderer> | null;
-  watcher: { disconnect(): void } | null;
+  watcher: { disconnect: () => void } | null;
   engineAvailable: boolean;
   importCount: number;
   renderCount: number;
@@ -106,56 +111,59 @@ export interface Scene {
 
 let scene: Scene | null = null;
 
-let saved: Map<string, unknown> = new Map();
+let saved = new Map<string, unknown>();
 
 function dependencies(state: Scene): RendererDeps {
   const engine = {
     ENGINE_API: 1,
-    // oxlint-disable-next-line eslint/require-await -- the renderer contract returns a Promise
     renderDiagram: async (source: string) => {
       state.renderCount += 1;
-      if (state.hostileSvg !== null) return { svg: state.hostileSvg };
+      if (state.hostileSvg !== null) {
+        return { svg: state.hostileSvg };
+      }
       return fakeRender(source);
     },
   };
   return {
-    // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
+    clearTimer: (): void => {
+      // This clock schedules no timer, so there is none to clear.
+    },
+    // No viewport observer: every marked diagram is drawn as soon as it is seen.
+    createIntersectionObserver: () => null,
     importEngine: async () => {
       state.importCount += 1;
-      if (!state.engineAvailable)
+      if (!state.engineAvailable) {
         throw new Error("the diagram engine could not be fetched");
+      }
       if (state.engineFailuresLeft > 0) {
         state.engineFailuresLeft -= 1;
         throw new Error("the diagram engine failed to start");
       }
       return engine;
     },
-    readTheme: () => ({
-      themeVariables: {},
-      themeSignature: "codex-fixture-theme",
-    }),
     now: () => performance.now() + state.clockOffset,
+    readTheme: () => ({
+      themeSignature: "codex-fixture-theme",
+      themeVariables: {},
+    }),
     // No draw in these scenarios waits on the timeout, so the timer never needs to fire.
     setTimer: () => 0,
-    clearTimer: () => {},
-    yieldTurn: () =>
+    yieldTurn: async (): Promise<void> =>
       new Promise((resolve) => {
         setTimeout(resolve, 0);
       }),
-    // No viewport observer: every marked diagram is drawn as soon as it is seen.
-    createIntersectionObserver: () => null,
   };
 }
 
 function installGlobals(window: Window): void {
   saved = new Map();
   const values: Record<(typeof GLOBAL_NAMES)[number], unknown> = {
-    window,
-    document: window.document,
     Element: window.Element,
     HTMLElement: window.HTMLElement,
-    Node: window.Node,
     MutationObserver: window.MutationObserver,
+    Node: window.Node,
+    document: window.document,
+    window,
   };
   for (const name of GLOBAL_NAMES) {
     saved.set(name, Reflect.get(globalThis, name));
@@ -164,12 +172,16 @@ function installGlobals(window: Window): void {
 }
 
 function restoreGlobals(): void {
-  for (const [name, value] of saved) Reflect.set(globalThis, name, value);
+  for (const [name, value] of saved) {
+    Reflect.set(globalThis, name, value);
+  }
   saved = new Map();
 }
 
 export function ensureScene(): Scene {
-  if (scene !== null) return scene;
+  if (scene !== null) {
+    return scene;
+  }
   const window = new Window({ url: "https://bnest.test/chat" });
   installGlobals(window);
   const root = document.createElement("div");
@@ -177,19 +189,19 @@ export function ensureScene(): Scene {
   document.body.append(root);
   // The renderer's fake engine reports its calls into this scene, so the scene is built first.
   const state: Scene = {
-    window,
-    root,
-    renderer: null,
-    watcher: null,
-    engineAvailable: true,
-    importCount: 0,
-    renderCount: 0,
-    nextReply: 1,
-    figure: null,
-    largest: null,
-    hostileSvg: null,
-    engineFailuresLeft: 0,
     clockOffset: 0,
+    engineAvailable: true,
+    engineFailuresLeft: 0,
+    figure: null,
+    hostileSvg: null,
+    importCount: 0,
+    largest: null,
+    nextReply: 1,
+    renderCount: 0,
+    renderer: null,
+    root,
+    watcher: null,
+    window,
   };
   state.renderer = createDiagramRenderer(dependencies(state));
   scene = state;

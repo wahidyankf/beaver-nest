@@ -42,7 +42,9 @@ step("the visitor presses Send with a pointer", () => {
       cancelable: true,
     });
     send.dispatchEvent(asDouble<Event>(keyPress));
-    if (!keyPress.defaultPrevented) send.focus();
+    if (!keyPress.defaultPrevented) {
+      send.focus();
+    }
   }
   send.click();
 });
@@ -112,14 +114,14 @@ step(
   "the visitor confirms a composition with {string} in the Codex message box",
   (name) => {
     press(keyOf(name).key, {
-      shiftKey: keyOf(name).shiftKey,
       isComposing: true,
+      shiftKey: keyOf(name).shiftKey,
     });
   },
 );
 
 step("the message box shows {string}", (shown) => {
-  const value = currentPage().textarea.value;
+  const { value } = currentPage().textarea;
   if (shown === "an empty box") {
     check(value === "", `the box holds ${JSON.stringify(value)}`);
     return;
@@ -142,7 +144,7 @@ step("nothing is sent to Codex", () => {
 
 step("Codex receives {int} message sends", (count) => {
   check(
-    String(currentPage().submits) === String(count),
+    currentPage().submits === Number(count),
     `Codex received ${currentPage().submits} sends, not ${count}`,
   );
 });
@@ -182,7 +184,9 @@ step("the send shortcut hint takes no row", () => {
 step("the Codex conversation holds {string}", (text) => {
   const conversation =
     currentPage().document.querySelector("#chat-conversation");
-  if (!conversation) throw new Error("no conversation");
+  if (!conversation) {
+    throw new Error("no conversation");
+  }
   conversation.innerHTML = `<p data-role="user-message">${text}</p>`;
 });
 

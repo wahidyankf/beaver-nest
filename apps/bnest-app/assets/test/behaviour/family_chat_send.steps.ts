@@ -27,6 +27,11 @@ import {
   step,
 } from "./family_chat_steps_base.steps";
 
+/** Ten minutes, in milliseconds: longer than any retry wait. */
+const TEN_MINUTES_MS = 600_000;
+/** How many messages the full-queue scenario sends. */
+const FULL_QUEUE = 100;
+
 // --- Background ---------------------------------------------------------------
 
 step("an approved user is logged in", () => {
@@ -48,7 +53,7 @@ step("the room shows {string}", (text) => {
   const notice = activePage().elements.empty;
   assertThat(!hidden(notice), "the empty state notice is hidden");
   assertThat(
-    (notice.textContent ?? "").includes(text),
+    notice.textContent.includes(text),
     `the empty state notice does not show ${JSON.stringify(text)}`,
   );
 });
@@ -124,7 +129,7 @@ step("no automatic retry is attempted", async () => {
   const page = activePage();
   const id = clientMessageId();
   await expectStatus(id, STATUS.FAILED);
-  page.clock.advance(10 * 60 * 1000);
+  page.clock.advance(TEN_MINUTES_MS);
   await settle();
   const attempts = attemptsFor(id).length;
   assertThat(
@@ -166,11 +171,14 @@ step("the new message is not queued", () => {
     "the 101st message was queued",
   );
   const stored = device().persistence.rowsFor(namespaceOf(visitor())).length;
-  assertThat(stored === 100, `the queue holds ${stored} messages`);
+  assertThat(stored === FULL_QUEUE, `the queue holds ${stored} messages`);
   const pending = messageRows().filter(
     (row) => row.dataset["deliveryState"] !== "committed",
   ).length;
-  assertThat(pending === 100, `the room shows ${pending} queued messages`);
+  assertThat(
+    pending === FULL_QUEUE,
+    `the room shows ${pending} queued messages`,
+  );
   assertThat(
     page.elements.input.value === "One more message",
     "the refused draft was not kept in the input",

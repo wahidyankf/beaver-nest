@@ -15,10 +15,10 @@ interface Mounted {
   kept: string | null;
   form: HTMLFormElement | null;
   onSubmit: (() => void) | null;
-  mounted(): void;
-  beforeUpdate(): void;
-  updated(): void;
-  destroyed(): void;
+  mounted: () => void;
+  beforeUpdate: () => void;
+  updated: () => void;
+  destroyed: () => void;
 }
 
 let form: HTMLFormElement;
@@ -29,7 +29,9 @@ let hook: Mounted;
 // server renders into the box; `null` means the patch leaves the box alone.
 function patch(serverValue: string | null): void {
   hook.beforeUpdate();
-  if (serverValue !== null) box.value = serverValue;
+  if (serverValue !== null) {
+    box.value = serverValue;
+  }
   hook.updated();
 }
 

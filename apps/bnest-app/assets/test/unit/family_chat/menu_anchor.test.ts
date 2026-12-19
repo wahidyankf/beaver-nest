@@ -20,7 +20,7 @@ import {
 const menu = { height: 100, width: 160 };
 const viewport = { height: 900, width: 1440 };
 
-function message(overrides: Record<string, number> = {}): {
+function message(overrides: Readonly<Record<string, number>> = {}): {
   bottom: number;
   left: number;
   right: number;
@@ -75,7 +75,7 @@ describe("menuPlacement: where it sits", () => {
     expect(
       menuPlacement({ menu, message: message(), ownMessage: true, viewport })
         .top,
-    ).toBe(350 + GAP);
+    ).toBe(message().bottom + GAP);
   });
   it("aligns to the sending edge of an own message", () => {
     // Own messages hang off the right, and so does the control that opens
@@ -83,20 +83,20 @@ describe("menuPlacement: where it sits", () => {
     expect(
       menuPlacement({ menu, message: message(), ownMessage: true, viewport })
         .left,
-    ).toBe(1070 - 160);
+    ).toBe(message().right - menu.width);
   });
   it("aligns to the left edge of another member's message", () => {
     expect(
       menuPlacement({ menu, message: message(), ownMessage: false, viewport })
         .left,
-    ).toBe(700);
+    ).toBe(message().left);
   });
   it("flips above the message when there is no room below", () => {
     const low = message({ bottom: 860, top: 780 });
 
     expect(
       menuPlacement({ menu, message: low, ownMessage: true, viewport }).top,
-    ).toBe(780 - GAP - 100);
+    ).toBe(low.top - GAP - menu.height);
   });
 });
 
@@ -111,7 +111,7 @@ describe("menuPlacement: keeping it on screen", () => {
     expect(
       menuPlacement({ menu: tall, message: low, ownMessage: true, viewport })
         .top,
-    ).toBe(900 - 800 - GAP);
+    ).toBe(viewport.height - tall.height - GAP);
   });
   it("never runs off the left edge", () => {
     const nearLeft = message({ left: 4, right: 40 });
@@ -127,7 +127,7 @@ describe("menuPlacement: keeping it on screen", () => {
     expect(
       menuPlacement({ menu, message: nearRight, ownMessage: false, viewport })
         .left,
-    ).toBe(1440 - 160 - GAP);
+    ).toBe(viewport.width - menu.width - GAP);
   });
   it("clamps rather than overflowing a viewport narrower than the menu", () => {
     const narrow = { height: 900, width: 100 };
@@ -168,14 +168,14 @@ describe("bindReanchor", () => {
   it("re-anchors the open menu when the viewport resizes", () => {
     const host = openMenu();
     host.hidden = false;
-    window.dispatchEvent(new Event("resize"));
+    globalThis.dispatchEvent(new Event("resize"));
     expect(host.style.getPropertyValue("--fc-menu-top")).toMatch(/px$/u);
   });
 
   it("leaves a hidden menu alone on resize", () => {
     const host = openMenu();
     host.hidden = true;
-    window.dispatchEvent(new Event("resize"));
+    globalThis.dispatchEvent(new Event("resize"));
     expect(host.style.getPropertyValue("--fc-menu-top")).toBe("");
   });
 });

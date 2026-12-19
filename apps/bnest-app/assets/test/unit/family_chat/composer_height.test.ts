@@ -14,7 +14,7 @@ import {
 describe("composerHeightFor", () => {
   it("grows to the content plus the borders while the draft fits under the cap", () => {
     expect(
-      composerHeightFor({ scrollHeight: 58, borderPx: 4, capPx: 146.4 }),
+      composerHeightFor({ borderPx: 4, capPx: 146.4, scrollHeight: 58 }),
     ).toEqual({
       heightPx: 62,
       scrolls: false,
@@ -23,7 +23,7 @@ describe("composerHeightFor", () => {
 
   it("stops at the cap and scrolls once the draft is taller than the cap", () => {
     expect(
-      composerHeightFor({ scrollHeight: 310, borderPx: 4, capPx: 146.4 }),
+      composerHeightFor({ borderPx: 4, capPx: 146.4, scrollHeight: 310 }),
     ).toEqual({
       heightPx: 146.4,
       scrolls: true,
@@ -33,9 +33,9 @@ describe("composerHeightFor", () => {
   it("has no cap when none is declared", () => {
     expect(
       composerHeightFor({
-        scrollHeight: 310,
         borderPx: 4,
         capPx: Number.POSITIVE_INFINITY,
+        scrollHeight: 310,
       }),
     ).toEqual({
       heightPx: 314,
@@ -45,15 +45,35 @@ describe("composerHeightFor", () => {
 });
 
 describe("lengthToPx", () => {
+  // 9.15rem at 16 pixels a rem, and the decimal places a float comparison holds to.
+  const REM_CAP_PX = 146.4;
+  const DIGITS = 6;
+
   it("reads px and rem, with rem at the page's 16 pixels", () => {
-    expect(lengthToPx("146.4px")).toBe(146.4);
-    expect(lengthToPx("9.15rem")).toBeCloseTo(146.4, 6);
+    expect(lengthToPx("146.4px")).toBe(REM_CAP_PX);
+    expect(lengthToPx("9.15rem")).toBeCloseTo(REM_CAP_PX, DIGITS);
   });
 
   it("reads min() of a length and a window-height unit against the window's height", () => {
-    expect(lengthToPx("min(9.15rem, 22svh)", 390)).toBeCloseTo(85.8, 6);
-    expect(lengthToPx("min(9.15rem, 22svh)", 844)).toBeCloseTo(146.4, 6);
-    expect(lengthToPx("max(1px, 50vh)", 400)).toBeCloseTo(200, 6);
+    // 22svh of a 390 px window is 85.8 px, under the cap; of an 844 px window it is over.
+    const shortWindow = 390;
+    const shortCap = 85.8;
+    const tallWindow = 844;
+    // 50vh of a 400 px window.
+    const window = 400;
+    const halfWindow = 200;
+    expect(lengthToPx("min(9.15rem, 22svh)", shortWindow)).toBeCloseTo(
+      shortCap,
+      DIGITS,
+    );
+    expect(lengthToPx("min(9.15rem, 22svh)", tallWindow)).toBeCloseTo(
+      REM_CAP_PX,
+      DIGITS,
+    );
+    expect(lengthToPx("max(1px, 50vh)", window)).toBeCloseTo(
+      halfWindow,
+      DIGITS,
+    );
   });
 
   it("applies no cap to a window-height unit when the window's height is unknown", () => {
@@ -82,7 +102,8 @@ describe("fitComposerInput", () => {
     expect(textarea.style.height).toBe("146.4px");
     expect(textarea.style.overflowY).toBe("auto");
 
-    content = 62;
+    const shortContent = 62;
+    content = shortContent;
     fitComposerInput(textarea);
     expect(textarea.style.height).toBe("62px");
     expect(textarea.style.overflowY).toBe("hidden");

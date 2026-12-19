@@ -8,6 +8,9 @@ import {
   sourceOf,
 } from "./codex_diagram_support";
 
+/** More turns than the renderer's queue needs to draw every marked diagram. */
+const SETTLE_TURNS_MAX = 200;
+
 export function markedBlock(source: string): Element {
   const pre = document.createElement("pre");
   pre.dataset["bnestDiagram"] = "mermaid";
@@ -24,7 +27,7 @@ function paragraph(text: string): Element {
   return p;
 }
 
-export function addReply(state: Scene, children: Node[]): void {
+export function addReply(state: Scene, children: readonly Node[]): void {
   const article = document.createElement("article");
   article.dataset["role"] = "assistant-message";
   article.id = `assistant-message-${state.nextReply}`;
@@ -36,26 +39,29 @@ export function addReply(state: Scene, children: Node[]): void {
   state.root.append(article);
 }
 
-// Draws every marked diagram in the page: one watcher per conversation, as the ChatDiagrams hook keeps.
-export async function drawMarked(state: Scene): Promise<void> {
-  if (state.renderer === null)
-    throw new Error("the diagram renderer is not ready");
-  state.watcher ??= state.renderer.observeDiagrams(state.root, {
-    focusable: true,
-  });
-  await settle(state);
-}
-
 // Lets the renderer's queue run until no marked diagram is left in the page.
 export async function settle(state: Scene): Promise<void> {
-  for (let turn = 0; turn < 200; turn += 1) {
+  for (let turn = 0; turn < SETTLE_TURNS_MAX; turn += 1) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
     await new Promise((resolve) => {
       setTimeout(resolve, 0);
     });
-    if (state.root.querySelector(MARKER) === null) return;
+    if (state.root.querySelector(MARKER) === null) {
+      return;
+    }
   }
   throw new Error("a marked diagram was never replaced");
+}
+
+// Draws every marked diagram in the page: one watcher per conversation, as the ChatDiagrams hook keeps.
+export async function drawMarked(state: Scene): Promise<void> {
+  if (state.renderer === null) {
+    throw new Error("the diagram renderer is not ready");
+  }
+  state.watcher ??= state.renderer.observeDiagrams(state.root, {
+    focusable: true,
+  });
+  await settle(state);
 }
 
 export function drawnFigures(state: Scene): Element[] {
@@ -68,7 +74,9 @@ export function drawnFigures(state: Scene): Element[] {
 
 export function latestFigure(state: Scene): Element {
   const figure = drawnFigures(state).at(-1);
-  if (figure === undefined) throw new Error("no drawn diagram is on the page");
+  if (figure === undefined) {
+    throw new Error("no drawn diagram is on the page");
+  }
   return figure;
 }
 
@@ -98,7 +106,10 @@ export const step = (
   handler,
 });
 
-/** The diagram engine failing to load or start, and hostile diagram text in a reply. */
+/**
+ * The diagram engine failing to load or start, and hostile diagram text in a reply.
+ * @returns {StepDefinition[]} The step bindings.
+ */
 export function engineAndReplyTextSteps(): StepDefinition[] {
   return [
     step("the diagram engine cannot be loaded", (context) => {
@@ -144,7 +155,10 @@ export function engineAndReplyTextSteps(): StepDefinition[] {
   ];
 }
 
-/** A reply with no diagram, and a reply whose marked diagrams the browser draws. */
+/**
+ * A reply with no diagram, and a reply whose marked diagrams the browser draws.
+ * @returns {StepDefinition[]} The step bindings.
+ */
 export function replyDiagramSteps(): StepDefinition[] {
   return [
     step(

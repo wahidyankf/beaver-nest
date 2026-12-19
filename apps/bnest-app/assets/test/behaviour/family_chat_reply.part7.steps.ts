@@ -14,7 +14,6 @@ import {
   committedFor,
   hidden,
   isRendered,
-  type Page,
   pressKey,
   rowFor,
   settle,
@@ -23,9 +22,9 @@ import {
   waitFor,
   watchPendingRows,
 } from "./support/browser_room";
+import type { Page } from "./support/browser_room";
 import { recall, remember } from "./support/scenario_memory";
 import {
-  type Seed,
   expect,
   menuHost,
   messageElement,
@@ -35,50 +34,55 @@ import {
   step,
   targetId,
 } from "./family_chat_reply.part1.steps";
+import type { Seed } from "./family_chat_reply.part1.steps";
 import {
   pressAndRecord,
   pressUntil,
   recordFocus,
 } from "./family_chat_reply.part6.steps";
 
+/** More Tab presses than the trail to the history takes. */
+const TABS_TO_HISTORY_MAX = 20;
+/** More presses than the walk to the target message or its menu item takes. */
+const PRESSES_MAX = 5;
+
 step(
   "the visitor moves focus into the history, selects a message, opens the menu, chooses {string}, types, and sends",
   async (label) => {
     const page = activePage();
-    const trail: HTMLElement[] = [];
-    remember("focusTrail", trail);
+    let trail: readonly HTMLElement[] = [];
     const isMessage = (): boolean =>
-      asDom<HTMLElement | null>(page.document.activeElement)?.dataset?.[
+      asDom<HTMLElement | null>(page.document.activeElement)?.dataset[
         "role"
       ] === "family-chat-message";
-    await pressUntil(trail, "Tab", 20, isMessage);
+    trail = await pressUntil(trail, "Tab", TABS_TO_HISTORY_MAX, isMessage);
     expect(isMessage(), "Tab never reached the history");
-    await pressUntil(
+    trail = await pressUntil(
       trail,
       "ArrowUp",
-      5,
+      PRESSES_MAX,
       () => page.document.activeElement === requireTarget(),
     );
     expect(
       page.document.activeElement === requireTarget(),
       "the arrows never reached the message",
     );
-    await pressAndRecord(trail, "Enter");
-    await pressUntil(
+    trail = await pressAndRecord(trail, "Enter");
+    trail = await pressUntil(
       trail,
       "Tab",
-      5,
+      PRESSES_MAX,
       () => page.document.activeElement?.textContent === label,
     );
     expect(
       page.document.activeElement?.textContent === label,
       `keyboard focus never reached ${JSON.stringify(label)}`,
     );
-    await pressAndRecord(trail, "Enter");
+    trail = await pressAndRecord(trail, "Enter");
     typeText("Oke, aku siap");
     const queued = watchPendingRows(page);
     // A keyboard visitor has a fine pointer, so Enter sends and Shift+Enter starts a new line (ADR 005, decision 1).
-    await pressAndRecord(trail, "Enter");
+    trail = await pressAndRecord(trail, "Enter");
     await waitFor(() => queued.length > 0, "Enter to send the reply");
     remember("clientMessageId", queued[0]);
     await waitFor(
@@ -86,13 +90,15 @@ step(
       "the reply to commit",
     );
     await settle();
-    recordFocus(trail);
+    remember("focusTrail", recordFocus(trail));
   },
 );
 
 step("the sent message renders a quote of the selected message", async () => {
   const committed = committedFor(recall<string>("clientMessageId"));
-  if (!committed) throw new Error("nothing was committed");
+  if (!committed) {
+    throw new Error("nothing was committed");
+  }
   await waitFor(
     () => rowFor(committed.id) !== null,
     "the sent message to reconcile",
@@ -107,7 +113,7 @@ step("the sent message renders a quote of the selected message", async () => {
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The whole journey works from the keyboard alone
 step("focus is never left on a control the visitor cannot operate", () => {
   const page = activePage();
-  const trail = recall<HTMLElement[]>("focusTrail");
+  const trail = recall<readonly HTMLElement[]>("focusTrail");
   expect(trail.length > 0, "no keyboard focus was recorded");
   for (const focused of trail.slice(0, -1)) {
     // Each stop was operable when focus was on it; one that has since been
@@ -120,7 +126,7 @@ step("focus is never left on a control the visitor cannot operate", () => {
   const last = asDom<HTMLElement>(trail.at(-1));
   expect(
     last === page.elements.input && page.document.activeElement === last,
-    `focus ended on ${String(last.dataset["role"] ?? last.tagName)}`,
+    `focus ended on ${last.dataset["role"] ?? last.tagName}`,
   );
   expect(
     isRendered(last) && !page.elements.input.disabled,
@@ -141,7 +147,9 @@ function rovingStop(page: Page): HTMLElement {
   const stop = page.elements.list.querySelector<HTMLElement>(
     '[data-role="family-chat-message"][tabindex="0"]',
   );
-  if (!stop) throw new Error("the history offers no tab stop");
+  if (!stop) {
+    throw new Error("the history offers no tab stop");
+  }
   return stop;
 }
 
@@ -152,8 +160,9 @@ step(
     const order = tabOrder(page.document);
     const stopIndex = order.indexOf(rovingStop(page));
     const before = order[stopIndex - 1];
-    if (stopIndex <= 0 || !before)
+    if (stopIndex <= 0 || !before) {
       throw new Error("nothing precedes the history in tab order");
+    }
     before.focus();
     await pressKey("Tab");
   },

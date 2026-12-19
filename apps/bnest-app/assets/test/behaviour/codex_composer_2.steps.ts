@@ -22,9 +22,9 @@ step("the visitor presses Escape", () => {
   target.dispatchEvent(
     asDouble<Event>(
       new built.window.KeyboardEvent("keydown", {
-        key: "Escape",
         bubbles: true,
         cancelable: true,
+        key: "Escape",
       }),
     ),
   );
@@ -62,7 +62,7 @@ step("the confirmation offers {string} and {string}", (yes, cancel) => {
     ...currentPage().document.querySelectorAll(
       "[data-role='clear-chat-confirm'] button",
     ),
-  ].map((button) => button.textContent?.trim());
+  ].map((button) => button.textContent.trim());
   check(
     buttons.join("|") === `${cancel}|${yes}`,
     `the confirmation offers ${buttons.join(", ")}`,

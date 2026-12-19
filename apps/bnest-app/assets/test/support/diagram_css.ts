@@ -26,13 +26,19 @@ export const CANVAS_SELECTOR = ".bnest-diagram-canvas";
  * A declaration block of diagrams.css with its whitespace collapsed. The formatter may wrap a long value over several
  * lines, so the whitespace just inside a parenthesis is dropped too: `min(\n  a,\n  b\n)` reads as `min(a, b)`. The
  * tokens themselves are compared exactly.
+ * @param {string} selector - The selector to read.
+ * @returns {string} The collapsed block.
  */
 export function declaredDiagramBlock(selector: string): string {
-  const escaped = selector.replaceAll(".", "\\.").replaceAll(" ", "\\s+");
+  const escaped = selector
+    .replaceAll(".", String.raw`\.`)
+    .replaceAll(" ", String.raw`\s+`);
   const match = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, "u").exec(
     DIAGRAM_CSS_TEXT,
   );
-  if (!match) throw new Error(`diagrams.css declares no ${selector} block`);
+  if (!match) {
+    throw new Error(`diagrams.css declares no ${selector} block`);
+  }
   return (match[1] ?? "")
     .replaceAll(/\s+/gu, " ")
     .replaceAll(/\(\s/gu, "(")

@@ -19,10 +19,10 @@ describe("createOutbox: seams and eligibility", () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
     const outbox = createOutbox({
-      userId,
-      roomSlug,
       clock,
+      roomSlug,
       transport: okTransport(clock),
+      userId,
     });
 
     outbox.pauseDrain();
@@ -42,13 +42,13 @@ describe("createOutbox: seams and eligibility", () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
     const outbox = createOutbox({
-      userId,
-      roomSlug,
       clock,
+      roomSlug,
       transport: scriptedTransport(
         { ok: false, retryable: true },
-        { ok: true, message: { id: "server-1" } },
+        { message: { id: "server-1" }, ok: true },
       ),
+      userId,
     });
 
     const id = await sendId(outbox, "flaky");
@@ -63,6 +63,7 @@ describe("createOutbox: seams and eligibility", () => {
 
 describe("createOutbox: the persisted schema", () => {
   it("exports a schema version for the persisted queue format", () => {
-    expect(QUEUE_SCHEMA_VERSION).toBe(2);
+    const currentVersion = 2;
+    expect(QUEUE_SCHEMA_VERSION).toBe(currentVersion);
   });
 });

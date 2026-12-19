@@ -1,11 +1,17 @@
 import { fileURLToPath } from "node:url";
+import {
+  NON_TEXT_CONTRAST_MIN,
+  TEXT_CONTRAST_MIN,
+  luminanceContrast,
+  relativeLuminance,
+} from "../../support/wcag_contrast";
 // @vitest-environment happy-dom
 // ADR 004, Decision 5: every colour Mermaid draws comes from a site token, resolved to rgb() before
 // drawing, and each text and fill pair reaches WCAG contrast. The hex values are read from app.css, so
 // a palette change that breaks contrast fails here.
 
 import { readFileSync } from "node:fs";
-import path, { resolve } from "node:path";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   THEME_TOKENS,
@@ -16,7 +22,13 @@ import { asDouble } from "../../support/boundary";
 
 type TokenResolver = NonNullable<Parameters<typeof readThemeVariables>[0]>;
 
-/** A resolver that answers `value` for one token and asks the real resolver for every other. */
+/**
+ * A resolver that answers `value` for one token and asks the real resolver for every other.
+ * @param {TokenResolver} resolveToken - The real resolver.
+ * @param {string} token - The token to override.
+ * @param {string} value - The value to answer for it.
+ * @returns {TokenResolver} The overriding resolver.
+ */
 function overrideToken(
   resolveToken: TokenResolver,
   token: string,
@@ -26,7 +38,12 @@ function overrideToken(
     name === token ? value : resolveToken(name, property);
 }
 
-/** The colour for a theme key; a key the theme does not set compares as empty. */
+/**
+ * The colour for a theme key; a key the theme does not set compares as empty.
+ * @param {Readonly<Record<string, string>>} variables - The theme variables.
+ * @param {string} key - The theme key to read.
+ * @returns {string} The colour, or an empty string.
+ */
 function colourOf(
   variables: Readonly<Record<string, string>>,
   key: string,
@@ -34,50 +51,50 @@ function colourOf(
   return variables[key] ?? "";
 }
 
-// happy-dom replaces the global URL, so the path is built from the directory, not a URL object.
-const APP_CSS = resolve(
+// Happy-dom replaces the global URL, so the path is built from the directory, not a URL object.
+const APP_CSS = path.resolve(
   // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
   path.dirname(fileURLToPath(import.meta.url)),
   "../../../css/app.css",
 );
 // The Bnest tokens live in the shared chat stylesheet, which app.css imports (ADR 004, Decision 6).
-const CHAT_SHARED_CSS = resolve(
+const CHAT_SHARED_CSS = path.resolve(
   // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
   path.dirname(fileURLToPath(import.meta.url)),
   "../../../css/chat_shared.css",
 );
 
 const EXPECTED_TOKENS: Record<string, string> = {
-  background: "--bnest-paper",
-  edgeLabelBackground: "--bnest-paper",
-  tertiaryColor: "--bnest-paper",
-  primaryColor: "--bnest-canvas",
-  mainBkg: "--bnest-canvas",
-  clusterBkg: "--bnest-canvas",
   actorBkg: "--bnest-canvas",
-  secondaryColor: "--bnest-sun-light",
-  noteBkgColor: "--bnest-sun-light",
-  primaryTextColor: "--bnest-ink",
-  secondaryTextColor: "--bnest-ink",
-  tertiaryTextColor: "--bnest-ink",
-  textColor: "--bnest-ink",
-  noteTextColor: "--bnest-ink",
-  actorTextColor: "--bnest-ink",
-  titleColor: "--bnest-ink",
-  primaryBorderColor: "--bnest-ink-soft",
-  lineColor: "--bnest-ink-soft",
-  nodeBorder: "--bnest-ink-soft",
-  clusterBorder: "--bnest-ink-soft",
   actorBorder: "--bnest-ink-soft",
   actorLineColor: "--bnest-ink-soft",
-  signalColor: "--bnest-ink-soft",
+  actorTextColor: "--bnest-ink",
+  background: "--bnest-paper",
+  clusterBkg: "--bnest-canvas",
+  clusterBorder: "--bnest-ink-soft",
+  edgeLabelBackground: "--bnest-paper",
+  fontFamily: "--bnest-body",
+  lineColor: "--bnest-ink-soft",
+  mainBkg: "--bnest-canvas",
+  nodeBorder: "--bnest-ink-soft",
+  noteBkgColor: "--bnest-sun-light",
+  noteTextColor: "--bnest-ink",
   pie1: "--bnest-lagoon",
   pie2: "--bnest-sun-light",
   pie3: "--sifat-mustahil",
   pie4: "--sifat-wajib",
   pie5: "--bnest-canvas",
   pie6: "--bnest-paper",
-  fontFamily: "--bnest-body",
+  primaryBorderColor: "--bnest-ink-soft",
+  primaryColor: "--bnest-canvas",
+  primaryTextColor: "--bnest-ink",
+  secondaryColor: "--bnest-sun-light",
+  secondaryTextColor: "--bnest-ink",
+  signalColor: "--bnest-ink-soft",
+  tertiaryColor: "--bnest-paper",
+  tertiaryTextColor: "--bnest-ink",
+  textColor: "--bnest-ink",
+  titleColor: "--bnest-ink",
 };
 
 const TEXT_KEYS = [
@@ -118,18 +135,23 @@ const LINE_KEYS = [
   "signalColor",
 ];
 
-/** The hex value of every colour token declared in a `:root` block of the shipped stylesheets. */
+/**
+ * The hex value of every colour token declared in a `:root` block of the shipped stylesheets.
+ * @returns {Map<string, string>} The colour of each token, by token name.
+ */
 function cssColours(): Map<string, string> {
   const css = [CHAT_SHARED_CSS, APP_CSS]
     .map((file) => readFileSync(file, "utf8"))
     .join("\n");
   const colours = new Map<string, string>();
-  for (const block of css.matchAll(/:root\s*\{([^}]*)\}/gu)) {
+  for (const block of css.matchAll(/:root\s*\{(?<body>[^}]*)\}/gu)) {
     for (const declaration of (block[1] ?? "").matchAll(
-      /(--(?:bnest|sifat)-[a-z-]+):\s*(#[0-9a-f]{6})\s*;/giu,
+      /(?<name>--(?:bnest|sifat)-[a-z-]+):\s*(?<value>#[0-9a-f]{6})\s*;/giu,
     )) {
       const [, token, hex] = declaration;
-      if (token && hex && !colours.has(token)) colours.set(token, hex);
+      if (token !== undefined && hex !== undefined && !colours.has(token)) {
+        colours.set(token, hex);
+      }
     }
   }
   return colours;
@@ -137,19 +159,43 @@ function cssColours(): Map<string, string> {
 
 const COLOURS = cssColours();
 
+// Each colour channel is a two-digit hexadecimal number.
+const HEX_RADIX = 16;
+
 function hexToRgb(hex: string): [number, number, number] {
-  const value = Number.parseInt(hex.slice(1), 16);
-  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  const channels =
+    /^#(?<red>[\da-f]{2})(?<green>[\da-f]{2})(?<blue>[\da-f]{2})$/iu.exec(
+      hex,
+    )?.groups;
+  if (channels === undefined) {
+    throw new Error(`not a #rrggbb colour: ${hex}`);
+  }
+  return [
+    Number.parseInt(channels["red"] ?? "", HEX_RADIX),
+    Number.parseInt(channels["green"] ?? "", HEX_RADIX),
+    Number.parseInt(channels["blue"] ?? "", HEX_RADIX),
+  ];
 }
 
-/** The rgb() form a browser returns for a resolved colour, which is what the module receives. */
+/**
+ * The rgb() form a browser returns for a resolved colour, which is what the module receives.
+ * @param {string} token - The colour token.
+ * @returns {string} The colour in rgb() form.
+ */
 function rgbOf(token: string): string {
   const hex = COLOURS.get(token);
-  if (hex === undefined) throw new Error(`no colour for ${token}`);
+  if (hex === undefined) {
+    throw new Error(`no colour for ${token}`);
+  }
   return `rgb(${hexToRgb(hex).join(", ")})`;
 }
 
-/** A resolver that answers from app.css, the way the browser answers from the page. */
+/**
+ * A resolver that answers from app.css, the way the browser answers from the page.
+ * @param {string} token - The token to resolve.
+ * @param {"color" | "font-family"} property - The CSS property the token is read for.
+ * @returns {string} The resolved value.
+ */
 const cssResolver = (
   token: string,
   property: "color" | "font-family",
@@ -159,22 +205,14 @@ const cssResolver = (
     : rgbOf(token);
 
 function luminance(rgb: string): number {
-  const [r, g, b] = asDouble<[number, number, number]>(
-    (rgb.match(/\d+/gu) ?? []).map((channel) => Number(channel) / 255),
+  const [red, green, blue] = asDouble<[number, number, number]>(
+    (rgb.match(/\d+/gu) ?? []).map(Number),
   );
-  const [R, G, B] = asDouble<[number, number, number]>(
-    [r, g, b].map((c) =>
-      c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
-    ),
-  );
-  return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+  return relativeLuminance(red, green, blue);
 }
 
-function contrast(a: string, b: string): number {
-  const [light, dark] = asDouble<[number, number]>(
-    [luminance(a), luminance(b)].toSorted((x, y) => y - x),
-  );
-  return (light + 0.05) / (dark + 0.05);
+function contrast(first: string, second: string): number {
+  return luminanceContrast(luminance(first), luminance(second));
 }
 
 describe("theme token mapping", () => {
@@ -230,7 +268,9 @@ describe("contrast of the mapped palette (ADR 004 Decision 5)", () => {
         colourOf(themeVariables, text),
         colourOf(themeVariables, fill),
       );
-      expect(ratio, `${text} on ${fill}`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio, `${text} on ${fill}`).toBeGreaterThanOrEqual(
+        TEXT_CONTRAST_MIN,
+      );
     }
   });
 
@@ -242,7 +282,9 @@ describe("contrast of the mapped palette (ADR 004 Decision 5)", () => {
           colourOf(themeVariables, line),
           colourOf(themeVariables, surface),
         );
-        expect(ratio, `${line} on ${surface}`).toBeGreaterThanOrEqual(3);
+        expect(ratio, `${line} on ${surface}`).toBeGreaterThanOrEqual(
+          NON_TEXT_CONTRAST_MIN,
+        );
       }
     },
   );
@@ -253,7 +295,10 @@ describe("pageResolver", () => {
     document.documentElement.style.setProperty("--bnest-ink", "#153f42");
     const before = document.body.children.length;
 
-    const colour = pageResolver(document, window)("--bnest-ink", "color");
+    const colour = pageResolver(document, globalThis.window)(
+      "--bnest-ink",
+      "color",
+    );
 
     // A browser reports rgb(); happy-dom reports the stylesheet value it resolved. Both are the same colour.
     expect(["#153f42", "rgb(21, 63, 66)"]).toContain(colour);

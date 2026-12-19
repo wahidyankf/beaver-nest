@@ -19,6 +19,11 @@ import { drawnFigure } from "../../../js/diagrams/diagram_figure.js";
 import { must } from "../../support/boundary";
 import { linkedList, messageById, overflow } from "./roving_focus_support";
 
+// List sizes: a few messages, a handful, and many.
+const FEW_MESSAGES = 3;
+const HANDFUL = 5;
+const MANY_MESSAGES = 50;
+
 beforeEach(() => {
   vi.useFakeTimers();
 });
@@ -29,7 +34,7 @@ afterEach(() => {
 
 describe("rovingInvariantHolds for message content: the stop", () => {
   it("holds for the stop with a link, an overflowing table, and a drawn diagram", () => {
-    const list = linkedList(3);
+    const list = linkedList(FEW_MESSAGES);
     const roving = createRovingFocus(list);
     roving.refresh();
     const stop = messageById(list, "1002");
@@ -51,14 +56,14 @@ describe("rovingInvariantHolds for message content: the stop", () => {
     roving.refresh();
     body.append(
       drawnFigure({
+        focusable: false,
         image: {
+          height: 100,
           src: "data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C%2Fsvg%3E",
           width: 200,
-          height: 100,
         },
         kind: "Flowchart",
         source: "flowchart TD",
-        focusable: false,
       }),
     );
     roving.refresh();
@@ -69,7 +74,7 @@ describe("rovingInvariantHolds for message content: the stop", () => {
 
 describe("rovingInvariantHolds for message content: failures", () => {
   it("fails when a link in a message that is not the stop is reachable by Tab", () => {
-    const list = linkedList(3);
+    const list = linkedList(FEW_MESSAGES);
     createRovingFocus(list).refresh();
     must(
       messageById(list, "1000").querySelector<HTMLElement>("a[href]"),
@@ -79,7 +84,7 @@ describe("rovingInvariantHolds for message content: failures", () => {
     expect(rovingInvariantHolds(list)).toBe(false);
   });
   it("fails when a control that is not message content is reachable inside the stop", () => {
-    const list = linkedList(3);
+    const list = linkedList(FEW_MESSAGES);
     createRovingFocus(list).refresh();
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
@@ -96,7 +101,7 @@ describe("rovingInvariantHolds for message content: failures", () => {
 
 describe("createRovingFocus raises only the stop's content: the stop", () => {
   it("leaves one link reachable among fifty messages that each carry one", () => {
-    const list = linkedList(50);
+    const list = linkedList(MANY_MESSAGES);
     createRovingFocus(list).refresh();
 
     const reachable = [...list.querySelectorAll<HTMLElement>("a[href]")].filter(
@@ -111,7 +116,7 @@ describe("createRovingFocus raises only the stop's content: the stop", () => {
     expect(rovingInvariantHolds(list)).toBe(true);
   });
   it("moves the raised content with the stop on arrow keys", () => {
-    const list = linkedList(5);
+    const list = linkedList(HANDFUL);
     const roving = createRovingFocus(list);
     roving.refresh();
 

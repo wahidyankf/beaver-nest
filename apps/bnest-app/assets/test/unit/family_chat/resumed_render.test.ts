@@ -10,30 +10,43 @@ import { renderResumedPendingMessages } from "../../../js/family_chat/mount_brow
 import { createFakeClock } from "../../support/fake_clock";
 import { asDouble } from "../../support/boundary";
 
+// A server attachment id is 32 characters long.
+const ID_LENGTH = 32;
+
 function storeDouble(): {
   calls: { kind: string; id: string; message?: { id: string } }[];
   store: {
-    renderPending: (message: { clientMessageId: string }) => number;
+    renderPending: (message: Readonly<{ clientMessageId: string }>) => number;
     updatePendingStatus: () => void;
-    reconcile: (id: string, message: { id: string }) => number;
+    reconcile: (id: string, message: Readonly<{ id: string }>) => number;
   };
 } {
   const calls: { kind: string; id: string; message?: { id: string } }[] = [];
   return {
     calls,
     store: {
-      renderPending: (message: { clientMessageId: string }) =>
-        calls.push({ kind: "pending", id: message.clientMessageId }),
-      updatePendingStatus: () => {},
-      reconcile: (id: string, message: { id: string }) =>
-        calls.push({ kind: "reconcile", id, message }),
+      reconcile: (id: string, message: Readonly<{ id: string }>) =>
+        calls.push({ id, kind: "reconcile", message }),
+      renderPending: (message: Readonly<{ clientMessageId: string }>) =>
+        calls.push({ id: message.clientMessageId, kind: "pending" }),
+      updatePendingStatus: () => {
+        // The double records nothing.
+      },
     },
   };
 }
 
-/** The id of a message the outbox accepted; a refusal stops the scenario with its reason. */
+/**
+ * The id of a message the outbox accepted; a refusal stops the scenario with its reason.
+ *
+ * @param {string | null | undefined} id - The id the outbox returned.
+ * @param {string} refusal - The reason the scenario stops with when the outbox refused.
+ * @returns {string} The accepted message id.
+ */
 function requireSent(id: string | null | undefined, refusal: string): string {
-  if (!id) throw new Error(refusal);
+  if (id === null || id === undefined || id === "") {
+    throw new Error(refusal);
+  }
   return id;
 }
 
@@ -41,14 +54,13 @@ describe("rendering the sends a reopened room resumed", () => {
   it("shows the committed message of a resumed send that reached Sent before the room rendered", async () => {
     const clock = createFakeClock();
     const outbox = createOutbox({
-      userId: "test-user-resumed-render",
-      roomSlug: "ruang-keluarga",
       clock,
-      transport: ({ clientMessageId, body }) =>
-        Promise.resolve({
-          ok: true as const,
-          message: { id: `server-${clientMessageId}`, body },
-        }),
+      roomSlug: "ruang-keluarga",
+      transport: async ({ clientMessageId, body }) => ({
+        message: { body, id: `server-${clientMessageId}` },
+        ok: true as const,
+      }),
+      userId: "test-user-resumed-render",
     });
     const id = requireSent(
       await outbox.send("Sent while the history loaded"),
@@ -60,20 +72,24 @@ describe("rendering the sends a reopened room resumed", () => {
     const { calls, store } = storeDouble();
     renderResumedPendingMessages(
       asDouble<never>({
+        history: {
+          noteArrival: () => {
+            // The double records nothing.
+          },
+        },
         outbox,
         store,
-        history: { noteArrival: () => {} },
       }),
       asDouble<never>({ outboxStatus: { textContent: "" } }),
     );
 
     expect(calls).toEqual([
       {
-        kind: "reconcile",
         id,
+        kind: "reconcile",
         message: {
-          id: `server-${id}`,
           body: "Sent while the history loaded",
+          id: `server-${id}`,
         },
       },
     ]);
@@ -84,40 +100,53 @@ describe("rendering a resumed photo send", () => {
   it("draws the queued photo message with its attachments", async () => {
     const clock = createFakeClock();
     const outbox = createOutbox({
-      userId: "test-user-resumed-photo",
-      roomSlug: "ruang-keluarga",
       clock,
-      transport: () => new Promise(() => {}),
+      roomSlug: "ruang-keluarga",
+      transport: async () =>
+        new Promise(() => {
+          // Never settles, so the call stays pending.
+        }),
+      userId: "test-user-resumed-photo",
     });
     const blob = new Blob(["photo"], { type: "image/png" });
     requireSent(
       await outbox.send("", {
-        attachmentIds: ["a".repeat(32)],
         attachmentBlobs: [blob],
+        attachmentIds: ["a".repeat(ID_LENGTH)],
       }),
       "the outbox refused the photo message",
     );
 
-    const rendered: { attachmentIds?: string[]; attachments?: unknown[] }[] =
-      [];
+    const rendered: Readonly<{
+      attachmentIds?: readonly string[];
+      attachments?: readonly unknown[];
+    }>[] = [];
     renderResumedPendingMessages(
       asDouble<never>({
+        history: {
+          noteArrival: () => {
+            // The double records nothing.
+          },
+        },
         outbox,
         store: {
+          reconcile: () => 0,
           renderPending: (message: (typeof rendered)[number]) => {
             rendered.push(message);
             return 1;
           },
-          updatePendingStatus: () => {},
-          reconcile: () => 0,
+          updatePendingStatus: () => {
+            // The double records nothing.
+          },
         },
-        history: { noteArrival: () => {} },
       }),
       asDouble<never>({ outboxStatus: { textContent: "" } }),
     );
 
     expect(rendered).toHaveLength(1);
-    expect(rendered[0]?.attachmentIds).toEqual(["a".repeat(32)]);
-    expect(rendered[0]?.attachments).toEqual([{ id: "a".repeat(32), blob }]);
+    expect(rendered[0]?.attachmentIds).toEqual(["a".repeat(ID_LENGTH)]);
+    expect(rendered[0]?.attachments).toEqual([
+      { blob, id: "a".repeat(ID_LENGTH) },
+    ]);
   });
 });

@@ -12,7 +12,11 @@ import {
   unnameScrollRegion,
 } from "../../js/scroll_region_names.js";
 
-/** Declares an element as overflowing its box, the way a browser measures a wide table or code block. */
+/**
+ * Declares an element as overflowing its box, the way a browser measures a wide table or code block.
+ *
+ * @param {HTMLElement} element - The element to declare as overflowing.
+ */
 function overflow(element: HTMLElement): void {
   Object.defineProperty(element, "scrollWidth", {
     configurable: true,
@@ -24,7 +28,11 @@ function overflow(element: HTMLElement): void {
   });
 }
 
-/** Declares an element as exactly its box: nothing to scroll. */
+/**
+ * Declares an element as exactly its box: nothing to scroll.
+ *
+ * @param {HTMLElement} element - The element to declare as fitting its box.
+ */
 function fits(element: HTMLElement): void {
   Object.defineProperty(element, "scrollWidth", {
     configurable: true,

@@ -16,7 +16,6 @@ import {
 import {
   FINE,
   TOUCH,
-  type ViewState,
   fakeBox,
   fakeKey,
   press,
@@ -24,6 +23,7 @@ import {
   sendPage,
   viewOf,
 } from "./chat_keys_support";
+import type { ViewState } from "./chat_keys_support";
 
 // One listener and one spy serve the four composer groups below; the
 // listener is installed once, by the first test that needs it.
@@ -38,7 +38,7 @@ describe("an input method's Enter (keyCode 229)", () => {
   it("is ignored on either pointer, with or without Shift, so Safari's composition Enter never sends", () => {
     for (const touch of [TOUCH, FINE]) {
       for (const shiftKey of [false, true]) {
-        expect(keyIntent({ key: "Enter", shiftKey, keyCode: 229 }, touch)).toBe(
+        expect(keyIntent({ key: "Enter", keyCode: 229, shiftKey }, touch)).toBe(
           "ignore",
         );
       }
@@ -81,8 +81,8 @@ describe("sendOnKey, the rule both message boxes share (Family Chat and Codex)",
       const send = vi.fn<() => void>();
       const keyPress = fakeKey({
         key: "Enter",
-        shiftKey: coarse,
         repeat: true,
+        shiftKey: coarse,
       });
 
       sendOnKey(keyPress, coarse, send);
@@ -127,14 +127,14 @@ describe("keepFocusOnSendPress on a page", () => {
 
   it("cancels the default of a pointer press and a mouse press on the Send button, so focus stays in the box", () => {
     const { send } = sendPage();
-    keepFocusOnSendPress(window);
+    keepFocusOnSendPress(globalThis);
     expect(pressDefaultCancelled(send, "pointerdown")).toBe(true);
     expect(pressDefaultCancelled(send, "mousedown")).toBe(true);
   });
 
   it("leaves presses on the message box and on other buttons alone", () => {
     const { box, options } = sendPage();
-    keepFocusOnSendPress(window);
+    keepFocusOnSendPress(globalThis);
     expect(pressDefaultCancelled(box, "pointerdown")).toBe(false);
     expect(pressDefaultCancelled(box, "mousedown")).toBe(false);
     expect(pressDefaultCancelled(options, "mousedown")).toBe(false);
@@ -197,7 +197,7 @@ describe("installComposerKeys: the family chat box", () => {
         <textarea data-role="family-chat-message-input"></textarea>
         <button type="submit" class="composer-send family-chat-send" data-role="family-chat-send"><span>Send</span></button>
       </form>`;
-    keepFocusOnSendPress(window);
+    keepFocusOnSendPress(globalThis);
     const send = asDom<HTMLElement>(
       document.querySelector<HTMLElement>(".family-chat-send span"),
     );

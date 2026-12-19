@@ -9,13 +9,7 @@
 // A message's body is the Markdown the feature's docstring holds, as the member typed it. Each body that a server
 // reply needs has a recorded production rendering in `support/family_chat_rendered_bodies.json`.
 
-import * as familyChatDiagramsSupportModule from "./family_chat_diagrams_support";
-import * as familyChatDiagrams1StepsModule from "./family_chat_diagrams_1.steps";
-import * as familyChatDiagrams2StepsModule from "./family_chat_diagrams_2.steps";
-export { familyChatDiagramSteps } from "./family_chat_diagrams_support";
+import "./family_chat_diagrams_1.steps";
+import "./family_chat_diagrams_2.steps";
 
-export const loadedModules = [
-  familyChatDiagramsSupportModule,
-  familyChatDiagrams1StepsModule,
-  familyChatDiagrams2StepsModule,
-];
+export { familyChatDiagramSteps } from "./family_chat_diagrams_support";

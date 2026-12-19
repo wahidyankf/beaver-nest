@@ -36,10 +36,18 @@ import {
 import { openWithDistantReply } from "./family_chat_reply.part5.steps";
 import { ORIGINAL } from "./family_chat_reply.part4.steps";
 
+/** Messages between the reply and what it quotes: two older pages, then more than five. */
+const TWO_PAGES_AWAY = 110;
+const BEYOND_FIVE_PAGES = 320;
+/** The most older pages a jump to a quoted message may request. */
+const JUMP_PAGES_MAX = 5;
+/** A quoted message on the first page. */
+const NEAR_REPLY_DISTANCE = 5;
+
 step(
   "a reply quotes a message two older pages above the loaded window",
   async () => {
-    await openWithDistantReply(110, "Distance");
+    await openWithDistantReply(TWO_PAGES_AWAY, "Distance");
     // The premise, asserted rather than assumed.
     expect(
       rowFor(targetId()) === null,
@@ -52,7 +60,7 @@ step(
 step(
   "a reply quotes a message more than five older pages above the loaded window",
   async () => {
-    await openWithDistantReply(320, "Unreachable");
+    await openWithDistantReply(BEYOND_FIVE_PAGES, "Unreachable");
     remember("queriesBeforeJump", historyQueries());
   },
 );
@@ -104,7 +112,10 @@ step("the history scrolls to it", async () => {
 step("no more than five older pages are requested", async () => {
   await settle();
   const requested = historyQueries() - recall<number>("queriesBeforeJump");
-  expect(requested <= 5, `the jump requested ${requested} older pages`);
+  expect(
+    requested <= JUMP_PAGES_MAX,
+    `the jump requested ${requested} older pages`,
+  );
   expect(requested > 0, "the jump requested no older page at all");
 });
 
@@ -130,7 +141,7 @@ step("the visitor's system requests reduced motion", () => {
 });
 
 step("the visitor jumps to a quoted message", async () => {
-  await openWithDistantReply(5, "Reduced motion");
+  await openWithDistantReply(NEAR_REPLY_DISTANCE, "Reduced motion");
   await clickOn(quoteIn(messageElement(recall<string>("replyId"))));
   await expectScrolledTo(targetId());
 });
@@ -158,34 +169,49 @@ step("the message is marked without an animated pulse", () => {
 });
 
 // --- Rule: Keyboard reach of the message history --------------------------
-/** Every element focus visited in a keyboard journey, in order. */
-export function recordFocus(trail: HTMLElement[]): void {
+/**
+ * Every element focus visited in a keyboard journey, in order, with the element focus is on now added.
+ * @param {readonly HTMLElement[]} trail - The elements focus visited so far.
+ * @returns {readonly HTMLElement[]} The trail with the focused element at its end.
+ */
+export function recordFocus(
+  trail: readonly HTMLElement[],
+): readonly HTMLElement[] {
   const active = asDom<HTMLElement | null>(activePage().document.activeElement);
-  if (active) trail.push(active);
+  return active ? [...trail, active] : trail;
 }
 
 export async function pressAndRecord(
-  trail: HTMLElement[],
+  trail: readonly HTMLElement[],
   key: string,
-  options: { shiftKey?: boolean } = {},
-): Promise<void> {
+  options: Readonly<{ shiftKey?: boolean }> = {},
+): Promise<readonly HTMLElement[]> {
   await pressKey(key, options);
-  recordFocus(trail);
+  return recordFocus(trail);
 }
 
 step("a visitor opens {string} using only a keyboard", async () => {
   await open([{ body: ORIGINAL }]);
 });
 
-/** Presses `key` until `done` holds or `limit` presses have gone, one press at a time. */
+/**
+ * Presses `key` until `done` holds or `limit` presses have gone, one press at a time.
+ * @param {readonly HTMLElement[]} trail - The focus trail so far.
+ * @param {string} key - The key to press.
+ * @param {number} limit - The most presses to make.
+ * @param {() => boolean} done - Whether the walk has reached its target.
+ * @returns {Promise<readonly HTMLElement[]>} The trail with every focused element added.
+ */
 export async function pressUntil(
-  trail: HTMLElement[],
+  trail: readonly HTMLElement[],
   key: string,
   limit: number,
   done: () => boolean,
-): Promise<void> {
+): Promise<readonly HTMLElement[]> {
+  let recorded = trail;
   for (let press = 0; press < limit && !done(); press += 1) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
-    await pressAndRecord(trail, key);
+    recorded = await pressAndRecord(recorded, key);
   }
+  return recorded;
 }

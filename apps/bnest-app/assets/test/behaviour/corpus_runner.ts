@@ -16,7 +16,7 @@ import {
   ParameterTypeRegistry,
 } from "@cucumber/cucumber-expressions";
 import { describe, expect, it } from "vitest";
-import { type StepContext, type StepDefinition } from "./family_chat.steps";
+import type { StepContext, StepDefinition } from "./family_chat.steps";
 import { must } from "../support/boundary";
 
 function parsePickles(source: string, uri: string): readonly Pickle[] {
@@ -31,7 +31,21 @@ function parsePickles(source: string, uri: string): readonly Pickle[] {
 
 interface CompiledStep {
   readonly definition: StepDefinition;
-  readonly expression: CucumberExpression;
+  // Only its matcher: the runner reads which step texts the expression matches and the arguments it captures.
+  readonly expression: Pick<CucumberExpression, "match">;
+}
+
+/** The parts of a compiled Gherkin step (a `PickleStep`) the runner reads. */
+interface ScenarioStep {
+  readonly text: string;
+  readonly type?: string;
+  readonly argument?: Readonly<{ docString?: Readonly<{ content: string }> }>;
+}
+
+/** The parts of a compiled Gherkin scenario (a `Pickle`) the runner reads. */
+interface Scenario {
+  readonly name: string;
+  readonly steps: readonly ScenarioStep[];
 }
 
 export interface Corpus {
@@ -50,10 +64,14 @@ export interface Corpus {
 // Requires every step of every pickle tagged `corpus.tag` to match exactly one of
 // `corpus.steps` (zero undefined, zero ambiguous, zero unused), then executes each
 // pickle's steps in order against a shared context.
-type Pickles = ReturnType<typeof parsePickles>;
+type Pickles = readonly Scenario[];
 type MatchSteps = (text: string) => CompiledStep[];
 
-/** The compiled step bindings, and the lookup from a step's text to the bindings that match it. */
+/**
+ * The compiled step bindings, and the lookup from a step's text to the bindings that match it.
+ * @param {Corpus} corpus - The corpus to run.
+ * @returns {{ compiledSteps: readonly CompiledStep[]; matchingSteps: MatchSteps }} The compiled bindings and their lookup.
+ */
 function compileBindings(corpus: Corpus): {
   compiledSteps: readonly CompiledStep[];
   matchingSteps: MatchSteps;
@@ -73,7 +91,11 @@ function compileBindings(corpus: Corpus): {
   return { compiledSteps, matchingSteps };
 }
 
-/** The scenarios of the feature file that carry the corpus's tag. */
+/**
+ * The scenarios of the feature file that carry the corpus's tag.
+ * @param {Corpus} corpus - The corpus to run.
+ * @returns {Pickles} The tagged scenarios.
+ */
 function scenariosFor(corpus: Corpus): Pickles {
   return parsePickles(
     readFileSync(corpus.featurePath, "utf8"),
@@ -83,10 +105,16 @@ function scenariosFor(corpus: Corpus): Pickles {
   );
 }
 
-/** Throws unless a step text matches exactly one binding: a step with none, or with several, fails the corpus. */
+/**
+ * Throws unless a step text matches exactly one binding: a step with none, or with several, fails the corpus.
+ * @param {Corpus} corpus - The corpus being checked.
+ * @param {Scenario} pickle - The scenario the step belongs to.
+ * @param {string} stepText - The step text.
+ * @param {readonly unknown[]} matches - The bindings that match it.
+ */
 function assertBindsOnce(
   corpus: Corpus,
-  pickle: Pickle,
+  pickle: Scenario,
   stepText: string,
   matches: readonly unknown[],
 ): void {
@@ -117,7 +145,6 @@ function describeBindingCoverage(
     });
 
     for (const pickle of pickles) {
-      // oxlint-disable-next-line vitest/expect-expect -- assertBindsOnce throws on a step with no binding or with several; that throw fails the test
       it(`every step binds exactly once: ${pickle.name}`, () => {
         for (const pickleStep of pickle.steps) {
           const matches = matchingSteps(pickleStep.text);
@@ -143,24 +170,15 @@ function describeBindingCoverage(
   });
 }
 
-function describeScenarioExecution(
-  corpus: Corpus,
-  pickles: Pickles,
-  matchingSteps: MatchSteps,
-  title: string,
-): void {
-  describe(`${title} scenario execution`, () => {
-    for (const pickle of pickles) {
-      // oxlint-disable-next-line vitest/expect-expect, vitest/valid-title -- the title is the scenario's own name from the feature file; runScenario throws on a failing step, which fails the test
-      it(pickle.name, () => runScenario(corpus, pickle, matchingSteps));
-    }
-  });
-}
-
-/** Runs one scenario's steps in order, each through its single matching binding, then the corpus's afterScenario. */
+/**
+ * Runs one scenario's steps in order, each through its single matching binding, then the corpus's afterScenario.
+ * @param {Corpus} corpus - The corpus being run.
+ * @param {Scenario} pickle - The scenario to run.
+ * @param {MatchSteps} matchingSteps - The lookup from step text to bindings.
+ */
 async function runScenario(
   corpus: Corpus,
-  pickle: Pickles[number],
+  pickle: Scenario,
   matchingSteps: MatchSteps,
 ): Promise<void> {
   let context: StepContext = {};
@@ -200,6 +218,19 @@ async function runScenario(
   } finally {
     await corpus.afterScenario();
   }
+}
+
+function describeScenarioExecution(
+  corpus: Corpus,
+  pickles: Pickles,
+  matchingSteps: MatchSteps,
+  title: string,
+): void {
+  describe(`${title} scenario execution`, () => {
+    for (const pickle of pickles) {
+      it(pickle.name, async () => runScenario(corpus, pickle, matchingSteps));
+    }
+  });
 }
 
 export function verifyCorpus(corpus: Corpus): void {

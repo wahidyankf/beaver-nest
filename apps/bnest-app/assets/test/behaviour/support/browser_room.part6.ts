@@ -32,20 +32,29 @@ import { asDouble, fromJson } from "../../support/boundary";
 // which is also what keeps one page's rendering out of another's document.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { type Member, type SchemaSnapshot } from "../../support/graphql_server";
+import type { Member, SchemaSnapshot } from "../../support/graphql_server";
 import {
   HOME_TEMPLATE,
   ROOM_NAME,
   ROOM_TEMPLATE,
   requireWorld,
-  world,
+  currentWorld,
 } from "./browser_room.part3";
 import {
   FAMILY_COMPOSER_HTML,
   escapeAttribute,
   renderHeex,
 } from "./browser_room.part5";
-import { ASSETS, type Page, uploadControl } from "./browser_room.part1";
+import { ASSETS, uploadControl } from "./browser_room.part1";
+import type { Page } from "./browser_room.part1";
+
+/** Upload ids are 32 hex digits, as the server's are. */
+const HEX_RADIX = 16;
+const UPLOAD_ID_DIGITS = 32;
+/** More one-millisecond turns than any page here needs to go quiet. */
+const SETTLE_TURNS_MAX = 2000;
+/** How many quiet turns in a row count as settled. */
+const QUIET_TURNS = 3;
 
 export function renderRoom(member: Member): string {
   const template = readFileSync(ROOM_TEMPLATE, "utf8").replace(
@@ -79,11 +88,17 @@ export function renderRoom(member: Member): string {
   return html;
 }
 
-/** The home page's log-out form, as `home.html.heex` renders it. */
+/**
+ * The home page's log-out form, as `home.html.heex` renders it.
+ * @param {Member} member - The signed-in member.
+ * @returns {string} The form's HTML.
+ */
 export function renderLogoutForm(member: Member): string {
   const template = readFileSync(HOME_TEMPLATE, "utf8");
   const form = /<form\s+action="\/logout"[\s\S]*?<\/form>/u.exec(template);
-  if (!form) throw new Error("home.html.heex no longer renders a log-out form");
+  if (!form) {
+    throw new Error("home.html.heex no longer renders a log-out form");
+  }
   return renderHeex(
     form[0],
     [
@@ -125,13 +140,17 @@ export const IPHONE_USER_AGENT =
 
 export function storageOf(map: Map<string, string>): {
   getItem: (key: string) => string | null;
-  setItem: (key: string, value: string) => undefined;
-  removeItem: (key: string) => undefined;
+  setItem: (key: string, value: string) => void;
+  removeItem: (key: string) => void;
 } {
   return {
     getItem: (key: string) => map.get(key) ?? null,
-    setItem: (key: string, value: string) => void map.set(key, value),
-    removeItem: (key: string) => void map.delete(key),
+    removeItem: (key: string): void => {
+      map.delete(key);
+    },
+    setItem: (key: string, value: string): void => {
+      map.set(key, value);
+    },
   };
 }
 
@@ -140,60 +159,107 @@ export function fakeUploadFor(member: Member): {
   discardAttachment: (id: string) => Promise<void>;
 } {
   return {
-    uploadAttachment(file: File): Promise<{ id: string }> {
-      if (uploadControl.fail)
-        return Promise.reject(new TypeError("photo upload failed"));
+    async discardAttachment(id: string): Promise<void> {
+      uploadControl.discards.push({ id, memberId: member.id });
+    },
+    async uploadAttachment(file: File): Promise<{ id: string }> {
+      if (uploadControl.fail) {
+        throw new TypeError("photo upload failed");
+      }
       if (uploadControl.hold) {
         return new Promise((resolve, reject) => {
           uploadControl.held.push({
-            memberId: member.id,
-            name: file.name,
             complete: () => {
               uploadControl.sequence += 1;
-              const id = uploadControl.sequence.toString(16).padStart(32, "0");
+              const id = uploadControl.sequence
+                .toString(HEX_RADIX)
+                .padStart(UPLOAD_ID_DIGITS, "0");
               uploadControl.uploads.push({
+                id,
                 memberId: member.id,
                 name: file.name,
-                id,
               });
               resolve({ id });
             },
-            failUpload: () => reject(new TypeError("photo upload failed")),
+            failUpload: (): void => {
+              reject(new TypeError("photo upload failed"));
+            },
+            memberId: member.id,
+            name: file.name,
           });
         });
       }
       uploadControl.sequence += 1;
-      const id = uploadControl.sequence.toString(16).padStart(32, "0");
-      uploadControl.uploads.push({ memberId: member.id, name: file.name, id });
-      return Promise.resolve({ id });
-    },
-    discardAttachment(id: string): Promise<void> {
-      uploadControl.discards.push({ memberId: member.id, id });
-      return Promise.resolve();
+      const id = uploadControl.sequence
+        .toString(HEX_RADIX)
+        .padStart(UPLOAD_ID_DIGITS, "0");
+      uploadControl.uploads.push({ id, memberId: member.id, name: file.name });
+      return { id };
     },
   };
 }
 
-/** Settles every held upload at once: complete with a fresh id, or fail. */
+/**
+ * Settles every held upload at once: complete with a fresh id, or fail.
+ * @param {boolean} fail - Whether the held uploads fail instead of completing.
+ */
 export function releaseHeldUploads(fail: boolean): void {
-  const held = uploadControl.held;
+  const { held } = uploadControl;
   uploadControl.held = [];
   uploadControl.hold = false;
   for (const entry of held) {
-    if (fail) entry.failUpload();
-    else entry.complete();
+    if (fail) {
+      entry.failUpload();
+    } else {
+      entry.complete();
+    }
   }
 }
 
-/** Puts files on the page's photo input and fires its change, as a browser picker does. */
+export function activePage(): Page {
+  const page = requireWorld().active;
+  if (!page) {
+    throw new Error("no page is open in this scenario");
+  }
+  return page;
+}
+
+/**
+ * Waits until nothing this page asked for is still on the wire.
+ * @param {Page} [page] - The page to wait for.
+ */
+export async function settle(page: Page = activePage()): Promise<void> {
+  const graphqlServer = requireWorld().server;
+  let quietTurns = 0;
+  for (let turn = 0; turn < SETTLE_TURNS_MAX; turn += 1) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
+    await new Promise((resolve) => {
+      setTimeout(resolve, 1);
+    });
+    const busy = page.inflight - graphqlServer.heldFor(page.member.id) > 0;
+    quietTurns = busy ? 0 : quietTurns + 1;
+    if (quietTurns >= QUIET_TURNS) {
+      return;
+    }
+  }
+  throw new Error("the page never settled");
+}
+
+/**
+ * Puts files on the page's photo input and fires its change, as a browser picker does.
+ * @param {Page} page - The page whose photo input is used.
+ * @param {readonly File[]} files - The files the picker returns.
+ */
 export async function attachFilesToDraft(
   page: Page,
-  files: File[],
+  files: readonly File[],
 ): Promise<void> {
   const input = page.document.querySelector<HTMLInputElement>(
     '[data-role="attach-input"]',
   );
-  if (!input) throw new Error("the composer has no photo input");
+  if (!input) {
+    throw new Error("the composer has no photo input");
+  }
   Object.defineProperty(input, "files", {
     configurable: true,
     value: files,
@@ -204,49 +270,38 @@ export async function attachFilesToDraft(
   await settle(page);
 }
 
-/** Who "the visitor" is for the rest of the scenario. */
+/**
+ * Who "the visitor" is for the rest of the scenario.
+ * @param {Member} member - The member the scenario follows.
+ */
 export function useVisitor(member: Member): void {
   requireWorld().visitor = member;
 }
 
-/** Another synthetic member of the family. */
+/**
+ * Another synthetic member of the family.
+ * @param {string} name - The member's display name.
+ * @returns {Member} The member.
+ */
 export function otherMember(name: string): Member {
   const current = requireWorld();
   return {
-    id: `test-user-family-chat-${name.toLowerCase()}-${current.sequence}`,
     displayName: name,
+    id: `test-user-family-chat-${name.toLowerCase()}-${current.sequence}`,
   };
 }
 
-export function activePage(): Page {
-  const page = requireWorld().active;
-  if (!page) throw new Error("no page is open in this scenario");
-  return page;
-}
-
 export function hasActivePage(): boolean {
-  return world?.active !== null && world?.active !== undefined;
+  return (
+    currentWorld()?.active !== null && currentWorld()?.active !== undefined
+  );
 }
 
-export function untilActive(page: Page): Promise<void> {
-  if (world?.active === page) return Promise.resolve();
-  return new Promise((resolve) => {
+export async function untilActive(page: Page): Promise<void> {
+  if (currentWorld()?.active === page) {
+    return;
+  }
+  await new Promise<void>((resolve) => {
     page.activationWaiters.push(resolve);
   });
-}
-
-/** Waits until nothing this page asked for is still on the wire. */
-export async function settle(page: Page = activePage()): Promise<void> {
-  const graphqlServer = requireWorld().server;
-  let quietTurns = 0;
-  for (let turn = 0; turn < 2000; turn += 1) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
-    await new Promise((resolve) => {
-      setTimeout(resolve, 1);
-    });
-    const busy = page.inflight - graphqlServer.heldFor(page.member.id) > 0;
-    quietTurns = busy ? 0 : quietTurns + 1;
-    if (quietTurns >= 3) return;
-  }
-  throw new Error("the page never settled");
 }

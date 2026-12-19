@@ -18,7 +18,7 @@ const registry: StepDefinition[] = [];
 
 export function step(
   expression: string,
-  handler: (...args: string[]) => void | Promise<void>,
+  handler: (...args: readonly string[]) => void | Promise<void>,
 ): void {
   const wrapped: StepHandler = async (context, ...args) => {
     await handler(...args);
@@ -32,24 +32,33 @@ export function familyChatMarkdownSteps(): readonly StepDefinition[] {
 }
 
 export function assertThat(condition: boolean, message: string): void {
-  if (!condition) throw new Error(message);
+  if (!condition) {
+    throw new Error(message);
+  }
 }
 
 /**
  * The row the scenario is about: the message another member sent (remembered by its server id), or the visitor's
  * own send (remembered by its client id, shown pending until it commits). Null while it is not rendered yet.
+ * @returns {HTMLElement | null} The target message row, or null when it is not rendered.
  */
 export function targetRow(): HTMLElement | null {
   const key = recallOr<string | null>(
     "markdownTarget",
     recallOr<string | null>("clientMessageId", null),
   );
-  if (key === null) throw new Error("no earlier step named a message");
+  if (key === null) {
+    throw new Error("no earlier step named a message");
+  }
   const committed = committedFor(key);
   return rowFor(committed?.id ?? key);
 }
 
-/** The rendered body of the target message; `committed` waits until the server's copy replaces a pending one. */
+/**
+ * The rendered body of the target message; `committed` waits until the server's copy replaces a pending one.
+ * @param {boolean} [committed] - Whether to wait for the server's committed copy.
+ * @returns {Promise<HTMLElement>} The rendered body element.
+ */
 export async function renderedBody(committed = true): Promise<HTMLElement> {
   await waitFor(() => {
     const row = targetRow();
@@ -61,7 +70,9 @@ export async function renderedBody(committed = true): Promise<HTMLElement> {
   const body = targetRow()?.querySelector<HTMLElement>(
     '[data-role="family-chat-message-body"]',
   );
-  if (!body) throw new Error("the message renders no body element");
+  if (!body) {
+    throw new Error("the message renders no body element");
+  }
   return body;
 }
 
@@ -73,7 +84,9 @@ export function quoteOf(row: HTMLElement): HTMLElement {
   const quote = row.querySelector<HTMLElement>(
     '[data-role="family-chat-message-quote"]',
   );
-  if (!quote) throw new Error("the reply carries no quote");
+  if (!quote) {
+    throw new Error("the reply carries no quote");
+  }
   return quote;
 }
 

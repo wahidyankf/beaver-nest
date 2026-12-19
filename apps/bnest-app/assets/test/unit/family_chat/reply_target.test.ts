@@ -8,20 +8,18 @@ import {
   REPLY_UNAVAILABLE_REASON,
   createReplyTarget,
 } from "../../../js/family_chat/reply_target.js";
-
-type ReplyTargetSelection =
-  import("../../../js/family_chat/reply_target.js").ReplyTargetSelection;
+import type { ReplyTargetSelection } from "../../../js/family_chat/reply_target.js";
 
 const AYAH = {
+  bodyPreview: "Nanti aku jemput jam 5",
   messageId: "1042",
   senderDisplayName: "Ayah",
-  bodyPreview: "Nanti aku jemput jam 5",
 };
 
 const BUNDA = {
+  bodyPreview: "Oke, aku siapin",
   messageId: "1043",
   senderDisplayName: "Bunda",
-  bodyPreview: "Oke, aku siapin",
 };
 
 describe("createReplyTarget: selecting", () => {
@@ -61,7 +59,9 @@ describe("createReplyTarget: announcing, refusing and notifying", () => {
   it("announces a selection once, and a cancellation once", () => {
     const announced: string[] = [];
     const target = createReplyTarget({
-      announce: (message: string) => announced.push(message),
+      announce: (message: string) => {
+        announced.push(message);
+      },
     });
 
     target.select(AYAH);
@@ -72,7 +72,9 @@ describe("createReplyTarget: announcing, refusing and notifying", () => {
   it("stays silent when clearing something already clear", () => {
     const announced: string[] = [];
     const target = createReplyTarget({
-      announce: (message: string) => announced.push(message),
+      announce: (message: string) => {
+        announced.push(message);
+      },
     });
 
     target.clear();
@@ -83,9 +85,9 @@ describe("createReplyTarget: announcing, refusing and notifying", () => {
     const target = createReplyTarget();
 
     const result = target.select({
+      bodyPreview: "Still sending",
       messageId: null,
       senderDisplayName: "You",
-      bodyPreview: "Still sending",
     });
 
     expect(result.selected).toBe(false);
@@ -95,7 +97,9 @@ describe("createReplyTarget: announcing, refusing and notifying", () => {
   it("notifies a subscriber on every change, and stops once unsubscribed", () => {
     const seen: (ReplyTargetSelection | null)[] = [];
     const target = createReplyTarget();
-    const unsubscribe = target.onChange((next) => seen.push(next));
+    const unsubscribe = target.onChange((next) => {
+      seen.push(next);
+    });
 
     target.select(AYAH);
     target.clear();

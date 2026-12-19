@@ -18,39 +18,41 @@ import { asDom, asDouble } from "../../support/boundary";
 import { attributeOrEmpty } from "../../support/guards";
 
 const ADDRESS = "/assets/js/diagrams/engine.js";
+// The handle the fake timer hands out, so a test can see it cleared.
+const TIMER_HANDLE = 7;
 
-type Host = {
+interface Host {
   resolve: (engine: unknown) => void;
   reject: (error: unknown) => void;
-};
+}
 
 /** The timers of a load, as fakes: the callback of the one timer set is kept so a test can fire it. */
-type FakeTimersResult = {
+interface FakeTimersResult {
   callback: (() => void) | null;
   cleared: number[];
   setTimer: Mock<(callback: () => void, _ms: number) => number>;
   clearTimer: Mock<(handle: number) => void>;
-};
+}
 
 function fakeTimers(): FakeTimersResult {
   const timers = {
     callback: asDouble<(() => void) | null>(null),
+    clearTimer: vi.fn<(handle: number) => void>((handle: number) => {
+      timers.cleared.push(handle);
+    }),
     cleared: asDouble<number[]>([]),
     setTimer: vi.fn<(callback: () => void, _ms: number) => number>(
       (callback: () => void, _ms: number) => {
         timers.callback = callback;
-        return 7;
+        return TIMER_HANDLE;
       },
     ),
-    clearTimer: vi.fn<(handle: number) => void>((handle: number) => {
-      timers.cleared.push(handle);
-    }),
   };
   return timers;
 }
 
 /** A page whose frame the tests drive: happy-dom's own frame loading is replaced by a document made by hand. */
-type StartLoadResult = {
+interface StartLoadResult {
   loaded: Promise<unknown>;
   frame: HTMLIFrameElement;
   frameDoc: {
@@ -63,7 +65,7 @@ type StartLoadResult = {
     setTimer: Mock<(callback: () => void, _ms: number) => number>;
     clearTimer: Mock<(handle: number) => void>;
   };
-};
+}
 
 function startLoad(
   timers = fakeTimers(),
@@ -83,15 +85,17 @@ function startLoad(
         element instanceof HTMLIFrameElement,
     );
   created.mockRestore();
-  if (frame === undefined) throw new Error("the module created no frame");
+  if (frame === undefined) {
+    throw new Error("the module created no frame");
+  }
   Object.defineProperty(frame, "contentDocument", {
-    value: frameDoc,
     configurable: true,
+    value: frameDoc,
   });
-  return { loaded, frame, frameDoc, timers };
+  return { frame, frameDoc, loaded, timers };
 }
 
-function hostOf(frame: HTMLIFrameElement): Host {
+function hostOf(frame: HTMLElement): Host {
   return asDouble<Host>(Reflect.get(frame, HOST_PROPERTY));
 }
 
@@ -102,7 +106,11 @@ describe("removeEngineFrame", () => {
 
   it("removes the frame of a started engine, so a draw in it can no longer run", async () => {
     const { loaded, frame } = startLoad();
-    const engine = { renderDiagram: () => {} };
+    const engine = {
+      renderDiagram: () => {
+        // The engine double renders nothing.
+      },
+    };
     hostOf(frame).resolve(engine);
     await loaded;
     expect(frame.isConnected).toBe(true);
@@ -113,7 +121,9 @@ describe("removeEngineFrame", () => {
   });
 
   it("does nothing for a value no frame started", () => {
-    expect(() => removeEngineFrame({})).not.toThrow();
+    expect(() => {
+      removeEngineFrame({});
+    }).not.toThrow();
   });
 });
 
@@ -145,7 +155,7 @@ describe("loadEngineInFrame: the frame", () => {
     const { frame } = startLoad();
     const srcdoc = attributeOrEmpty(frame, "srcdoc");
     const policy =
-      /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/u.exec(
+      /<meta http-equiv="Content-Security-Policy" content="(?<policy>[^"]*)">/u.exec(
         srcdoc,
       )?.[1];
 
@@ -196,12 +206,14 @@ describe("loadEngineInFrame: the script and the hand-over", () => {
   it("resolves to the API the module hands to the frame's host, and keeps the frame", async () => {
     const { loaded, frame, timers } = startLoad();
     frame.dispatchEvent(new Event("load"));
-    const api = { renderDiagram: vi.fn<(...args: unknown[]) => unknown>() };
+    const api = {
+      renderDiagram: vi.fn<(...args: readonly unknown[]) => unknown>(),
+    };
 
     hostOf(frame).resolve(api);
 
     await expect(loaded).resolves.toBe(api);
-    expect(timers.cleared).toEqual([7]);
+    expect(timers.cleared).toEqual([TIMER_HANDLE]);
     expect(document.body.contains(frame)).toBe(true);
   });
 });
@@ -230,7 +242,7 @@ describe("loadEngineInFrame: failures of the frame", () => {
 
     await expect(loaded).rejects.toThrow("did not load");
     expect(document.body.contains(frame)).toBe(false);
-    expect(timers.cleared).toEqual([7]);
+    expect(timers.cleared).toEqual([TIMER_HANDLE]);
   });
   it("rejects and removes the frame when the frame has no document", async () => {
     const { loaded, frame } = startLoad();
@@ -257,7 +269,7 @@ describe("loadEngineInFrame: failures of the hand-over", () => {
 
     await expect(loaded).rejects.toThrow("gave no engine");
     expect(document.body.contains(frame)).toBe(false);
-    expect(timers.cleared).toEqual([7]);
+    expect(timers.cleared).toEqual([TIMER_HANDLE]);
   });
   it("rejects and removes the frame when the module does not start in time", async () => {
     const { loaded, frame, timers } = startLoad();

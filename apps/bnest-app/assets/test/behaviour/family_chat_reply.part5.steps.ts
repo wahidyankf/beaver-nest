@@ -12,7 +12,7 @@ import {
 } from "./support/browser_room";
 import { recall, remember } from "./support/scenario_memory";
 import {
-  AYAH,
+  ayah,
   expect,
   messageElement,
   open,
@@ -21,6 +21,15 @@ import {
   targetId,
 } from "./family_chat_reply.part1.steps";
 import { ORIGINAL } from "./family_chat_reply.part4.steps";
+
+/** Enough filler to push a reply past the first page and onto an older one. */
+const FILLER_MESSAGES = 55;
+/** More older pages than the reply can be away. */
+const PAGE_LOADS_MAX = 5;
+/** The three messages of the reply chain: A, B, and the reply to B. */
+const CHAIN_LENGTH = 3;
+/** A reply close enough to be on the first page. */
+const NEAR_REPLY_DISTANCE = 10;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A reply carries its quote through each arrival path
 step("another member has replied to one of the visitor's messages", () => {
@@ -33,8 +42,8 @@ step("another member has replied to one of the visitor's messages", () => {
 function commitReply(): void {
   const reply = post({
     body: "Oke, aku siap",
-    sender: AYAH(),
     replyToMessageId: targetId(),
+    sender: ayah(),
   });
   remember("replyId", reply.id);
 }
@@ -51,15 +60,15 @@ step(
   "the reply reaches the visitor through an older history page",
   async () => {
     commitReply();
-    for (let index = 0; index < 55; index += 1) {
-      post({ body: `Filler ${index}`, sender: AYAH() });
+    for (let index = 0; index < FILLER_MESSAGES; index += 1) {
+      post({ body: `Filler ${index}`, sender: ayah() });
     }
     const page = await openRoomPage();
     const replyId = recall<string>("replyId");
     expect(rowFor(replyId) === null, "the reply was already on the first page");
     for (
       let pageLoad = 0;
-      pageLoad < 5 && rowFor(replyId) === null;
+      pageLoad < PAGE_LOADS_MAX && rowFor(replyId) === null;
       pageLoad += 1
     ) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- each step settles before the next one starts, so the page state is read in order
@@ -124,8 +133,8 @@ step("message A exists", async () => {
 step("message B is a reply to A", () => {
   const b = post({
     body: "Message B",
-    sender: visitor(),
     replyToMessageId: targetId(),
+    sender: visitor(),
   });
   remember("replyId", b.id);
 });
@@ -133,13 +142,13 @@ step("message B is a reply to A", () => {
 step("a reply to B is rendered", async () => {
   const c = post({
     body: "Message C",
-    sender: AYAH(),
     replyToMessageId: recall<string>("replyId"),
+    sender: ayah(),
   });
   remember("thirdId", c.id);
   await waitFor(() => rowFor(c.id) !== null, "the reply to B to render");
   expect(
-    messageRows().length === 3,
+    messageRows().length === CHAIN_LENGTH,
     `the room rendered ${messageRows().length} messages`,
   );
 });
@@ -168,12 +177,12 @@ export async function openWithDistantReply(
   const original = post({ body: `${label} original`, sender: visitor() });
   remember("targetId", original.id);
   for (let index = 0; index < distance; index += 1) {
-    post({ body: `${label} ${index}`, sender: AYAH() });
+    post({ body: `${label} ${index}`, sender: ayah() });
   }
   const reply = post({
     body: `${label} reply`,
-    sender: AYAH(),
     replyToMessageId: original.id,
+    sender: ayah(),
   });
   remember("replyId", reply.id);
   await openRoomPage();
@@ -182,6 +191,6 @@ export async function openWithDistantReply(
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The original is already on screen
 step("a reply and the message it quotes are both loaded", async () => {
-  await openWithDistantReply(10, "Jump");
+  await openWithDistantReply(NEAR_REPLY_DISTANCE, "Jump");
   expect(rowFor(targetId()) !== null, "the quoted message is not loaded");
 });

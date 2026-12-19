@@ -12,12 +12,15 @@ import {
 } from "../../../js/family_chat/mount_attach_draft.js";
 import { asDouble } from "../../support/boundary";
 
-const PNG = [
-  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0,
-  0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, 84, 120,
-  156, 99, 248, 207, 192, 0, 0, 3, 1, 1, 0, 201, 254, 146, 239, 0, 0, 0, 0, 73,
-  69, 78, 68, 174, 66, 96, 130,
-];
+const PNG = Uint8Array.from(
+  atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+  ),
+  (char) => char.codePointAt(0) ?? 0,
+);
+
+// A server attachment id is 32 characters long.
+const ID_LENGTH = 32;
 
 function roomPage(): void {
   document.body.innerHTML = `
@@ -44,19 +47,27 @@ function roomDouble(
   uploadAttachment?: (file: File) => Promise<{ id: string }>,
 ): Parameters<typeof wireAttachDraft>[0] {
   return asDouble<Parameters<typeof wireAttachDraft>[0]>({
-    composer: { setAttachments: () => {} },
+    composer: {
+      setAttachments: () => {
+        // The double records nothing.
+      },
+    },
+    discardAttachment: async () => {
+      // Discarding succeeds at once.
+    },
     uploadAttachment,
-    discardAttachment: () => Promise.resolve(),
   });
 }
 
 async function flushMicrotasks(turns: number): Promise<void> {
-  if (turns === 0) return;
+  if (turns === 0) {
+    return;
+  }
   await Promise.resolve();
   await flushMicrotasks(turns - 1);
 }
 
-async function pick(files: File[]): Promise<void> {
+async function pick(files: readonly File[]): Promise<void> {
   const input = asDouble<HTMLInputElement>(
     document.querySelector('[data-role="attach-input"]'),
   );
@@ -64,7 +75,8 @@ async function pick(files: File[]): Promise<void> {
   input.dispatchEvent(new Event("change", { bubbles: true }));
   // The draft reads each file's bytes (and tries its decoder) before it
   // previews, which takes several microtask turns in this DOM.
-  await flushMicrotasks(25);
+  const previewTurns = 25;
+  await flushMicrotasks(previewTurns);
 }
 
 afterEach(() => {
@@ -86,7 +98,7 @@ describe("wireAttachDraft", () => {
   it("dismisses a refusal notice", async () => {
     roomPage();
     wireAttachDraft(
-      roomDouble(() => Promise.resolve({ id: "a".repeat(32) })),
+      roomDouble(async () => ({ id: "a".repeat(ID_LENGTH) })),
       findElements(),
     );
 
@@ -102,7 +114,12 @@ describe("wireAttachDraft", () => {
   it("removes a preview before its upload settles", async () => {
     roomPage();
     wireAttachDraft(
-      roomDouble(() => new Promise(() => {})),
+      roomDouble(
+        async () =>
+          new Promise(() => {
+            // Never settles, so the call stays pending.
+          }),
+      ),
       findElements(),
     );
 
@@ -123,7 +140,7 @@ describe("wireAttachDraft", () => {
 describe("wireAttachDraft after a send", () => {
   it("clears refusal alerts when the draft clears", async () => {
     roomPage();
-    const room = roomDouble(() => Promise.resolve({ id: "a".repeat(32) }));
+    const room = roomDouble(async () => ({ id: "a".repeat(ID_LENGTH) }));
     wireAttachDraft(room, findElements());
 
     await pick([new File(["nope"], "notes.txt", { type: "text/plain" })]);

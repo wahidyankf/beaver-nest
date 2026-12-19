@@ -19,36 +19,41 @@ const COMPOSER = `
     <textarea data-role="chat-composer"></textarea>
   </form>`;
 
-function element<T extends Element>(selector: string): T {
+function element<T extends Element>(selector: string, type: new () => T): T {
   const found = document.querySelector(selector);
-  if (found === null) throw new Error(`no element matches ${selector}`);
-  return asDouble<T>(found);
+  if (found === null) {
+    throw new Error(`no element matches ${selector}`);
+  }
+  if (!(found instanceof type)) {
+    throw new TypeError(`${selector} is not a ${type.name}`);
+  }
+  return found;
 }
 
 const toggle = (): HTMLButtonElement =>
-  element<HTMLButtonElement>("[data-role='attach-toggle']");
+  element("[data-role='attach-toggle']", HTMLButtonElement);
 const menu = (): HTMLElement =>
-  element<HTMLElement>("[data-role='attach-menu']");
+  element("[data-role='attach-menu']", HTMLElement);
 const input = (): HTMLInputElement =>
-  element<HTMLInputElement>("[data-role='attach-input']");
+  element("[data-role='attach-input']", HTMLInputElement);
 const choice = (role: string): HTMLButtonElement =>
-  element<HTMLButtonElement>(`[data-role='${role}']`);
+  element(`[data-role='${role}']`, HTMLButtonElement);
 
 function pressEscape(target: Element): void {
   target.dispatchEvent(
     new KeyboardEvent("keydown", {
-      key: "Escape",
       bubbles: true,
       cancelable: true,
+      key: "Escape",
     }),
   );
 }
 
 function pressKey(target: Element, key: string): KeyboardEvent {
   const event = new KeyboardEvent("keydown", {
-    key,
     bubbles: true,
     cancelable: true,
+    key,
   });
   target.dispatchEvent(event);
   return event;
@@ -89,7 +94,7 @@ describe("the Attach button", () => {
     menu().click();
     expect(menu().hidden).toBe(false);
 
-    element<HTMLTextAreaElement>("textarea").click();
+    element("textarea", HTMLTextAreaElement).click();
     expect(menu().hidden).toBe(true);
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
   });
@@ -103,7 +108,7 @@ describe("the Attach button", () => {
 
   it("closes on Escape from the message box and leaves focus where it was", () => {
     toggle().click();
-    const box = element<HTMLTextAreaElement>("textarea");
+    const box = element("textarea", HTMLTextAreaElement);
     box.focus();
     pressEscape(box);
     expect(menu().hidden).toBe(true);
@@ -180,7 +185,7 @@ describe("the menu's keyboard: moving between choices", () => {
 describe("the menu's keyboard: leaving the menu", () => {
   it("leaves the arrow keys alone outside the menu", () => {
     toggle().click();
-    const box = element<HTMLTextAreaElement>("textarea");
+    const box = element("textarea", HTMLTextAreaElement);
     box.focus();
     const event = pressKey(box, "ArrowDown");
     expect(document.activeElement).toBe(box);

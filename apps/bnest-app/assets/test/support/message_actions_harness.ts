@@ -4,6 +4,9 @@ import { STATUS } from "../../js/family_chat/outbox_namespace.js";
 import { asDouble } from "./boundary";
 import { vi } from "vitest";
 
+/** The jitter source's draw: the midpoint, so a jittered wait is its base. */
+const MIDPOINT_DRAW = 0.5;
+
 // The shared room harness for the action-menu and key-handler specs: a real DOM with one ordinary message (1), one
 // message with a link and a table (2), and one failed message (3), wired through `wireMessageActions`.
 
@@ -11,10 +14,12 @@ const BODY_OPEN =
   '<div phx-r class="message-content markdown-body family-chat-message-body" data-role="family-chat-message-body">';
 
 const clock = {
+  clearTimer: (): void => {
+    // The harness clock never fires a timer, so there is none to clear.
+  },
   now: () => 0,
-  random: () => 0.5,
+  random: () => MIDPOINT_DRAW,
   setTimer: () => 0,
-  clearTimer: () => {},
 };
 
 export interface Harness {
@@ -30,7 +35,7 @@ export interface Harness {
     retry: ReturnType<typeof vi.fn>;
     discard: ReturnType<typeof vi.fn>;
   };
-  messageOf(id: string): HTMLElement;
+  messageOf: (id: string) => HTMLElement;
 }
 
 export function keyDown(
@@ -39,10 +44,10 @@ export function keyDown(
   shiftKey = false,
 ): KeyboardEvent {
   const event = new KeyboardEvent("keydown", {
-    key,
-    shiftKey,
     bubbles: true,
     cancelable: true,
+    key,
+    shiftKey,
   });
   target.dispatchEvent(event);
   return event;
@@ -53,33 +58,33 @@ function sampleList(): HTMLElement {
   list.append(
     messageNode(
       {
-        id: "1",
         body: "Dinner plan",
         bodyHtml: `${BODY_OPEN}<p>Dinner plan <a href="https://example.test/home">home</a></p></div>`,
+        id: "1",
         senderDisplayName: "Ayah",
         senderId: "u-ayah",
       },
-      { pending: false, currentUserId: "u-me" },
+      { currentUserId: "u-me", pending: false },
     ),
     messageNode(
       {
-        id: "2",
         body: "Menu",
         bodyHtml: `${BODY_OPEN}<table><tr><td>Rice</td></tr></table></div>`,
+        id: "2",
         senderDisplayName: "Ayah",
         senderId: "u-ayah",
       },
-      { pending: false, currentUserId: "u-me" },
+      { currentUserId: "u-me", pending: false },
     ),
     messageNode(
       {
-        id: "3",
         body: "Failed draft",
+        id: "3",
         senderDisplayName: "Ayah",
         senderId: "u-me",
         status: STATUS.FAILED,
       },
-      { pending: true, currentUserId: "u-me" },
+      { currentUserId: "u-me", pending: true },
     ),
   );
   return list;
@@ -94,20 +99,20 @@ export function build(): Harness {
   document.body.replaceChildren(list, host, liveRegion, input);
 
   const store = {
-    rovingMove: vi.fn<(...args: unknown[]) => unknown>(),
-    rovingMoveTo: vi.fn<(...args: unknown[]) => unknown>(),
-    removePending: vi.fn<(...args: unknown[]) => unknown>(),
+    removePending: vi.fn<(...args: readonly unknown[]) => unknown>(),
+    rovingMove: vi.fn<(...args: readonly unknown[]) => unknown>(),
+    rovingMoveTo: vi.fn<(...args: readonly unknown[]) => unknown>(),
   };
   const outbox = {
-    retry: vi.fn<(...args: unknown[]) => unknown>(),
-    discard: vi.fn<(...args: unknown[]) => unknown>(() => true),
+    discard: vi.fn<(...args: readonly unknown[]) => unknown>(() => true),
+    retry: vi.fn<(...args: readonly unknown[]) => unknown>(),
   };
-  const room = { store, replyTarget: null, outbox };
+  const room = { outbox, replyTarget: null, store };
   const elements = asDouble<Parameters<typeof wireMessageActions>[1]>({
-    list,
-    messageActions: host,
-    liveRegion,
     input,
+    list,
+    liveRegion,
+    messageActions: host,
     outboxStatus: document.createElement("p"),
   });
   wireMessageActions(
@@ -117,21 +122,26 @@ export function build(): Harness {
   );
 
   return {
-    list,
     host,
+    list,
     liveRegion,
-    store,
-    outbox,
     messageOf: (id) => {
       const message = list.querySelector<HTMLElement>(
         `[data-message-id="${id}"]`,
       );
-      if (!message) throw new Error(`no message ${id}`);
+      if (!message) {
+        throw new Error(`no message ${id}`);
+      }
       return message;
     },
+    outbox,
+    store,
   };
 }
 
 export function menuIsOpen(host: HTMLElement): boolean {
-  return !host.hidden && host.querySelectorAll('[role="menuitem"]').length > 0;
+  return (
+    host.hidden !== true &&
+    host.querySelectorAll('[role="menuitem"]').length > 0
+  );
 }

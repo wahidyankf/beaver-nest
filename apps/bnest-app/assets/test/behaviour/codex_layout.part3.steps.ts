@@ -17,6 +17,10 @@ import {
   step,
 } from "./codex_layout.part1.steps";
 import { ringOf } from "./codex_layout.part2.steps";
+import { TEXT_CONTRAST_MIN } from "../support/wcag_contrast";
+
+/** The least share of the column, in percent, the bubble around a drawn diagram takes. */
+const DIAGRAM_BUBBLE_MIN_PERCENT = 80;
 
 step(
   "a focused table and a focused code block show the coral focus ring",
@@ -41,9 +45,15 @@ step("a focused diagram source shows the coral focus ring", () => {
 /** The touch target every header control keeps (the touch rules above), counted as one row of the header. */
 export const CONTROL_ROW_PX = 44;
 
-/** A percentage in a declared value, as a number (`86%` is 86); NaN when the value is not a percentage. */
+/**
+ * A percentage in a declared value, as a number (`86%` is 86); NaN when the value is not a percentage.
+ * @param {string | undefined} value - The declared value.
+ * @returns {number} The percentage, or NaN.
+ */
 function percentOf(value: string | undefined): number {
-  const match = /^(\d+(?:\.\d+)?)%$/u.exec(resolveVars(value ?? "").trim());
+  const match = /^(?<percent>\d+(?:\.\d+)?)%$/u.exec(
+    resolveVars(value ?? "").trim(),
+  );
   return match ? Number(match[1]) : Number.NaN;
 }
 
@@ -93,7 +103,7 @@ step(
     expect(
       share,
       "the bubble around a drawn diagram is not a share of the column",
-    ).toBeGreaterThanOrEqual(80);
+    ).toBeGreaterThanOrEqual(DIAGRAM_BUBBLE_MIN_PERCENT);
   },
 );
 
@@ -111,7 +121,9 @@ step(
         hexOf(declared["color"] ?? ""),
         hexOf(declared["background"] ?? ""),
       );
-      expect(ratio, `${selector} text contrast`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio, `${selector} text contrast`).toBeGreaterThanOrEqual(
+        TEXT_CONTRAST_MIN,
+      );
     }
   },
 );
@@ -124,7 +136,10 @@ export const COMPOSER_LABEL_PX = 20;
 
 export const CONVERSATION_SHARE_CAPPED = 0.25;
 
-/** The composer draft's line count for the scenario, as the step before it recorded it. */
+/**
+ * The composer draft's line count for the scenario, as the step before it recorded it.
+ * @returns {number} The number of lines.
+ */
 export function draftLines(): number {
   return recall<number>("codexDraftLines");
 }

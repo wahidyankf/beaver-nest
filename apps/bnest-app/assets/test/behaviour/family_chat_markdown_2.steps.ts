@@ -14,14 +14,18 @@ step("the message fits the phone width", async () => {
   const bubble = targetRow()?.querySelector<HTMLElement>(
     ".family-chat-message-bubble",
   );
-  if (!bubble) throw new Error("the message has no bubble");
+  if (!bubble) {
+    throw new Error("the message has no bubble");
+  }
   assertThat(
     device().viewport.width === PHONE_WIDTH_PX,
     "the viewport is not 390",
   );
   // The wide table and image stay inside their bubble, which may shrink below its content.
   const table = body.querySelector<HTMLElement>("table");
-  if (!table) throw new Error("the message has no table");
+  if (!table) {
+    throw new Error("the message has no table");
+  }
   assertThat(bubble.contains(table), "the table is outside its bubble");
   assertThat(
     computedStyleOf(bubble).getPropertyValue("min-width") === "0",
@@ -32,7 +36,9 @@ step("the message fits the phone width", async () => {
     "the table does not scroll inside the bubble",
   );
   const image = body.querySelector<HTMLElement>("img");
-  if (!image) throw new Error("the message has no image");
+  if (!image) {
+    throw new Error("the message has no image");
+  }
   assertThat(bubble.contains(image), "the image is outside");
   assertThat(
     computedStyleOf(image).getPropertyValue("max-width") === "100%",

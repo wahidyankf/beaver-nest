@@ -10,6 +10,11 @@ import {
   step,
 } from "./codex_composer_support";
 import { colourOf, contrastOf, laidOut } from "./codex_composer_support_2";
+import {
+  NON_TEXT_CONTRAST_MIN,
+  TEXT_CONTRAST_MIN,
+  ratioText,
+} from "../support/wcag_contrast";
 
 step("the Clear chat button fills on hover", () => {
   const env = laidOut();
@@ -66,7 +71,10 @@ step(
       colourOf(declarationsFor(".own-raw-toggle", env)["color"], bubble),
       colourOf(bubble["background"], bubble),
     );
-    check(ratio >= 4.5, `the Show raw label is ${ratio.toFixed(2)} to 1`);
+    check(
+      ratio >= TEXT_CONTRAST_MIN,
+      `the Show raw label is ${ratioText(ratio)} to 1`,
+    );
   },
 );
 
@@ -79,7 +87,10 @@ step(
       colourOf(bubble["--chat-focus-ring"], bubble),
       colourOf(bubble["background"], bubble),
     );
-    check(ratio >= 3, `the Show raw focus ring is ${ratio.toFixed(2)} to 1`);
+    check(
+      ratio >= NON_TEXT_CONTRAST_MIN,
+      `the Show raw focus ring is ${ratioText(ratio)} to 1`,
+    );
   },
 );
 

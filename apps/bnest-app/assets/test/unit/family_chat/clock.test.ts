@@ -11,9 +11,10 @@ describe("createSystemClock", () => {
     // A fixed system time (epoch milliseconds, 2026-11-10T00:00:00Z) stands in for the wall clock.
     vi.useFakeTimers();
     try {
-      vi.setSystemTime(1_794_268_800_000);
+      const fixedNow = 1_794_268_800_000;
+      vi.setSystemTime(fixedNow);
       const clock = createSystemClock();
-      expect(clock.now()).toBe(1_794_268_800_000);
+      expect(clock.now()).toBe(fixedNow);
       const r = clock.random();
       expect(r).toBeGreaterThanOrEqual(0);
       expect(r).toBeLessThan(1);
@@ -27,10 +28,11 @@ describe("createSystemClock", () => {
     try {
       const clock = createSystemClock();
       let calls = 0;
+      const delayMs = 50;
       const handle = clock.setTimer(() => {
         calls += 1;
-      }, 50);
-      vi.advanceTimersByTime(49);
+      }, delayMs);
+      vi.advanceTimersByTime(delayMs - 1);
       expect(calls).toBe(0);
       vi.advanceTimersByTime(1);
       expect(calls).toBe(1);
@@ -45,11 +47,13 @@ describe("createSystemClock", () => {
     try {
       const clock = createSystemClock();
       let calls = 0;
+      const delayMs = 10;
+      const wellPastDelayMs = 100;
       const handle = clock.setTimer(() => {
         calls += 1;
-      }, 10);
+      }, delayMs);
       clock.clearTimer(handle);
-      vi.advanceTimersByTime(100);
+      vi.advanceTimersByTime(wellPastDelayMs);
       expect(calls).toBe(0);
     } finally {
       vi.useRealTimers();

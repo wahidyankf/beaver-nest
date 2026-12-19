@@ -17,9 +17,11 @@ export const CODEX_PAGE = `
     <button type="button" data-role="raw-toggle">Show raw</button>
   </div>`;
 
-export function el<T extends HTMLElement = HTMLElement>(selector: string): T {
-  const found = document.querySelector<T>(selector);
-  if (!found) throw new Error(`missing ${selector}`);
+export function el(selector: string): HTMLElement {
+  const found = document.querySelector<HTMLElement>(selector);
+  if (!found) {
+    throw new Error(`missing ${selector}`);
+  }
   return found;
 }
 
@@ -31,7 +33,7 @@ export function click(selector: string): void {
 
 export function pressKey(selector: string, key: string): void {
   el(selector).dispatchEvent(
-    new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+    new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key }),
   );
 }
 
@@ -52,7 +54,9 @@ export function patched(
 let chatControlsInstalled = false;
 
 export function installChatControlsOnce(): void {
-  if (chatControlsInstalled) return;
+  if (chatControlsInstalled) {
+    return;
+  }
   chatControlsInstalled = true;
   installChatControls(document);
 }
@@ -83,7 +87,11 @@ export const DRAWER_PAGE = `
   </div>
   <textarea data-role="chat-composer"></textarea>`;
 
-/** The toggle, scrim and drawer of the conversation drawer, with a close button inside the drawer. */
+/**
+ * The toggle, scrim and drawer of the conversation drawer, with a close button inside the drawer.
+ *
+ * @returns {object} The drawer's toggle, scrim and drawer.
+ */
 export function drawerElements(): {
   toggle: HTMLButtonElement;
   scrim: HTMLDivElement;
@@ -99,7 +107,7 @@ export function drawerElements(): {
   const drawer = document.createElement("aside");
   drawer.dataset["role"] = "conversation-rail";
   drawer.append(close);
-  return { toggle, scrim, drawer };
+  return { drawer, scrim, toggle };
 }
 
 // --- The Clear chat confirmation with the options panel (round 3, F1) ---------------------------------------------

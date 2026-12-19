@@ -19,7 +19,10 @@ import {
   sourceOf,
 } from "./codex_diagram_support";
 
-/** A flowchart drawn again after a change, a clear, a cut network, or the retry window. */
+/**
+ * A flowchart drawn again after a change, a clear, a cut network, or the retry window.
+ * @returns {StepDefinition[]} The step bindings.
+ */
 export function flowchartRedrawSteps(): StepDefinition[] {
   return [
     step("the visitor clears the chat in the browser", (context) => {
@@ -57,7 +60,10 @@ export function flowchartRedrawSteps(): StepDefinition[] {
   ];
 }
 
-/** The labelled picture the browser shows. */
+/**
+ * The labelled picture the browser shows.
+ * @returns {StepDefinition[]} The step bindings.
+ */
 export function pictureLabelSteps(): StepDefinition[] {
   return [
     step("the picture is labelled {string}", (context, label: string) => {
@@ -75,7 +81,7 @@ export function pictureLabelSteps(): StepDefinition[] {
       (context, source: string) => {
         const texts = [
           ...ensureScene().root.querySelectorAll("figure pre code"),
-        ].map((code) => code.textContent ?? "");
+        ].map((code) => code.textContent);
         expect(texts.some((text) => text.includes(source))).toBe(true);
         return context;
       },
@@ -85,7 +91,10 @@ export function pictureLabelSteps(): StepDefinition[] {
   ];
 }
 
-/** The picture loading nothing from another origin, and its note. */
+/**
+ * The picture loading nothing from another origin, and its note.
+ * @returns {StepDefinition[]} The step bindings.
+ */
 export function pictureOriginSteps(): StepDefinition[] {
   return [
     step("the picture loads nothing from another origin", (context) => {
@@ -100,7 +109,9 @@ export function pictureOriginSteps(): StepDefinition[] {
         ) {
           expect(img).not.toBeNull();
         }
-        if (img === null) continue;
+        if (img === null) {
+          continue;
+        }
         const src = img.getAttribute("src") ?? "";
         expect(src.startsWith(SVG_URL_PREFIX)).toBe(true);
         const svg = decodeURIComponent(src.slice(src.indexOf(",") + 1));
@@ -127,7 +138,10 @@ export function pictureOriginSteps(): StepDefinition[] {
   ];
 }
 
-/** No script or event handler in the diagram text runs. */
+/**
+ * No script or event handler in the diagram text runs.
+ * @returns {StepDefinition[]} The step bindings.
+ */
 export function pictureScriptSteps(): StepDefinition[] {
   return [
     step("no script or event handler from the diagram text runs", (context) => {
@@ -143,9 +157,9 @@ export function pictureScriptSteps(): StepDefinition[] {
     step(
       "the diagram with shape data is not drawn and shows the note that settings are not allowed",
       (context) => {
-        const root = ensureScene().root;
+        const { root } = ensureScene();
         const shape = [...root.querySelectorAll("code.language-mermaid")].find(
-          (code) => (code.textContent ?? "").includes("imageSquare"),
+          (code) => code.textContent.includes("imageSquare"),
         );
         expect(shape).toBeDefined();
         const pre = shape?.closest("pre");
@@ -153,7 +167,7 @@ export function pictureScriptSteps(): StepDefinition[] {
         expect(asDom<HTMLElement>(pre).dataset["bnestDiagram"]).toBeUndefined();
         // No element the server marked for drawing carries the shape-data text.
         for (const marked of root.querySelectorAll("[data-bnest-diagram]")) {
-          expect(marked.textContent ?? "").not.toContain("imageSquare");
+          expect(marked.textContent).not.toContain("imageSquare");
         }
         expect(pre?.nextElementSibling?.querySelector("em")?.textContent).toBe(
           "Diagram not drawn: it uses settings that are not allowed.",
@@ -164,7 +178,10 @@ export function pictureScriptSteps(): StepDefinition[] {
   ];
 }
 
-/** The diagram text as text only, and the picture still shown or gone. */
+/**
+ * The diagram text as text only, and the picture still shown or gone.
+ * @returns {StepDefinition[]} The step bindings.
+ */
 export function pictureTextSteps(): StepDefinition[] {
   return [
     step("the diagram text shows as text only", (context) => {

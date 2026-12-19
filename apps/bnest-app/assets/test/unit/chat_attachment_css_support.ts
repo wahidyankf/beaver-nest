@@ -6,25 +6,21 @@
 // oxlint-disable-next-line no-restricted-imports -- reads shipped CSS: each scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof
 import { readFileSync } from "node:fs";
 // oxlint-disable-next-line no-restricted-imports -- reads shipped CSS: each scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof
-import {
-  declarationsFor,
-  lengthPx,
-  resolveVars,
-  type Environment,
-} from "../support/shipped_css";
+import { declarationsFor, lengthPx, resolveVars } from "../support/shipped_css";
+import type { Environment } from "../support/shipped_css";
 
-export const PHONE: Environment = { width: 390, height: 844, coarse: true };
+export const PHONE: Environment = { coarse: true, height: 844, width: 390 };
 
 // 42rem is 672 CSS pixels, so a 1024 pixel window takes the wider thumbnail rule.
-export const WIDE: Environment = { width: 1024, height: 768, coarse: false };
+export const WIDE: Environment = { coarse: false, height: 768, width: 1024 };
 
 // A landscape phone (844 by 390) and a compact phone (390 by 420) are both under 33 rem tall, so the short-window rules
 // hold there. The landscape window is wider than 42 rem, where the 88 pixel thumbnail rule would otherwise apply.
-export const LANDSCAPE: Environment = { width: 844, height: 390, coarse: true };
+export const LANDSCAPE: Environment = { coarse: true, height: 390, width: 844 };
 
-export const COMPACT: Environment = { width: 390, height: 420, coarse: true };
+export const COMPACT: Environment = { coarse: true, height: 420, width: 390 };
 
-export const TABLET: Environment = { width: 768, height: 1024, coarse: true };
+export const TABLET: Environment = { coarse: true, height: 1024, width: 768 };
 
 export function value(
   selector: string,
@@ -34,7 +30,14 @@ export function value(
   return declarationsFor(selector, env)[property];
 }
 
-/** The declared value, or "" when the rule declares none. */
+/**
+ * The declared value, or "" when the rule declares none.
+ *
+ * @param {string} selector - The rule selector.
+ * @param {string} property - The declared property.
+ * @param {Environment} env - The variables and viewport the value is read in.
+ * @returns {string} The declared value, or an empty string.
+ */
 export function valueOrEmpty(
   selector: string,
   property: string,
@@ -43,7 +46,14 @@ export function valueOrEmpty(
   return value(selector, property, env) ?? "";
 }
 
-/** A declared length in CSS pixels, with `var()` references resolved first. */
+/**
+ * A declared length in CSS pixels, with `var()` references resolved first.
+ *
+ * @param {string} selector - The rule selector.
+ * @param {string} property - The declared property.
+ * @param {Environment} env - The variables and viewport the length is read in.
+ * @returns {number} The length in CSS pixels.
+ */
 export function px(
   selector: string,
   property: string,
@@ -67,19 +77,26 @@ export const TOUCH_FLOOR_PX = lengthPx(resolveVars("var(--touch-min)"), PHONE);
  * Each size declaration in the sheet that breaks the composer's touch rule. A size off the shared token is a violation;
  * the Attach button's height is the one exception, since it shares Send's height and may be taller than the token but
  * never shorter than the floor.
+ *
+ * @param {string} sheet - The stylesheet text.
+ * @returns {string[]} A description of each violation.
  */
 export function controlSizeViolations(sheet: string): string[] {
   const control =
     /attach-toggle|attach-menu.*menuitem|attachment-remove|attachment-dismiss|inline-notice-dismiss/u;
   const violations: string[] = [];
   for (const [, selector = "", body = ""] of sheet.matchAll(
-    /([^{}]+)\{([^{}]*)\}/gu,
+    /(?<selector>[^{}]+)\{(?<body>[^{}]*)\}/gu,
   )) {
     const name = selector.trim();
-    if (!control.test(name) || name.includes("> span")) continue;
-    if (/2\.75rem/u.test(body)) violations.push(`${name}: literal 2.75rem`);
+    if (!control.test(name) || name.includes("> span")) {
+      continue;
+    }
+    if (/2\.75rem/u.test(body)) {
+      violations.push(`${name}: literal 2.75rem`);
+    }
     for (const [, property = "", size = ""] of body.matchAll(
-      /(min-height|min-width|width|height)\s*:\s*([^;]+);/gu,
+      /(?<property>min-height|min-width|width|height)\s*:\s*(?<size>[^;]+);/gu,
     )) {
       const declared = size.trim();
       if (property === "min-height" && name.includes("attach-toggle")) {
@@ -87,8 +104,9 @@ export function controlSizeViolations(sheet: string): string[] {
           declared === "var(--touch-min)"
             ? TOUCH_FLOOR_PX
             : lengthPx(resolveVars(declared), PHONE);
-        if (!(height >= TOUCH_FLOOR_PX))
+        if (!(height >= TOUCH_FLOOR_PX)) {
           violations.push(`${name} ${property}: ${declared}`);
+        }
       } else if (declared !== "var(--touch-min)") {
         violations.push(`${name} ${property}: ${declared}`);
       }

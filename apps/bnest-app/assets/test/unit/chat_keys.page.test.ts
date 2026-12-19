@@ -5,23 +5,11 @@ import { asDom, must } from "../support/boundary";
 // visitor's input type only: a coarse primary pointer (touch) makes Enter a new line and Shift+Enter a send; a fine
 // primary pointer (desktop or laptop) makes Enter a send and Shift+Enter a new line. The screen width never decides.
 // Each test states the pointer and the width it reports through a window stub, so the rule is checked without a browser.
-import {
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-  type Mock,
-} from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Mock } from "vitest";
 import { installComposerKeys } from "../../js/chat_keys.js";
-import {
-  FINE,
-  TOUCH,
-  type ViewState,
-  press,
-  viewOf,
-} from "./chat_keys_support";
+import { FINE, TOUCH, press, viewOf } from "./chat_keys_support";
+import type { ViewState } from "./chat_keys_support";
 
 // One listener and one spy serve the four composer groups below; the
 // listener is installed once, by the first test that needs it.
@@ -45,12 +33,12 @@ function composerPage(
     document.querySelector<HTMLTextAreaElement>("#box"),
   );
   box.value = value;
-  composerSubmitted = vi.fn<(event: Event) => void>((event) =>
-    event.preventDefault(),
-  );
-  document
-    .querySelector("#form")
-    ?.addEventListener("submit", (event) => composerSubmitted(event));
+  composerSubmitted = vi.fn<(event: Event) => void>((event) => {
+    event.preventDefault();
+  });
+  document.querySelector("#form")?.addEventListener("submit", (event) => {
+    composerSubmitted(event);
+  });
   return { box, view };
 }
 
@@ -70,12 +58,14 @@ describe("installComposerKeys on a page: the pointer", () => {
     press(box, { key: "Enter" });
     expect(composerSubmitted).toHaveBeenCalledOnce();
 
+    const secondSend = 2;
+    const thirdSend = 3;
     press(box, { key: "Enter", shiftKey: true });
-    expect(composerSubmitted).toHaveBeenCalledTimes(2);
+    expect(composerSubmitted).toHaveBeenCalledTimes(secondSend);
 
     composerState.coarse = FINE;
     press(box, { key: "Enter" });
-    expect(composerSubmitted).toHaveBeenCalledTimes(3);
+    expect(composerSubmitted).toHaveBeenCalledTimes(thirdSend);
   });
 });
 
@@ -99,7 +89,7 @@ describe("installComposerKeys on a page: sending", () => {
       composerState.coarse = coarse;
       const { box } = composerPage("Still composing", viewOf(composerState));
 
-      press(box, { key: "Enter", shiftKey: coarse, isComposing: true });
+      press(box, { isComposing: true, key: "Enter", shiftKey: coarse });
 
       expect(composerSubmitted).not.toHaveBeenCalled();
       expect(box.value).toBe("Still composing");
@@ -121,9 +111,9 @@ describe("installComposerKeys on a page: textareas", () => {
 
     other.dispatchEvent(
       new KeyboardEvent("keydown", {
-        key: "Enter",
         bubbles: true,
         cancelable: true,
+        key: "Enter",
       }),
     );
 
@@ -131,11 +121,18 @@ describe("installComposerKeys on a page: textareas", () => {
   });
 });
 
+// The supported window widths: a small phone, a tablet, a laptop and a desktop.
+const SMALL_PHONE_WIDTH = 320;
+const TABLET_WIDTH = 768;
+const LAPTOP_WIDTH = 1024;
+const DESKTOP_WIDTH = 1440;
+const WIDTHS = [SMALL_PHONE_WIDTH, TABLET_WIDTH, LAPTOP_WIDTH, DESKTOP_WIDTH];
+
 describe("installComposerKeys on a page: viewport widths", () => {
   afterEach(() => {
     document.body.innerHTML = "";
   });
-  it.each([320, 768, 1024, 1440])(
+  it.each(WIDTHS)(
     "keeps the same behaviour at a %i pixel window: fine Enter sends, touch Enter makes a new line",
     (width) => {
       composerState.width = width;

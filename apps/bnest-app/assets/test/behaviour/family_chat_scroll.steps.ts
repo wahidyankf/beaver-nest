@@ -19,24 +19,28 @@ import {
 } from "./support/browser_room";
 import { recall, remember } from "./support/scenario_memory";
 import {
-  AYAH,
+  ayah,
   clientMessageId,
   assertThat,
   step,
 } from "./family_chat_steps_base.steps";
 import { postFromAyah } from "./family_chat_unread.steps";
 
+/** How many messages past a page the history runs, so there is older history to load. */
+const PAST_A_PAGE = 30;
+
 step(
   "a visitor opens {string} scrolled to a known older message",
   async (pathname) => {
     // More than the first page holds, so there is older history to load.
-    postFromAyah(MESSAGE_PAGE_SIZE + 30, "History");
+    postFromAyah(MESSAGE_PAGE_SIZE + PAST_A_PAGE, "History");
     const page = await openRoomPage({ pathname });
     scrollHistoryTo(page, 0);
     await settle();
-    const known = messageRows(page)[0];
-    if (!known || !isInView(known))
+    const [known] = messageRows(page);
+    if (!known || !isInView(known)) {
       throw new Error("no older message is in view");
+    }
     assertThat(
       !isInView(requireRow(server().newest()?.id ?? "")),
       "the newest message is still in view",
@@ -100,7 +104,7 @@ step(
     remember("scrollTopBefore", page.elements.history.scrollTop);
     remember(
       "arrival",
-      post({ body: "Sudah di jalan pulang", sender: AYAH() }),
+      post({ body: "Sudah di jalan pulang", sender: ayah() }),
     );
     await settle();
   },
@@ -129,8 +133,8 @@ step("{string} is shown instead of auto-scrolling", (label) => {
   const page = activePage();
   const button = page.elements.newMessages;
   assertThat(
-    isRendered(button) && button.textContent?.trim() === label,
-    `the room shows ${JSON.stringify(button.textContent?.trim())}`,
+    isRendered(button) && button.textContent.trim() === label,
+    `the room shows ${JSON.stringify(button.textContent.trim())}`,
   );
   assertThat(
     page.elements.history.scrollTop === recall<number>("scrollTopBefore"),

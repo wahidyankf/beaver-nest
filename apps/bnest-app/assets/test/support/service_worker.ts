@@ -13,15 +13,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { asDouble } from "./boundary";
 import { createCacheStorage } from "./service_worker_cache";
-import {
-  ORIGIN,
-  isRequestLike,
-  pathnameOf,
-  type EventRequest,
-  type Input,
-} from "./service_worker_request";
+import { ORIGIN, isRequestLike, pathnameOf } from "./service_worker_request";
+import type { EventRequest, Input } from "./service_worker_request";
 
-export { ORIGIN };
+export { ORIGIN } from "./service_worker_request";
 
 // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -52,7 +47,7 @@ export interface WorkerHarness {
   /** The worker's answer, or `null` when it left the request to the browser. */
   fetch: (
     pathname: string,
-    init?: { method?: string; mode?: RequestMode },
+    init?: Readonly<{ method?: string; mode?: RequestMode }>,
   ) => Promise<Response | null>;
   cachedPathnames: () => string[];
   /** How many `waitUntil` promises the last fetch event extended the worker's lifetime with. */
@@ -65,6 +60,9 @@ export interface WorkerHarness {
  * What the server answers: a signed-in page for any navigation (the session
  * cookie rides along unless the request omits credentials), and a plain
  * static body for everything else.
+ * @param {string} pathname - The requested path.
+ * @param {RequestCredentials} credentials - The request's credentials mode.
+ * @returns {Response} The fixture response.
  */
 function serverResponse(
   pathname: string,
@@ -81,7 +79,7 @@ function serverResponse(
     signedIn
       ? `<main ${AUTHENTICATED_MARKER}="test-user-sw">Signed in</main>`
       : "<main>Beaver Nest</main>",
-    { status: 200, headers: { "content-type": "text/html" } },
+    { headers: { "content-type": "text/html" }, status: 200 },
   );
 }
 
@@ -89,16 +87,22 @@ function serverResponse(
  * Evaluates the shipped worker once. `seed` is Cache Storage as an earlier
  * worker version left it on the device.
  */
-/** The worker's network call: records the request, then answers from the fixture server or fails offline. */
-// oxlint-disable-next-line typescript/require-await -- the cache double implements the Promise-returning CacheStorage contract
+/**
+ * The worker's network call: records the request, then answers from the fixture server or fails offline.
+ * @param {WorkerHarness} harness - The worker harness.
+ * @param {Input} input - The request.
+ * @returns {Promise<Response>} The response.
+ */
 async function workerNetwork(
   harness: WorkerHarness,
   input: Input,
 ): Promise<Response> {
   const credentials = isRequestLike(input) ? input.credentials : "same-origin";
   const pathname = pathnameOf(input);
-  harness.network.push({ pathname, credentials });
-  if (!harness.online) throw new TypeError("Failed to fetch");
+  harness.network.push({ credentials, pathname });
+  if (!harness.online) {
+    throw new TypeError("Failed to fetch");
+  }
   return serverResponse(pathname, credentials);
 }
 
@@ -106,13 +110,13 @@ function runWorkerScript(
   self: object,
   stored: Map<string, Map<string, Response>>,
   network: (input: Input) => Promise<Response>,
-  faults: { cacheDelete: boolean },
+  faults: Readonly<{ cacheDelete: boolean }>,
 ): void {
   const source = readFileSync(WORKER_PATH, "utf8");
   // A classic worker script reads these as globals; handing them in as
   // parameters is the same thing without touching this process's own.
   // oxlint-disable-next-line typescript/no-implied-eval -- a classic worker script runs as a function body; the browser evaluates it the same way
-  const workerBody = new Function(
+  const workerBody = new Function( // oxlint-disable-line eslint/no-new-func -- a classic worker script runs as a function body; the browser evaluates it the same way
     "self",
     "caches",
     "fetch",
@@ -145,38 +149,43 @@ async function dispatchLifecycle(
 
 async function fetchThroughWorker(
   listeners: Map<string, Listener[]>,
-  lifetimes: { current: Promise<unknown>[] },
+  lifetimes: Readonly<{
+    reset: () => void;
+    keep: (promise: Promise<unknown>) => number;
+    settled: () => Promise<unknown>;
+  }>,
   pathname: string,
-  init: { method?: string; mode?: RequestMode } = {},
+  init: Readonly<{ method?: string; mode?: RequestMode }> = {},
 ): Promise<Response | null> {
   // A plain object rather than a `Request`: Node refuses the "navigate"
   // mode a browser reports for a page load.
   // `pathname` may also be an absolute URL, which is how a cross-origin request is modelled.
   const eventRequest: EventRequest = {
-    url: new URL(pathname, ORIGIN).href,
+    credentials: "include",
     method: init.method ?? "GET",
     mode: init.mode ?? "cors",
-    credentials: "include",
+    url: new URL(pathname, ORIGIN).href,
   };
-  let answer: Promise<Response> | null = null;
-  lifetimes.current = [];
+  const answer: { current: Promise<Response> | null } = { current: null };
+  lifetimes.reset();
   const respondWith = (response: Promise<Response>): void => {
-    answer = response;
+    answer.current = response;
   };
   const waitUntil = (promise: Promise<unknown>): number =>
-    lifetimes.current.push(promise);
+    lifetimes.keep(promise);
   for (const listener of listeners.get("fetch") ?? []) {
     listener({ request: eventRequest, respondWith, waitUntil });
   }
-  const response = answer === null ? null : await Promise.resolve(answer);
+  const response =
+    answer.current === null ? null : await Promise.resolve(answer.current);
   // A browser keeps the worker running until these settle. The harness waits for them too, so a test reads
   // Cache Storage only after the worker's writes are done.
-  await Promise.allSettled(lifetimes.current);
+  await lifetimes.settled();
   return response;
 }
 
 export function loadServiceWorker(
-  seed: Record<string, Record<string, string>> = {},
+  seed: Readonly<Record<string, Readonly<Record<string, string>>>> = {},
 ): WorkerHarness {
   const listeners = new Map<string, Listener[]>();
   const stored = new Map<string, Map<string, Response>>();
@@ -192,34 +201,57 @@ export function loadServiceWorker(
   const faults = { cacheDelete: false };
   const harness = asDouble<WorkerHarness>({
     caches: stored,
+    faults,
     network: asDouble<NetworkRequest[]>([]),
     online: true,
-    faults,
   });
 
-  const network = (input: Input): Promise<Response> =>
+  const network = async (input: Input): Promise<Response> =>
     workerNetwork(harness, input);
 
   const self = {
     addEventListener(type: string, listener: Listener) {
       listeners.set(type, [...(listeners.get(type) ?? []), listener]);
     },
-    skipWaiting: async () => {},
-    clients: { claim: async () => {} },
-    registration: { showNotification: async () => {} },
+    clients: {
+      claim: async (): Promise<void> => {
+        // The harness has no open page for the worker to claim.
+      },
+    },
     location: new URL(`${ORIGIN}/service-worker.js`),
+    registration: {
+      showNotification: async (): Promise<void> => {
+        // The harness shows no notification; no test reads one.
+      },
+    },
+    skipWaiting: async (): Promise<void> => {
+      // The harness has no waiting worker to replace.
+    },
   };
 
   runWorkerScript(self, stored, network, faults);
 
-  const lifetimes: { current: Promise<unknown>[] } = { current: [] };
+  // The promises the worker's last fetch handler passed to waitUntil; a new fetch starts a new list.
+  let kept: Promise<unknown>[] = [];
+  const lifetimes = {
+    keep: (promise: Promise<unknown>): number => kept.push(promise),
+    reset: (): void => {
+      kept = [];
+    },
+    settled: async (): Promise<unknown> => Promise.allSettled(kept),
+  };
 
-  harness.install = () => dispatchLifecycle(listeners, "install");
-  harness.activate = () => dispatchLifecycle(listeners, "activate");
-  harness.fetch = (pathname, init) =>
+  harness.install = async () => dispatchLifecycle(listeners, "install");
+  harness.activate = async () => dispatchLifecycle(listeners, "activate");
+  harness.fetch = async (pathname, init) =>
     fetchThroughWorker(listeners, lifetimes, pathname, init);
-  harness.fetchLifetimeCount = () => lifetimes.current.length;
-  harness.cachedPathnames = () =>
-    [...stored.values()].flatMap((entries) => Array.from(entries.keys()));
+  harness.fetchLifetimeCount = () => kept.length;
+  harness.cachedPathnames = (): string[] => {
+    const pathnames: string[] = [];
+    for (const entries of stored.values()) {
+      pathnames.push(...entries.keys());
+    }
+    return pathnames;
+  };
   return harness;
 }

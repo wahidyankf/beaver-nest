@@ -6,7 +6,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-/** The sources other than the named files. */
+/** Fewer sources than the family chat modules number: finding fewer means the glob broke. */
+const SOURCES_MIN = 10;
+
+/**
+ * The sources other than the named files.
+ * @param {readonly T[]} sources - Every source read.
+ * @param {readonly string[]} excluded - The file names to leave out.
+ * @returns {T[]} The remaining sources.
+ */
 function sourcesExcept<T extends { file: string }>(
   sources: readonly T[],
   excluded: readonly string[],
@@ -29,7 +37,7 @@ describe("the only insertion of server HTML: the modules", () => {
       text: readFileSync(path.join(familyChatDir, file), "utf8"),
     }));
   it("finds the module sources it inspects", () => {
-    expect(sources.length).toBeGreaterThan(10);
+    expect(sources.length).toBeGreaterThan(SOURCES_MIN);
   });
 });
 

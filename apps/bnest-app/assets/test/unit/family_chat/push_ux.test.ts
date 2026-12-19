@@ -18,10 +18,11 @@ const CONFIG = {
   },
 };
 
-function requestFor(responses: Record<string, unknown>) {
-  // oxlint-disable-next-line typescript/require-await -- the GraphQL request contract returns a Promise
+function requestFor(responses: Readonly<Record<string, unknown>>) {
   return async (query: string) => {
-    if (query.includes("webPushConfiguration")) return CONFIG;
+    if (query.includes("webPushConfiguration")) {
+      return CONFIG;
+    }
     if (query.includes("currentWebPushSubscription")) {
       return (
         responses["current"] ?? { data: { currentWebPushSubscription: null } }
@@ -43,7 +44,7 @@ function requestFor(responses: Record<string, unknown>) {
   };
 }
 
-type DeviceWithResult = {
+interface DeviceWithResult {
   registration: {
     pushManager: {
       subscribe: Mock<
@@ -67,12 +68,14 @@ type DeviceWithResult = {
     toJSON: () => { keys: Record<string, string> };
     unsubscribe: Mock<() => boolean>;
   };
-};
+}
 
-function deviceWith(subscribeResult: {
-  endpoint: string;
-  keys: Record<string, string>;
-}): DeviceWithResult {
+function deviceWith(
+  subscribeResult: Readonly<{
+    endpoint: string;
+    keys: Readonly<Record<string, string>>;
+  }>,
+): DeviceWithResult {
   const subscription = {
     endpoint: subscribeResult.endpoint,
     toJSON: () => ({ keys: subscribeResult.keys }),
@@ -80,11 +83,11 @@ function deviceWith(subscribeResult: {
   };
   const registration = {
     pushManager: {
-      subscribe: vi.fn<() => typeof subscription>(() => subscription),
       getSubscription: vi.fn<() => typeof subscription>(() => subscription),
+      subscribe: vi.fn<() => typeof subscription>(() => subscription),
     },
   };
-  Object.defineProperty(window.navigator, "serviceWorker", {
+  Object.defineProperty(globalThis.navigator, "serviceWorker", {
     configurable: true,
     value: { ready: Promise.resolve(registration) },
   });
@@ -120,7 +123,7 @@ describe("attemptPushSubscribe", () => {
   it("binds an enabled subscription end to end", async () => {
     deviceWith({
       endpoint: "https://push.example/e1",
-      keys: { p256dh: "p", auth: "a" },
+      keys: { auth: "a", p256dh: "p" },
     });
     const enabled = await attemptPushSubscribe(
       requestFor({
@@ -131,19 +134,19 @@ describe("attemptPushSubscribe", () => {
   });
 
   it("refuses when the server offers no configuration", async () => {
-    const enabled = await attemptPushSubscribe(() =>
-      Promise.resolve({ data: {} }),
-    );
+    const enabled = await attemptPushSubscribe(async () => ({ data: {} }));
     expect(enabled).toBe(false);
   });
 
   it("refuses when permission is denied", async () => {
     deviceWith({
       endpoint: "https://push.example/e2",
-      keys: { p256dh: "p", auth: "a" },
+      keys: { auth: "a", p256dh: "p" },
     });
     vi.stubGlobal("Notification", {
-      requestPermission: vi.fn<(...args: unknown[]) => unknown>(() => "denied"),
+      requestPermission: vi.fn<(...args: readonly unknown[]) => unknown>(
+        () => "denied",
+      ),
     });
     const enabled = await attemptPushSubscribe(requestFor({}));
     expect(enabled).toBe(false);
@@ -160,7 +163,7 @@ describe("attemptPushDisable", () => {
   it("disables server-side and unsubscribes locally", async () => {
     const { subscription } = deviceWith({
       endpoint: "https://push.example/e4",
-      keys: { p256dh: "p", auth: "a" },
+      keys: { auth: "a", p256dh: "p" },
     });
     await attemptPushDisable(requestFor({}));
     expect(subscription.unsubscribe).toHaveBeenCalledOnce();

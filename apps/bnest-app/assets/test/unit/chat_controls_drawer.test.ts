@@ -20,12 +20,19 @@ import {
   pressKey,
 } from "./chat_controls_support";
 
-/** The drawer's three roles answer by selector; any other selector finds nothing. */
-function drawerQuerySelector(elements: {
-  drawer: unknown;
-  toggle: unknown;
-  scrim: unknown;
-}): (selector: string) => unknown {
+/**
+ * The drawer's three roles answer by selector; any other selector finds nothing.
+ *
+ * @param {object} elements - The drawer's toggle, scrim and drawer.
+ * @returns {(selector: string) => unknown} A `querySelector` double.
+ */
+function drawerQuerySelector(
+  elements: Readonly<{
+    drawer: unknown;
+    toggle: unknown;
+    scrim: unknown;
+  }>,
+): (selector: string) => unknown {
   const roles = new Map<string, unknown>([
     ["[data-role='conversation-rail']", elements.drawer],
     ["[data-role='conversations-toggle']", elements.toggle],
@@ -137,9 +144,9 @@ describe("the conversation drawer: Escape", () => {
     click("[data-role='conversations-toggle']");
     el("[data-role='conversation-close']").focus();
     const escape = new KeyboardEvent("keydown", {
-      key: "Escape",
       bubbles: true,
       cancelable: true,
+      key: "Escape",
     });
     el("[data-role='conversation-close']").dispatchEvent(escape);
 
@@ -170,9 +177,9 @@ describe("the conversation drawer: Escape layers", () => {
   });
   it("Escape does nothing when the drawer is already closed", () => {
     const escape = new KeyboardEvent("keydown", {
-      key: "Escape",
       bubbles: true,
       cancelable: true,
+      key: "Escape",
     });
     el("[data-role='conversations-toggle']").dispatchEvent(escape);
 
@@ -225,21 +232,23 @@ describe("the conversation drawer: the desktop width", () => {
     const { toggle, scrim, drawer } = drawerElements();
     const listenerHost: { current: (() => void) | null } = { current: null };
     const query = {
-      matches: false,
-      addEventListener: (...args: unknown[]) => {
+      addEventListener: (...args: readonly unknown[]) => {
         listenerHost.current = asDouble<() => void>(args[1]);
       },
+      matches: false,
     };
     let observedQuery = "";
     const fakeDocument = {
+      addEventListener: () => {
+        // The double never delivers an event.
+      },
       defaultView: {
         matchMedia: (media: string) => {
           observedQuery = media;
           return query;
         },
       },
-      querySelector: drawerQuerySelector({ drawer, toggle, scrim }),
-      addEventListener: () => {},
+      querySelector: drawerQuerySelector({ drawer, scrim, toggle }),
     };
     installChatControls(asDouble<Document>(fakeDocument));
 

@@ -14,12 +14,8 @@ import {
   holdDiagramEngine,
   releaseDiagramEngine,
 } from "../support/fake_diagram_engine";
-import {
-  declarationsFor,
-  lengthPx,
-  resolveVars,
-  type Environment,
-} from "../support/shipped_css";
+import { declarationsFor, lengthPx, resolveVars } from "../support/shipped_css";
+import type { Environment } from "../support/shipped_css";
 import {
   SETTLE_ATTEMPTS,
   bodyOf,
@@ -36,6 +32,11 @@ import {
   typedBody,
 } from "./family_chat_diagrams_support";
 
+/** A percentage of a whole. */
+const PERCENT = 100;
+/** The least share of the message list a diagram bubble may take. */
+const DIAGRAM_MIN_SHARE = 0.8;
+
 step(
   "the diagram bubble takes at least 80 percent of the message list width",
   () => {
@@ -43,9 +44,9 @@ step(
     // less the avatar and the gap beside it. The measured width is the Playwright adapter's.
     const { viewport } = device();
     const env: Environment = {
-      width: viewport.width,
-      height: viewport.height,
       coarse: false,
+      height: viewport.height,
+      width: viewport.width,
     };
     // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat reads the number in a CSS length such as "12px"; Number would reject the unit
     const share = Number.parseFloat(
@@ -68,10 +69,10 @@ step(
       env,
     );
     const list = messageListWidthPx(env);
-    const bubble = (share / 100) * list - avatar - gap;
+    const bubble = (share / PERCENT) * list - avatar - gap;
     assertThat(
-      bubble / list >= 0.8,
-      `the diagram bubble is ${Math.round((100 * bubble) / list)}% of a ${list.toFixed(0)} px list`,
+      bubble / list >= DIAGRAM_MIN_SHARE,
+      `the diagram bubble is ${Math.round((PERCENT * bubble) / list)}% of a ${list.toFixed(0)} px list`,
     );
   },
 );
@@ -137,7 +138,9 @@ step(
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A wide diagram in a message uses most of a desktop column
 step("the visitor sends this family chat message:", async (body) => {
   const id = await sendThroughComposer(body);
-  if (id === null) throw new Error("the room refused to queue the message");
+  if (id === null) {
+    throw new Error("the room refused to queue the message");
+  }
   remember("clientMessageId", id);
   remember("typedBody", body);
 });
@@ -175,7 +178,9 @@ step("the message keeps its diagram source as text", async () => {
   await waitFor(
     () => {
       const body = bodyOf();
-      if (body === null) return false;
+      if (body === null) {
+        return false;
+      }
       const shown = sourcesShownIn(body);
       return expected.every((source) =>
         shown.includes(source.replace(/\s+$/u, "")),
