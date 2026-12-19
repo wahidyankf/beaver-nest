@@ -17,6 +17,7 @@ const MESSAGE_SELECTOR = '[data-role="family-chat-message"]';
  * @param {number} value
  * @param {number} low
  * @param {number} high
+ * @returns {number}
  */
 function clamp(value, low, high) {
   return Math.min(Math.max(value, low), Math.max(low, high));
@@ -73,7 +74,9 @@ export function anchorMenu(host, list, messageKey) {
   const element = list.querySelector(
     `${MESSAGE_SELECTOR}[data-message-id="${CSS.escape(messageKey)}"]`,
   );
-  if (!element) return;
+  if (!element) {
+    return;
+  }
 
   const message = element.getBoundingClientRect();
   const menu = host.getBoundingClientRect();
@@ -104,8 +107,14 @@ export function anchorMenu(host, list, messageKey) {
  * @param {HTMLElement} list
  */
 export function bindReanchor(host, list) {
-  globalThis.addEventListener?.("resize", () => {
-    if (host.hidden) return;
+  // A realm without window events (a Node test) has nothing to re-anchor on.
+  if (typeof globalThis.addEventListener !== "function") {
+    return;
+  }
+  globalThis.addEventListener("resize", () => {
+    if (host.hidden) {
+      return;
+    }
     anchorMenu(host, list, host.dataset["messageId"] ?? "");
   });
 }

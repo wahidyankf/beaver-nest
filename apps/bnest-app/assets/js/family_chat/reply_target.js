@@ -59,7 +59,9 @@ export function bodyPreview(body) {
   const collapsed = body.replaceAll(/\s+/gu, " ").trim();
   const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
   const graphemes = [...segmenter.segment(collapsed)];
-  if (graphemes.length <= PREVIEW_GRAPHEMES) return collapsed;
+  if (graphemes.length <= PREVIEW_GRAPHEMES) {
+    return collapsed;
+  }
   const kept = graphemes
     .slice(0, PREVIEW_GRAPHEMES)
     .map((part) => part.segment)
@@ -69,7 +71,9 @@ export function bodyPreview(body) {
 
 /** @param {ReplyTargetState} state */
 function notify(state) {
-  for (const listener of state.listeners) listener(state.selection);
+  for (const listener of state.listeners) {
+    listener(state.selection);
+  }
 }
 
 /**
@@ -81,7 +85,7 @@ function notify(state) {
 function createSelectMethod(state) {
   return function select(next) {
     if (!next.messageId) {
-      return { selected: false, reason: REPLY_UNAVAILABLE_REASON };
+      return { reason: REPLY_UNAVAILABLE_REASON, selected: false };
     }
 
     state.selection = next;
@@ -90,7 +94,7 @@ function createSelectMethod(state) {
     // re-reading it on every keystroke.
     state.announce(`Replying to ${next.senderDisplayName}.`);
     notify(state);
-    return { selected: true, reason: null };
+    return { reason: null, selected: true };
   };
 }
 
@@ -101,7 +105,9 @@ function createSelectMethod(state) {
  */
 function createClearMethod(state) {
   return function clear() {
-    if (state.selection === null) return;
+    if (state.selection === null) {
+      return;
+    }
     state.selection = null;
     state.announce("Reply cancelled");
     notify(state);
@@ -132,15 +138,19 @@ function createOnChangeMethod(state) {
  * @param {{announce?: (message: string) => void}} [options]
  * @returns {ReplyTargetStore}
  */
-export function createReplyTarget({ announce = () => {} } = {}) {
+export function createReplyTarget({
+  announce = () => {
+    // Without an announcer the change is silent.
+  },
+} = {}) {
   /** @type {ReplyTargetState} */
-  const state = { selection: null, listeners: new Set(), announce };
+  const state = { announce, listeners: new Set(), selection: null };
 
   return {
+    clear: createClearMethod(state),
     current: () => state.selection,
     isSet: () => state.selection !== null,
-    select: createSelectMethod(state),
-    clear: createClearMethod(state),
     onChange: createOnChangeMethod(state),
+    select: createSelectMethod(state),
   };
 }

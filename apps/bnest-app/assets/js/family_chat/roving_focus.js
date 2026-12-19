@@ -31,9 +31,8 @@ const MESSAGE_SELECTOR = '[data-role="family-chat-message"]';
  * @returns {HTMLElement[]}
  */
 function itemsOf(list) {
-  return (
-    /** @type {HTMLElement[]} */
-    ([...list.querySelectorAll(MESSAGE_SELECTOR)])
+  return [...list.querySelectorAll(MESSAGE_SELECTOR)].filter(
+    (item) => item instanceof HTMLElement,
   );
 }
 
@@ -43,17 +42,21 @@ function itemsOf(list) {
  * bubble is a tab stop unless it says otherwise -- which is exactly how the
  * quote card first slipped in.
  * @param {HTMLElement} item
- * @returns {HTMLElement[]}
+ * @returns {Element[]}
  */
 function tabbableInside(item) {
-  const candidates =
-    /** @type {HTMLElement[]} */
-    ([
-      ...item.querySelectorAll(
-        "a[href], area[href], button, input, select, textarea, summary, [tabindex]",
-      ),
-    ]);
-  return candidates.filter((candidate) => candidate.tabIndex >= 0);
+  const candidates = [
+    ...item.querySelectorAll(
+      "a[href], area[href], button, input, select, textarea, summary, [tabindex]",
+    ),
+  ];
+  // HTML and SVG elements both carry `tabIndex`; an element without one is never a stop.
+  return candidates.filter(
+    (candidate) =>
+      "tabIndex" in candidate &&
+      typeof candidate.tabIndex === "number" &&
+      candidate.tabIndex >= 0,
+  );
 }
 
 /**
@@ -68,7 +71,9 @@ function tabbableInside(item) {
  */
 export function rovingInvariantHolds(list) {
   const items = itemsOf(list);
-  if (items.length === 0) return true;
+  if (items.length === 0) {
+    return true;
+  }
   const stops = items.filter((item) => item.tabIndex === 0);
   if (stops.length !== 1 || items.some((item) => item.tabIndex > 0)) {
     return false;
@@ -84,9 +89,12 @@ export function rovingInvariantHolds(list) {
 /**
  * @param {HTMLElement[]} items
  * @param {string | null} key
+ * @returns {number}
  */
 function indexOfKey(items, key) {
-  if (key === null) return -1;
+  if (key === null) {
+    return -1;
+  }
   return items.findIndex((item) => item.dataset["messageId"] === key);
 }
 
@@ -100,12 +108,14 @@ function indexOfKey(items, key) {
  */
 function targetIndexFor(key, current, length) {
   const next = {
-    ArrowUp: current - 1,
     ArrowDown: current + 1,
-    Home: 0,
+    ArrowUp: current - 1,
     End: length - 1,
+    Home: 0,
   }[key];
-  if (next === undefined) return null;
+  if (next === undefined) {
+    return null;
+  }
   return Math.min(Math.max(next, 0), length - 1);
 }
 
@@ -148,7 +158,9 @@ function watchContent(list, remeasure) {
   // once, after the mutations have been applied.
   let scheduled = false;
   const observer = new MutationObserver(() => {
-    if (scheduled) return;
+    if (scheduled) {
+      return;
+    }
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;
@@ -183,10 +195,14 @@ function watchContent(list, remeasure) {
  * @returns {string | null} the key the stop now holds.
  */
 function applyStop(items, stopKey) {
-  for (const item of items) item.tabIndex = -1;
+  for (const item of items) {
+    item.tabIndex = -1;
+  }
   const index = indexOfKey(items, stopKey);
   const stop = items[index === -1 ? items.length - 1 : index];
-  if (!stop) return stopKey;
+  if (!stop) {
+    return stopKey;
+  }
   stop.tabIndex = 0;
   syncContentStops(items, stop);
   return stop.dataset["messageId"] ?? null;
@@ -203,15 +219,20 @@ export function createRovingFocus(list) {
   const stopWatching = watchContent(list, () => remeasureStop(list, stopKey));
 
   return {
-    refresh() {
-      stopKey = applyStop(itemsOf(list), stopKey);
+    current() {
+      const items = itemsOf(list);
+      return items[indexOfKey(items, stopKey)] ?? null;
     },
+
+    disconnect: stopWatching,
 
     move(key) {
       const items = itemsOf(list);
       const target =
         items.length === 0 ? null : moveTargetFor(items, stopKey, key);
-      if (target === null) return;
+      if (target === null) {
+        return;
+      }
       stopKey = applyStop(
         items,
         items[target]?.dataset["messageId"] ?? stopKey,
@@ -228,13 +249,22 @@ export function createRovingFocus(list) {
       stopKey = applyStop(itemsOf(list), messageKey);
     },
 
-    current() {
-      const items = itemsOf(list);
-      return items[indexOfKey(items, stopKey)] ?? null;
+    refresh() {
+      stopKey = applyStop(itemsOf(list), stopKey);
     },
-
-    disconnect: stopWatching,
   };
+}
+
+/**
+ * Refreshes the stop once an asynchronous rendering method has finished, and passes its value on.
+ * @param {Promise<unknown>} pending
+ * @param {RovingFocus} roving
+ * @returns {Promise<unknown>}
+ */
+async function refreshAfter(pending, roving) {
+  const value = await pending;
+  roving.refresh();
+  return value;
 }
 
 /**
@@ -245,29 +275,29 @@ export function createRovingFocus(list) {
  * (initial, resumed, older, newer, pending, reconciled, remote arrival) are
  * added to over time, and the one that forgets to refresh is the one that
  * leaves the history unreachable by Tab.
- * @template {Record<string, (...args: never[]) => unknown>} T
+ * @template {Record<string, (...args: never[]) => unknown>} T - the rendering methods, by name
  * @param {T} methods
  * @param {RovingFocus} roving
  * @returns {T}
  */
 export function withRovingRefresh(methods, roving) {
-  const wrapped = Object.entries(methods).map(([name, method]) => [
-    name,
-    /** @param {never[]} args */
-    (...args) => {
-      const result = method(...args);
-      if (result instanceof Promise) {
-        return result.then((value) => {
-          roving.refresh();
-          return value;
-        });
-      }
-      roving.refresh();
-      return result;
-    },
-  ]);
-  return (
-    /** @type {T} */
-    (Object.fromEntries(wrapped))
-  );
+  /** @type {T} */
+  const wrapped = { ...methods };
+  for (const [name, method] of Object.entries(methods)) {
+    Object.assign(wrapped, {
+      /**
+       * @param {never[]} args
+       * @returns {unknown}
+       */
+      [name]: (...args) => {
+        const result = method(...args);
+        if (result instanceof Promise) {
+          return refreshAfter(result, roving);
+        }
+        roving.refresh();
+        return result;
+      },
+    });
+  }
+  return wrapped;
 }

@@ -9,8 +9,9 @@
 export function replaceKeepingFocus(oldNode, newNode) {
   const focused = oldNode.contains(oldNode.ownerDocument.activeElement);
   oldNode.replaceWith(newNode);
-  if (focused && newNode instanceof HTMLElement)
+  if (focused && newNode instanceof HTMLElement) {
     newNode.focus({ preventScroll: true });
+  }
 }
 
 /**
@@ -21,6 +22,7 @@ export function replaceKeepingFocus(oldNode, newNode) {
 export function removeKeepingFocus(oldNode, successor) {
   const focused = oldNode.contains(oldNode.ownerDocument.activeElement);
   oldNode.remove();
-  if (focused && successor instanceof HTMLElement)
+  if (focused && successor instanceof HTMLElement) {
     successor.focus({ preventScroll: true });
+  }
 }

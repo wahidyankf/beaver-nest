@@ -41,6 +41,7 @@ const SCROLL_REGIONS = [
  * A region overflows when a reader could scroll it. happy-dom has no layout, so tests declare the measurement on the
  * element; a browser measures the real box.
  * @param {Element} region
+ * @returns {boolean}
  */
 function overflows(region) {
   return (
@@ -53,8 +54,8 @@ function overflows(region) {
  * Applies the content stops across the history: every message's content is out of the tab order, then the stop
  * message's content is raised. Idempotent, and it adds and removes no node, so its own attribute changes cannot
  * re-trigger the list observer that calls it.
- * @param {HTMLElement[]} items the rendered messages, oldest first.
- * @param {HTMLElement | null} stop the message that holds the history's single tab stop.
+ * @param {HTMLElement[]} items - the rendered messages, oldest first.
+ * @param {HTMLElement | null} stop - the message that holds the history's single tab stop.
  */
 export function syncContentStops(items, stop) {
   for (const item of items) {
@@ -62,19 +63,25 @@ export function syncContentStops(items, stop) {
     const content = [...item.querySelectorAll(CONTENT_SELECTORS)].filter(
       (element) => element instanceof HTMLElement,
     );
-    for (const element of content) element.tabIndex = -1;
+    for (const element of content) {
+      element.tabIndex = -1;
+    }
 
     /** @type {HTMLElement[]} */
     const regions = [...item.querySelectorAll(SCROLL_REGIONS)].filter(
       (element) => element instanceof HTMLElement,
     );
     if (item !== stop) {
-      for (const region of regions) unnameScrollRegion(region);
+      for (const region of regions) {
+        unnameScrollRegion(region);
+      }
       continue;
     }
 
     for (const control of item.querySelectorAll(ALWAYS_STOPS)) {
-      if (control instanceof HTMLElement) control.tabIndex = 0;
+      if (control instanceof HTMLElement) {
+        control.tabIndex = 0;
+      }
     }
     for (const region of regions) {
       // A closed diagram source is not shown, so its box is no stop even where it measures as overflowing. Opening the

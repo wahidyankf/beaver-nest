@@ -26,10 +26,7 @@ export default defineConfig({
   resolve: sharedResolve,
   test: {
     ...sharedTest,
-    include: ["test/behaviour/verify.ts", "test/**/*.test.ts"],
-    exclude: [...configDefaults.exclude, "test/integration/**"],
     coverage: {
-      provider: "v8",
       include: [
         "js/family_chat.js",
         "js/family_chat/**/*.js",
@@ -52,10 +49,13 @@ export default defineConfig({
         "js/sifat_swipe.js",
         "js/viewport_height.js",
       ],
+      provider: "v8",
       reporter: ["text", "json-summary"],
       thresholds: {
         lines: 99,
       },
     },
+    exclude: [...configDefaults.exclude, "test/integration/**"],
+    include: ["test/behaviour/verify.ts", "test/**/*.test.ts"],
   },
 });

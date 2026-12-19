@@ -13,11 +13,11 @@
 // own header comment for the write-through half of this design.
 
 export const STATUS = Object.freeze({
-  WAITING: "Waiting for connection",
-  SENDING: "Sending",
-  RETRYING: "Retrying in …",
-  SENT: "Sent",
   FAILED: "Couldn't send",
+  RETRYING: "Retrying in …",
+  SENDING: "Sending",
+  SENT: "Sent",
+  WAITING: "Waiting for connection",
 });
 
 /** @type {Map<string, NamespaceRecord>} */
@@ -50,16 +50,23 @@ const namespaces = new Map();
  * @property {unknown} timerHandle
  */
 
-/** @param {string} userId @param {string} roomSlug */
+/**
+ * @param {string} userId
+ * @param {string} roomSlug
+ * @returns {string}
+ */
 export function namespaceKey(userId, roomSlug) {
   return `${userId}:${roomSlug}`;
 }
 
-/** @param {string} key */
+/**
+ * @param {string} key
+ * @returns {NamespaceRecord}
+ */
 export function getOrCreateNamespace(key) {
   let record = namespaces.get(key);
   if (!record) {
-    record = { messages: new Map(), hydrated: false };
+    record = { hydrated: false, messages: new Map() };
     namespaces.set(key, record);
   }
   return record;
@@ -79,7 +86,9 @@ export function getOrCreateNamespace(key) {
  */
 export async function hydrateNamespace(key, persistence) {
   const record = getOrCreateNamespace(key);
-  if (record.hydrated) return record;
+  if (record.hydrated) {
+    return record;
+  }
   record.hydrated = true;
 
   const rows = await persistence.loadAll(key);
@@ -91,12 +100,41 @@ export async function hydrateNamespace(key, persistence) {
   return record;
 }
 
-/** @param {() => number} random */
+const HEX_RADIX = 16;
+
+/**
+ * The hex digits of each part of a version-4 UUID (RFC 9562): the version
+ * digit `4` and the variant digit are written separately, so the third and
+ * fourth groups list one digit fewer.
+ */
+const UUID_DIGITS = Object.freeze({
+  clockSeqRest: 3,
+  node: 12,
+  timeHighRest: 3,
+  timeLow: 8,
+  timeMid: 4,
+});
+
+/** The variant digit is `8`, `9`, `a` or `b`: binary `10xx`. */
+const VARIANT_FIRST_DIGIT = 8;
+const VARIANT_DIGIT_CHOICES = 4;
+
+/**
+ * @param {() => number} random
+ * @returns {string}
+ */
 export function generateClientMessageId(random) {
-  const hex = () => Math.floor(random() * 16).toString(16);
-  /** @param {number} length */
+  const hex = () => Math.floor(random() * HEX_RADIX).toString(HEX_RADIX);
+  /**
+   * @param {number} length
+   * @returns {string}
+   */
   const block = (length) => Array.from({ length }, hex).join("");
-  return `${block(8)}-${block(4)}-4${block(3)}-${(8 + Math.floor(random() * 4)).toString(16)}${block(3)}-${block(12)}`;
+  const variant = () =>
+    (
+      VARIANT_FIRST_DIGIT + Math.floor(random() * VARIANT_DIGIT_CHOICES)
+    ).toString(HEX_RADIX);
+  return `${block(UUID_DIGITS.timeLow)}-${block(UUID_DIGITS.timeMid)}-4${block(UUID_DIGITS.timeHighRest)}-${variant()}${block(UUID_DIGITS.clockSeqRest)}-${block(UUID_DIGITS.node)}`;
 }
 
 /**
@@ -112,8 +150,8 @@ export function generateClientMessageId(random) {
  */
 export function buildQueuedMessage(clock, body, opts) {
   return {
-    clientMessageId: generateClientMessageId(clock.random),
     body,
+    clientMessageId: generateClientMessageId(clock.random),
     // Spread in only when there is one: an ordinary message carries no
     // `replyToMessageId` key at all, which is exactly the shape a row queued
     // before replies existed has. The two are indistinguishable by design, so
@@ -124,14 +162,14 @@ export function buildQueuedMessage(clock, body, opts) {
     ...(opts.attachmentIds === undefined
       ? {}
       : {
-          attachmentIds: opts.attachmentIds,
           attachmentBlobs: opts.attachmentBlobs ?? [],
+          attachmentIds: opts.attachmentIds,
         }),
-    status: STATUS.WAITING,
     attempt: 0,
-    retryCount: 0,
     createdAt: clock.now(),
     nextRetryAt: 0,
+    retryCount: 0,
+    status: STATUS.WAITING,
     timerHandle: undefined,
   };
 }
@@ -146,11 +184,13 @@ export function pendingRows(messages) {
   /** @type {{clientMessageId: string, body: string, status: string, attachmentIds?: string[], attachmentBlobs?: Blob[]}[]} */
   const rows = [];
   for (const message of messages.values()) {
-    if (message.status === STATUS.SENT) continue;
+    if (message.status === STATUS.SENT) {
+      continue;
+    }
     /** @type {{clientMessageId: string, body: string, status: string, attachmentIds?: string[], attachmentBlobs?: Blob[]}} */
     const row = {
-      clientMessageId: message.clientMessageId,
       body: message.body,
+      clientMessageId: message.clientMessageId,
       status: message.status,
     };
     if (message.attachmentIds !== undefined) {

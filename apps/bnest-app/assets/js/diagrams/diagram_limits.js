@@ -8,18 +8,18 @@
  * with the server; the rest are browser-only.
  */
 export const LIMITS = Object.freeze({
-  maxSourceBytes: 6000,
-  maxLines: 200,
+  cacheEntries: 24,
+  engineRetryMs: 30_000,
+  // The first start of the engine (a frame and the chunks it fetches). Browser-only; a draw keeps renderTimeoutMs.
+  engineStartTimeoutMs: 20_000,
   maxEdges: 60,
+  maxLines: 200,
   maxPerMessage: 4,
   maxPerPage: 30,
-  renderTimeoutMs: 8000,
-  // The first start of the engine (a frame and the chunks it fetches). Browser-only; a draw keeps renderTimeoutMs.
-  engineStartTimeoutMs: 20000,
-  maxSvgChars: 300000,
-  cacheEntries: 24,
-  engineRetryMs: 30000,
+  maxSourceBytes: 6000,
+  maxSvgChars: 300_000,
   prefetchMarginPx: 300,
+  renderTimeoutMs: 8000,
 });
 
 /**
@@ -29,15 +29,15 @@ export const LIMITS = Object.freeze({
  * @type {Readonly<Record<string, string>>}
  */
 export const KINDS = Object.freeze({
-  flowchart: "Flowchart",
-  graph: "Flowchart",
-  sequenceDiagram: "Sequence diagram",
   classDiagram: "Class diagram",
+  erDiagram: "Entity-relationship diagram",
+  flowchart: "Flowchart",
+  gantt: "Gantt chart",
+  graph: "Flowchart",
+  pie: "Pie chart",
+  sequenceDiagram: "Sequence diagram",
   stateDiagram: "State diagram",
   "stateDiagram-v2": "State diagram",
-  erDiagram: "Entity-relationship diagram",
-  pie: "Pie chart",
-  gantt: "Gantt chart",
 });
 
 /**
@@ -94,9 +94,13 @@ function typeLine(lines) {
  */
 export function diagramKind(source) {
   const line = typeLine(source.split("\n"));
-  if (line === undefined) return null;
+  if (line === undefined) {
+    return null;
+  }
   const [word] = line.split(/\s+/u);
-  if (word === undefined || !Object.hasOwn(KINDS, word)) return null;
+  if (word === undefined || !Object.hasOwn(KINDS, word)) {
+    return null;
+  }
   return KINDS[word] ?? null;
 }
 
@@ -109,12 +113,20 @@ export function diagramKind(source) {
  * @returns {boolean}
  */
 export function checkSource(source) {
-  if (encoder.encode(source).byteLength > LIMITS.maxSourceBytes) return false;
+  if (encoder.encode(source).byteLength > LIMITS.maxSourceBytes) {
+    return false;
+  }
 
   const lines = source.replace(/\n+$/u, "").split("\n");
-  if (lines.length > LIMITS.maxLines) return false;
-  if (diagramKind(source) === null) return false;
-  if (NOT_ALLOWED_TOKENS.some((token) => source.includes(token))) return false;
+  if (lines.length > LIMITS.maxLines) {
+    return false;
+  }
+  if (diagramKind(source) === null) {
+    return false;
+  }
+  if (NOT_ALLOWED_TOKENS.some((token) => source.includes(token))) {
+    return false;
+  }
 
   return !NOT_ALLOWED_WORD.test(source);
 }

@@ -49,12 +49,72 @@ const CACHEABLE_REASONS = new Set(["syntax", "limits", "render", "unsafe"]);
 export function createQueue({ drawer, yieldTurn }) {
   return {
     cache: new Map(),
+    drawer,
     jobs: new Map(),
     pending: [],
     running: false,
-    drawer,
     yieldTurn,
   };
+}
+
+/**
+ * Moves focus to the first part of a placed figure that a keyboard reader acts on: the picture, else its source
+ * summary, else a fallback's text. A picture that fits its box has tabindex -1 and still takes focus here; whether it
+ * stays a keyboard stop is decided by setFocusable, which place() calls before this.
+ * @param {HTMLElement} node
+ */
+function focusReplacement(node) {
+  const target =
+    node.querySelector(".bnest-diagram-canvas") ??
+    node.querySelector(".bnest-diagram-source > summary") ??
+    node.querySelector("pre");
+  if (target instanceof HTMLElement) {
+    target.focus({ preventScroll: true });
+  }
+}
+
+/**
+ * A figure is used as it is when it is detached (the cache keeps it, and it may have left the page with its source
+ * open). A connected one is cloned, so the page holds two copies. Either way the source starts closed: the
+ * disclosure state belongs to the figure already on the page.
+ *
+ * @param {HTMLElement} figure
+ * @returns {HTMLElement}
+ */
+function copyFor(figure) {
+  const node = figure.isConnected ? figure.cloneNode(true) : figure;
+  if (!(node instanceof HTMLElement)) {
+    return figure;
+  }
+  for (const details of node.querySelectorAll("details")) {
+    details.open = false;
+  }
+  return node;
+}
+
+/**
+ * The box a picture is in can change size after it is placed (a rotation, a text size change), and a picture
+ * overflows only inside that box. Its keyboard stop is measured again whenever its canvas is resized. An observer
+ * on a figure that left the page is dropped at its next resize, which its removal makes.
+ *
+ * @param {HTMLElement} node
+ */
+function measureOnResize(node) {
+  const canvas = node.querySelector(".bnest-diagram-canvas");
+  if (
+    !(canvas instanceof HTMLElement) ||
+    typeof ResizeObserver !== "function"
+  ) {
+    return;
+  }
+  const observer = new ResizeObserver(() => {
+    if (!node.isConnected) {
+      observer.disconnect();
+      return;
+    }
+    setFocusable(node, true);
+  });
+  observer.observe(canvas);
 }
 
 /**
@@ -74,58 +134,12 @@ export function place(session, pre, figure) {
   pre.replaceWith(node);
   // Set once the figure is in the page, because a picture is a keyboard stop only while it overflows (setFocusable).
   setFocusable(node, session.focusable);
-  if (session.focusable) measureOnResize(node);
-  if (hadFocus) focusReplacement(node);
-}
-
-/**
- * Moves focus to the first part of a placed figure that a keyboard reader acts on: the picture, else its source
- * summary, else a fallback's text. A picture that fits its box has tabindex -1 and still takes focus here; whether it
- * stays a keyboard stop is decided by setFocusable, which place() calls before this.
- * @param {HTMLElement} node
- */
-function focusReplacement(node) {
-  const target =
-    node.querySelector(".bnest-diagram-canvas") ??
-    node.querySelector(".bnest-diagram-source > summary") ??
-    node.querySelector("pre");
-  if (target instanceof HTMLElement) target.focus({ preventScroll: true });
-}
-
-/**
- * A figure is used as it is when it is detached (the cache keeps it, and it may have left the page with its source
- * open). A connected one is cloned, so the page holds two copies. Either way the source starts closed: the
- * disclosure state belongs to the figure already on the page.
- *
- * @param {HTMLElement} figure
- * @returns {HTMLElement}
- */
-function copyFor(figure) {
-  const node = figure.isConnected ? figure.cloneNode(true) : figure;
-  if (!(node instanceof HTMLElement)) return figure;
-  for (const details of node.querySelectorAll("details")) details.open = false;
-  return node;
-}
-
-/**
- * The box a picture is in can change size after it is placed (a rotation, a text size change), and a picture
- * overflows only inside that box. Its keyboard stop is measured again whenever its canvas is resized. An observer
- * on a figure that left the page is dropped at its next resize, which its removal makes.
- *
- * @param {HTMLElement} node
- */
-function measureOnResize(node) {
-  const canvas = node.querySelector(".bnest-diagram-canvas");
-  if (!(canvas instanceof HTMLElement) || typeof ResizeObserver !== "function")
-    return;
-  const observer = new ResizeObserver(() => {
-    if (!node.isConnected) {
-      observer.disconnect();
-      return;
-    }
-    setFocusable(node, true);
-  });
-  observer.observe(canvas);
+  if (session.focusable) {
+    measureOnResize(node);
+  }
+  if (hadFocus) {
+    focusReplacement(node);
+  }
 }
 
 /**
@@ -137,7 +151,9 @@ function cacheSet(queue, key, figure) {
   queue.cache.set(key, figure);
   while (queue.cache.size > LIMITS.cacheEntries) {
     const oldest = queue.cache.keys().next().value;
-    if (oldest === undefined) break;
+    if (oldest === undefined) {
+      break;
+    }
     queue.cache.delete(oldest);
   }
 }
@@ -152,16 +168,16 @@ function cacheSet(queue, key, figure) {
 function figureFor(job, outcome) {
   if ("image" in outcome) {
     const figure = drawnFigure({
+      focusable: false,
       image: outcome.image,
       kind: diagramKind(job.source) ?? "Diagram",
       source: job.source,
-      focusable: false,
     });
-    return { figure, cacheable: true };
+    return { cacheable: true, figure };
   }
   return {
-    figure: fallbackFigure({ reason: outcome.reason, source: job.source }),
     cacheable: CACHEABLE_REASONS.has(outcome.reason),
+    figure: fallbackFigure({ reason: outcome.reason, source: job.source }),
   };
 }
 
@@ -174,7 +190,9 @@ function figureFor(job, outcome) {
 async function runJob(queue, job) {
   const outcome = await queue.drawer.draw(job.source, job.themeVariables);
   const { figure, cacheable } = figureFor(job, outcome);
-  if (cacheable) cacheSet(queue, job.key, figure);
+  if (cacheable) {
+    cacheSet(queue, job.key, figure);
+  }
   queue.jobs.delete(job.key);
 
   // A node removed during the draw gets no figure; the cache above still keeps the result.
@@ -189,17 +207,21 @@ async function runJob(queue, job) {
  * Runs the next pending job, yields, and repeats until nothing is pending. A job that fails drops only itself.
  *
  * @param {Queue} queue
+ * @returns {Promise<void>}
  */
-function drainNext(queue) {
+async function drain(queue) {
   const job = queue.pending.shift();
   if (job === undefined) {
     queue.running = false;
     return;
   }
-  void runJob(queue, job)
-    .catch(() => queue.jobs.delete(job.key))
-    .then(() => queue.yieldTurn())
-    .then(() => drainNext(queue));
+  try {
+    await runJob(queue, job);
+  } catch {
+    queue.jobs.delete(job.key);
+  }
+  await queue.yieldTurn();
+  await drain(queue);
 }
 
 /**
@@ -211,7 +233,9 @@ function drainNext(queue) {
 export function enqueue(queue, job) {
   queue.jobs.set(job.key, job);
   queue.pending.push(job);
-  if (queue.running) return;
+  if (queue.running) {
+    return;
+  }
   queue.running = true;
-  drainNext(queue);
+  void drain(queue);
 }

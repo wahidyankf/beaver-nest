@@ -7,18 +7,49 @@
  * @typedef {import("./message_render.js").RenderableMessage} RenderableMessage
  */
 
-/** @param {Blob | undefined} blob */
+/**
+ * The page's document, or undefined in a realm without one (a Node test): the DOM types declare it always present.
+ * @returns {Document | undefined}
+ */
+function pageDocument() {
+  return globalThis.document;
+}
+
+/**
+ * @param {Blob | undefined} blob
+ * @returns {string}
+ */
 function previewUrlOf(blob) {
-  if (!blob) return "";
-  const viewUrl = globalThis.document?.defaultView?.URL ?? globalThis.URL;
+  if (!blob) {
+    return "";
+  }
+  const viewUrl = pageDocument()?.defaultView?.URL ?? globalThis.URL;
   try {
-    if (viewUrl && "createObjectURL" in viewUrl)
+    // A realm with no `URL` throws on this check and takes the fallback below.
+    if ("createObjectURL" in viewUrl) {
       return viewUrl.createObjectURL(blob);
+    }
   } catch {
     // A foreign realm's URL rejecting this blob: the id route below is the
     // fallback, so a preview is never worth failing the row over.
   }
   return "";
+}
+
+/**
+ * The address a pending photo shows: the upload's own preview, else the draft's blob, else the owner's preview route.
+ * @param {NonNullable<RenderableMessage["attachments"]>[number]} photo
+ * @returns {string}
+ */
+function pendingPhotoSrc(photo) {
+  if (photo.previewUrl) {
+    return photo.previewUrl;
+  }
+  const blobUrl = previewUrlOf(photo.blob);
+  if (blobUrl) {
+    return blobUrl;
+  }
+  return photo.id ? `/family-chat/attachments/${photo.id}` : "";
 }
 
 /**
@@ -32,14 +63,13 @@ export function photosNode(message, pending) {
   const sources = pending
     ? pendingPhotos.map((photo) => ({
         id: photo.id,
-        src:
-          photo.previewUrl ||
-          previewUrlOf(photo.blob) ||
-          (photo.id ? `/family-chat/attachments/${photo.id}` : ""),
+        src: pendingPhotoSrc(photo),
       }))
     : ids.map((id) => ({ id, src: `/family-chat/attachments/${id}` }));
   const visible = sources.filter((photo) => photo.src !== "");
-  if (visible.length === 0) return null;
+  if (visible.length === 0) {
+    return null;
+  }
 
   const strip = document.createElement("div");
   strip.dataset["role"] = "message-attachments";

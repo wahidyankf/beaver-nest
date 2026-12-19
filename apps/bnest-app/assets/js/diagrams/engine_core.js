@@ -62,8 +62,8 @@ function removeLeftovers(id) {
  * Draws one diagram. Resolves to Mermaid's SVG string, unchanged. Rejects with a DiagramError. The page bounds the whole
  * call with its draw timeout and discards this engine when that fires (diagram_draw.js), so no timer is kept here.
  *
- * @param {string} source the diagram text, as the reader's message contained it
- * @param {Record<string, unknown>} themeVariables colours and font from the page tokens
+ * @param {string} source - the diagram text, as the reader's message contained it
+ * @param {Record<string, unknown>} themeVariables - colours and font from the page tokens
  * @returns {Promise<{ svg: string }>}
  */
 export async function renderDiagram(source, themeVariables) {

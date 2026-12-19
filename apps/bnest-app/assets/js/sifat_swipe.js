@@ -11,21 +11,33 @@ const swipeThreshold = 56;
  * }} SifatSwipeState
  */
 
-/** @param {EventTarget | null} target */
+/**
+ * @param {EventTarget | null} target
+ * @returns {boolean}
+ */
 const isInteractiveTarget = (target) =>
   target instanceof Element &&
   Boolean(target.closest("button, a, input, select, textarea, label"));
 
-/** @param {Element} element @param {PointerEvent} event */
+/**
+ * @param {Element} element
+ * @param {PointerEvent} event
+ */
 const releasePointerCapture = (element, event) => {
   if (element.hasPointerCapture(event.pointerId)) {
     element.releasePointerCapture(event.pointerId);
   }
 };
 
-/** @param {Element} element @param {PointerEvent} event */
+/**
+ * @param {Element} element
+ * @param {PointerEvent} event
+ * @returns {SwipeStart | null}
+ */
 const startSwipe = (element, event) => {
-  if (!event.isPrimary || isInteractiveTarget(event.target)) return null;
+  if (!event.isPrimary || isInteractiveTarget(event.target)) {
+    return null;
+  }
 
   element.setPointerCapture(event.pointerId);
   return { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
@@ -38,9 +50,12 @@ const startSwipe = (element, event) => {
  * }} hook
  * @param {SwipeStart | null} start
  * @param {PointerEvent} event
+ * @returns {null} the next swipe start: none, as the gesture is over
  */
 const finishSwipe = (hook, start, event) => {
-  if (!start || start.pointerId !== event.pointerId) return null;
+  if (!start || start.pointerId !== event.pointerId) {
+    return null;
+  }
 
   const distanceX = event.clientX - start.x;
   const distanceY = event.clientY - start.y;
@@ -62,6 +77,12 @@ const finishSwipe = (hook, start, event) => {
 
 /** @type {import("phoenix_live_view").Hook<SifatSwipeState>} */
 export const SifatSwipe = {
+  destroyed() {
+    this.el.removeEventListener("pointerdown", this.onPointerDown);
+    this.el.removeEventListener("pointerup", this.onPointerUp);
+    this.el.removeEventListener("pointercancel", this.onPointerCancel);
+  },
+
   mounted() {
     /** @type {SwipeStart | null} */
     let start = null;
@@ -85,11 +106,5 @@ export const SifatSwipe = {
     this.el.addEventListener("pointerdown", this.onPointerDown);
     this.el.addEventListener("pointerup", this.onPointerUp);
     this.el.addEventListener("pointercancel", this.onPointerCancel);
-  },
-
-  destroyed() {
-    this.el.removeEventListener("pointerdown", this.onPointerDown);
-    this.el.removeEventListener("pointerup", this.onPointerUp);
-    this.el.removeEventListener("pointercancel", this.onPointerCancel);
   },
 };

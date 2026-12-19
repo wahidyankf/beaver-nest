@@ -39,6 +39,7 @@ export function handleQueueFull(elements, composerState) {
  * }} options
  * @param {import("./clock.js").Clock} clock
  * @param {{remediationMessage: string | null}} composerState
+ * @returns {Promise<{outbox: ReturnType<typeof createOutbox>, push: ReturnType<typeof createPush>}>}
  */
 export async function createRoomPushAndOutbox(
   roomSlug,
@@ -61,31 +62,37 @@ export async function createRoomPushAndOutbox(
   );
 
   const outbox = createOutbox({
-    userId,
-    roomSlug,
     clock,
-    transport,
-    persistence,
-    onQueueFull: () => handleQueueFull(elements, composerState),
     onAuthExpired: () => {
-      if (elements.room)
+      if (elements.room) {
         elements.room.dataset["connectionState"] = "auth-expired";
+      }
     },
+    onQueueFull: () => handleQueueFull(elements, composerState),
+    persistence,
+    roomSlug,
+    transport,
+    userId,
   });
 
-  return { push, outbox };
+  return { outbox, push };
 }
 
 /**
  * @param {string} roomSlug
  * @param {import("./elements.js").FamilyChatElements} elements
  * @param {{user?: {id: string}, connectSocket?: import("./graphql.js").ConnectSocket}} options
+ * @returns {{
+ *   reconnect: ReturnType<typeof createReconnect>,
+ *   store: ReturnType<typeof createRealStore>,
+ *   subscriptionClient: ReturnType<typeof createSubscriptionClient>,
+ * }}
  */
 export function createRoomStoreAndReconnect(roomSlug, elements, options) {
   const store = createRealStore({
-    roomSlug,
-    elements,
     currentUserId: options.user?.id ?? null,
+    elements,
+    roomSlug,
   });
 
   const subscriptionClient = createSubscriptionClient(
@@ -97,5 +104,5 @@ export function createRoomStoreAndReconnect(roomSlug, elements, options) {
   // `bindBrowserCallbacks` in `mount_browser.js`.
   const reconnect = createReconnect({ socketClient: subscriptionClient });
 
-  return { store, subscriptionClient, reconnect };
+  return { reconnect, store, subscriptionClient };
 }

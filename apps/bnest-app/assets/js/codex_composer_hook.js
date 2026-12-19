@@ -24,16 +24,44 @@ export function typedAfterSend(value, sent) {
 }
 
 /**
+ * Duck-typed: the page may belong to another window, where `instanceof` fails.
+ * @param {HTMLElement} el
+ * @returns {el is HTMLTextAreaElement}
+ */
+function isTextarea(el) {
+  return el.tagName === "TEXTAREA";
+}
+
+/**
  * The hook is mounted on the Codex message box, which is always a textarea (chat_live.ex).
- * @param {any} el
+ * @param {HTMLElement} el
  * @returns {HTMLTextAreaElement}
  */
 function boxOf(el) {
+  if (!isTextarea(el)) {
+    throw new Error("the ChatComposer hook is mounted on a textarea only");
+  }
   return el;
 }
 
 /** @type {import("phoenix_live_view").Hook<ComposerState>} */
 export const ChatComposer = {
+  beforeUpdate() {
+    this.before = boxOf(this.el).value;
+    this.kept =
+      this.sent === null
+        ? null
+        : typedAfterSend(boxOf(this.el).value, this.sent);
+  },
+
+  destroyed() {
+    if (this.onSubmit) {
+      this.form?.removeEventListener("submit", this.onSubmit);
+    }
+    this.onSubmit = null;
+    this.form = null;
+  },
+
   mounted() {
     this.sent = null;
     this.before = null;
@@ -47,14 +75,6 @@ export const ChatComposer = {
     this.form?.addEventListener("submit", this.onSubmit);
   },
 
-  beforeUpdate() {
-    this.before = boxOf(this.el).value;
-    this.kept =
-      this.sent === null
-        ? null
-        : typedAfterSend(boxOf(this.el).value, this.sent);
-  },
-
   updated() {
     // The server's clear empties a box that held text. Put back what was typed after the send, then forget the send,
     // so a later patch never overwrites text the visitor types afterwards.
@@ -63,11 +83,5 @@ export const ChatComposer = {
       boxOf(this.el).value = this.kept ?? "";
       this.sent = null;
     }
-  },
-
-  destroyed() {
-    if (this.onSubmit) this.form?.removeEventListener("submit", this.onSubmit);
-    this.onSubmit = null;
-    this.form = null;
   },
 };

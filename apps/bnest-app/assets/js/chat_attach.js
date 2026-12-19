@@ -14,14 +14,17 @@ import { isElement } from "./conversation_drawer.js";
 
 /**
  * @param {ParentNode} root
- * @param {string} role the value of data-role
+ * @param {string} role - the value of data-role
  * @returns {Element | null}
  */
 function byRole(root, role) {
   return root.querySelector(`[data-role='${role}']`);
 }
 
-/** @param {ParentNode} root */
+/**
+ * @param {ParentNode} root
+ * @returns {boolean}
+ */
 function menuIsOpen(root) {
   const menu = byRole(root, "attach-menu");
   return isElement(menu) && !menu.hidden;
@@ -39,7 +42,9 @@ function menuIsOpen(root) {
 function rootOf(target, document) {
   if (isElement(target)) {
     const form = target.closest("form");
-    if (form) return form;
+    if (form) {
+      return form;
+    }
   }
   return document;
 }
@@ -51,17 +56,21 @@ const handledPresses = new WeakSet();
  * Opens or closes the menu and writes the Attach button's aria-expanded.
  * @param {ParentNode} root
  * @param {boolean} open
- * @param {boolean} [focusFirstChoice] moves focus to the first choice when the menu opens
+ * @param {boolean} [focusFirstChoice] - moves focus to the first choice when the menu opens
  */
 function setMenu(root, open, focusFirstChoice = false) {
   const menu = byRole(root, "attach-menu");
   const toggle = byRole(root, "attach-toggle");
-  if (!isElement(menu) || !isElement(toggle)) return;
+  if (!isElement(menu) || !isElement(toggle)) {
+    return;
+  }
   menu.hidden = !open;
   toggle.setAttribute("aria-expanded", String(open));
   if (open && focusFirstChoice) {
     const first = menu.querySelector("[role='menuitem']");
-    if (isElement(first)) first.focus();
+    if (isElement(first)) {
+      first.focus();
+    }
   }
 }
 
@@ -75,14 +84,18 @@ function setMenu(root, open, focusFirstChoice = false) {
 function chooseSource(root, source) {
   const input = byRole(root, "attach-input");
   const toggle = byRole(root, "attach-toggle");
-  if (!isElement(input)) return;
+  if (!isElement(input)) {
+    return;
+  }
   if (source === "camera") {
     input.setAttribute("capture", "environment");
   } else {
     input.removeAttribute("capture");
   }
   setMenu(root, false);
-  if (isElement(toggle)) toggle.focus();
+  if (isElement(toggle)) {
+    toggle.focus();
+  }
   input.click();
 }
 
@@ -91,10 +104,14 @@ function chooseSource(root, source) {
  * @param {Document} document
  */
 function handleClick(event, document) {
-  if (handledPresses.has(event)) return;
+  if (handledPresses.has(event)) {
+    return;
+  }
   handledPresses.add(event);
-  const target = event.target;
-  if (!isElement(target)) return;
+  const { target } = event;
+  if (!isElement(target)) {
+    return;
+  }
   const root = rootOf(target, document);
 
   if (isElement(target.closest("[data-role='attach-toggle']"))) {
@@ -129,16 +146,21 @@ function handleClick(event, document) {
  */
 function choiceAfterKey(key, index, count) {
   switch (key) {
-    case "ArrowDown":
+    case "ArrowDown": {
       return (index + 1) % count;
-    case "ArrowUp":
+    }
+    case "ArrowUp": {
       return (index - 1 + count) % count;
-    case "Home":
+    }
+    case "Home": {
       return 0;
-    case "End":
+    }
+    case "End": {
       return count - 1;
-    default:
+    }
+    default: {
       return null;
+    }
   }
 }
 
@@ -149,40 +171,53 @@ function choiceAfterKey(key, index, count) {
  * @param {Document} document
  */
 function handleKeydown(event, document) {
-  if (handledPresses.has(event)) return;
-  const target = event.target;
+  if (handledPresses.has(event)) {
+    return;
+  }
+  const { target } = event;
   const root = rootOf(target, document);
-  if (!menuIsOpen(root)) return;
+  if (!menuIsOpen(root)) {
+    return;
+  }
   handledPresses.add(event);
   const menu = byRole(root, "attach-menu");
   const toggle = byRole(root, "attach-toggle");
-  if (!isElement(menu) || !isElement(toggle)) return;
+  if (!isElement(menu) || !isElement(toggle)) {
+    return;
+  }
   const inMenu = isElement(target) && menu.contains(target);
 
-  /** @type {any} */
-  const keyEvent = event;
+  const key = "key" in event && typeof event.key === "string" ? event.key : "";
 
-  if (keyEvent.key === "Tab") {
+  if (key === "Tab") {
     // Not prevented: the browser moves focus on from the menu's position.
     setMenu(root, false);
     return;
   }
 
-  if (keyEvent.key === "Escape") {
-    keyEvent.preventDefault();
+  if (key === "Escape") {
+    event.preventDefault();
     setMenu(root, false);
-    if (inMenu) toggle.focus();
+    if (inMenu) {
+      toggle.focus();
+    }
     return;
   }
 
-  if (!inMenu) return;
+  if (!inMenu) {
+    return;
+  }
   const choices = [...menu.querySelectorAll("[role='menuitem']")];
   const index = choices.indexOf(target);
-  const next = choiceAfterKey(keyEvent.key, index, choices.length);
-  if (index < 0 || next === null) return;
-  keyEvent.preventDefault();
+  const next = choiceAfterKey(key, index, choices.length);
+  if (index === -1 || next === null) {
+    return;
+  }
+  event.preventDefault();
   const choice = choices[next];
-  if (isElement(choice)) choice.focus();
+  if (isElement(choice)) {
+    choice.focus();
+  }
 }
 
 /**
@@ -192,10 +227,7 @@ function handleKeydown(event, document) {
  * @param {Document | HTMLElement} root
  */
 export function installChatAttach(root) {
-  const document =
-    "documentElement" in root
-      ? root
-      : (root.ownerDocument ?? globalThis.document);
+  const document = "documentElement" in root ? root : root.ownerDocument;
 
   root.addEventListener("click", (event) => handleClick(event, document));
   root.addEventListener("keydown", (event) => handleKeydown(event, document));
@@ -209,19 +241,26 @@ export function installChatAttach(root) {
  * @param {Element} to
  */
 export function keepAttachState(from, to) {
-  if (!isElement(from) || !isElement(to)) return;
-  const role = from.dataset["role"];
+  if (!isElement(from) || !isElement(to)) {
+    return;
+  }
+  const { role } = from.dataset;
   if (role === "attach-menu") {
     to.hidden = from.hidden;
   } else if (role === "attach-toggle") {
     const expanded = from.getAttribute("aria-expanded");
-    if (expanded !== null) to.setAttribute("aria-expanded", expanded);
+    if (expanded !== null) {
+      to.setAttribute("aria-expanded", expanded);
+    }
   } else if (role === "attach-input") {
     // The server markup never carries capture, so a patch would drop the
     // camera choice's attribute; carry whichever source was chosen across.
     const capture = from.getAttribute("capture");
-    if (capture === null) to.removeAttribute("capture");
-    else to.setAttribute("capture", capture);
+    if (capture === null) {
+      to.removeAttribute("capture");
+    } else {
+      to.setAttribute("capture", capture);
+    }
   }
 }
 

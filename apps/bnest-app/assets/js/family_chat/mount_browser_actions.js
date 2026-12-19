@@ -56,11 +56,11 @@ export function messageFrom(element) {
     element.querySelector('[data-role="family-chat-message-sender"]')
       ?.textContent ?? "";
   return {
-    clientMessageId: key,
-    messageId: committed ? key : null,
     body,
-    senderDisplayName,
+    clientMessageId: key,
     failed: element.dataset["deliveryState"] === STATUS.FAILED,
+    messageId: committed ? key : null,
+    senderDisplayName,
   };
 }
 
@@ -84,11 +84,11 @@ function runMenuItem(room, elements, menu, message, item) {
   }
   if (item.label === "Reply") {
     room.replyTarget?.select({
-      messageId: message.messageId ?? null,
       // Bounded here, not in the strip's CSS: this target is built from the
       // full body of a bubble on screen, and a preview a screen reader reads
       // straight through is not a preview.
       bodyPreview: bodyPreview(message.body),
+      messageId: message.messageId ?? null,
       senderDisplayName: message.senderDisplayName,
     });
     elements.input.focus({ preventScroll: true });
@@ -98,12 +98,16 @@ function runMenuItem(room, elements, menu, message, item) {
     return true;
   }
   void runCopyAction(message, {
-    writeText: globalThis.navigator?.clipboard?.writeText?.bind(
-      globalThis.navigator.clipboard,
-    ),
     announce: (text) => {
       elements.liveRegion.textContent = text;
     },
+    // A page outside a secure context has no `navigator.clipboard` at all.
+    writeText:
+      "clipboard" in globalThis.navigator
+        ? globalThis.navigator.clipboard.writeText.bind(
+            globalThis.navigator.clipboard,
+          )
+        : undefined,
   });
   return false;
 }
@@ -122,7 +126,9 @@ function renderMenu(room, elements, menu, message) {
   const host = elements.messageActions;
   host.replaceChildren();
   host.hidden = message === null;
-  if (message === null) return;
+  if (message === null) {
+    return;
+  }
 
   host.dataset["messageId"] = message.clientMessageId;
   for (const item of menuItemsFor(message)) {
@@ -137,7 +143,9 @@ function renderMenu(room, elements, menu, message) {
       button.setAttribute("aria-description", item.reason ?? "");
     }
     button.addEventListener("click", (event) => {
-      if (!item.available) return;
+      if (!item.available) {
+        return;
+      }
       // An item that placed focus itself keeps the click from reaching the
       // host's own "every close path restores focus" listener below.
       if (runMenuItem(room, elements, menu, message, item)) {
@@ -148,8 +156,7 @@ function renderMenu(room, elements, menu, message) {
   }
   // After the items exist, so the host has the height the placement needs.
   anchorMenu(host, elements.list, message.clientMessageId);
-  /** @type {HTMLButtonElement | null} */
-  (host.querySelector("button"))?.focus({ preventScroll: true });
+  host.querySelector("button")?.focus({ preventScroll: true });
 }
 
 /**
@@ -175,7 +182,9 @@ function bindMenuTriggers(elements, menu, clock) {
   const gesture = createHoldGesture({
     clock,
     onHold: () => {
-      if (!pressed) return;
+      if (!pressed) {
+        return;
+      }
       clearNativeSelection();
       menu.open(messageFrom(pressed));
     },
@@ -183,7 +192,9 @@ function bindMenuTriggers(elements, menu, clock) {
 
   elements.list.addEventListener("pointerdown", (event) => {
     pressed = messageElementFrom(event.target);
-    if (pressed) gesture.start({ x: event.clientX, y: event.clientY });
+    if (pressed) {
+      gesture.start({ x: event.clientX, y: event.clientY });
+    }
   });
   elements.list.addEventListener("pointermove", (event) => {
     gesture.move({ x: event.clientX, y: event.clientY });
@@ -193,7 +204,9 @@ function bindMenuTriggers(elements, menu, clock) {
 
   elements.list.addEventListener("contextmenu", (event) => {
     const element = messageElementFrom(event.target);
-    if (!element) return;
+    if (!element) {
+      return;
+    }
     // Substituting our menu for the browser's own callout is the whole
     // point of handling this event at all.
     event.preventDefault();
@@ -202,16 +215,26 @@ function bindMenuTriggers(elements, menu, clock) {
   });
 
   elements.list.addEventListener("click", (event) => {
-    if (!(event.target instanceof Element)) return;
-    if (!event.target.closest('[data-role="family-chat-message-more"]')) return;
+    if (!(event.target instanceof Element)) {
+      return;
+    }
+    if (!event.target.closest('[data-role="family-chat-message-more"]')) {
+      return;
+    }
     const element = messageElementFrom(event.target);
-    if (element) menu.open(messageFrom(element));
+    if (element) {
+      menu.open(messageFrom(element));
+    }
   });
 
   elements.list.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
+    if (event.key !== "Enter" && event.key !== " ") {
+      return;
+    }
     const element = ownMessageOf(event.target);
-    if (!element) return;
+    if (!element) {
+      return;
+    }
     event.preventDefault();
     menu.open(messageFrom(element));
   });
@@ -226,8 +249,12 @@ function bindMenuTriggers(elements, menu, clock) {
 function bindRovingKeys(room, elements) {
   const ROVING_KEYS = new Set(["ArrowUp", "ArrowDown", "Home", "End"]);
   elements.list.addEventListener("keydown", (event) => {
-    if (!ROVING_KEYS.has(event.key)) return;
-    if (!ownMessageOf(event.target)) return;
+    if (!ROVING_KEYS.has(event.key)) {
+      return;
+    }
+    if (!ownMessageOf(event.target)) {
+      return;
+    }
     // Otherwise Arrow/Home/End scroll the history out from under the reader
     // at the same time as moving the stop.
     event.preventDefault();
@@ -241,9 +268,13 @@ function bindRovingKeys(room, elements) {
  */
 function bindContentEscape(elements) {
   elements.list.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape") {
+      return;
+    }
     const element = messageElementFrom(event.target);
-    if (!element || element === event.target) return;
+    if (!element || element === event.target) {
+      return;
+    }
     element.focus({ preventScroll: true });
   });
 }
@@ -257,22 +288,34 @@ function bindContentEscape(elements) {
 function bindMenuDismissal(elements, menu) {
   function restoreFocus() {
     const last = menu.returnFocusTo();
-    if (!last) return;
+    if (!last) {
+      return;
+    }
     const selector = `${MESSAGE_SELECTOR}[data-message-id="${CSS.escape(last.clientMessageId)}"]`;
-    /** @type {HTMLElement | null} */
-    (elements.list.querySelector(selector))?.focus({ preventScroll: true });
+    const row = elements.list.querySelector(selector);
+    if (row instanceof HTMLElement) {
+      row.focus({ preventScroll: true });
+    }
   }
 
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !menu.isOpen()) return;
+    if (event.key !== "Escape" || !menu.isOpen()) {
+      return;
+    }
     menu.close();
     restoreFocus();
   });
 
   document.addEventListener("pointerdown", (event) => {
-    if (!menu.isOpen()) return;
-    if (!(event.target instanceof Node)) return;
-    if (elements.messageActions.contains(event.target)) return;
+    if (!menu.isOpen()) {
+      return;
+    }
+    if (!(event.target instanceof Node)) {
+      return;
+    }
+    if (elements.messageActions.contains(event.target)) {
+      return;
+    }
     menu.close();
   });
 

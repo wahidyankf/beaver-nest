@@ -12,13 +12,13 @@ import { LIMITS } from "./diagram_limits.js";
  * @type {Readonly<Record<string, string>>}
  */
 export const FALLBACK_NOTES = Object.freeze({
-  syntax: "Diagram not drawn: it has a syntax error.",
-  render: "Diagram not drawn: it has a syntax error.",
   limits: "Diagram not drawn: it is too large.",
+  "page-limit": `Diagram not drawn: only the first ${LIMITS.maxPerPage} diagrams on a page are drawn.`,
+  render: "Diagram not drawn: it has a syntax error.",
+  syntax: "Diagram not drawn: it has a syntax error.",
   timeout: "Diagram not drawn: it took too long to draw.",
   unavailable: "Diagram not drawn: the diagram tool did not load.",
   unsafe: "Diagram not drawn: its picture failed a safety check.",
-  "page-limit": `Diagram not drawn: only the first ${LIMITS.maxPerPage} diagrams on a page are drawn.`,
 });
 
 const SVG_URL_PREFIX = "data:image/svg+xml;charset=utf-8,";
@@ -36,12 +36,18 @@ const REFUSED_MARKUP = [
   /javascript:/iu,
 ];
 
+/** The largest width or height, in CSS pixels, a drawn picture is given. */
+const MAX_PICTURE_SIDE_PX = 4000;
+
+/** A viewBox is four numbers: min-x, min-y, width, height. */
+const VIEWBOX_NUMBER_COUNT = 4;
+
 /**
  * @param {number} value
- * @returns {number} a whole number from 1 to 4000
+ * @returns {number} a whole number from 1 to MAX_PICTURE_SIDE_PX
  */
 function clampSize(value) {
-  return Math.min(4000, Math.max(1, Math.round(value)));
+  return Math.min(MAX_PICTURE_SIDE_PX, Math.max(1, Math.round(value)));
 }
 
 /**
@@ -63,14 +69,16 @@ export function svgToImage(svg) {
     throw new Error("unsafe picture: refused markup");
   }
 
-  const viewBox = /viewBox\s*=\s*["']([^"']*)["']/iu.exec(svg)?.[1];
+  const viewBox = /viewBox\s*=\s*["'](?<box>[^"']*)["']/iu.exec(svg)?.groups?.[
+    "box"
+  ];
   const numbers = (viewBox ?? "")
     .trim()
     .split(/[\s,]+/u)
     .map(Number);
-  const [, , width, height] = numbers;
+  const [_minX, _minY, width, height] = numbers;
   if (
-    numbers.length !== 4 ||
+    numbers.length !== VIEWBOX_NUMBER_COUNT ||
     !numbers.every((value) => Number.isFinite(value)) ||
     width === undefined ||
     height === undefined ||
@@ -81,9 +89,9 @@ export function svgToImage(svg) {
   }
 
   return {
+    height: clampSize(height),
     src: SVG_URL_PREFIX + encodeURIComponent(svg),
     width: clampSize(width),
-    height: clampSize(height),
   };
 }
 
@@ -94,7 +102,9 @@ export function svgToImage(svg) {
  */
 function element(tag, className) {
   const node = document.createElement(tag);
-  if (className !== undefined) node.className = className;
+  if (className !== undefined) {
+    node.className = className;
+  }
   return node;
 }
 
@@ -117,8 +127,11 @@ export function setFocusable(figure, focusable) {
 
   const summary = figure.querySelector(".bnest-diagram-source > summary");
   if (summary instanceof HTMLElement) {
-    if (focusable) summary.removeAttribute("tabindex");
-    else summary.tabIndex = -1;
+    if (focusable) {
+      summary.removeAttribute("tabindex");
+    } else {
+      summary.tabIndex = -1;
+    }
   }
 }
 

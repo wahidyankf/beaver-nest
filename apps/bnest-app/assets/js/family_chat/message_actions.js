@@ -54,6 +54,7 @@ export const COPY_REFUSED_ANNOUNCEMENT =
  * successive moves, so a slow drift can never stay under the threshold one
  * event at a time while travelling far in total.
  * @param {{clock: import("./clock.js").Clock, onHold: () => void}} options
+ * @returns {{cancel: () => void, end: () => void, move: (point: Point) => void, start: (point: Point) => void}}
  */
 export function createHoldGesture({ clock, onHold }) {
   /** @type {Point | null} */
@@ -62,12 +63,32 @@ export function createHoldGesture({ clock, onHold }) {
   let timer = null;
 
   function stop() {
-    if (timer !== null) clock.clearTimer(timer);
+    if (timer !== null) {
+      clock.clearTimer(timer);
+    }
     timer = null;
     origin = null;
   }
 
   return {
+    /** `pointercancel` -- the browser taking the gesture over, e.g. a scroll. */
+    cancel: stop,
+
+    /** A release before the timer elapses is a tap, not a hold. */
+    end: stop,
+
+    /** @param {Point} point */
+    move(point) {
+      if (origin === null) {
+        return;
+      }
+      const dx = point.x - origin.x;
+      const dy = point.y - origin.y;
+      if (Math.hypot(dx, dy) > HOLD_MOVE_TOLERANCE_PX) {
+        stop();
+      }
+    },
+
     /** @param {Point} point */
     start(point) {
       stop();
@@ -78,20 +99,6 @@ export function createHoldGesture({ clock, onHold }) {
         onHold();
       }, HOLD_DURATION_MS);
     },
-
-    /** @param {Point} point */
-    move(point) {
-      if (origin === null) return;
-      const dx = point.x - origin.x;
-      const dy = point.y - origin.y;
-      if (Math.hypot(dx, dy) > HOLD_MOVE_TOLERANCE_PX) stop();
-    },
-
-    /** A release before the timer elapses is a tap, not a hold. */
-    end: stop,
-
-    /** `pointercancel` -- the browser taking the gesture over, e.g. a scroll. */
-    cancel: stop,
   };
 }
 
@@ -115,35 +122,36 @@ export function createHoldGesture({ clock, onHold }) {
  */
 export function createMenuState() {
   /** @type {{open: ActionableMessage | null, last: ActionableMessage | null}} */
-  const state = { open: null, last: null };
+  const state = { last: null, open: null };
   /** @type {Set<(next: ActionableMessage | null) => void>} */
   const listeners = new Set();
 
   function notify() {
-    for (const listener of listeners) listener(state.open);
+    for (const listener of listeners) {
+      listener(state.open);
+    }
   }
 
   return {
-    openFor: () => state.open,
+    close() {
+      if (state.open === null) {
+        return;
+      }
+      state.open = null;
+      notify();
+    },
     isOpen: () => state.open !== null,
-    returnFocusTo: () => state.last,
-
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
     open(message) {
       state.open = message;
       state.last = message;
       notify();
     },
-
-    close() {
-      if (state.open === null) return;
-      state.open = null;
-      notify();
-    },
-
-    onChange(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    openFor: () => state.open,
+    returnFocusTo: () => state.last,
   };
 }
 
@@ -160,18 +168,18 @@ export function menuItemsFor(message) {
   const committed = Boolean(message.messageId);
   const items = [
     {
-      label: "Reply",
       available: committed,
+      label: "Reply",
       reason: committed ? null : REPLY_UNAVAILABLE_REASON,
     },
-    { label: "Copy text", available: true, reason: null },
+    { available: true, label: "Copy text", reason: null },
   ];
   // The keyboard's way to the Retry and Discard the failed row also shows:
   // the history keeps one tab stop, so nothing inside a message is tabbable.
   if (message.failed) {
     items.push(
-      { label: RETRY_LABEL, available: true, reason: null },
-      { label: DISCARD_LABEL, available: true, reason: null },
+      { available: true, label: RETRY_LABEL, reason: null },
+      { available: true, label: DISCARD_LABEL, reason: null },
     );
   }
   return items;

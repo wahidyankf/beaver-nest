@@ -10,7 +10,7 @@ export default defineConfig({
   resolve: sharedResolve,
   test: {
     ...sharedTest,
-    include: ["test/integration/**/*.test.ts"],
     exclude: [...configDefaults.exclude],
+    include: ["test/integration/**/*.test.ts"],
   },
 });

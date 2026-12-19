@@ -9,6 +9,7 @@ const ROOM_SELECTOR = ".chat-shell, .family-chat-shell";
 const ZOOMED_ABOVE = 1.01;
 // The stop function of each live install, keyed by window, so a second install (app.js mounted twice) returns the
 // first stop instead of adding listeners again.
+/** @type {WeakMap<Window, () => void>} */
 const liveStops = new WeakMap();
 
 /**
@@ -16,19 +17,31 @@ const liveStops = new WeakMap();
  * @param {Window} [win]
  * @returns {() => void} removes the listeners
  */
-export function installVisualViewportHeight(win = window) {
+export function installVisualViewportHeight(win = globalThis.window) {
   const viewport = win.visualViewport;
-  if (!viewport) return () => {};
+  if (!viewport) {
+    return () => {
+      // Nothing was installed, so there is nothing to remove.
+    };
+  }
 
   const existing = liveStops.get(win);
-  if (existing) return existing;
+  if (existing) {
+    return existing;
+  }
 
   const root = win.document.documentElement;
   const sync = () => {
-    if (!win.document.querySelector(ROOM_SELECTOR)) return;
-    if (viewport.scale > ZOOMED_ABOVE) return;
+    if (!win.document.querySelector(ROOM_SELECTOR)) {
+      return;
+    }
+    if (viewport.scale > ZOOMED_ABOVE) {
+      return;
+    }
     root.style.setProperty("--vvh", `${viewport.height}px`);
-    if (win.scrollY !== 0) win.scrollTo(0, 0);
+    if (win.scrollY !== 0) {
+      win.scrollTo(0, 0);
+    }
   };
   sync();
   viewport.addEventListener("resize", sync);

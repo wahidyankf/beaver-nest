@@ -49,23 +49,25 @@ function hiddenFrame(doc) {
  * and it is removed when the load fails, so the caller can start again with a new frame.
  *
  * @param {Document} doc
- * @param {string} address the module's address
+ * @param {string} address - the module's address
  * @param {{ setTimer: (callback: () => void, ms: number) => number, clearTimer: (handle: number) => void }} timers
- * @param {(api: unknown) => boolean} accept whether a value handed over is the API the caller needs
+ * @param {(api: unknown) => boolean} accept - whether a value handed over is the API the caller needs
  * @returns {Promise<unknown>}
  */
 export function loadEngineInFrame(doc, address, timers, accept) {
   return new Promise((resolve, reject) => {
     const frame = hiddenFrame(doc);
 
-    /** @param {unknown} error */
+    /** @type {number} */
+    let timer = 0;
+    /** @param {Error} error */
     const fail = (error) => {
       timers.clearTimer(timer);
       frame.remove();
       reject(error);
     };
     // The start covers the chunk fetches of a first load (about 1.4 MB on a slow phone), so it has its own limit.
-    const timer = timers.setTimer(
+    timer = timers.setTimer(
       () => fail(new Error("the diagram engine did not start")),
       LIMITS.engineStartTimeoutMs,
     );
@@ -76,11 +78,13 @@ export function loadEngineInFrame(doc, address, timers, accept) {
         return;
       }
       timers.clearTimer(timer);
-      if (typeof api === "object" && api !== null) frames.set(api, frame);
+      if (typeof api === "object" && api !== null) {
+        frames.set(api, frame);
+      }
       resolve(api);
     };
     Object.defineProperty(frame, HOST_PROPERTY, {
-      value: { resolve: ready, reject: fail },
+      value: { reject: fail, resolve: ready },
     });
     frame.addEventListener(
       "load",
@@ -111,7 +115,9 @@ export function loadEngineInFrame(doc, address, timers, accept) {
  * @param {unknown} engine
  */
 export function removeEngineFrame(engine) {
-  if (typeof engine !== "object" || engine === null) return;
+  if (typeof engine !== "object" || engine === null) {
+    return;
+  }
   frames.get(engine)?.remove();
   frames.delete(engine);
 }

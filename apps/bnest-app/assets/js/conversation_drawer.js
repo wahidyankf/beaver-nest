@@ -10,35 +10,53 @@ const OPEN_CLASS = "is-open";
 const DRAWER_QUERY = "(min-width: 42rem)";
 
 // Duck-typed element check: `instanceof Element` fails when the page belongs to another window (happy-dom tests).
-/** @param {unknown} node @returns {node is HTMLElement} */
+/**
+ * @param {unknown} node
+ * @returns {node is HTMLElement}
+ */
 export function isElement(node) {
-  if (node === null || typeof node !== "object") return false;
-  /** @type {any} */
-  const candidate = node;
-  return typeof candidate.closest === "function";
+  if (node === null || typeof node !== "object") {
+    return false;
+  }
+  return "closest" in node && typeof node.closest === "function";
 }
 
-/** @param {Document} document */
+/**
+ * @param {Document} document
+ * @returns {Element | null}
+ */
 function drawerOf(document) {
   return document.querySelector("[data-role='conversation-rail']");
 }
 
-/** @param {Document} document */
+/**
+ * @param {Document} document
+ * @returns {Element | null}
+ */
 function drawerToggleOf(document) {
   return document.querySelector("[data-role='conversations-toggle']");
 }
 
-/** @param {Document} document */
+/**
+ * @param {Document} document
+ * @returns {Element | null}
+ */
 function drawerScrimOf(document) {
   return document.querySelector("[data-role='conversation-scrim']");
 }
 
-/** @param {Document} document */
+/**
+ * @param {Document} document
+ * @returns {Element | null}
+ */
 function drawerCloseOf(document) {
   return document.querySelector("[data-role='conversation-close']");
 }
 
-/** @param {Document} document */
+/**
+ * @param {Document} document
+ * @returns {boolean}
+ */
 export function drawerIsOpen(document) {
   const drawer = drawerOf(document);
   return isElement(drawer) && drawer.classList.contains(OPEN_CLASS);
@@ -56,17 +74,27 @@ export function setConversationDrawer(document, open, options = {}) {
   const drawer = drawerOf(document);
   const toggle = drawerToggleOf(document);
   const scrim = drawerScrimOf(document);
-  if (!isElement(drawer)) return;
+  if (!isElement(drawer)) {
+    return;
+  }
   drawer.classList.toggle(OPEN_CLASS, open);
-  if (isElement(toggle)) toggle.setAttribute("aria-expanded", String(open));
-  if (isElement(scrim)) scrim.classList.toggle(OPEN_CLASS, open);
-  if (options.keepFocus) return;
+  if (isElement(toggle)) {
+    toggle.setAttribute("aria-expanded", String(open));
+  }
+  if (isElement(scrim)) {
+    scrim.classList.toggle(OPEN_CLASS, open);
+  }
+  if (options.keepFocus) {
+    return;
+  }
   if (open) {
     const close = drawerCloseOf(document);
     const first = isElement(close)
       ? close
       : drawer.querySelector("[data-role='new-conversation']");
-    if (isElement(first)) first.focus();
+    if (isElement(first)) {
+      first.focus();
+    }
   } else if (isElement(toggle)) {
     toggle.focus();
   }
@@ -84,7 +112,9 @@ export function handleDrawerClick(document, target) {
     setConversationDrawer(document, !drawerIsOpen(document));
     return true;
   }
-  if (!drawerIsOpen(document)) return false;
+  if (!drawerIsOpen(document)) {
+    return false;
+  }
   if (
     target.closest("[data-role='conversation-scrim']") ||
     target.closest("[data-role='conversation-close']") ||
@@ -106,9 +136,13 @@ export function handleDrawerClick(document, target) {
  * @returns {boolean} true when the drawer consumed the key
  */
 export function handleDrawerEscape(event, document) {
-  if (event.key !== "Escape" || !drawerIsOpen(document)) return false;
-  const target = event.target;
-  if (!isElement(target)) return false;
+  if (event.key !== "Escape" || !drawerIsOpen(document)) {
+    return false;
+  }
+  const { target } = event;
+  if (!isElement(target)) {
+    return false;
+  }
   event.preventDefault();
   const drawer = drawerOf(document);
   const toggle = drawerToggleOf(document);
@@ -126,13 +160,17 @@ export function handleDrawerEscape(event, document) {
  * @param {Element} to
  */
 export function keepConversationDrawerState(from, to) {
-  if (!isElement(from) || !isElement(to)) return;
-  const role = from.dataset["role"];
+  if (!isElement(from) || !isElement(to)) {
+    return;
+  }
+  const { role } = from.dataset;
   if (role === "conversation-rail") {
     to.classList.toggle(OPEN_CLASS, from.classList.contains(OPEN_CLASS));
   } else if (role === "conversations-toggle") {
     const expanded = from.getAttribute("aria-expanded");
-    if (expanded !== null) to.setAttribute("aria-expanded", expanded);
+    if (expanded !== null) {
+      to.setAttribute("aria-expanded", expanded);
+    }
   } else if (role === "conversation-scrim") {
     to.classList.toggle(OPEN_CLASS, from.classList.contains(OPEN_CLASS));
   }
@@ -145,15 +183,18 @@ export function keepConversationDrawerState(from, to) {
  */
 export function installDrawerDesktopClose(document) {
   const view = document.defaultView;
-  if (!view || typeof view.matchMedia !== "function") return;
+  if (!view || typeof view.matchMedia !== "function") {
+    return;
+  }
   const query = view.matchMedia(DRAWER_QUERY);
   const closeOnDesktop = () => {
-    if (query.matches)
+    if (query.matches) {
       setConversationDrawer(document, false, { keepFocus: true });
+    }
   };
+  // A browser old enough to lack `MediaQueryList#addEventListener` cannot run this ES2022 bundle, so there is no
+  // `addListener` fallback; a test double without it installs nothing.
   if (typeof query.addEventListener === "function") {
     query.addEventListener("change", closeOnDesktop);
-  } else if (typeof query.addListener === "function") {
-    query.addListener(closeOnDesktop);
   }
 }

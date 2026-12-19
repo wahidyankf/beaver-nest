@@ -8,21 +8,59 @@ import {
   familyChatMessagesQuery,
   familyChatMessageCommittedSubscription,
 } from "./operations.js";
-import { MESSAGE_PAGE_SIZE } from "./page_source.js";
+import { MESSAGE_PAGE_SIZE, messagesPageOf } from "./page_source.js";
+import { isRenderableMessage } from "./message_render.js";
 
 /** @typedef {import("./mount_browser.js").MountableRoom} MountableRoom */
 /** @typedef {import("./mount_browser.js").SubscriptionClient} SubscriptionClient */
+
+/**
+ * The committed message a subscription push carries, when it carries one.
+ * @param {unknown} rawResult
+ * @returns {import("./real_store.js").RenderableMessage | null}
+ */
+function committedArrivalOf(rawResult) {
+  if (
+    typeof rawResult !== "object" ||
+    rawResult === null ||
+    !("data" in rawResult)
+  ) {
+    return null;
+  }
+  const { data } = rawResult;
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    !("familyChatMessageCommitted" in data)
+  ) {
+    return null;
+  }
+  const message = data.familyChatMessageCommitted;
+  return isRenderableMessage(message) ? message : null;
+}
+
+/**
+ * An arrival the visitor is already looking at (they were at the bottom, so
+ * the store just scrolled it into view) is read; one that only lit the "New
+ * messages below" indicator is not.
+ * @param {MountableRoom} room
+ * @param {import("./real_store.js").RenderableMessage} message
+ * @returns {Promise<void>}
+ */
+async function receiveArrival(room, message) {
+  await room.store.receiveRemoteMessage(message);
+  room.history.noteArrival();
+}
 
 /**
  * @param {MountableRoom} room
  * @param {unknown} rawResult
  */
 function handleSubscriptionData(room, rawResult) {
-  const result =
-    /** @type {{data?: {familyChatMessageCommitted?: import("./real_store.js").RenderableMessage}}} */
-    (rawResult);
-  const message = result?.data?.familyChatMessageCommitted;
-  if (!message) return;
+  const message = committedArrivalOf(rawResult);
+  if (!message) {
+    return;
+  }
   room.reconnect.setHighestCommittedId(message.id);
 
   // `watchPendingMessage`'s `onChange` listener (see `mount_browser.js`) is
@@ -33,13 +71,45 @@ function handleSubscriptionData(room, rawResult) {
   // `hasRendered` also absorbs the rare race where this push beats our own
   // mutation response (see `reconcile`'s matching guard in `real_store.js`
   // for that race).
-  if (room.store.hasRendered(message.id ?? "")) return;
-  void room.store
-    .receiveRemoteMessage(message)
-    // An arrival the visitor is already looking at (they were at the bottom,
-    // so the store just scrolled it into view) is read; one that only lit the
-    // "New messages below" indicator is not.
-    .then(() => room.history.noteArrival());
+  if (room.store.hasRendered(message.id ?? "")) {
+    return;
+  }
+  void receiveArrival(room, message);
+}
+
+/**
+ * How many times the room asks the server for a page it needs to carry on:
+ * up to four attempts, waiting 1 s, 2 s, then 4 s (jittered, at most 8.4 s in
+ * all) between them, on the room's own clock.
+ */
+export const INITIAL_LOAD_ATTEMPTS = 4;
+
+/**
+ * Runs `task`, and again after a bounded backoff while it rejects -- no
+ * network, or a request landing in a Caddy cutover and meeting a non-JSON 5xx.
+ * Rejects with the last failure once the attempts run out.
+ * @template T - what the task resolves to
+ * @param {MountableRoom} room
+ * @param {() => Promise<T>} task
+ * @returns {Promise<T>}
+ */
+async function retryWithBackoff(room, task) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each attempt waits for the one before it, so retries never overlap
+      return await task();
+    } catch (error) {
+      if (attempt >= INITIAL_LOAD_ATTEMPTS) {
+        throw error;
+      }
+      const delayMs = computeBackoffDelayMs(attempt, room.clock.random);
+
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each attempt waits for the one before it, so retries never overlap
+      await new Promise((resolve) => {
+        room.clock.setTimer(() => resolve(null), delayMs);
+      });
+    }
+  }
 }
 
 /**
@@ -58,11 +128,25 @@ export async function subscribeToRoom(room, subscriptionClient) {
 }
 
 /**
+ * A catch-up node, read only for its server id.
+ * @param {unknown} node
+ * @returns {node is {id?: string}}
+ */
+function isIdentifiedNode(node) {
+  return (
+    typeof node === "object" &&
+    node !== null &&
+    (!("id" in node) || typeof node.id === "string")
+  );
+}
+
+/**
  * Real gap-fill query for `reconnect.js`'s catch-up step: every message
  * committed after the last one this room saw, a server-sized page at a
  * time (the server refuses a larger limit outright).
  * @param {MountableRoom} room
  * @param {string | null} afterId
+ * @returns {Promise<{id?: string}[]>}
  */
 async function fetchMissedMessages(room, afterId) {
   const { request, roomSlug } = room;
@@ -73,15 +157,17 @@ async function fetchMissedMessages(room, afterId) {
   for (;;) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- each attempt waits for the one before it, so retries never overlap
     const result = await request(document, {
-      roomSlug,
       afterId: cursor ?? undefined,
       limit: MESSAGE_PAGE_SIZE,
+      roomSlug,
     });
-    const page = result.data?.familyChatMessages;
-    const nodes = page?.nodes ?? [];
+    const page = messagesPageOf(result.data);
+    const nodes = page?.nodes.filter(isIdentifiedNode) ?? [];
     missed.push(...nodes);
     const last = nodes.at(-1)?.id;
-    if (!page?.hasNewer || last === undefined) return missed;
+    if (!page?.hasNewer || last === undefined) {
+      return missed;
+    }
     cursor = last;
   }
 }
@@ -95,13 +181,11 @@ async function fetchMissedMessages(room, afterId) {
  */
 export async function mergeMissedMessages(room, rawMessages) {
   await Promise.resolve();
-  const messages =
-    /** @type {import("./real_store.js").RenderableMessage[]} */
-    (rawMessages);
-  for (const message of messages) {
+  for (const message of rawMessages.filter((raw) => isRenderableMessage(raw))) {
     room.reconnect.setHighestCommittedId(message.id ?? null);
-    if (!room.store.hasRendered(message.id ?? ""))
+    if (!room.store.hasRendered(message.id ?? "")) {
       void room.store.receiveRemoteMessage(message);
+    }
   }
 }
 
@@ -111,7 +195,6 @@ export async function mergeMissedMessages(room, rawMessages) {
  */
 export function bindReconnectCallbacks(room, subscriptionClient) {
   room.reconnect.bindBrowserCallbacks({
-    resubscribe: () => subscribeToRoom(room, subscriptionClient),
     fetchMissed: (afterId) =>
       retryWithBackoff(room, () => fetchMissedMessages(room, afterId)),
     mergeMessages: (rawMessages) => mergeMissedMessages(room, rawMessages),
@@ -120,40 +203,8 @@ export function bindReconnectCallbacks(room, subscriptionClient) {
     // the catch-up gap-fill (tech-doc 003).
     onPause: () => room.outbox.pauseDrain(),
     onResume: () => room.outbox.resumeDrain(),
+    resubscribe: () => subscribeToRoom(room, subscriptionClient),
   });
-}
-
-/**
- * How many times the room asks the server for a page it needs to carry on:
- * up to four attempts, waiting 1 s, 2 s, then 4 s (jittered, at most 8.4 s in
- * all) between them, on the room's own clock.
- */
-export const INITIAL_LOAD_ATTEMPTS = 4;
-
-/**
- * Runs `task`, and again after a bounded backoff while it rejects -- no
- * network, or a request landing in a Caddy cutover and meeting a non-JSON 5xx.
- * Rejects with the last failure once the attempts run out.
- * @template T
- * @param {MountableRoom} room
- * @param {() => Promise<T>} task
- * @returns {Promise<T>}
- */
-async function retryWithBackoff(room, task) {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- each attempt waits for the one before it, so retries never overlap
-      return await task();
-    } catch (error) {
-      if (attempt >= INITIAL_LOAD_ATTEMPTS) throw error;
-      const delayMs = computeBackoffDelayMs(attempt, room.clock.random);
-
-      // oxlint-disable-next-line eslint/no-await-in-loop -- each attempt waits for the one before it, so retries never overlap
-      await new Promise((resolve) => {
-        room.clock.setTimer(() => resolve(null), delayMs);
-      });
-    }
-  }
 }
 
 /**
@@ -173,7 +224,9 @@ export async function loadInitialMessages(room) {
     const { newestId } = await retryWithBackoff(room, () =>
       room.history.loadInitial(),
     );
-    if (newestId !== null) room.reconnect.setHighestCommittedId(newestId);
+    if (newestId !== null) {
+      room.reconnect.setHighestCommittedId(newestId);
+    }
     return true;
   } catch {
     return false;

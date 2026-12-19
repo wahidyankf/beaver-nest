@@ -4,14 +4,25 @@
 // function (no clock/timer access) so the outbox's scheduling can be proven
 // against it directly.
 
-const BASE_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 60_000];
+const FIRST_DELAY_MS = 1000;
 const MAX_DELAY_MS = 60_000;
+/** Each base delay is twice the one before it. */
+const GROWTH_FACTOR = 2;
+/** The doubled delays before the ceiling: 1s, 2s, 4s, 8s, 16s, 32s. */
+const DOUBLED_DELAY_COUNT = 6;
+const BASE_DELAYS_MS = [
+  ...Array.from(
+    { length: DOUBLED_DELAY_COUNT },
+    (_unused, step) => FIRST_DELAY_MS * GROWTH_FACTOR ** step,
+  ),
+  MAX_DELAY_MS,
+];
 const JITTER_MIN = 0.8;
 const JITTER_RANGE = 0.4;
 
 /**
- * @param {number} attemptNumber 1-based attempt count (1 = first retry).
- * @param {() => number} random uniform [0, 1) source, defaults to `Math.random`.
+ * @param {number} attemptNumber - 1-based attempt count (1 = first retry).
+ * @param {() => number} random - uniform [0, 1) source, defaults to `Math.random`.
  * @returns {number} delay in milliseconds, always <= 60000.
  */
 export function computeBackoffDelayMs(attemptNumber, random = Math.random) {

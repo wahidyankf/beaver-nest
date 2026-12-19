@@ -16,6 +16,7 @@ export const BOTTOM_THRESHOLD_PX = 80;
 /**
  * @param {{ scrollHeight: number, scrollTop: number, clientHeight: number }} region
  * @param {number} [thresholdPx]
+ * @returns {boolean}
  */
 export function isNearBottom(region, thresholdPx = BOTTOM_THRESHOLD_PX) {
   return (
@@ -38,9 +39,9 @@ export function isNearBottom(region, thresholdPx = BOTTOM_THRESHOLD_PX) {
 function observeRegion(region, { onContent, onScroll, onResize }) {
   const observer = new MutationObserver(onContent);
   observer.observe(region, {
+    characterData: true,
     childList: true,
     subtree: true,
-    characterData: true,
   });
   const sizes =
     typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
@@ -70,7 +71,7 @@ function stickToNewest(region, onStick) {
 /**
  * Starts following the newest content of `region` and returns a handle.
  *
- * @param {HTMLElement} region the scrolling region
+ * @param {HTMLElement} region - the scrolling region
  * @param {{ thresholdPx?: number, onStick?: () => void, startAtBottom?: boolean }} [options]
  *   `onStick` runs each time the region is moved to its newest content. `startAtBottom` (default true) moves the
  *   region to its newest content now; a room that places its reader itself passes false, and the follower then
@@ -93,13 +94,16 @@ export function createBottomFollower(region, options = {}) {
     if (
       typeof ResizeObserver === "function" &&
       region.clientHeight !== observedHeight
-    )
+    ) {
       return;
+    }
     pinned = isNearBottom(region, thresholdPx);
   }
 
   function onContent() {
-    if (pinned) stick();
+    if (pinned) {
+      stick();
+    }
   }
 
   function onResize() {
@@ -109,21 +113,23 @@ export function createBottomFollower(region, options = {}) {
 
   const stopObserving = observeRegion(region, {
     onContent,
-    onScroll,
     onResize,
+    onScroll,
   });
 
-  if (pinned) stick();
+  if (pinned) {
+    stick();
+  }
 
   return {
-    pinned: () => pinned,
-    pin() {
-      pinned = true;
-      stick();
-    },
     dispose() {
       stopObserving();
       pinned = false;
     },
+    pin() {
+      pinned = true;
+      stick();
+    },
+    pinned: () => pinned,
   };
 }

@@ -31,7 +31,10 @@ import {
  * }} RealStoreState
  */
 
-/** @param {RenderableMessage} message */
+/**
+ * @param {RenderableMessage} message
+ * @returns {string}
+ */
 export function keyOf(message) {
   return message.id ?? message.clientMessageId ?? "";
 }
@@ -40,22 +43,26 @@ export function keyOf(message) {
  * @param {import("./elements.js").FamilyChatElements} elements
  * @param {RealStoreState} state
  * @param {string | null} currentUserId
- * @param {RenderableMessage[]} messages
+ * @param {readonly RenderableMessage[]} messages
  */
 export function appendMessages(elements, state, currentUserId, messages) {
   const fragment = document.createDocumentFragment();
   for (const message of messages) {
-    const node = messageNode(message, { pending: false, currentUserId });
+    const node = messageNode(message, { currentUserId, pending: false });
     fragment.append(node);
     state.rendered.set(keyOf(message), node);
   }
   elements.list.append(fragment);
   // The room no longer has nothing to show once a message renders.
   elements.empty.hidden = state.rendered.size > 0;
-  const oldest = messages[0];
+  const [oldest] = messages;
   const newest = messages.at(-1);
-  if (oldest) state.oldestKnownId ??= keyOf(oldest);
-  if (newest) state.newestKnownId = keyOf(newest);
+  if (oldest) {
+    state.oldestKnownId ??= keyOf(oldest);
+  }
+  if (newest) {
+    state.newestKnownId = keyOf(newest);
+  }
 }
 
 /**
@@ -73,6 +80,7 @@ function resetWindow(elements, state) {
  * @param {import("./elements.js").FamilyChatElements} elements
  * @param {RealStoreState} state
  * @param {string | null} currentUserId
+ * @returns {{empty: () => boolean, renderInitial: (messages: readonly RenderableMessage[], hasOlder?: boolean) => void}}
  */
 export function createInitialRenderMethods(elements, state, currentUserId) {
   return {
@@ -81,7 +89,7 @@ export function createInitialRenderMethods(elements, state, currentUserId) {
     },
 
     /**
-     * @param {RenderableMessage[]} messages
+     * @param {readonly RenderableMessage[]} messages
      * @param {boolean} [hasOlder]
      */
     renderInitial(messages, hasOlder) {
@@ -107,6 +115,7 @@ export function createInitialRenderMethods(elements, state, currentUserId) {
  * @param {import("./elements.js").FamilyChatElements} elements
  * @param {RealStoreState} state
  * @param {string | null} currentUserId
+ * @returns {{renderResumed: (page: import("./history.js").ResumedPage) => void}}
  */
 export function createResumeRenderMethods(elements, state, currentUserId) {
   return {
@@ -132,36 +141,6 @@ export function createResumeRenderMethods(elements, state, currentUserId) {
 }
 
 /**
- * @param {import("./elements.js").FamilyChatElements} elements
- * @param {RealStoreState} state
- * @param {string | null} currentUserId
- */
-export function createPrependOlderMethods(elements, state, currentUserId) {
-  return {
-    /**
-     * @param {RenderableMessage[]} messages
-     * @param {boolean} [hasOlder]
-     */
-    prependOlder(messages, hasOlder) {
-      setHasOlder(elements, Boolean(hasOlder));
-      if (messages.length === 0) return;
-      const anchor = elements.list.firstElementChild;
-      const anchorOffset = anchor ? anchor.getBoundingClientRect().top : 0;
-
-      const fragment = document.createDocumentFragment();
-      for (const message of messages) {
-        const node = messageNode(message, { pending: false, currentUserId });
-        fragment.append(node);
-        state.rendered.set(keyOf(message), node);
-      }
-      elements.list.prepend(fragment);
-      state.oldestKnownId = messages[0]?.id ?? state.oldestKnownId;
-      if (anchor) restoreAnchor(elements, anchor, anchorOffset);
-    },
-  };
-}
-
-/**
  * Keeps the message the visitor was looking at exactly where it was, and
  * publishes its measured offset so the stability is observable from outside
  * the page (FE_E2E asserts on it); previously this attribute never moved off
@@ -182,11 +161,47 @@ function restoreAnchor(elements, anchor, anchorOffset) {
  * @param {import("./elements.js").FamilyChatElements} elements
  * @param {RealStoreState} state
  * @param {string | null} currentUserId
+ * @returns {{prependOlder: (messages: readonly RenderableMessage[], hasOlder?: boolean) => void}}
+ */
+export function createPrependOlderMethods(elements, state, currentUserId) {
+  return {
+    /**
+     * @param {readonly RenderableMessage[]} messages
+     * @param {boolean} [hasOlder]
+     */
+    prependOlder(messages, hasOlder) {
+      setHasOlder(elements, Boolean(hasOlder));
+      if (messages.length === 0) {
+        return;
+      }
+      const anchor = elements.list.firstElementChild;
+      const anchorOffset = anchor ? anchor.getBoundingClientRect().top : 0;
+
+      const fragment = document.createDocumentFragment();
+      for (const message of messages) {
+        const node = messageNode(message, { currentUserId, pending: false });
+        fragment.append(node);
+        state.rendered.set(keyOf(message), node);
+      }
+      elements.list.prepend(fragment);
+      state.oldestKnownId = messages[0]?.id ?? state.oldestKnownId;
+      if (anchor) {
+        restoreAnchor(elements, anchor, anchorOffset);
+      }
+    },
+  };
+}
+
+/**
+ * @param {import("./elements.js").FamilyChatElements} elements
+ * @param {RealStoreState} state
+ * @param {string | null} currentUserId
+ * @returns {{appendNewer: (messages: readonly RenderableMessage[], hasNewer?: boolean) => void}}
  */
 export function createAppendNewerMethods(elements, state, currentUserId) {
   return {
     /**
-     * @param {RenderableMessage[]} messages
+     * @param {readonly RenderableMessage[]} messages
      * @param {boolean} [hasNewer]
      */
     appendNewer(messages, hasNewer) {

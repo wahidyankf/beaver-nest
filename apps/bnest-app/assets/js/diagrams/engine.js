@@ -21,13 +21,35 @@ export const ENGINE_API = 1;
  */
 
 /**
- * @param {unknown} owner the `frameElement` of the realm this module runs in
- * @returns {{ resolve: (engine: unknown) => void, reject: (error: unknown) => void } | null}
+ * @typedef {{ resolve: (engine: unknown) => void, reject: (error: Error) => void }} EngineHost
+ */
+
+/**
+ * @param {unknown} value
+ * @returns {value is EngineHost}
+ */
+function isEngineHost(value) {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "resolve" in value &&
+    typeof value.resolve === "function" &&
+    "reject" in value &&
+    typeof value.reject === "function"
+  );
+}
+
+/**
+ * @param {unknown} owner - the `frameElement` of the realm this module runs in
+ * @returns {EngineHost | null}
  */
 function hostOf(owner) {
-  if (typeof owner !== "object" || owner === null) return null;
+  if (typeof owner !== "object" || owner === null) {
+    return null;
+  }
+  /** @type {unknown} */
   const host = Reflect.get(owner, HOST_PROPERTY);
-  return typeof host === "object" && host !== null ? host : null;
+  return isEngineHost(host) ? host : null;
 }
 
 /**
@@ -49,22 +71,32 @@ let loaded = null;
 let starting = null;
 
 /** @returns {Promise<FrameEngine>} a new frame that has handed over an engine, or a rejection */
-function startInFrame() {
-  // `isFrameEngine` is the frame's accept check, so the value it resolves with is an engine.
-  return (
-    /** @type {Promise<FrameEngine>} */
-    (
-      loadEngineInFrame(
-        document,
-        import.meta.url,
-        {
-          setTimer: (callback, ms) => window.setTimeout(callback, ms),
-          clearTimer: (handle) => window.clearTimeout(handle),
-        },
-        isFrameEngine,
-      )
-    )
+async function startInFrame() {
+  const engine = await loadEngineInFrame(
+    document,
+    import.meta.url,
+    {
+      clearTimer: (handle) => globalThis.window.clearTimeout(handle),
+      setTimer: (callback, ms) => globalThis.window.setTimeout(callback, ms),
+    },
+    isFrameEngine,
   );
+  // `isFrameEngine` is the frame's accept check, so a value that reaches here is an engine; this only narrows its type.
+  if (!isFrameEngine(engine)) {
+    throw new Error("the diagram frame gave no engine");
+  }
+  return engine;
+}
+
+/** @returns {Promise<FrameEngine>} the one start in progress; it is forgotten once it settles */
+async function startOnce() {
+  try {
+    const engine = await startInFrame();
+    loaded = engine;
+    return engine;
+  } finally {
+    starting = null;
+  }
 }
 
 /**
@@ -74,15 +106,10 @@ function startInFrame() {
  * @returns {Promise<FrameEngine>}
  */
 export function loadEngine() {
-  if (loaded !== null) return Promise.resolve(loaded);
-  starting ??= startInFrame()
-    .then((engine) => {
-      loaded = engine;
-      return engine;
-    })
-    .finally(() => {
-      starting = null;
-    });
+  if (loaded !== null) {
+    return Promise.resolve(loaded);
+  }
+  starting ??= startOnce();
   return starting;
 }
 
@@ -92,7 +119,9 @@ export function loadEngine() {
  */
 export function discardEngine() {
   const engine = loaded;
-  if (engine === null) return;
+  if (engine === null) {
+    return;
+  }
   loaded = null;
   removeEngineFrame(engine);
 }
@@ -104,6 +133,6 @@ if (host !== null) {
   try {
     host.resolve(await import("./engine_core.js"));
   } catch (error) {
-    host.reject(error);
+    host.reject(error instanceof Error ? error : new Error(String(error)));
   }
 }

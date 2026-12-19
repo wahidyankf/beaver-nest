@@ -5,10 +5,19 @@
 // The screen width never decides. A key press that confirms an IME composition never sends. The Send button stays on
 // every device. Both rooms read the same rule, so they cannot drift apart.
 
+import { isElement } from "./conversation_drawer.js";
+
 /**
  * @typedef {{key: string, shiftKey?: boolean, isComposing?: boolean, keyCode?: number}} KeyPress
  * @typedef {"send" | "newline" | "ignore"} KeyIntent
  */
+
+/** The `keyCode` a browser reports for a key press an input method is still processing. */
+const IME_PROCESSING_KEY_CODE = 229;
+/** The root font size the `rem` lengths are written against. */
+const ROOT_FONT_SIZE_PX = 16;
+/** A viewport-height unit is this fraction of the window's height. */
+const PERCENT = 100;
 
 /**
  * Whether the visitor's primary pointer is a touch pointer (`pointer: coarse`). An iPad or a phone with a Bluetooth
@@ -17,14 +26,16 @@
  * @returns {boolean}
  */
 export function isTouchPointer(view = globalThis) {
-  if (typeof view?.matchMedia !== "function") return false;
-  return Boolean(view.matchMedia("(pointer: coarse)").matches);
+  if (typeof view.matchMedia !== "function") {
+    return false;
+  }
+  return view.matchMedia("(pointer: coarse)").matches;
 }
 
 /**
  * What a key press asks the message box to do, given the visitor's primary pointer.
  * @param {KeyPress} press
- * @param {boolean} [touch] true when the primary pointer is a touch pointer
+ * @param {boolean} [touch] - true when the primary pointer is a touch pointer
  * @returns {KeyIntent}
  */
 export function keyIntent(
@@ -33,7 +44,9 @@ export function keyIntent(
 ) {
   // Enter that confirms a composition belongs to the input method, not to the message. Safari reports that Enter with
   // keyCode 229 and isComposing false, so both signals are checked.
-  if (isComposing || keyCode === 229 || key !== "Enter") return "ignore";
+  if (isComposing || keyCode === IME_PROCESSING_KEY_CODE || key !== "Enter") {
+    return "ignore";
+  }
   const sends = touch ? shiftKey : !shiftKey;
   return sends ? "send" : "newline";
 }
@@ -42,15 +55,19 @@ export function keyIntent(
  * Runs the send for one key press in a message box, in both rooms. A send press stops the browser's newline and runs
  * `send` once. A held key repeats its keydown, so a repeat stops the newline and runs nothing more.
  * @param {KeyPress & {repeat?: boolean, preventDefault: () => void}} press
- * @param {boolean} touch true when the primary pointer is a touch pointer
+ * @param {boolean} touch - true when the primary pointer is a touch pointer
  * @param {() => void} send
  * @returns {boolean} true when the press was a send key
  */
 export function sendOnKey(press, touch, send) {
-  if (keyIntent(press, touch) !== "send") return false;
+  if (keyIntent(press, touch) !== "send") {
+    return false;
+  }
   // The send key must not add a line to the draft it sends.
   press.preventDefault();
-  if (!press.repeat) send();
+  if (!press.repeat) {
+    send();
+  }
   return true;
 }
 
@@ -59,19 +76,38 @@ export function sendOnKey(press, touch, send) {
  * unless photos are attached. A read-only box (Codex is replying) keeps keyboard focus but never sends, so a reply in progress cannot be sent twice.
  * @param {KeyboardEvent} event
  * @param {HTMLTextAreaElement} textarea
- * @param {boolean} [touch] true when the primary pointer is a touch pointer
+ * @param {boolean} [touch] - true when the primary pointer is a touch pointer
+ * @returns {void}
  */
 export function handleComposerKey(event, textarea, touch = false) {
   sendOnKey(event, touch, () => {
-    if (textarea.disabled || textarea.readOnly) return;
+    if (textarea.disabled || textarea.readOnly) {
+      return;
+    }
     // A photo sends with an empty message: the box says so with data-has-attachments.
     if (
       textarea.value.trim() === "" &&
       textarea.dataset["hasAttachments"] !== "true"
-    )
+    ) {
       return;
+    }
     textarea.form?.requestSubmit();
   });
+}
+
+/** @param {Event} press */
+function keepFocusOnSendPressEvent(press) {
+  // Duck-typed (`isElement`): the page may belong to another window, where `instanceof` fails.
+  const origin = press.target;
+  if (!isElement(origin)) {
+    return;
+  }
+  if (
+    origin.closest(".composer-send, #chat-composer-form .send-button") === null
+  ) {
+    return;
+  }
+  press.preventDefault();
 }
 
 /**
@@ -84,19 +120,6 @@ export function handleComposerKey(event, textarea, touch = false) {
 export function keepFocusOnSendPress(target) {
   target.addEventListener("pointerdown", keepFocusOnSendPressEvent);
   target.addEventListener("mousedown", keepFocusOnSendPressEvent);
-}
-
-/** @param {Event} press */
-function keepFocusOnSendPressEvent(press) {
-  // The target is read as untyped: the closest check below decides whether it is the Send button before it is used.
-  /** @type {any} */
-  const origin = press.target;
-  if (typeof origin?.closest !== "function") return;
-  if (
-    origin.closest(".composer-send, #chat-composer-form .send-button") === null
-  )
-    return;
-  press.preventDefault();
 }
 
 /** The message-box roles both rooms use: the Codex box and the Family Chat box. */
@@ -124,25 +147,38 @@ export function composerHeightFor({ scrollHeight, borderPx, capPx }) {
  * and the window-height units `vh`, `svh` and `dvh` (resolved against `viewportHeightPx`). Any other value is NaN, so
  * the caller applies no cap rather than a wrong one.
  * @param {string} value
- * @param {number} [viewportHeightPx] the window's height in CSS pixels, for the viewport-height units
+ * @param {number} [viewportHeightPx] - the window's height in CSS pixels, for the viewport-height units
  * @returns {number}
  */
 export function lengthToPx(value, viewportHeightPx = Number.NaN) {
   const trimmed = value.trim();
-  const fn = /^(min|max)\((.*)\)$/u.exec(trimmed);
+  const fn = /^(?<name>min|max)\((?<args>.*)\)$/u.exec(trimmed);
   if (fn) {
-    const parts = (fn[2] ?? "")
+    const parts = (fn.groups?.["args"] ?? "")
       .split(",")
       .map((part) => lengthToPx(part, viewportHeightPx));
-    if (parts.some((part) => Number.isNaN(part))) return Number.NaN;
-    return fn[1] === "min" ? Math.min(...parts) : Math.max(...parts);
+    if (parts.some((part) => Number.isNaN(part))) {
+      return Number.NaN;
+    }
+    return fn.groups?.["name"] === "min"
+      ? Math.min(...parts)
+      : Math.max(...parts);
   }
-  const match = /^(-?\d*\.?\d+)(px|rem|vh|svh|dvh)$/u.exec(trimmed);
-  if (!match) return Number.NaN;
-  const amount = Number(match[1]);
-  if (match[2] === "rem") return amount * 16;
-  if (match[2] === "px") return amount;
-  return (amount / 100) * viewportHeightPx;
+  const match = /^(?<amount>-?\d*\.?\d+)(?<unit>px|rem|vh|svh|dvh)$/u.exec(
+    trimmed,
+  );
+  if (!match) {
+    return Number.NaN;
+  }
+  const amount = Number(match.groups?.["amount"]);
+  const unit = match.groups?.["unit"];
+  if (unit === "rem") {
+    return amount * ROOT_FONT_SIZE_PX;
+  }
+  if (unit === "px") {
+    return amount;
+  }
+  return (amount / PERCENT) * viewportHeightPx;
 }
 
 /**
@@ -153,9 +189,11 @@ export function lengthToPx(value, viewportHeightPx = Number.NaN) {
  * @param {HTMLElement} textarea
  */
 export function fitComposerInput(textarea) {
-  const view = textarea.ownerDocument?.defaultView;
+  const view = textarea.ownerDocument.defaultView;
   const style = view ? view.getComputedStyle(textarea) : null;
-  if (style?.fieldSizing === "content") return;
+  if (style?.fieldSizing === "content") {
+    return;
+  }
   textarea.style.height = "auto";
   const borderPx = textarea.offsetHeight - textarea.clientHeight;
   const cap = lengthToPx(
@@ -163,12 +201,35 @@ export function fitComposerInput(textarea) {
     view?.innerHeight ?? Number.NaN,
   );
   const { heightPx, scrolls } = composerHeightFor({
-    scrollHeight: textarea.scrollHeight,
     borderPx,
     capPx: Number.isNaN(cap) ? Number.POSITIVE_INFINITY : cap,
+    scrollHeight: textarea.scrollHeight,
   });
   textarea.style.height = `${heightPx}px`;
   textarea.style.overflowY = scrolls ? "auto" : "hidden";
+}
+
+/**
+ * Whether an event target is a composer message box. Duck-typed (`isElement`): the page may belong to another window,
+ * where `instanceof` fails.
+ * @param {EventTarget | null} target
+ * @returns {target is HTMLTextAreaElement}
+ */
+function isComposerTextarea(target) {
+  return (
+    isElement(target) &&
+    target.tagName === "TEXTAREA" &&
+    COMPOSER_TEXTAREA_ROLES.has(target.dataset["role"] ?? "")
+  );
+}
+
+/**
+ * Whether an event is a key press, which every `keydown` a browser sends is.
+ * @param {Event} event
+ * @returns {event is KeyboardEvent}
+ */
+function isKeyPress(event) {
+  return "key" in event;
 }
 
 /**
@@ -178,27 +239,25 @@ export function fitComposerInput(textarea) {
  * gets the new rule without a reload. A press bubbling through two installs
  * (the page-wide one and a room's own form) sends once.
  * @param {Window | HTMLElement | Document} target
- * @param {Window | typeof globalThis} [view] the window whose primary pointer decides the rule
+ * @param {Window | typeof globalThis} [view] - the window whose primary pointer decides the rule
  */
 export function installComposerKeys(target, view = globalThis) {
   target.addEventListener("keydown", (event) => {
-    if (handledKeyPresses.has(event)) return;
-    /** @type {any} */
-    const press = event;
-    /** @type {any} */
-    const textarea = press.target;
-    if (!textarea || textarea.tagName !== "TEXTAREA") return;
-    if (!COMPOSER_TEXTAREA_ROLES.has(textarea.dataset["role"] ?? "")) return;
+    if (handledKeyPresses.has(event)) {
+      return;
+    }
+    const textarea = event.target;
+    if (!isComposerTextarea(textarea) || !isKeyPress(event)) {
+      return;
+    }
     handledKeyPresses.add(event);
-    handleComposerKey(press, textarea, isTouchPointer(view));
+    handleComposerKey(event, textarea, isTouchPointer(view));
   });
   target.addEventListener("input", (event) => {
-    /** @type {any} */
-    const input = event;
-    /** @type {any} */
-    const textarea = input.target;
-    if (!textarea || textarea.tagName !== "TEXTAREA") return;
-    if (!COMPOSER_TEXTAREA_ROLES.has(textarea.dataset["role"] ?? "")) return;
+    const textarea = event.target;
+    if (!isComposerTextarea(textarea)) {
+      return;
+    }
     fitComposerInput(textarea);
   });
 }

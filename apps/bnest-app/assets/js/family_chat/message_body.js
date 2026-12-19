@@ -5,6 +5,7 @@
 // and holds no active element or event-handler attribute. Anything else falls back to the body as text, built with
 // `textContent`, so a server bug cannot put markup on the page.
 
+/** @type {WeakMap<Element, string>} */
 const RAW_BODY = new WeakMap();
 
 const BODY_CLASS = "family-chat-message-body";
@@ -19,6 +20,7 @@ const ACTIVE_ELEMENTS =
 /**
  * The text paragraph for a body: the fallback, and the only form a pending or failed outbox row takes.
  * @param {string} body
+ * @returns {HTMLParagraphElement}
  */
 export function textBodyNode(body) {
   const paragraph = document.createElement("p");
@@ -34,7 +36,7 @@ export function textBodyNode(body) {
  * The one root element of the parsed body. Whitespace text and comments are not content: in dev the server's
  * template engine wraps the markup in comments that name the component, so a comment must not count as a root.
  *
- * @param {DocumentFragment} fragment the parsed template content
+ * @param {DocumentFragment} fragment - the parsed template content
  * @returns {Element | null} the one root element, or null for any other shape
  */
 function singleMarkdownRoot(fragment) {
@@ -46,21 +48,38 @@ function singleMarkdownRoot(fragment) {
         (node.textContent ?? "").trim() === ""
       ),
   );
-  if (roots.length !== 1) return null;
+  if (roots.length !== 1) {
+    return null;
+  }
   const [root] = roots;
-  if (!(root instanceof Element)) return null;
-  if (root.localName !== "div") return null;
-  if (!root.classList.contains(MARKDOWN_ROOT_CLASS)) return null;
+  if (!(root instanceof Element)) {
+    return null;
+  }
+  if (root.localName !== "div") {
+    return null;
+  }
+  if (!root.classList.contains(MARKDOWN_ROOT_CLASS)) {
+    return null;
+  }
   return root;
 }
 
-/** @param {Element} root */
+/**
+ * @param {Element} root
+ * @returns {boolean}
+ */
 function isInert(root) {
-  if (root.querySelector(ACTIVE_ELEMENTS)) return false;
+  if (root.querySelector(ACTIVE_ELEMENTS)) {
+    return false;
+  }
   for (const element of [root, ...root.querySelectorAll("*")]) {
     for (const attribute of element.attributes) {
-      if (attribute.name.startsWith("on")) return false;
-      if (/^\s*javascript:/iu.test(attribute.value)) return false;
+      if (attribute.name.startsWith("on")) {
+        return false;
+      }
+      if (/^\s*javascript:/iu.test(attribute.value)) {
+        return false;
+      }
     }
   }
   return true;
@@ -69,6 +88,7 @@ function isInert(root) {
 /**
  * The body of a committed message: the server's Markdown element when it is well-formed, the text otherwise.
  * @param {{body: string, bodyHtml?: string | null | undefined}} message
+ * @returns {HTMLElement}
  */
 export function committedBodyNode(message) {
   const html = message.bodyHtml;
@@ -83,7 +103,9 @@ export function committedBodyNode(message) {
   }
   // Only now does the markup leave the inert template: the copy is the first point an image can load.
   const adopted = document.importNode(root, true);
-  if (!(adopted instanceof HTMLElement)) return textBodyNode(message.body);
+  if (!(adopted instanceof HTMLElement)) {
+    return textBodyNode(message.body);
+  }
   adopted.classList.add(BODY_CLASS);
   adopted.dataset["role"] = BODY_ROLE;
   adopted.dataset["bodyFormat"] = "markdown";
@@ -92,7 +114,9 @@ export function committedBodyNode(message) {
   for (const control of adopted.querySelectorAll(
     "a[href], input, table, pre",
   )) {
-    if (control instanceof HTMLElement) control.tabIndex = -1;
+    if (control instanceof HTMLElement) {
+      control.tabIndex = -1;
+    }
   }
   RAW_BODY.set(adopted, message.body);
   return adopted;

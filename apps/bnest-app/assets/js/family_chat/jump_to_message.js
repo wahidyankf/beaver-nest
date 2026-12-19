@@ -9,7 +9,7 @@
 // not move the unread divider, `hasNewer`, or the stored read position, and
 // keeping it in its own module is how that stays true as `history.js` grows.
 
-import { MESSAGE_PAGE_SIZE } from "./page_source.js";
+export { MESSAGE_PAGE_SIZE } from "./page_source.js";
 
 /**
  * Five pages of at most `MESSAGE_PAGE_SIZE` each -- 250 messages of
@@ -63,5 +63,3 @@ export async function jumpToMessage({ store, loadOlder }, messageId) {
     remediation: JUMP_REFUSED_REMEDIATION,
   };
 }
-
-export { MESSAGE_PAGE_SIZE };
