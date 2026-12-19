@@ -9,18 +9,21 @@ const script = path.join(import.meta.dirname, "e2e-failure-summary.mjs");
 const workspace = mkdtempSync(
   path.join(os.tmpdir(), "e2e-failure-summary-test-"),
 );
-after(() => rmSync(workspace, { recursive: true, force: true }));
+after(() => rmSync(workspace, { force: true, recursive: true }));
 
 // Assembled at run time so that no literal in this repository has the shape the logs screen refuses.
 const leakShapedPath = ["", "home", "synthetic-account", "checkout"].join("/");
-const ESCAPE = String.fromCodePoint(27);
+// The code point of the ESC character that starts an ANSI escape sequence.
+const ESCAPE_CODE_POINT = 27;
+const ESCAPE = String.fromCodePoint(ESCAPE_CODE_POINT);
 
 /**
  * @param {string} status
  * @param {unknown[]} [errors]
+ * @returns {{ projectName: string, results: { errors: unknown[], status: string }[] }}
  */
 function testEntry(status, errors = []) {
-  return { projectName: "chromium", results: [{ status, errors }] };
+  return { projectName: "chromium", results: [{ errors, status }] };
 }
 
 /**
@@ -29,40 +32,40 @@ function testEntry(status, errors = []) {
  */
 function summaryWith(errorMessage) {
   const describeBlock = {
-    title: "Sends a message",
-    line: 8,
     column: 8,
-    suites: [],
+    line: 8,
     specs: [
       {
-        title: "Example #1",
-        line: 10,
         column: 10,
+        line: 10,
         tests: [testEntry("failed", [{ message: errorMessage }])],
+        title: "Example #1",
       },
       {
-        title: "Example #2",
-        line: 17,
         column: 10,
+        line: 17,
         tests: [testEntry("passed")],
+        title: "Example #2",
       },
     ],
+    suites: [],
+    title: "Sends a message",
   };
   const family = {
-    title: "Family chat",
-    line: 4,
     column: 6,
+    line: 4,
     specs: [],
     suites: [describeBlock],
+    title: "Family chat",
   };
   const file = {
-    title: "chat.feature.spec.js",
-    line: 0,
     column: 0,
+    line: 0,
     specs: [],
     suites: [family],
+    title: "chat.feature.spec.js",
   };
-  return { suites: [file], errors: [], stats: { expected: 1, unexpected: 1 } };
+  return { errors: [], stats: { expected: 1, unexpected: 1 }, suites: [file] };
 }
 
 function multiLineMessage() {
@@ -78,6 +81,7 @@ function multiLineMessage() {
 
 /**
  * @param {string} summaryPath
+ * @returns {import("node:child_process").SpawnSyncReturns<string>}
  */
 function runScript(summaryPath) {
   return spawnSync(process.execPath, [script, summaryPath], {
@@ -94,30 +98,30 @@ function runScript(summaryPath) {
  */
 function flakySummary(firstAttemptMessage, { status = "flaky" } = {}) {
   const spec = {
-    title: "Reconnects after a drop",
-    line: 21,
     column: 10,
+    line: 21,
     tests: [
       {
         projectName: "tablet-chromium",
-        status,
         results: [
-          { status: "failed", errors: [{ message: firstAttemptMessage }] },
-          { status: "passed", errors: [] },
+          { errors: [{ message: firstAttemptMessage }], status: "failed" },
+          { errors: [], status: "passed" },
         ],
+        status,
       },
     ],
+    title: "Reconnects after a drop",
   };
   const file = {
-    title: "chat.feature.spec.js",
-    line: 0,
     column: 0,
+    line: 0,
     specs: [],
     suites: [
-      { title: "Family chat", line: 4, column: 6, specs: [spec], suites: [] },
+      { column: 6, line: 4, specs: [spec], suites: [], title: "Family chat" },
     ],
+    title: "chat.feature.spec.js",
   };
-  return { suites: [file], errors: [], stats: { flaky: 1, unexpected: 0 } };
+  return { errors: [], stats: { flaky: 1, unexpected: 0 }, suites: [file] };
 }
 
 /**
@@ -238,32 +242,32 @@ const printsOneLineWithoutSummary = () => {
   assert.equal(result.stderr, "");
 };
 
-describe("e2e-failure-summary", () => {
-  it(
+await describe("e2e-failure-summary", async () => {
+  await it(
     "prints the failing titles and their first error lines, and exits 0",
     printsFailingTitles,
   );
-  it(
+  await it(
     "names a flaky test under its own heading when no test is failing",
     namesFlakyUnderOwnHeading,
   );
-  it(
+  await it(
     "finds a flaky test from its attempts when the test status is not flaky",
     findsFlakyFromAttempts,
   );
-  it(
+  await it(
     "lists a failing test and a flaky test apart, and prints no flaky heading without one",
     listsFailingAndFlakyApart,
   );
-  it(
+  await it(
     "refuses a flaky error text that carries a leak-shaped path: exit 1 and nothing on stdout",
     refusesLeakingFlakyText,
   );
-  it(
+  await it(
     "refuses a summary whose error text carries a leak-shaped path: exit 1 and nothing on stdout",
     refusesLeakingSummary,
   );
-  it(
+  await it(
     "prints one line and exits 0 when no summary was written",
     printsOneLineWithoutSummary,
   );

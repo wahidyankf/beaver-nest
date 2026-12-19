@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import {
   DRAWN_FIGURE,
@@ -15,6 +16,9 @@ import {
 
 const { Given, Then, When } = createBdd();
 
+// A reader within this many pixels of the newest content is at the bottom.
+const AT_NEWEST_GAP_PX = 2;
+
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex conversation opens at its newest message
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex conversation follows a new reply
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex conversation keeps a reader who scrolled up in place
@@ -29,53 +33,76 @@ const NOT_YET_DRAWN_MS = 8000;
 // The conversation's size just before the diagram draws: the draw must make it taller.
 let beforeDraw: { scrollHeight: number; gap: number } | undefined;
 
-/** The reader's place: the distance from the newest content, and how far the conversation is scrolled. */
-function positionOf(page: Page) {
+/**
+ * The reader's place: the distance from the newest content, and how far the conversation is scrolled.
+ * @param {Page} page - The Codex page.
+ * @returns {Promise<{ gap: number; top: number }>} The gap below the reader's view and the scroll offset.
+ */
+async function positionOf(page: Page): Promise<{ gap: number; top: number }> {
   return page.locator(CONVERSATION).evaluate((element) => ({
-    top: element.scrollTop,
     gap: element.scrollHeight - element.scrollTop - element.clientHeight,
+    top: element.scrollTop,
   }));
 }
 
-async function boxOf(locator: Locator, label: string) {
+async function boxOf(
+  locator: Locator,
+  label: string,
+): Promise<{ height: number; width: number; x: number; y: number }> {
   const box = await locator.boundingBox();
-  if (box === null) throw new Error(`${label} has no box`);
+  if (box === null) {
+    throw new Error(`${label} has no box`);
+  }
   return box;
 }
 
-/** Three long replies, so the conversation is taller than a phone or a short window. */
-async function fillConversation(page: Page): Promise<void> {
-  // Each reply is awaited before the next is sent, so the prompts run in order.
-  await [WIDE_REPLY, "Format a sample reply", WIDE_REPLY].reduce(
-    async (previous, prompt) => {
-      await previous;
-      await sendAndWaitForReply(page, prompt);
-    },
-    Promise.resolve(),
-  );
+// Each reply is awaited before the next is sent, so the prompts run in order.
+async function sendInOrder(
+  page: Page,
+  prompts: readonly string[],
+): Promise<void> {
+  const [prompt, ...rest] = prompts;
+  if (prompt === undefined) {
+    return;
+  }
+  await sendAndWaitForReply(page, prompt);
+  await sendInOrder(page, rest);
 }
 
-/** The conversation's full height, and the distance the reader is above its newest content. */
-function sizeOf(page: Page) {
+/**
+ * Three long replies, so the conversation is taller than a phone or a short window.
+ * @param {Page} page - The Codex page.
+ */
+async function fillConversation(page: Page): Promise<void> {
+  await sendInOrder(page, [WIDE_REPLY, "Format a sample reply", WIDE_REPLY]);
+}
+
+/**
+ * The conversation's full height, and the distance the reader is above its newest content.
+ * @param {Page} page - The Codex page.
+ * @returns {Promise<{ gap: number; scrollHeight: number }>} The gap below the reader's view and the full height.
+ */
+async function sizeOf(
+  page: Page,
+): Promise<{ gap: number; scrollHeight: number }> {
   return page.locator(CONVERSATION).evaluate((element) => ({
-    scrollHeight: element.scrollHeight,
     gap: element.scrollHeight - element.scrollTop - element.clientHeight,
+    scrollHeight: element.scrollHeight,
   }));
 }
 
-/** The newest reply's bottom edge is in view, and the reader is at the bottom of a conversation taller than its box. */
+/**
+ * The newest reply's bottom edge is in view, and the reader is at the bottom of a conversation taller than its box.
+ * @param {Page} page - The Codex page.
+ */
 async function expectNewestInView(page: Page): Promise<void> {
   // A picture changes the height once it has decoded, so the measure waits for every picture in the conversation.
   await expect
-    .poll(() =>
+    .poll(async () =>
       page
         .locator(`${CONVERSATION} img`)
-        .evaluateAll((images) =>
-          images.every(
-            (image) =>
-              (image as HTMLImageElement).complete &&
-              (image as HTMLImageElement).naturalWidth > 0,
-          ),
+        .evaluateAll((images: readonly HTMLImageElement[]) =>
+          images.every((image) => image.complete && image.naturalWidth > 0),
         ),
     )
     .toBe(true);
@@ -87,8 +114,11 @@ async function expectNewestInView(page: Page): Promise<void> {
     "the conversation does not overflow, so the reader cannot be at its bottom",
   ).toBeGreaterThan(0);
   await expect
-    .poll(async () => (await positionOf(page)).gap)
-    .toBeLessThanOrEqual(2);
+    .poll(async () => {
+      const { gap } = await positionOf(page);
+      return gap;
+    })
+    .toBeLessThanOrEqual(AT_NEWEST_GAP_PX);
   const [conversation, reply] = await Promise.all([
     boxOf(page.locator(CONVERSATION), "The conversation"),
     boxOf(latestReply(page), "The newest reply"),
@@ -137,7 +167,12 @@ Given(
     await page.locator(CONVERSATION).evaluate((element) => {
       element.scrollTop = 0;
     });
-    await expect.poll(async () => (await positionOf(page)).top).toBe(0);
+    await expect
+      .poll(async () => {
+        const { top } = await positionOf(page);
+        return top;
+      })
+      .toBe(0);
   },
 );
 
@@ -183,7 +218,8 @@ When("Codex streams more of the reply", async ({ page }) => {
 When("the diagram is drawn", async ({ page }) => {
   await expect
     .poll(
-      () => page.locator('figure[data-bnest-diagram-state="drawn"]').count(),
+      async () =>
+        page.locator('figure[data-bnest-diagram-state="drawn"]').count(),
       { timeout: 30_000 },
     )
     .toBeGreaterThan(0);
@@ -203,10 +239,11 @@ Then("the newest part of the reply is in view", async ({ page }) => {
 Then("the newest reply is in view above the composer", async ({ page }) => {
   // The draw is what grew the conversation (the picture is taller than the source it replaced), and the reader stayed
   // at its bottom through it.
-  if (beforeDraw === undefined)
+  if (beforeDraw === undefined) {
     throw new Error(
       "the conversation was not measured before the diagram drew",
     );
+  }
   const after = await sizeOf(page);
   expect(
     after.scrollHeight,
@@ -233,7 +270,10 @@ Then(
       "the conversation does not overflow, so a scroll position means nothing",
     ).toBeGreaterThan(0);
     await expect
-      .poll(async () => (await positionOf(page)).top)
+      .poll(async () => {
+        const { top } = await positionOf(page);
+        return top;
+      })
       .toBeLessThanOrEqual(1);
   },
 );

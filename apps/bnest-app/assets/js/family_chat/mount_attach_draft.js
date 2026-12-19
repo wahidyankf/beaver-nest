@@ -20,63 +20,48 @@ const drafts = new WeakMap();
 let wiring = null;
 
 /**
- * The pending photo draft for this room, created on first use from the
- * room's upload collaborators. The submit path and the pick path share it.
- * @param {MountableRoom} room
- * @returns {ReturnType<typeof createAttachDraft>}
+ * @param {string} message
+ * @returns {HTMLDivElement}
  */
-function draftOf(room) {
-  let draft = drafts.get(room);
-  if (!draft) {
-    draft = createAttachDraft({
-      upload:
-        room.uploadAttachment ??
-        (() => Promise.reject(new Error("photo upload unavailable"))),
-      discard: room.discardAttachment ?? (() => Promise.resolve()),
-      onChange: () => renderDraft(room),
-      // The room clock owns the send wait's timeout, so tests advance
-      // it with the scenario instead of a real wall clock.
-      setTimer: (fn, delayMs) => room.clock.setTimer(fn, delayMs),
-      clearTimer: (handle) => room.clock.clearTimer(handle),
-    });
-    drafts.set(room, draft);
-  }
-  return draft;
+function refusalNotice(message) {
+  const notice = document.createElement("div");
+  notice.className = "inline-notice";
+  notice.dataset["role"] = "attachment-error-item";
+  const text = document.createElement("p");
+  text.className = "inline-notice-text";
+  text.dataset["role"] = "attachment-error";
+  text.setAttribute("role", "alert");
+  text.textContent = message;
+  const dismiss = document.createElement("button");
+  dismiss.type = "button";
+  dismiss.className = "inline-notice-dismiss";
+  dismiss.dataset["role"] = "attachment-dismiss";
+  dismiss.dataset["message"] = message;
+  dismiss.setAttribute("aria-label", "Dismiss message");
+  const cross = document.createElement("span");
+  cross.setAttribute("aria-hidden", "true");
+  cross.textContent = "×";
+  dismiss.append(cross);
+  notice.append(text, dismiss);
+  return notice;
 }
 
-/**
- * Waits, bounded, for the room's photo uploads to settle before a send
- * reads the draft: an upload still in flight when Send is pressed
- * finishes the message once it lands instead of refusing it, and a
- * failed or timed-out upload settles the wait so the composer's own
- * refusal keeps the draft. The outcome is the draft's alone to report;
- * the send path only needs the wait itself.
- * @param {MountableRoom} room
- * @returns {Promise<import("../chat_attach_send_wait.js").AttachSendWaitOutcome>}
- */
-export function waitForAttachDraftToSettle(room) {
-  return draftOf(room).waitForUploadsToSettle();
-}
-
-/**
- * Empties the room's photo draft (its previews come down with it) and clears
- * its refusal alerts, so a refusal the member has already worked past does
- * not stay over the empty composer after a successful send. Called once the
- * queued message owns its photos in the outbox.
- * @param {MountableRoom} room
- */
-export function clearAttachDraft(room) {
-  if (wiring && wiring.room === room) {
-    wiring.refusals = [];
-    renderRefusals();
+function renderRefusals() {
+  if (!wiring) {
+    return;
   }
-  draftOf(room).clear();
+  const box = wiring.elements.attachmentErrors;
+  box.replaceChildren();
+  box.hidden = wiring.refusals.length === 0;
+  for (const message of wiring.refusals) {
+    box.append(refusalNotice(message));
+  }
 }
 
 /**
  * @param {AttachDraftItem} item
- * @param {number} position one-based place in the draft
- * @param {number} total photos in the draft
+ * @param {number} position - one-based place in the draft
+ * @param {number} total - photos in the draft
  * @returns {HTMLLIElement}
  */
 function previewEntry(item, position, total) {
@@ -121,9 +106,15 @@ function previewEntry(item, position, total) {
  * @param {MountableRoom} room
  */
 function renderDraft(room) {
-  if (!wiring || wiring.room !== room) return;
+  if (!wiring || wiring.room !== room) {
+    return;
+  }
   const { elements } = wiring;
-  const items = draftOf(room).items();
+  const draft = drafts.get(room);
+  if (!draft) {
+    return;
+  }
+  const items = draft.items();
 
   room.composer.setAttachments(
     items.map((item) => ({
@@ -138,43 +129,79 @@ function renderDraft(room) {
   const list = elements.attachmentPreviews;
   list.replaceChildren();
   list.hidden = items.length === 0;
-  items.forEach((item, index) => {
+  for (const [index, item] of items.entries()) {
     list.append(previewEntry(item, index + 1, items.length));
-  });
+  }
   renderRefusals();
 }
 
-/** @param {string} message */
-function refusalNotice(message) {
-  const notice = document.createElement("div");
-  notice.className = "inline-notice";
-  notice.dataset["role"] = "attachment-error-item";
-  const text = document.createElement("p");
-  text.className = "inline-notice-text";
-  text.dataset["role"] = "attachment-error";
-  text.setAttribute("role", "alert");
-  text.textContent = message;
-  const dismiss = document.createElement("button");
-  dismiss.type = "button";
-  dismiss.className = "inline-notice-dismiss";
-  dismiss.dataset["role"] = "attachment-dismiss";
-  dismiss.dataset["message"] = message;
-  dismiss.setAttribute("aria-label", "Dismiss message");
-  const cross = document.createElement("span");
-  cross.setAttribute("aria-hidden", "true");
-  cross.textContent = "×";
-  dismiss.append(cross);
-  notice.append(text, dismiss);
-  return notice;
+/**
+ * The pending photo draft for this room, created on first use from the
+ * room's upload collaborators. The submit path and the pick path share it.
+ * @param {MountableRoom} room
+ * @returns {ReturnType<typeof createAttachDraft>}
+ */
+function draftOf(room) {
+  let draft = drafts.get(room);
+  if (!draft) {
+    draft = createAttachDraft({
+      clearTimer: (handle) => room.clock.clearTimer(handle),
+      discard: room.discardAttachment ?? (() => Promise.resolve()),
+      onChange: () => renderDraft(room),
+      // The room clock owns the send wait's timeout, so tests advance
+      // it with the scenario instead of a real wall clock.
+      setTimer: (fn, delayMs) => room.clock.setTimer(fn, delayMs),
+      upload:
+        room.uploadAttachment ??
+        (() => Promise.reject(new Error("photo upload unavailable"))),
+    });
+    drafts.set(room, draft);
+  }
+  return draft;
 }
 
-function renderRefusals() {
-  if (!wiring) return;
-  const box = wiring.elements.attachmentErrors;
-  if (!box) return;
-  box.replaceChildren();
-  box.hidden = wiring.refusals.length === 0;
-  for (const message of wiring.refusals) box.append(refusalNotice(message));
+/**
+ * Waits, bounded, for the room's photo uploads to settle before a send
+ * reads the draft: an upload still in flight when Send is pressed
+ * finishes the message once it lands instead of refusing it, and a
+ * failed or timed-out upload settles the wait so the composer's own
+ * refusal keeps the draft. The outcome is the draft's alone to report;
+ * the send path only needs the wait itself.
+ * @param {MountableRoom} room
+ * @returns {Promise<import("../chat_attach_send_wait.js").AttachSendWaitOutcome>}
+ */
+export function waitForAttachDraftToSettle(room) {
+  return draftOf(room).waitForUploadsToSettle();
+}
+
+/**
+ * Empties the room's photo draft (its previews come down with it) and clears
+ * its refusal alerts, so a refusal the member has already worked past does
+ * not stay over the empty composer after a successful send. Called once the
+ * queued message owns its photos in the outbox.
+ * @param {MountableRoom} room
+ */
+export function clearAttachDraft(room) {
+  if (wiring?.room === room) {
+    wiring.refusals = [];
+    renderRefusals();
+  }
+  draftOf(room).clear();
+}
+
+/**
+ * Adds picked files to the draft, then shows any it refused beside the ones already shown.
+ * @param {ReturnType<typeof createAttachDraft>} draft
+ * @param {File[]} files
+ * @returns {Promise<void>}
+ */
+async function addPicked(draft, files) {
+  const { refusals } = await draft.add(files);
+  if (refusals.length === 0 || !wiring) {
+    return;
+  }
+  wiring.refusals = [...new Set([...wiring.refusals, ...refusals])];
+  renderRefusals();
 }
 
 /**
@@ -185,36 +212,45 @@ function renderRefusals() {
  * @param {FamilyChatElements} elements
  */
 export function wireAttachDraft(room, elements) {
-  wiring = { room, elements, refusals: [] };
+  wiring = { elements, refusals: [], room };
   const draft = draftOf(room);
 
   elements.attachInput.addEventListener("change", () => {
     const files = [...(elements.attachInput.files ?? [])];
     elements.attachInput.value = "";
-    void draft.add(files).then(({ refusals }) => {
-      if (refusals.length === 0 || !wiring) return;
-      wiring.refusals = [...new Set([...wiring.refusals, ...refusals])];
-      renderRefusals();
-    });
+    void addPicked(draft, files);
   });
 
   elements.attachmentPreviews.addEventListener("click", (event) => {
-    if (!(event.target instanceof Element)) return;
+    if (!(event.target instanceof Element)) {
+      return;
+    }
     const control = event.target.closest(
       '[data-role="attachment-remove"], [data-role="attachment-retry"]',
     );
-    if (!(control instanceof HTMLElement)) return;
-    const key = control.dataset["key"];
-    if (!key) return;
-    if (control.dataset["role"] === "attachment-remove") draft.remove(key);
-    else draft.retry(key);
+    if (!(control instanceof HTMLElement)) {
+      return;
+    }
+    const { key } = control.dataset;
+    if (!key) {
+      return;
+    }
+    if (control.dataset["role"] === "attachment-remove") {
+      draft.remove(key);
+    } else {
+      draft.retry(key);
+    }
   });
 
-  elements.attachmentErrors?.addEventListener("click", (event) => {
-    if (!(event.target instanceof Element) || !wiring) return;
+  elements.attachmentErrors.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element) || !wiring) {
+      return;
+    }
     const dismiss = event.target.closest('[data-role="attachment-dismiss"]');
-    if (!(dismiss instanceof HTMLElement)) return;
-    const message = dismiss.dataset["message"];
+    if (!(dismiss instanceof HTMLElement)) {
+      return;
+    }
+    const { message } = dismiss.dataset;
     wiring.refusals = wiring.refusals.filter((refusal) => refusal !== message);
     renderRefusals();
   });

@@ -13,9 +13,9 @@ export async function saveChatOnExitedCodexThread(
   await instanceLifecycle().seed(`codex-chat-${randomUUID()}`, {
     records: [
       {
-        owner: username,
         kind: "codexChatTranscript",
-        value: { version: 3, thread_id: "closed-thread", messages: [] },
+        owner: username,
+        value: { messages: [], thread_id: "closed-thread", version: 3 },
       },
     ],
   });
@@ -27,20 +27,22 @@ export async function saveChatWithMessages(
   username: string,
   count: number,
 ): Promise<void> {
+  // The messages alternate between the visitor and the assistant.
+  const speakers = 2;
   const messages = Array.from({ length: count }, (_, index) => ({
-    id: index + 1,
-    role: index % 2 === 0 ? "visitor" : "assistant",
-    content: `Layout message ${index + 1}: a short synthetic line for the scroll check.`,
-    update_count: 0,
     active_item_id: null,
+    content: `Layout message ${index + 1}: a short synthetic line for the scroll check.`,
+    id: index + 1,
     progress: [],
+    role: index % speakers === 0 ? "visitor" : "assistant",
+    update_count: 0,
   }));
   await instanceLifecycle().seed(`codex-chat-${randomUUID()}`, {
     records: [
       {
-        owner: username,
         kind: "codexChatTranscript",
-        value: { version: 3, thread_id: "closed-thread", messages },
+        owner: username,
+        value: { messages, thread_id: "closed-thread", version: 3 },
       },
     ],
   });

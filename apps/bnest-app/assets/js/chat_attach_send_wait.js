@@ -34,22 +34,30 @@ export const ATTACH_SEND_WAIT_TIMEOUT_MS = 30_000;
 async function waitLoop(items, pendingUploads, pendingAdds, timers, timeoutMs) {
   const outcome = () =>
     items.some((item) => item.status === "failed") ? "failed" : "ready";
-  if (pendingUploads.size === 0 && pendingAdds.size === 0) return outcome();
+  if (pendingUploads.size === 0 && pendingAdds.size === 0) {
+    return outcome();
+  }
 
-  let timedOut = false;
+  // The timer callback flips this between awaits; a property keeps its declared type across them.
+  /** @type {{timedOut: boolean}} */
+  const wait = { timedOut: false };
   /** @type {unknown} */
   let handle;
   /** @type {Promise<void>} */
   const timeout = new Promise((resolve) => {
     handle = timers.setTimer(() => {
-      timedOut = true;
+      wait.timedOut = true;
       resolve();
     }, timeoutMs);
   });
   try {
     for (;;) {
-      if (timedOut) return "timeout";
-      if (pendingUploads.size === 0 && pendingAdds.size === 0) return outcome();
+      if (wait.timedOut) {
+        return "timeout";
+      }
+      if (pendingUploads.size === 0 && pendingAdds.size === 0) {
+        return outcome();
+      }
       const inFlight = [...pendingUploads.values(), ...pendingAdds];
       // oxlint-disable-next-line eslint/no-await-in-loop -- each round lets the in-flight uploads land before re-scanning the draft
       await Promise.race([Promise.allSettled(inFlight), timeout]);
@@ -69,6 +77,7 @@ async function waitLoop(items, pendingUploads, pendingAdds, timers, timeoutMs) {
  *   setTimer: (fn: () => void, delayMs: number) => unknown,
  *   clearTimer: (handle: unknown) => void,
  * }} deps
+ * @returns {{waitForUploadsToSettle: (timeoutMs?: number) => Promise<AttachSendWaitOutcome>}}
  */
 export function sendWaitMethods({
   items,
@@ -92,7 +101,7 @@ export function sendWaitMethods({
         items,
         pendingUploads,
         pendingAdds,
-        { setTimer, clearTimer },
+        { clearTimer, setTimer },
         timeoutMs,
       );
     },

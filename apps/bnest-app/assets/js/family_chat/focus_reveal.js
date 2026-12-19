@@ -5,8 +5,8 @@
 // older messages is not moved to the newest one.
 
 /**
- * @param {HTMLElement} item the message that now holds keyboard focus
- * @param {HTMLElement} scroller the element that scrolls the message list
+ * @param {HTMLElement} item - the message that now holds keyboard focus
+ * @param {HTMLElement} scroller - the element that scrolls the message list
  */
 export function revealInHistory(item, scroller) {
   const frame = scroller.getBoundingClientRect();
@@ -17,5 +17,7 @@ export function revealInHistory(item, scroller) {
   } else if (row.bottom > frame.bottom) {
     delta = row.bottom - frame.bottom;
   }
-  if (delta !== 0) scroller.scrollTop += delta;
+  if (delta !== 0) {
+    scroller.scrollTop += delta;
+  }
 }

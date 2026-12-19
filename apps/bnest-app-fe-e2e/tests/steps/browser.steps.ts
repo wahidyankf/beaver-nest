@@ -25,6 +25,12 @@ import {
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A visitor reaches Ruang Keluarga from either family chat address
 const { Then, When } = createBdd();
 
+// Alignment is judged between controls, so at least two must be on screen.
+const MIN_ALIGNED_CONTROLS = 2;
+// A response that streams is updated more than once.
+const MIN_INCREMENTAL_UPDATES = 2;
+const RESPONSES_AFTER_FOLLOW_UP = 2;
+
 When("a visitor opens {string}", async ({ page }, route: string) => {
   await page.goto(route);
 });
@@ -100,7 +106,7 @@ Then("the chat controls do not overlap", async ({ page }) => {
     }),
   );
 
-  expect(rectangles.length).toBeGreaterThanOrEqual(2);
+  expect(rectangles.length).toBeGreaterThanOrEqual(MIN_ALIGNED_CONTROLS);
 
   for (const rectangle of rectangles) {
     expect(rectangle.width).toBeGreaterThan(0);
@@ -185,11 +191,13 @@ Then("a Codex response appears incrementally", async ({ page }) => {
   await expect(response).toHaveAttribute("data-streaming", "false");
   await expect
     .poll(async () => Number(await response.getAttribute("data-update-count")))
-    .toBeGreaterThanOrEqual(2);
+    .toBeGreaterThanOrEqual(MIN_INCREMENTAL_UPDATES);
 });
 
 Then("the conversation displays a second Codex response", async ({ page }) => {
-  await expect(page.locator("[data-role=assistant-message]")).toHaveCount(2);
+  await expect(page.locator("[data-role=assistant-message]")).toHaveCount(
+    RESPONSES_AFTER_FOLLOW_UP,
+  );
 });
 
 Then(
@@ -244,7 +252,7 @@ Then(
 
 Then("the current route is {string}", async ({ page }, route: string) => {
   await expect(page).toHaveURL(
-    new RegExp(`${route.replaceAll("/", "\\/")}$`, "u"),
+    new RegExp(`${route.replaceAll("/", String.raw`\/`)}$`, "u"),
   );
 });
 
@@ -260,7 +268,7 @@ When("the visitor reconnects after a deployment", async ({ page }) => {
   expect(rollout.revision).not.toBe(rollout.previousRevision);
 });
 
-When("the visitor reloads the page", ({ page }) => page.reload());
+When("the visitor reloads the page", async ({ page }) => page.reload());
 
 When("the visitor clears the chat", async ({ page }) => {
   await clearCodexChat(page);

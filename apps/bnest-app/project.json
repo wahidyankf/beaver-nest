@@ -200,19 +200,35 @@
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- tsc --project assets/tsconfig.json --noEmit",
+            "command": "pnpm exec tsc --project assets/tsconfig.json --noEmit",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- tsc --project assets/tsconfig.service-worker.json --noEmit",
+            "command": "pnpm exec tsc --project assets/tsconfig.service-worker.json --noEmit",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- tsc --project tools/tsconfig.json --noEmit",
+            "command": "pnpm exec tsc --project tools/tsconfig.json --noEmit",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- tsc --project ../../scripts/tsconfig.json --noEmit",
+            "command": "pnpm exec tsc --project priv/codex/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec tsc --project test/support/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec tsc --project ../../scripts/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec tsc --project ../../.agents/skills/monitor-ci/scripts/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec tsc --project ../../tsconfig.json --noEmit",
             "forwardAllArgs": false
           }
         ],
@@ -224,13 +240,7 @@
     },
     "lint": {
       "executor": "nx:run-commands",
-      "inputs": [
-        "default",
-        "{workspaceRoot}/scripts/**/*",
-        "{workspaceRoot}/.agents/skills/monitor-ci/scripts/**/*",
-        "{workspaceRoot}/apps/bnest-app-fe-e2e/tools/**/*",
-        "{workspaceRoot}/apps/bnest-app-be-e2e/tools/**/*"
-      ],
+      "inputs": ["default", "{workspaceRoot}/.oxlintrc.json"],
       "options": {
         "commands": [
           {
@@ -242,35 +252,7 @@
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- oxlint --deny correctness --deny suspicious --deny pedantic --deny perf --deny-warnings --report-unused-disable-directives assets/js",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "npm exec -- oxlint -A all -D no-restricted-globals -D no-restricted-imports -D no-restricted-properties --deny-warnings assets/test/unit",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "npm exec -- oxlint --deny correctness --deny suspicious --deny pedantic --deny perf --deny-warnings assets/test",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "npm exec -- oxlint -c tools/oxlintrc.tools.json --deny-warnings --report-unused-disable-directives tools/*.mjs tools/*.mts",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "cd ../.. && npm exec -- oxlint -c apps/bnest-app/tools/oxlintrc.tools.json --deny-warnings --report-unused-disable-directives scripts/*.mjs .agents/skills/monitor-ci/scripts/*.mjs apps/bnest-app-fe-e2e/tools/*.mts apps/bnest-app-be-e2e/tools/*.mts",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "npm ci --prefix tools/lint --no-audit --no-fund",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "tools/lint/node_modules/.bin/eslint --config tools/lint/eslint.config.mjs assets/js assets/test",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "tools/lint/node_modules/.bin/tsc --project tools/lint/tsconfig.json --noEmit",
+            "command": "cd ../.. && pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware --report-unused-disable-directives apps/bnest-app",
             "forwardAllArgs": false
           },
           {
@@ -308,7 +290,7 @@
       "outputs": ["{projectRoot}/cover/unit"]
     },
     "test:unit:fe": {
-      "command": "npm exec -- vitest run --coverage",
+      "command": "pnpm exec vitest run --coverage",
       "inputs": [
         "default",
         "{workspaceRoot}/specs/apps/bnest/app-fe/behaviours/**/*.feature"
@@ -338,19 +320,19 @@
       "options": {
         "commands": [
           {
-            "command": "npm exec -- nx run -p bnest-app -t test:unit:be",
+            "command": "pnpm exec nx run -p bnest-app -t test:unit:be",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app -t test:unit:fe",
+            "command": "pnpm exec nx run -p bnest-app -t test:unit:fe",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app -t release:test",
+            "command": "pnpm exec nx run -p bnest-app -t release:test",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app -t test:architecture:be",
+            "command": "pnpm exec nx run -p bnest-app -t test:architecture:be",
             "forwardAllArgs": false
           }
         ],
@@ -369,7 +351,7 @@
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- vitest run --root assets --config vitest.integration.config.mts",
+            "command": "pnpm exec vitest run --root assets --config vitest.integration.config.mts",
             "forwardAllArgs": false
           }
         ],
@@ -410,7 +392,7 @@
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- vitest run test/behaviour/verify.ts --root assets --config vitest.config.mts --testNamePattern \"binding coverage\"",
+            "command": "pnpm exec vitest run test/behaviour/verify.ts --root assets --config vitest.config.mts --testNamePattern \"binding coverage\"",
             "forwardAllArgs": false
           }
         ],
@@ -450,23 +432,23 @@
       "options": {
         "commands": [
           {
-            "command": "npm exec -- nx run -p bnest-app -t typecheck",
+            "command": "pnpm exec nx run -p bnest-app -t typecheck",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app -t lint",
+            "command": "pnpm exec nx run -p bnest-app -t lint",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app -t test:unit",
+            "command": "pnpm exec nx run -p bnest-app -t test:unit",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app -t test:behaviour:verify",
+            "command": "pnpm exec nx run -p bnest-app -t test:behaviour:verify",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app -t test:behaviour:coverage",
+            "command": "pnpm exec nx run -p bnest-app -t test:behaviour:coverage",
             "forwardAllArgs": false
           }
         ],

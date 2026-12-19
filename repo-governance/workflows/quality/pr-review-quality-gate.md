@@ -26,7 +26,7 @@ The checker reports none of these properties. The pipeline on the exact head run
 
 | Property                       | Owned by                  | This repository runs                    |
 | ------------------------------ | ------------------------- | --------------------------------------- |
-| Formatting                     | the formatter             | `prettier --check`                      |
+| Formatting                     | the formatter             | `oxfmt --check`                         |
 | Internal links                 | the link validator        | `rhino md internal-link validate`       |
 | Word budgets                   | the word-budget validator | `rhino governance word-budget validate` |
 | Committed adapters match       | the adapter validator     | `rhino harness adapters validate`       |

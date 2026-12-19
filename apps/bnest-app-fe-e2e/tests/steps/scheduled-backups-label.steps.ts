@@ -23,8 +23,8 @@ import {
   readLabelHtml,
   removeExpectedArtifact,
   saveForm,
-  type IntegrityWorld,
 } from "../support/backup-integrity-label";
+import type { IntegrityWorld } from "../support/backup-integrity-label";
 import {
   expectAnnouncedInPlace,
   expectFocusOrderUnchanged,
@@ -83,83 +83,95 @@ const integrityStates = new Map<string, string>([
   ["an administrator using only the keyboard and a screen reader", "missing"],
 ]);
 
-for (const [text, kind] of integrityStates)
-  Given(text, ({ page }) => prepareIntegrity(page, integrity, kind));
+for (const [text, kind] of integrityStates) {
+  Given(text, async ({ page }) => prepareIntegrity(page, integrity, kind));
+}
 Given(
   "an administrator who opened Schedules & backups while the label stated that all retained backups are present",
-  ({ page }) => openedWhileAllPresent(page, integrity),
+  async ({ page }) => openedWhileAllPresent(page, integrity),
 );
 Given(
   "an expected artifact is then removed from the isolated destination",
-  () => removeExpectedArtifact(integrity),
+  () => {
+    removeExpectedArtifact(integrity);
+  },
 );
 
-When("the administrator opens Schedules & backups", ({ page }) =>
+When("the administrator opens Schedules & backups", async ({ page }) =>
   openSchedules(page, integrity),
 );
 When(
   "the administrator opens Schedules & backups at {int} x {int}",
-  ({ page }, width: number, height: number) =>
+  async ({ page }, width: number, height: number) =>
     openWithTrace(page, integrity, { height, width }),
 );
-When("the administrator saves the daily schedule", ({ page }) =>
+When("the administrator saves the daily schedule", async ({ page }) =>
   saveForm(page, integrity, "daily schedule"),
 );
-When("the administrator saves the backup folder, left unchanged", ({ page }) =>
-  saveForm(page, integrity, "backup folder"),
+When(
+  "the administrator saves the backup folder, left unchanged",
+  async ({ page }) => saveForm(page, integrity, "backup folder"),
 );
-When("the administrator opens the page and reloads it", ({ page }) =>
+When("the administrator opens the page and reloads it", async ({ page }) =>
   openAndReload(page, integrity),
 );
-When("the page's rendered text and attributes are read", ({ page }) =>
+When("the page's rendered text and attributes are read", async ({ page }) =>
   readLabelHtml(page, integrity),
 );
-When("the administrator moves through the page in reading order", ({ page }) =>
-  walkPage(page, integrity),
+When(
+  "the administrator moves through the page in reading order",
+  async ({ page }) => walkPage(page, integrity),
 );
 
 Then(
   "the Production database backup section carries a backup-files label stating that all retained backups are present",
-  ({ page }) => expectAllPresent(page, integrity),
+  async ({ page }) => expectAllPresent(page, integrity),
 );
-Then("the label lists no problem date", ({ page }) =>
+Then("the label lists no problem date", async ({ page }) =>
   expectNoProblemDate(page),
 );
-Then("the label states how many retained backups need attention", ({ page }) =>
-  expectAttentionCount(page, integrity),
+Then(
+  "the label states how many retained backups need attention",
+  async ({ page }) => expectAttentionCount(page, integrity),
 );
 Then(
   "it lists each problem as its date and its state, missing or changed",
-  ({ page }) => expectProblemLines(page, integrity),
+  async ({ page }) => expectProblemLines(page, integrity),
 );
 Then(
   "the label lists the intact retained dates as present or counts them as present",
-  ({ page }) => expectIntactCounted(page, integrity),
+  async ({ page }) => expectIntactCounted(page, integrity),
 );
 Then(
   "the label states that there is no verified backup to check yet",
-  ({ page }) => expectNothingToCheck(page, integrity),
+  async ({ page }) => expectNothingToCheck(page, integrity),
 );
-Then("it does not state that the backups are present", ({ page }) =>
+Then("it does not state that the backups are present", async ({ page }) =>
   expectNoPresentClaim(page),
 );
 Then(
   "the destination directory listing and every file's bytes are unchanged",
-  ({ page }) => expectDestinationUnchanged(page, integrity),
+  async ({ page }) => expectDestinationUnchanged(page, integrity),
 );
-Then("the ledger rows are unchanged", () => expectLedgerUnchanged(integrity));
-Then("the label reads checking until the new result arrives", ({ page }) =>
-  expectCheckingThenResult(page, integrity),
+Then("the ledger rows are unchanged", () => {
+  expectLedgerUnchanged(integrity);
+});
+Then(
+  "the label reads checking until the new result arrives",
+  async ({ page }) => expectCheckingThenResult(page, integrity),
 );
-Then("it then states that one retained backup needs attention", ({ page }) =>
-  expectOneNeedsAttention(page, integrity),
+Then(
+  "it then states that one retained backup needs attention",
+  async ({ page }) => expectOneNeedsAttention(page, integrity),
 );
-Then("the focus does not move", ({ page }) =>
+Then("the focus does not move", async ({ page }) =>
   expectFocusStays(page, integrity),
 );
 Then(
   "they contain no filesystem path, digest, destination identifier or run ID",
-  () => expectPrivateFree(integrity),
+  () => {
+    expectPrivateFree(integrity);
+  },
 );
 Then(
   "they name the same dates and states as the reconcile task's report",
@@ -168,24 +180,26 @@ Then(
     await expectMatchesReport(page, integrity);
   },
 );
-Then("the page does not scroll horizontally", ({ page }) =>
+Then("the page does not scroll horizontally", async ({ page }) =>
   expectNoHorizontalScroll(page, integrity),
 );
 Then(
   "each problem line is fully visible, wrapped rather than truncated",
-  ({ page }) => expectProblemLinesWhole(page, integrity),
+  async ({ page }) => expectProblemLinesWhole(page, integrity),
 );
-Then("each problem is conveyed by text, not by colour alone", ({ page }) =>
-  expectProblemsInText(page, integrity),
+Then(
+  "each problem is conveyed by text, not by colour alone",
+  async ({ page }) => expectProblemsInText(page, integrity),
 );
 Then(
   "the label is announced with its name and its state in its place before the forms",
-  ({ page }) => expectAnnouncedInPlace(page, integrity),
+  async ({ page }) => expectAnnouncedInPlace(page, integrity),
 );
-Then("the focus order of the existing controls is unchanged", ({ page }) =>
-  expectFocusOrderUnchanged(page),
+Then(
+  "the focus order of the existing controls is unchanged",
+  async ({ page }) => expectFocusOrderUnchanged(page),
 );
 Then(
   "the change from checking to the result is announced politely and does not move focus",
-  ({ page }) => expectPoliteAnnouncement(page),
+  async ({ page }) => expectPoliteAnnouncement(page),
 );

@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
 const { Then } = createBdd();
@@ -7,7 +8,7 @@ const { Then } = createBdd();
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Diagrams beyond the first four in a message stay as source with a note
 
 // The newest Codex reply, the same reply codex_markdown.steps.ts checks.
-function latestReply(page: Page) {
+function latestReply(page: Page): Locator {
   return page.locator("[data-role=assistant-message]").last();
 }
 
@@ -22,7 +23,10 @@ const DRAWN = 'figure.bnest-diagram[data-bnest-diagram-state="drawn"]';
 const MARKER = 'pre[data-bnest-diagram="mermaid"]';
 
 // Waits until `count` diagrams are marked or drawn, then scrolls each waiting marker into view so it draws.
-async function expectMarkedForDrawing(page: Page, count: number) {
+async function expectMarkedForDrawing(
+  page: Page,
+  count: number,
+): Promise<void> {
   // ADR 004, Decision 3: a diagram is drawn only when it is within `prefetchMarginPx` of the viewport. On a small
   // viewport the last marker sits below that margin, so the visitor scrolls to it, as a reader does, and the
   // browser draws it. First the server's claim: `count` diagrams are marked (or already drawn).

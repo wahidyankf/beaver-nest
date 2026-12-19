@@ -14,8 +14,10 @@
  * @param {FamilyChatElements} elements
  */
 export function wireReplyStrip(room, elements) {
-  const replyTarget = room.replyTarget;
-  if (!replyTarget) return;
+  const { replyTarget } = room;
+  if (!replyTarget) {
+    return;
+  }
 
   replyTarget.onChange((selection) => {
     elements.replyStrip.hidden = selection === null;
@@ -31,7 +33,9 @@ export function wireReplyStrip(room, elements) {
   });
 
   elements.input.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !replyTarget.isSet()) return;
+    if (event.key !== "Escape" || !replyTarget.isSet()) {
+      return;
+    }
     // Only when there is a target to cancel: Escape in a textarea otherwise
     // belongs to whatever the browser or the member expects it to do.
     event.preventDefault();

@@ -14,6 +14,7 @@ import { installComposerKeys, keepFocusOnSendPress } from "../chat_keys.js";
 import { fitComposerInput } from "./composer_height.js";
 import { DISCARD_ROLE, RETRY_ROLE } from "./message_manual_render.js";
 import { STATUS } from "./outbox.js";
+import { isRenderableMessage } from "./message_render.js";
 
 /** @typedef {import("./mount_browser.js").MountableRoom} MountableRoom */
 /** @typedef {import("./elements.js").FamilyChatElements} FamilyChatElements */
@@ -36,14 +37,10 @@ function watchPendingMessage(room, elements, clientMessageId) {
       // the client-chosen ID at all (tech-doc 008).
       const committedMessage = room.outbox.committedMessage(clientMessageId);
       // `outbox.js` deliberately types this loosely (`object`) since it has
-      // no knowledge of `RenderableMessage`'s shape; `family_chat.js` is
-      // the layer that knows every real committed message has it.
-      if (committedMessage) {
-        room.store.reconcile(
-          clientMessageId,
-          /** @type {import("./real_store.js").RenderableMessage} */
-          (committedMessage),
-        );
+      // no knowledge of `RenderableMessage`'s shape; the guard checks it
+      // here, where the shape is known.
+      if (isRenderableMessage(committedMessage)) {
+        room.store.reconcile(clientMessageId, committedMessage);
         // Our own message, sent from the bottom of the conversation: the
         // member has by definition read everything up to it.
         room.history.noteArrival();
@@ -78,8 +75,12 @@ export function retryFailedMessage(room, clientMessageId) {
  * @returns {boolean} whether the message was discarded.
  */
 export function discardFailedMessage(room, elements, clientMessageId) {
-  if (!window.confirm(DISCARD_CONFIRMATION)) return false;
-  if (!room.outbox.discard(clientMessageId)) return false;
+  if (!globalThis.window.confirm(DISCARD_CONFIRMATION)) {
+    return false;
+  }
+  if (!room.outbox.discard(clientMessageId)) {
+    return false;
+  }
   room.store.removePending(clientMessageId);
   elements.outboxStatus.textContent = "";
   elements.liveRegion.textContent = DISCARDED_ANNOUNCEMENT;
@@ -95,15 +96,21 @@ export function discardFailedMessage(room, elements, clientMessageId) {
  */
 function wireManualActions(room, elements) {
   elements.list.addEventListener("click", (event) => {
-    if (!(event.target instanceof Element)) return;
+    if (!(event.target instanceof Element)) {
+      return;
+    }
     const button = event.target.closest(
       `[data-role="${RETRY_ROLE}"], [data-role="${DISCARD_ROLE}"]`,
     );
-    if (!(button instanceof HTMLElement)) return;
+    if (!(button instanceof HTMLElement)) {
+      return;
+    }
     const row = button.closest('[data-role="family-chat-message"]');
     const clientMessageId =
       row instanceof HTMLElement ? row.dataset["messageId"] : undefined;
-    if (!clientMessageId) return;
+    if (!clientMessageId) {
+      return;
+    }
     if (button.dataset["role"] === RETRY_ROLE) {
       retryFailedMessage(room, clientMessageId);
     } else {
@@ -161,7 +168,9 @@ function completeSubmit(room, elements, result) {
  * @param {import("./elements.js").FamilyChatElements} elements
  */
 async function submitComposer(room, elements) {
-  if (submittingRooms.has(room)) return;
+  if (submittingRooms.has(room)) {
+    return;
+  }
   submittingRooms.add(room);
   try {
     elements.remediation.hidden = true;
@@ -214,18 +223,18 @@ function wireComposerFocus(elements) {
 function renderResumedPendingMessages(room, elements) {
   for (const message of room.outbox.pendingMessages()) {
     room.store.renderPending({
-      clientMessageId: message.clientMessageId,
       body: message.body,
-      status: message.status,
-      senderKind: "user",
+      clientMessageId: message.clientMessageId,
       senderDisplayName: "You",
+      senderKind: "user",
+      status: message.status,
       ...(message.attachmentIds === undefined
         ? {}
         : {
             attachmentIds: message.attachmentIds,
             attachments: message.attachmentIds.map((id, index) => {
               const blob = message.attachmentBlobs?.[index];
-              return blob ? { id, blob } : { id };
+              return blob ? { blob, id } : { id };
             }),
           }),
     });
@@ -235,11 +244,9 @@ function renderResumedPendingMessages(room, elements) {
   // not pending above, and in no history page. `reconcile` appends it, or
   // leaves the row alone when the history already shows it.
   for (const [clientMessageId, committed] of room.outbox.committedMessages()) {
-    room.store.reconcile(
-      clientMessageId,
-      /** @type {import("./real_store.js").RenderableMessage} */
-      (committed),
-    );
+    if (isRenderableMessage(committed)) {
+      room.store.reconcile(clientMessageId, committed);
+    }
   }
 }
 

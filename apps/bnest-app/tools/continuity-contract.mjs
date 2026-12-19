@@ -15,11 +15,14 @@ export class ResumableSessionStore {
    * @param {string} sessionId
    * @param {string} commandId
    * @param {unknown} payload
+   * @returns {SessionEvent}
    */
   apply(sessionId, commandId, payload) {
     const session = this.#session(sessionId);
     const duplicate = session.commands.get(commandId);
-    if (duplicate) return duplicate;
+    if (duplicate) {
+      return duplicate;
+    }
 
     const event = {
       commandId,
@@ -34,6 +37,7 @@ export class ResumableSessionStore {
   /**
    * @param {string} sessionId
    * @param {number} lastAcknowledgedSequence
+   * @returns {{ events: SessionEvent[], sessionId: string, snapshot: SessionEvent[], version: number }}
    */
   resume(sessionId, lastAcknowledgedSequence) {
     const session = this.#session(sessionId);
@@ -41,14 +45,15 @@ export class ResumableSessionStore {
       !Number.isInteger(lastAcknowledgedSequence) ||
       lastAcknowledgedSequence < 0 ||
       lastAcknowledgedSequence > session.events.length
-    )
+    ) {
       throw new Error("Acknowledged sequence is outside the session history");
+    }
 
     return {
-      sessionId,
-      version: session.events.length,
-      snapshot: structuredClone(session.events),
       events: structuredClone(session.events.slice(lastAcknowledgedSequence)),
+      sessionId,
+      snapshot: structuredClone(session.events),
+      version: session.events.length,
     };
   }
 
@@ -57,10 +62,13 @@ export class ResumableSessionStore {
    * @returns {Session}
    */
   #session(sessionId) {
-    if (!/^[a-z0-9-]+$/u.test(sessionId))
+    if (!/^[a-z0-9-]+$/u.test(sessionId)) {
       throw new Error("Session identifier is invalid");
+    }
     const existing = this.sessions.get(sessionId);
-    if (existing) return existing;
+    if (existing) {
+      return existing;
+    }
     /** @type {Session} */
     const created = { commands: new Map(), events: [] };
     this.sessions.set(sessionId, created);

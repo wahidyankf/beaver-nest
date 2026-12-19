@@ -32,6 +32,14 @@ import {
   targetId,
 } from "./family_chat_reply.part1.steps";
 
+/** Where the long press starts: inside the first message row. */
+const PRESS_X = 40;
+const PRESS_Y = 80;
+/** One second, longer than a long press needs. */
+const LONG_PRESS_MS = 1000;
+/** The menu offers two choices. */
+const MENU_CHOICES = 2;
+
 step("the visitor opens the browser context menu on that message", async () => {
   const page = activePage();
   requireTarget().dispatchEvent(
@@ -60,13 +68,15 @@ step(
     const body = element.querySelector(
       '[data-role="family-chat-message-body"]',
     );
-    if (!body) throw new Error("the rendered message has no body");
+    if (!body) {
+      throw new Error("the rendered message has no body");
+    }
     const range = page.document.createRange();
     range.selectNodeContents(body);
     const selection = page.window.getSelection();
-    selection?.removeAllRanges();
+    selection.removeAllRanges();
     // The happy-dom selection takes its own Range class, which the DOM library's Range type does not match.
-    selection?.addRange(
+    selection.addRange(
       asDouble<Parameters<NonNullable<typeof selection>["addRange"]>[0]>(range),
     );
     page.clock.advance(Number(duration));
@@ -77,8 +87,8 @@ step(
 step("no text is selected in the room", () => {
   const selection = activePage().window.getSelection();
   expect(
-    (selection?.toString() ?? "") === "",
-    `the room has selected ${JSON.stringify(selection?.toString() ?? "")}`,
+    selection.toString() === "",
+    `the room has selected ${JSON.stringify(selection.toString())}`,
   );
 });
 
@@ -135,10 +145,15 @@ step(
   async (tolerance) => {
     const page = activePage();
     const [element] = messageRows(page);
-    if (!element) throw new Error("the room shows no message to press");
-    pointerDown(element, { clientX: 40, clientY: 80 });
-    pointerMove(element, { clientX: 40, clientY: 80 + Number(tolerance) + 1 });
-    page.clock.advance(1000);
+    if (!element) {
+      throw new Error("the room shows no message to press");
+    }
+    pointerDown(element, { clientX: PRESS_X, clientY: PRESS_Y });
+    pointerMove(element, {
+      clientX: PRESS_X,
+      clientY: PRESS_Y + Number(tolerance) + 1,
+    });
+    page.clock.advance(LONG_PRESS_MS);
     pointerUp(element);
     await settle();
   },
@@ -156,8 +171,9 @@ step("the message action menu is open for one committed message", async () => {
     { body: "On my way", from: "visitor" },
   ]);
   const [first, second] = server().messages;
-  if (!first || !second)
+  if (!first || !second) {
     throw new Error("the room was seeded with too few messages");
+  }
   remember("targetId", first.id);
   remember("secondId", second.id);
   await openMenuOn(messageElement(first.id));
@@ -189,7 +205,9 @@ step("the visitor opens the action menu on that message", async () => {
 step("the menu offers exactly {string} and {string}", (first, second) => {
   const labels = menuButtons().map((item) => item.textContent);
   expect(
-    labels.length === 2 && labels[0] === first && labels[1] === second,
+    labels.length === MENU_CHOICES &&
+      labels[0] === first &&
+      labels[1] === second,
     `the menu offers ${JSON.stringify(labels)}`,
   );
 });

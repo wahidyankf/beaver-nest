@@ -14,7 +14,7 @@ import {
   sendFamilyChatMessage,
 } from "../support/graphql";
 
-// family_chat_graphql.feature's image attachment scenarios, posted at the
+// `family_chat_graphql.feature`'s image attachment scenarios, posted at the
 // exact origin by the member the Background logged in. Photos travel through
 // the real attachments endpoint before the mutation names them, the way the
 // browser draft does; cross-member scenarios act from a second browser
@@ -52,7 +52,7 @@ When(
 
 Then(
   "the response returns the committed message with {int} attachment",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern -- playwright-bdd needs a destructured fixtures parameter
   ({}, count: number) => {
     expect(sentMessage()?.attachmentIds).toHaveLength(count);
   },
@@ -134,7 +134,7 @@ When(
 
 Then(
   "the response returns the committed message quoting {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern -- playwright-bdd needs a destructured fixtures parameter
   ({}, preview: string) => {
     expect(sentMessage()?.replyTo?.bodyPreview).toBe(preview);
   },

@@ -7,12 +7,12 @@ import {
   messageRows,
   openRoomPage,
   otherMember,
-  type Page,
   sendThroughComposer,
   server,
   setDeviceOnline,
   settle,
 } from "./support/browser_room";
+import type { Page } from "./support/browser_room";
 import { recall, remember } from "./support/scenario_memory";
 import {
   clientMessageId,
@@ -95,16 +95,18 @@ step("two members each open {string}", async (pathname) => {
   ensureConversation();
   const first = await openRoomPage({ pathname });
   const second = await openRoomPage({
-    pathname,
-    member: otherMember("Bunda"),
     device: createDevice(),
+    member: otherMember("Bunda"),
+    pathname,
   });
   remember("members", [first, second]);
 });
 
 step("one member queues a message while offline", async () => {
   const [first] = recall<Page[]>("members");
-  if (!first) throw new Error("no members opened the room");
+  if (!first) {
+    throw new Error("no members opened the room");
+  }
   activate(first);
   setDeviceOnline(first.device, false);
   const id = await sendThroughComposer("Queued while offline", first);
@@ -115,7 +117,9 @@ step("one member queues a message while offline", async () => {
 
 step("the offline member's connection is restored", async () => {
   const [first] = recall<Page[]>("members");
-  if (!first) throw new Error("no members opened the room");
+  if (!first) {
+    throw new Error("no members opened the room");
+  }
   activate(first);
   remember("wireMark", server().wire.length);
   setDeviceOnline(first.device, true);

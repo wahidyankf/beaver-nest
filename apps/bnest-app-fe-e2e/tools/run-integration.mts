@@ -12,18 +12,25 @@ import { findFiles } from "./behaviour-compliance.mts";
 const repositoryRoot = path.resolve(import.meta.dirname, "../../..");
 const bindingRoot = path.resolve(import.meta.dirname, "../tests/integration");
 const corpusPrefix = "specs/apps/bnest/app-fe/behaviours/";
-const referencePattern = /@scenario\s+(\S+?\.feature(?:\.md)?):(.*)$/u;
+const referencePattern =
+  /@scenario\s+(?<feature>\S+?\.feature(?:\.md)?):(?<name>.*)$/u;
+// The node binary and this script come first in process.argv, before the arguments that are passed on.
+const FORWARDED_ARGUMENTS_START = 2;
 
 interface Reference {
-  feature: string;
-  name: string;
+  readonly feature: string;
+  readonly name: string;
 }
 
 function referencesIn(source: string): Reference[] {
   return source.split("\n").flatMap((line) => {
-    const match = referencePattern.exec(line);
-    if (match === null) return [];
-    return [{ feature: match[1] ?? "", name: (match[2] ?? "").trim() }];
+    const groups = referencePattern.exec(line)?.groups;
+    if (groups === undefined) {
+      return [];
+    }
+    return [
+      { feature: groups["feature"] ?? "", name: (groups["name"] ?? "").trim() },
+    ];
   });
 }
 
@@ -49,20 +56,19 @@ async function problemWith(reference: Reference): Promise<string | undefined> {
 }
 
 function escapeRegExp(text: string): string {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 }
 
 async function main(): Promise<void> {
   const bindingFiles = await findFiles(bindingRoot, (fileName) =>
     fileName.endsWith(".ts"),
   );
-  const references = (
-    await Promise.all(
-      bindingFiles.map(async (file) =>
-        referencesIn(await readFile(file, "utf8")),
-      ),
-    )
-  ).flat();
+  const referenceLists = await Promise.all(
+    bindingFiles.map(async (file) =>
+      referencesIn(await readFile(file, "utf8")),
+    ),
+  );
+  const references = referenceLists.flat();
 
   if (references.length === 0) {
     throw new Error(
@@ -70,10 +76,15 @@ async function main(): Promise<void> {
     );
   }
 
-  const problems = (
-    await Promise.all(references.map((reference) => problemWith(reference)))
-  ).filter((problem): problem is string => problem !== undefined);
-  if (problems.length > 0) throw new Error(problems.join("\n"));
+  const outcomes = await Promise.all(
+    references.map(async (reference) => problemWith(reference)),
+  );
+  const problems = outcomes.filter(
+    (problem): problem is string => problem !== undefined,
+  );
+  if (problems.length > 0) {
+    throw new Error(problems.join("\n"));
+  }
 
   const names = [...new Set(references.map((reference) => reference.name))];
   // One desktop project: the tablet and mobile projects re-run the same steps under touch and tablet emulation, which
@@ -86,7 +97,7 @@ async function main(): Promise<void> {
       "chromium",
       "--grep",
       names.map((name) => escapeRegExp(name)).join("|"),
-      ...process.argv.slice(2),
+      ...process.argv.slice(FORWARDED_ARGUMENTS_START),
     ],
     {
       cwd: repositoryRoot,
@@ -95,7 +106,9 @@ async function main(): Promise<void> {
     },
   );
 
-  if (result.error) throw result.error;
+  if (result.error) {
+    throw result.error;
+  }
   process.exitCode = result.status ?? 1;
   process.stderr.write(
     `integration: ${names.length} bound scenario(s) from ${references.length} reference(s)\n`,

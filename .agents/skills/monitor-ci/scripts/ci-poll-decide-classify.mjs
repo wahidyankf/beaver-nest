@@ -9,6 +9,11 @@ import {
 /** @typedef {import("./ci-poll-decide-state.mjs").Ctx} Ctx */
 /** @typedef {import("./ci-poll-decide-state.mjs").Decision} Decision */
 
+// The circuit breaker stops the monitor after this many polls without progress.
+const CIRCUIT_BREAKER_POLLS = 13;
+// Environment reruns stop after this many attempts.
+const ENV_RERUN_CAP = 2;
+
 // ============================================================
 // classify() — pure decision tree
 //
@@ -47,27 +52,19 @@ import {
  * @param {Ctx} ctx
  * @returns {Decision}
  */
-export function classify(ctx) {
-  if (ctx.waitMode) return classifyWait(ctx);
-  return (
-    classifyTerminal(ctx) ??
-    classifyRunning(ctx) ??
-    classifyAutoApply(ctx) ??
-    classifyFix(ctx) ?? { action: "poll", code: "fallback" }
-  );
-}
-
-/**
- * @param {Ctx} ctx
- * @returns {Decision}
- */
 function classifyWait(ctx) {
-  if (isNewCipe(ctx)) return { action: "poll", code: "new_cipe_detected" };
+  if (isNewCipe(ctx)) {
+    return { action: "poll", code: "new_cipe_detected" };
+  }
   // The total --timeout budget also caps time spent waiting for a new CI
   // Attempt, so it must win over --new-cipe-timeout here; otherwise a long
   // wait (or a sequence of apply and wait cycles) could run past --timeout.
-  if (isTimedOut(ctx)) return { action: "done", code: "polling_timeout" };
-  if (isWaitTimedOut(ctx)) return { action: "done", code: "no_new_cipe" };
+  if (isTimedOut(ctx)) {
+    return { action: "done", code: "polling_timeout" };
+  }
+  if (isWaitTimedOut(ctx)) {
+    return { action: "done", code: "no_new_cipe" };
+  }
   return { action: "wait", code: "waiting_for_cipe" };
 }
 
@@ -86,27 +83,40 @@ function classifyTerminal(ctx) {
     selfHealingSkippedReason,
     noProgressCount,
   } = ctx;
-  if (isTimedOut(ctx)) return { action: "done", code: "polling_timeout" };
-  if (noProgressCount >= 13) return { action: "done", code: "circuit_breaker" };
-  if (cipeStatus === "SUCCEEDED") return { action: "done", code: "ci_success" };
-  if (cipeStatus === "CANCELED")
+  if (isTimedOut(ctx)) {
+    return { action: "done", code: "polling_timeout" };
+  }
+  if (noProgressCount >= CIRCUIT_BREAKER_POLLS) {
+    return { action: "done", code: "circuit_breaker" };
+  }
+  if (cipeStatus === "SUCCEEDED") {
+    return { action: "done", code: "ci_success" };
+  }
+  if (cipeStatus === "CANCELED") {
     return { action: "done", code: "cipe_canceled" };
-  if (cipeStatus === "TIMED_OUT")
+  }
+  if (cipeStatus === "TIMED_OUT") {
     return { action: "done", code: "cipe_timed_out" };
+  }
   if (
     cipeStatus === "FAILED" &&
     failedTaskIds.length === 0 &&
     (selfHealingStatus === undefined || selfHealingStatus === null)
-  )
+  ) {
     return { action: "done", code: "cipe_no_tasks" };
+  }
   if (failureClassification === "environment_state") {
     return {
       action: "done",
-      code: envRerunCount >= 2 ? "environment_rerun_cap" : "environment_issue",
+      code:
+        envRerunCount >= ENV_RERUN_CAP
+          ? "environment_rerun_cap"
+          : "environment_issue",
     };
   }
-  if (selfHealingSkippedReason === "THROTTLED")
+  if (selfHealingSkippedReason === "THROTTLED") {
     return { action: "done", code: "self_healing_throttled" };
+  }
   return null;
 }
 
@@ -123,18 +133,22 @@ function classifyRunning(ctx) {
     failureClassification,
     userAction,
   } = ctx;
-  if (cipeStatus === "IN_PROGRESS" || cipeStatus === "NOT_STARTED")
+  if (cipeStatus === "IN_PROGRESS" || cipeStatus === "NOT_STARTED") {
     return { action: "poll", code: "ci_running" };
+  }
   if (
     (selfHealingStatus === "IN_PROGRESS" ||
       selfHealingStatus === "NOT_STARTED") &&
     !selfHealingSkippedReason
-  )
+  ) {
     return { action: "poll", code: "sh_running" };
-  if (failureClassification === "flaky_task")
+  }
+  if (failureClassification === "flaky_task") {
     return { action: "poll", code: "flaky_rerun" };
-  if (userAction === "APPLIED_AUTOMATICALLY")
+  }
+  if (userAction === "APPLIED_AUTOMATICALLY") {
     return { action: "poll", code: "fix_auto_applied" };
+  }
   return null;
 }
 
@@ -144,39 +158,26 @@ function classifyRunning(ctx) {
  * @returns {Decision | null}
  */
 function classifyAutoApply(ctx) {
-  if (ctx.couldAutoApplyTasks !== true) return null;
+  if (ctx.couldAutoApplyTasks !== true) {
+    return null;
+  }
   const { autoApplySkipped, autoApplySkipReason, verificationStatus } = ctx;
-  if (autoApplySkipped === true)
+  if (autoApplySkipped === true) {
     return {
       action: "done",
       code: "fix_auto_apply_skipped",
       extra: { autoApplySkipReason },
     };
+  }
   if (
     verificationStatus === "NOT_STARTED" ||
     verificationStatus === "IN_PROGRESS"
-  )
+  ) {
     return { action: "poll", code: "verification_pending" };
-  if (verificationStatus === "COMPLETED")
+  }
+  if (verificationStatus === "COMPLETED") {
     return { action: "done", code: "fix_auto_applying" };
-  return null;
-}
-
-/**
- * Fix available, failed, or not possible.
- * @param {Ctx} ctx
- * @returns {Decision | null}
- */
-function classifyFix(ctx) {
-  const { cipeStatus, selfHealingStatus, selfHealingEnabled } = ctx;
-  if (selfHealingStatus === "COMPLETED") return classifyCompletedFix(ctx);
-  if (selfHealingStatus === "FAILED")
-    return { action: "done", code: "fix_failed" };
-  if (
-    cipeStatus === "FAILED" &&
-    (selfHealingEnabled === false || selfHealingStatus === "NOT_EXECUTABLE")
-  )
-    return { action: "done", code: "no_fix" };
+  }
   return null;
 }
 
@@ -190,14 +191,54 @@ function classifyCompletedFix(ctx) {
     verificationStatus === "FAILED" ||
     verificationStatus === "NOT_EXECUTABLE" ||
     (couldAutoApplyTasks !== true && !verificationStatus)
-  )
+  ) {
     return { action: "done", code: "fix_needs_review" };
+  }
   const tasks = categorizeTasks(ctx);
-  if (tasks.category === "all_verified" || tasks.category === "e2e_only")
+  if (tasks.category === "all_verified" || tasks.category === "e2e_only") {
     return { action: "done", code: "fix_apply_ready" };
+  }
   return {
     action: "done",
     code: "fix_needs_local_verify",
     extra: { verifiableTaskIds: tasks.verifiableTaskIds },
   };
+}
+
+/**
+ * Fix available, failed, or not possible.
+ * @param {Ctx} ctx
+ * @returns {Decision | null}
+ */
+function classifyFix(ctx) {
+  const { cipeStatus, selfHealingStatus, selfHealingEnabled } = ctx;
+  if (selfHealingStatus === "COMPLETED") {
+    return classifyCompletedFix(ctx);
+  }
+  if (selfHealingStatus === "FAILED") {
+    return { action: "done", code: "fix_failed" };
+  }
+  if (
+    cipeStatus === "FAILED" &&
+    (selfHealingEnabled === false || selfHealingStatus === "NOT_EXECUTABLE")
+  ) {
+    return { action: "done", code: "no_fix" };
+  }
+  return null;
+}
+
+/**
+ * @param {Ctx} ctx
+ * @returns {Decision}
+ */
+export function classify(ctx) {
+  if (ctx.waitMode) {
+    return classifyWait(ctx);
+  }
+  return (
+    classifyTerminal(ctx) ??
+    classifyRunning(ctx) ??
+    classifyAutoApply(ctx) ??
+    classifyFix(ctx) ?? { action: "poll", code: "fallback" }
+  );
 }

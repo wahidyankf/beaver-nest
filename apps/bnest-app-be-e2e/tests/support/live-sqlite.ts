@@ -12,7 +12,9 @@ const appDirectory = path.join(process.cwd(), "apps/bnest-app");
 // The SQLite run root, `~/bnest/data/test/runs/<run>`, which holds every instance and the storage pointer.
 export function sqliteRunRoot(): string {
   const root = process.env["BNEST_E2E_SQLITE_RUNTIME_ROOT"];
-  if (!root) throw new Error("Missing marked E2E SQLite runtime root");
+  if (root === undefined || root === "") {
+    throw new Error("Missing marked E2E SQLite runtime root");
+  }
   return root;
 }
 
@@ -25,11 +27,17 @@ export function backupConfigPath(): string {
 // and the test layer. The inherited control secret is removed, because no `mix run -e` read calls the control routes.
 export function liveEnvironment(): NodeJS.ProcessEnv {
   const runId = process.env["BNEST_E2E_RUN_ID"] ?? "";
-  if (runId === "") throw new Error("BNEST_E2E_RUN_ID is not set");
-  return secondaryEnvironment(process.env, currentInstanceEnvironment(), {
-    backupConfig: backupConfigPath(),
-    runId,
-  });
+  if (runId === "") {
+    throw new Error("BNEST_E2E_RUN_ID is not set");
+  }
+  return secondaryEnvironment(
+    process.env,
+    { ...currentInstanceEnvironment() },
+    {
+      backupConfig: backupConfigPath(),
+      runId,
+    },
+  );
 }
 
 export function runLiveMix(expression: string): {
@@ -39,13 +47,15 @@ export function runLiveMix(expression: string): {
 } {
   const result = spawnSync("mix", ["run", "-e", expression], {
     cwd: appDirectory,
-    env: liveEnvironment(),
     encoding: "utf8",
+    env: liveEnvironment(),
   });
-  if (result.error) throw result.error;
+  if (result.error) {
+    throw result.error;
+  }
   return {
     status: result.status ?? 1,
-    stderr: result.stderr ?? "",
-    stdout: result.stdout ?? "",
+    stderr: result.stderr,
+    stdout: result.stdout,
   };
 }

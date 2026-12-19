@@ -25,24 +25,24 @@ function installIdb(db: FakeDatabase): void {
   };
   vi.stubGlobal("indexedDB", { open: () => openRequest() });
   vi.stubGlobal("IDBKeyRange", {
-    only: (value: string) => ({
-      matches: (namespace: string) => namespace === value,
-    }),
     bound: (lower: string, upper: string) => ({
       matches: (namespace: string) => namespace >= lower && namespace <= upper,
+    }),
+    only: (value: string) => ({
+      matches: (namespace: string) => namespace === value,
     }),
   });
 }
 
 const NAMESPACE = "u-me:ruang-keluarga";
 const MESSAGE = {
-  clientMessageId: "c-1",
-  body: "Dinner is ready",
-  status: "Sending",
   attempt: 1,
-  retryCount: 0,
+  body: "Dinner is ready",
+  clientMessageId: "c-1",
   createdAt: 100,
   nextRetryAt: 0,
+  retryCount: 0,
+  status: "Sending",
   timerHandle: null,
 };
 
@@ -58,19 +58,22 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// Long enough for the fake database's queued callbacks to run.
+const SETTLE_MS = 10;
+
 describe("indexeddb persistence: round trips", () => {
   it("round-trips a saved message through load", async () => {
     installIdb(new FakeDatabase());
     const persistence = createIndexedDbPersistence();
 
     persistence.save(NAMESPACE, { ...MESSAGE });
-    await vi.advanceTimersByTimeAsync(10);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
     const loaded = await persistence.loadAll(NAMESPACE);
 
     expect(loaded).toHaveLength(1);
     expect(loaded[0]).toMatchObject({
-      clientMessageId: "c-1",
       body: "Dinner is ready",
+      clientMessageId: "c-1",
     });
   });
   it("removes a single message and clears a namespace", async () => {
@@ -80,14 +83,14 @@ describe("indexeddb persistence: round trips", () => {
     persistence.save(NAMESPACE, { ...MESSAGE, clientMessageId: "c-1" });
     persistence.save(NAMESPACE, { ...MESSAGE, clientMessageId: "c-2" });
     persistence.save("u-me:other-room", { ...MESSAGE, clientMessageId: "c-3" });
-    await vi.advanceTimersByTimeAsync(10);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
 
     persistence.remove(NAMESPACE, "c-1");
-    await vi.advanceTimersByTimeAsync(10);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
     expect(await persistence.loadAll(NAMESPACE)).toHaveLength(1);
 
     persistence.clear(NAMESPACE);
-    await vi.advanceTimersByTimeAsync(10);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
     expect(await persistence.loadAll(NAMESPACE)).toHaveLength(0);
     expect(await persistence.loadAll("u-me:other-room")).toHaveLength(1);
   });
@@ -101,10 +104,10 @@ describe("indexeddb persistence: clearing and refusals", () => {
     persistence.save("u-me:room-a", { ...MESSAGE, clientMessageId: "c-1" });
     persistence.save("u-me:room-b", { ...MESSAGE, clientMessageId: "c-2" });
     persistence.save("u-you:room-a", { ...MESSAGE, clientMessageId: "c-3" });
-    await vi.advanceTimersByTimeAsync(10);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
 
     const cleared = persistence.clearUser("u-me");
-    await vi.advanceTimersByTimeAsync(10);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
     await cleared;
 
     expect(await persistence.loadAll("u-me:room-a")).toHaveLength(0);
@@ -119,12 +122,12 @@ describe("indexeddb persistence: clearing and refusals", () => {
         return request;
       },
     });
-    vi.stubGlobal("IDBKeyRange", { only: () => ({}), bound: () => ({}) });
+    vi.stubGlobal("IDBKeyRange", { bound: () => ({}), only: () => ({}) });
     const persistence = createIndexedDbPersistence();
 
     expect(await persistence.loadAll(NAMESPACE)).toEqual([]);
     persistence.save(NAMESPACE, { ...MESSAGE });
-    await vi.advanceTimersByTimeAsync(10);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
   });
 });
 
@@ -132,14 +135,19 @@ describe("indexeddb persistence: choosing a persistence", () => {
   it("resolves an injected persistence without touching indexeddb", async () => {
     const loaded: string[] = [];
     const injected = {
-      // eslint-disable-next-line @typescript-eslint/require-await -- the persistence contract returns a Promise
+      clear: async () => {
+        // The double records nothing.
+      },
       loadAll: async (namespace: string) => {
         loaded.push(namespace);
         return [];
       },
-      save: async () => {},
-      remove: async () => {},
-      clear: async () => {},
+      remove: async () => {
+        // The double records nothing.
+      },
+      save: async () => {
+        // The double records nothing.
+      },
     };
     const persistence = await resolvePersistence(
       "u-me",

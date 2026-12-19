@@ -8,7 +8,10 @@
 import { computeBackoffDelayMs } from "./backoff.js";
 import { STATUS } from "./outbox_namespace.js";
 
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+/** A queued message older than this many days fails instead of sending. */
+const EXPIRY_DAYS = 7;
+const MS_PER_DAY = 86_400_000;
+const SEVEN_DAYS_MS = EXPIRY_DAYS * MS_PER_DAY;
 
 /**
  * @typedef {object} TransportResult
@@ -73,28 +76,28 @@ export function createOutboxState({
   onAuthExpired,
 }) {
   return {
-    namespace,
-    namespaceKey,
-    persistence,
-    listeners: new Map(),
-    committed: new Map(),
+    // Set once the server reports the session as ended. This page's queue then stays paused until a page load
+    // builds a new outbox, so no reconnect may drain it under whichever session is current.
+    authExpired: false,
     clock,
-    transport,
-    onQueueFull,
-    onAuthExpired,
+    committed: new Map(),
     // Per-instance, not per-namespace: a fresh `initRoom` call represents a
     // new page load behind an already-revalidated session, so it always
     // resumes draining even if a *previous* instance's session had expired.
     draining: true,
-    // Set once the server reports the session as ended. This page's queue then stays paused until a page load
-    // builds a new outbox, so no reconnect may drain it under whichever session is current.
-    authExpired: false,
+    listeners: new Map(),
+    namespace,
+    namespaceKey,
+    onAuthExpired,
+    onQueueFull,
     // Distinct from `draining`, which reconnect owns while it fills a
     // catch-up gap. This one is the browser's own `online`/`offline`
     // verdict: a message composed with no network stays at "Waiting for
     // connection" (tech-doc 003's state machine) instead of attempting a
     // send that cannot reach anything and flapping into "Retrying in ...".
     online: true,
+    persistence,
+    transport,
   };
 }
 
@@ -103,29 +106,42 @@ export function createOutboxState({
  * also the one write-through point for durability (tech-doc 003's promised
  * cross-reload persistence): a message that reaches "Waiting"/"Retrying" is
  * durable from here on, regardless of which transition produced it.
- * @param {OutboxState} state @param {import("./outbox_namespace.js").QueuedMessage} message
+ * @param {OutboxState} state
+ * @param {import("./outbox_namespace.js").QueuedMessage} message
  */
 function notify(state, message) {
   state.persistence?.save(state.namespaceKey, message);
   const forId = state.listeners.get(message.clientMessageId);
   if (forId) {
-    for (const listener of forId) listener(message.status);
+    for (const listener of forId) {
+      listener(message.status);
+    }
   }
 }
 
-/** @param {OutboxState} state @param {import("./outbox_namespace.js").QueuedMessage} message */
+/**
+ * @param {OutboxState} state
+ * @param {import("./outbox_namespace.js").QueuedMessage} message
+ * @returns {boolean}
+ */
 function isExpired(state, message) {
   return state.clock.now() - message.createdAt > SEVEN_DAYS_MS;
 }
 
-/** @param {OutboxState} state */
+/**
+ * @param {OutboxState} state
+ * @returns {number}
+ */
 export function activeCount(state) {
-  return Array.from(state.namespace.messages.values()).filter(
+  return [...state.namespace.messages.values()].filter(
     (m) => m.status !== STATUS.SENT,
   ).length;
 }
 
-/** @param {OutboxState} state @param {import("./outbox_namespace.js").QueuedMessage} message */
+/**
+ * @param {OutboxState} state
+ * @param {import("./outbox_namespace.js").QueuedMessage} message
+ */
 function scheduleDeletion(state, message) {
   state.clock.setTimer(() => {
     state.namespace.messages.delete(message.clientMessageId);
@@ -133,8 +149,18 @@ function scheduleDeletion(state, message) {
   }, 0);
 }
 
-/** @param {OutboxState} state @param {import("./outbox_namespace.js").QueuedMessage} message */
-function scheduleRetry(state, message) {
+/**
+ * One send attempt of a queued message; `attemptSend` below, passed in because
+ * a retry schedules the next attempt.
+ * @typedef {(state: OutboxState, message: import("./outbox_namespace.js").QueuedMessage) => Promise<void>} SendAttempt
+ */
+
+/**
+ * @param {OutboxState} state
+ * @param {import("./outbox_namespace.js").QueuedMessage} message
+ * @param {SendAttempt} sendAgain
+ */
+function scheduleRetry(state, message, sendAgain) {
   message.status = STATUS.RETRYING;
   notify(state, message);
   const delayMs = computeBackoffDelayMs(
@@ -145,7 +171,7 @@ function scheduleRetry(state, message) {
   message.timerHandle = state.clock.setTimer(() => {
     message.attempt += 1;
     message.retryCount += 1;
-    attemptSend(state, message);
+    void sendAgain(state, message);
   }, delayMs);
 }
 
@@ -153,8 +179,9 @@ function scheduleRetry(state, message) {
  * @param {OutboxState} state
  * @param {import("./outbox_namespace.js").QueuedMessage} message
  * @param {TransportResult} result
+ * @param {SendAttempt} sendAgain
  */
-function handleTransportResult(state, message, result) {
+function handleTransportResult(state, message, result, sendAgain) {
   if (result.ok) {
     message.status = STATUS.SENT;
     // Kept independent of `namespace.messages` (which `scheduleDeletion`
@@ -163,8 +190,9 @@ function handleTransportResult(state, message, result) {
     // once, from the same send that produced it -- never by guessing from a
     // later subscription push, which tech-doc 008 deliberately never
     // carries the client-chosen ID on at all.
-    if (result.message)
+    if (result.message) {
       state.committed.set(message.clientMessageId, result.message);
+    }
     notify(state, message);
     scheduleDeletion(state, message);
     return;
@@ -180,7 +208,7 @@ function handleTransportResult(state, message, result) {
   }
 
   if (result.retryable) {
-    scheduleRetry(state, message);
+    scheduleRetry(state, message, sendAgain);
     return;
   }
 
@@ -191,12 +219,17 @@ function handleTransportResult(state, message, result) {
 /**
  * @param {OutboxState} state
  * @param {import("./outbox_namespace.js").QueuedMessage} message
+ * @returns {Promise<void>}
  */
 export async function attemptSend(state, message) {
-  if (!state.draining) return;
+  if (!state.draining) {
+    return;
+  }
   // Left in whatever state it was queued or scheduled in. `reportOnline`
   // picks every one of those up again, so nothing is lost by not trying.
-  if (!state.online) return;
+  if (!state.online) {
+    return;
+  }
 
   message.status = STATUS.SENDING;
   notify(state, message);
@@ -207,8 +240,8 @@ export async function attemptSend(state, message) {
   let result;
   try {
     result = await state.transport({
-      clientMessageId: message.clientMessageId,
       body: message.body,
+      clientMessageId: message.clientMessageId,
       // Same optional-by-absence rule as the queued record itself: a
       // transport never sees the key unless there is a target.
       ...(message.replyToMessageId === undefined
@@ -222,7 +255,7 @@ export async function attemptSend(state, message) {
     result = { ok: false, retryable: true };
   }
 
-  handleTransportResult(state, message, result);
+  handleTransportResult(state, message, result, attemptSend);
 }
 
 /**
@@ -235,7 +268,9 @@ export async function attemptSend(state, message) {
  */
 export function retryFailed(state, clientMessageId) {
   const message = state.namespace.messages.get(clientMessageId);
-  if (!message || message.status !== STATUS.FAILED) return false;
+  if (!message || message.status !== STATUS.FAILED) {
+    return false;
+  }
   message.createdAt = state.clock.now();
   message.attempt = 0;
   message.retryCount = 0;
@@ -255,7 +290,9 @@ export function retryFailed(state, clientMessageId) {
  */
 export function discardFailed(state, clientMessageId) {
   const message = state.namespace.messages.get(clientMessageId);
-  if (!message || message.status !== STATUS.FAILED) return false;
+  if (!message || message.status !== STATUS.FAILED) {
+    return false;
+  }
   state.namespace.messages.delete(clientMessageId);
   state.listeners.delete(clientMessageId);
   state.persistence?.remove(state.namespaceKey, clientMessageId);
@@ -265,8 +302,9 @@ export function discardFailed(state, clientMessageId) {
 /** @param {OutboxState} state */
 export function resumeOnOpen(state) {
   for (const message of state.namespace.messages.values()) {
-    if (message.status === STATUS.SENT || message.status === STATUS.FAILED)
+    if (message.status === STATUS.SENT || message.status === STATUS.FAILED) {
       continue;
+    }
 
     if (isExpired(state, message)) {
       message.status = STATUS.FAILED;
@@ -274,8 +312,9 @@ export function resumeOnOpen(state) {
       continue;
     }
 
-    if (message.timerHandle !== undefined)
+    if (message.timerHandle !== undefined) {
       state.clock.clearTimer(message.timerHandle);
-    attemptSend(state, message);
+    }
+    void attemptSend(state, message);
   }
 }

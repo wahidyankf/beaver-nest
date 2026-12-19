@@ -18,30 +18,28 @@ import {
   menuItemsFor,
   runCopyAction,
 } from "../../../js/family_chat/message_actions.js";
+import type { ActionableMessage } from "../../../js/family_chat/message_actions.js";
 import { REPLY_UNAVAILABLE_REASON } from "../../../js/family_chat/reply_target.js";
 import { createFakeClock } from "../../support/fake_clock";
 
-type ActionableMessage =
-  import("../../../js/family_chat/message_actions.js").ActionableMessage;
-
 const COMMITTED = {
+  body: "Nanti aku jemput jam 5",
   clientMessageId: "c-1",
   messageId: "1042",
-  body: "Nanti aku jemput jam 5",
   senderDisplayName: "Ayah",
 };
 
 const QUEUED = {
+  body: "Oke",
   clientMessageId: "c-2",
   messageId: null,
-  body: "Oke",
   senderDisplayName: "You",
 };
 
 describe("createHoldGesture: the press", () => {
   it("opens once the hold reaches the full duration", () => {
     const clock = createFakeClock();
-    const onHold = vi.fn<(...args: unknown[]) => unknown>();
+    const onHold = vi.fn<(...args: readonly unknown[]) => void>();
     const gesture = createHoldGesture({ clock, onHold });
 
     gesture.start({ x: 10, y: 10 });
@@ -51,7 +49,7 @@ describe("createHoldGesture: the press", () => {
   });
   it("does not open when the pointer is released early", () => {
     const clock = createFakeClock();
-    const onHold = vi.fn<(...args: unknown[]) => unknown>();
+    const onHold = vi.fn<(...args: readonly unknown[]) => void>();
     const gesture = createHoldGesture({ clock, onHold });
 
     gesture.start({ x: 10, y: 10 });
@@ -66,18 +64,19 @@ describe("createHoldGesture: the press", () => {
 describe("createHoldGesture: movement and cancel", () => {
   it("does not open when the pointer moves past the tolerance", () => {
     const clock = createFakeClock();
-    const onHold = vi.fn<(...args: unknown[]) => unknown>();
+    const onHold = vi.fn<(...args: readonly unknown[]) => void>();
     const gesture = createHoldGesture({ clock, onHold });
 
-    gesture.start({ x: 10, y: 10 });
-    gesture.move({ x: 10, y: 10 + HOLD_MOVE_TOLERANCE_PX + 1 });
+    const press = { x: 10, y: 10 };
+    gesture.start(press);
+    gesture.move({ x: press.x, y: press.y + HOLD_MOVE_TOLERANCE_PX + 1 });
     clock.advance(HOLD_DURATION_MS);
 
     expect(onHold).not.toHaveBeenCalled();
   });
   it("tolerates movement within the threshold -- a hold is never perfectly still", () => {
     const clock = createFakeClock();
-    const onHold = vi.fn<(...args: unknown[]) => unknown>();
+    const onHold = vi.fn<(...args: readonly unknown[]) => void>();
     const gesture = createHoldGesture({ clock, onHold });
 
     gesture.start({ x: 10, y: 10 });
@@ -88,12 +87,15 @@ describe("createHoldGesture: movement and cancel", () => {
   });
   it("measures movement from where the press began, not from the last move", () => {
     const clock = createFakeClock();
-    const onHold = vi.fn<(...args: unknown[]) => unknown>();
+    const onHold = vi.fn<(...args: readonly unknown[]) => void>();
     const gesture = createHoldGesture({ clock, onHold });
 
     gesture.start({ x: 0, y: 0 });
-    for (let step = 1; step <= 6; step += 1) {
-      gesture.move({ x: 0, y: step * 3 });
+    // Each move is small, but together they travel past the tolerance.
+    const moves = 6;
+    const stepPx = 3;
+    for (let step = 1; step <= moves; step += 1) {
+      gesture.move({ x: 0, y: step * stepPx });
     }
     clock.advance(HOLD_DURATION_MS);
 
@@ -101,7 +103,7 @@ describe("createHoldGesture: movement and cancel", () => {
   });
   it("cancels on pointercancel, the way an interrupting scroll arrives", () => {
     const clock = createFakeClock();
-    const onHold = vi.fn<(...args: unknown[]) => unknown>();
+    const onHold = vi.fn<(...args: readonly unknown[]) => void>();
     const gesture = createHoldGesture({ clock, onHold });
 
     gesture.start({ x: 10, y: 10 });
@@ -124,7 +126,9 @@ describe("createMenuState: opening", () => {
     const menu = createMenuState();
     const gesture = createHoldGesture({
       clock,
-      onHold: () => menu.open(COMMITTED),
+      onHold: () => {
+        menu.open(COMMITTED);
+      },
     });
 
     // 1. press and hold
@@ -166,7 +170,9 @@ describe("createMenuState: focus and listeners", () => {
   it("notifies listeners on open and on close", () => {
     const menu = createMenuState();
     const seen: (ActionableMessage | null)[] = [];
-    menu.onChange((next) => seen.push(next));
+    menu.onChange((next) => {
+      seen.push(next);
+    });
 
     menu.open(COMMITTED);
     menu.close();
@@ -210,11 +216,17 @@ describe("menuItemsFor", () => {
       "Retry",
       "Discard",
     ]);
-    expect(items.slice(2).every((item) => item.available)).toBe(true);
+    const failureItems = items.filter(
+      (item) => item.label === "Retry" || item.label === "Discard",
+    );
+    expect(failureItems.map((item) => item.available)).toEqual([true, true]);
   });
 
   it("offers neither Retry nor Discard for a message still on its way", () => {
-    expect(menuItemsFor({ ...QUEUED, failed: false })).toHaveLength(2);
+    const replyAndCopy = 2;
+    expect(menuItemsFor({ ...QUEUED, failed: false })).toHaveLength(
+      replyAndCopy,
+    );
   });
 
   it("does not special-case a sender kind: a system message can be replied to", () => {
@@ -227,15 +239,15 @@ describe("menuItemsFor", () => {
 describe("runCopyAction", () => {
   it("writes the full body, not the preview, and announces the copy", async () => {
     const written: string[] = [];
-    const announce = vi.fn<(...args: unknown[]) => unknown>();
-    const long = { ...COMMITTED, body: "a".repeat(400) };
+    const announce = vi.fn<(...args: readonly unknown[]) => void>();
+    const longBodyLength = 400;
+    const long = { ...COMMITTED, body: "a".repeat(longBodyLength) };
 
     await runCopyAction(long, {
-      // eslint-disable-next-line @typescript-eslint/require-await -- the clipboard contract returns a Promise
+      announce,
       writeText: async (text: string) => {
         written.push(text);
       },
-      announce,
     });
 
     expect(written).toEqual([long.body]);
@@ -243,22 +255,22 @@ describe("runCopyAction", () => {
   });
 
   it("reports a refused clipboard instead of swallowing it", async () => {
-    const announce = vi.fn<(...args: unknown[]) => unknown>();
+    const announce = vi.fn<(...args: readonly unknown[]) => void>();
 
     await runCopyAction(COMMITTED, {
+      announce,
       writeText: () => {
         throw new Error("NotAllowedError");
       },
-      announce,
     });
 
     expect(announce).toHaveBeenCalledWith(COPY_REFUSED_ANNOUNCEMENT);
   });
 
   it("reports the same refusal when the browser exposes no clipboard at all", async () => {
-    const announce = vi.fn<(...args: unknown[]) => unknown>();
+    const announce = vi.fn<(...args: readonly unknown[]) => void>();
 
-    await runCopyAction(COMMITTED, { writeText: undefined, announce });
+    await runCopyAction(COMMITTED, { announce, writeText: undefined });
 
     expect(announce).toHaveBeenCalledWith(COPY_REFUSED_ANNOUNCEMENT);
   });
@@ -266,10 +278,12 @@ describe("runCopyAction", () => {
   it("resolves rather than rejecting, so a caller never sees an unhandled rejection", async () => {
     await expect(
       runCopyAction(COMMITTED, {
+        announce: () => {
+          // The double records nothing.
+        },
         writeText: () => {
           throw new Error("NotAllowedError");
         },
-        announce: () => {},
       }),
     ).resolves.toBe(false);
   });

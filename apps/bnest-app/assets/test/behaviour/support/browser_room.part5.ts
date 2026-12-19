@@ -1,7 +1,6 @@
 import { asDouble } from "../../support/boundary";
-import { Window } from "happy-dom";
+import type { Window } from "happy-dom";
 import {
-  type Layout,
   declaredSizeOf,
   heightOfRow,
   layouts,
@@ -11,7 +10,8 @@ import {
   scrollHeightOf,
   setScrollTop,
 } from "./browser_room.part4";
-import { type Page } from "./browser_room.part1";
+import type { Layout } from "./browser_room.part4";
+import type { Page } from "./browser_room.part1";
 import {
   HISTORY_HEIGHT_PX,
   HISTORY_TOP_PX,
@@ -21,6 +21,9 @@ import {
 /**
  * The getter a measure resolves to from this prototype, walking up the chain. happy-dom defines these measures on
  * HTMLElement as well as Element, so a patch on Element alone is shadowed for every HTML element (a table, a code block).
+ * @param {object} prototype - The prototype to start from.
+ * @param {string} measure - The measure's property name.
+ * @returns {((this: Element) => number) | undefined} The getter, or undefined.
  */
 function inheritedGetter(
   prototype: object,
@@ -32,9 +35,10 @@ function inheritedGetter(
     node = asDouble<object | null>(Object.getPrototypeOf(node))
   ) {
     const descriptor = Object.getOwnPropertyDescriptor(node, measure);
-    if (descriptor?.get)
-      // eslint-disable-next-line @typescript-eslint/unbound-method -- the getter is returned unbound; the caller binds it to each element it measures
+    if (descriptor?.get) {
+      // oxlint-disable-next-line typescript/unbound-method -- the getter is returned unbound; the caller binds it to each element it measures
       return asDouble<(this: Element) => number>(descriptor.get);
+    }
   }
   return undefined;
 }
@@ -45,7 +49,9 @@ function patchScrollPrototype(win: Window): void {
     HTMLElement: { prototype: object };
   }>(win);
   for (const prototype of [Element.prototype, HTMLElement.prototype]) {
-    if (patchedScrollPrototypes.has(prototype)) continue;
+    if (patchedScrollPrototypes.has(prototype)) {
+      continue;
+    }
     patchedScrollPrototypes.add(prototype);
     for (const measure of [
       "scrollWidth",
@@ -58,7 +64,9 @@ function patchScrollPrototype(win: Window): void {
         configurable: true,
         get(this: Element) {
           const declared = declaredSizeOf(this, measure);
-          if (declared !== undefined) return declared;
+          if (declared !== undefined) {
+            return declared;
+          }
           return original?.call(this) ?? 0;
         },
       });
@@ -67,20 +75,22 @@ function patchScrollPrototype(win: Window): void {
 }
 
 export function installLayout(page: Page): void {
-  const document = page.document;
+  const { document } = page;
   const history = document.querySelector<HTMLElement>(
     '[data-role="family-chat-history"]',
   );
   const list = document.querySelector<HTMLElement>(
     '[data-role="family-chat-message-list"]',
   );
-  if (!history || !list) return;
+  if (!history || !list) {
+    return;
+  }
   const layout: Layout = {
-    page,
     history,
     list,
-    scrollTop: 0,
+    page,
     scrollEventQueued: false,
+    scrollTop: 0,
   };
   layouts.set(document, layout);
   patchLayoutPrototype(page.window);
@@ -88,7 +98,9 @@ export function installLayout(page: Page): void {
   Object.defineProperty(history, "scrollTop", {
     configurable: true,
     get: () => layout.scrollTop,
-    set: (value: number) => setScrollTop(layout, value),
+    set: (value: number): void => {
+      setScrollTop(layout, value);
+    },
   });
   Object.defineProperty(history, "scrollHeight", {
     configurable: true,
@@ -100,14 +112,24 @@ export function installLayout(page: Page): void {
   });
 }
 
-/** Where a rendered row sits, relative to the top of the history viewport. */
+/**
+ * Where a rendered row sits, relative to the top of the history viewport.
+ * @param {Element} element - The row to measure.
+ * @returns {number} The offset in pixels.
+ */
 export function offsetInHistory(element: Element): number {
   const layout = layouts.get(element.ownerDocument);
-  if (!layout) throw new Error("this page has no history layout");
+  if (!layout) {
+    throw new Error("this page has no history layout");
+  }
   return element.getBoundingClientRect().top - HISTORY_TOP_PX;
 }
 
-/** Whether the whole row is inside the history viewport. */
+/**
+ * Whether the whole row is inside the history viewport.
+ * @param {Element} element - The row to check.
+ * @returns {boolean} Whether it is fully in view.
+ */
 export function isInView(element: Element): boolean {
   const offset = offsetInHistory(element);
   const layout = layouts.get(element.ownerDocument);
@@ -116,10 +138,16 @@ export function isInView(element: Element): boolean {
   return offset >= 0 && offset + height <= HISTORY_HEIGHT_PX;
 }
 
-/** What a member scrolling the history with a finger or wheel does. */
+/**
+ * What a member scrolling the history with a finger or wheel does.
+ * @param {Page} page - The page to scroll.
+ * @param {number} scrollTop - The new scroll position.
+ */
 export function scrollHistoryTo(page: Page, scrollTop: number): void {
   const layout = layouts.get(page.document);
-  if (!layout) throw new Error("this page has no history layout");
+  if (!layout) {
+    throw new Error("this page has no history layout");
+  }
   setScrollTop(layout, scrollTop);
 }
 
@@ -136,10 +164,14 @@ export function escapeAttribute(value: string): string {
  * and refuses to render if the template holds one this list does not know:
  * a harness that silently left `{@...}` in the markup would test a page no
  * visitor ever sees.
+ * @param {string} template - The HEEx template.
+ * @param {readonly [string, string][]} substitutions - Each expression and what renders for it.
+ * @param {string} name - The template's name for failure messages.
+ * @returns {string} The rendered HTML.
  */
 export function renderHeex(
   template: string,
-  substitutions: [string, string][],
+  substitutions: readonly (readonly [string, string])[],
   name: string,
 ): string {
   let html = template;

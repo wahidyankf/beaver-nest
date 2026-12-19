@@ -3,13 +3,16 @@ import test from "node:test";
 import {
   CONTROL_TOPIC,
   documentOf,
-  type FakeLive,
-  type FakeRoute,
   fakePage,
   fakeSocket,
   frame,
   ROOM,
   wire,
+} from "./family-chat-wire-harness.mts";
+import type {
+  FakeLive,
+  FakeRoute,
+  FakeSocket,
 } from "./family-chat-wire-harness.mts";
 
 // What the held page's judged documents are counted as, and what the rollback keeps of the traffic before it. The
@@ -19,14 +22,29 @@ import {
 const SUBSCRIPTION =
   "subscription FamilyChatMessageCommitted($roomSlug: String!) { familyChatMessageCommitted(roomSlug: $roomSlug) { id } }";
 
+const HTTP_OK = 200;
+// The subscription is pushed twice in the counting scenario.
+const TWICE = 2;
+
 const cleanAnswer: FakeLive = {
   ok: () => true,
-  status: () => 200,
-  text: () => Promise.resolve(JSON.stringify({ data: {} })),
+  status: () => HTTP_OK,
+  text: async () => JSON.stringify({ data: {} }),
 };
 
-/** A page whose wire is installed and judging armed, with its socket connected and its HTTP route captured. */
-async function judgedPage() {
+/** A judged fake page: its HTTP handler, the page, and the socket the wire took over. */
+interface JudgedPage {
+  readonly http: (route: FakeRoute) => unknown;
+  readonly page: object;
+  readonly ws: FakeSocket;
+}
+
+/**
+ * A page whose wire is installed and judging armed, with its socket connected and its HTTP route captured.
+ *
+ * @returns {Promise<JudgedPage>} The page's HTTP handler, the page, and its socket.
+ */
+async function judgedPage(): Promise<JudgedPage> {
   const { page, routes } = fakePage();
   await wire.routeGraphqlWire(page);
   wire.judgeAgainstRolledBackSlot(page);
@@ -37,20 +55,25 @@ async function judgedPage() {
   return { http: routes.http, page, ws };
 }
 
-/** The route the page's HTTP request reaches: it carries the document, and the live server answers cleanly. */
+/**
+ * The route the page's HTTP request reaches: it carries the document, and the live server answers cleanly.
+ *
+ * @param {string} query - The document the request carries.
+ * @returns {FakeRoute} The route the wire handles.
+ */
 function httpRequest(query: string): FakeRoute {
   return {
+    abort: () => "aborted",
+    continue: () => "continued",
+    fetch: async () => cleanAnswer,
+    fulfill: () => "fulfilled",
     request: () => ({
       postData: () => JSON.stringify({ query, variables: { roomSlug: ROOM } }),
     }),
-    fetch: () => Promise.resolve(cleanAnswer),
-    fulfill: () => "fulfilled",
-    continue: () => "continued",
-    abort: () => "aborted",
   };
 }
 
-test("each document judged is counted by its operation, over HTTP and the socket", async () => {
+await test("each document judged is counted by its operation, over HTTP and the socket", async () => {
   const { http, ws } = await judgedPage();
   assert.deepEqual([...wire.previousRevisionTraffic.judged], []);
   await http(httpRequest(documentOf("FamilyChatMessages")));
@@ -72,11 +95,11 @@ test("each document judged is counted by its operation, over HTTP and the socket
   );
   assert.equal(
     wire.previousRevisionTraffic.judged.get("FamilyChatMessageCommitted"),
-    2,
+    TWICE,
   );
 });
 
-test("a page that is not judging counts no judged document", async () => {
+await test("a page that is not judging counts no judged document", async () => {
   const { page, routes } = fakePage();
   await wire.routeGraphqlWire(page);
   assert.ok(routes.http, "the GraphQL route was not registered");
@@ -85,7 +108,7 @@ test("a page that is not judging counts no judged document", async () => {
   assert.deepEqual([...wire.previousRevisionTraffic.judged], [...before]);
 });
 
-test("arming the judge again starts the judged count over", async () => {
+await test("arming the judge again starts the judged count over", async () => {
   const { http, page } = await judgedPage();
   await http(httpRequest(documentOf("FamilyChatMessages")));
   assert.equal(
@@ -96,8 +119,13 @@ test("arming the judge again starts the judged count over", async () => {
   assert.deepEqual([...wire.previousRevisionTraffic.judged], []);
 });
 
-/** The traffic before a rollback: the history and the subscription judged and answered, one refused document, one live error. */
-async function trafficBeforeRollback() {
+/**
+ * The traffic before a rollback: the history and the subscription judged and answered, one refused document, one live
+ * error.
+ *
+ * @returns {Promise<FakeSocket>} The socket of the page that carried the traffic.
+ */
+async function trafficBeforeRollback(): Promise<FakeSocket> {
   const page = await judgedPage();
   await page.http(httpRequest(documentOf("FamilyChatMessages")));
   page.ws.fromPage(
@@ -107,7 +135,7 @@ async function trafficBeforeRollback() {
     }),
   );
   page.ws.fromServer(
-    frame("1", "5", CONTROL_TOPIC, "phx_reply", { status: "ok", response: {} }),
+    frame("1", "5", CONTROL_TOPIC, "phx_reply", { response: {}, status: "ok" }),
   );
   page.ws.fromPage(
     frame("1", "7", CONTROL_TOPIC, "doc", {
@@ -117,14 +145,14 @@ async function trafficBeforeRollback() {
   );
   page.ws.fromServer(
     frame(null, null, "subscription-1", "subscription:data", {
-      subscriptionId: "subscription-1",
       result: { errors: [{ message: "boom" }] },
+      subscriptionId: "subscription-1",
     }),
   );
   return page.ws;
 }
 
-test("the rollback forgets the answers so far and keeps every refusal and judged count", async () => {
+await test("the rollback forgets the answers so far and keeps every refusal and judged count", async () => {
   await trafficBeforeRollback();
   assert.equal(
     wire.previousRevisionTraffic.answered.has("FamilyChatMessageCommitted"),
@@ -144,7 +172,7 @@ test("the rollback forgets the answers so far and keeps every refusal and judged
   );
 });
 
-test("after the rollback, only the re-subscribed subscription's answer satisfies the wait", async () => {
+await test("after the rollback, only the re-subscribed subscription's answer satisfies the wait", async () => {
   const ws = await trafficBeforeRollback();
   wire.forgetAnsweredBeforeRollback();
   assert.equal(
@@ -158,7 +186,7 @@ test("after the rollback, only the re-subscribed subscription's answer satisfies
     }),
   );
   ws.fromServer(
-    frame("1", "8", CONTROL_TOPIC, "phx_reply", { status: "ok", response: {} }),
+    frame("1", "8", CONTROL_TOPIC, "phx_reply", { response: {}, status: "ok" }),
   );
   assert.equal(
     wire.previousRevisionTraffic.answered.has("FamilyChatMessageCommitted"),

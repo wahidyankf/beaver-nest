@@ -131,7 +131,8 @@ describe("engine failures: caching failures", () => {
     page.root.append(afterWindow);
     page.renderer.observeDiagrams(afterWindow);
     await flush();
-    expect(page.importEngine).toHaveBeenCalledTimes(2);
+    const imports = 2;
+    expect(page.importEngine).toHaveBeenCalledTimes(imports);
     expect(drawnIn(afterWindow)).toBe(1);
   });
   it("does not keep an unavailable result, so the source draws after the window", async () => {
@@ -155,7 +156,10 @@ describe("the draw timeout: reporting", () => {
   it("shows a diagram that takes longer than 8 seconds as timeout", async () => {
     const page = harness();
     page.renderDiagram.mockImplementationOnce(
-      () => new Promise<{ svg: string }>(() => {}),
+      async () =>
+        new Promise<{ svg: string }>(() => {
+          // Never settles, so the call stays pending.
+        }),
     );
     page.root.append(marked(SOURCE));
 
@@ -172,7 +176,10 @@ describe("the draw timeout: retrying and late results", () => {
   it("does not keep a timeout, so the next draw of the same source tries the engine again", async () => {
     const page = harness();
     page.renderDiagram.mockImplementationOnce(
-      () => new Promise<{ svg: string }>(() => {}),
+      async () =>
+        new Promise<{ svg: string }>(() => {
+          // Never settles, so the call stays pending.
+        }),
     );
     page.root.append(marked(SOURCE));
     page.renderer.observeDiagrams(page.root);
@@ -186,13 +193,14 @@ describe("the draw timeout: retrying and late results", () => {
     await flush();
 
     expect(drawnIn(again)).toBe(1);
-    expect(page.renderDiagram).toHaveBeenCalledTimes(2);
+    const draws = 2;
+    expect(page.renderDiagram).toHaveBeenCalledTimes(draws);
   });
   it("ignores a late result after the timeout", async () => {
     const page = harness();
-    let late: ((value: { svg: string }) => void) | undefined;
+    let late: ((value: Readonly<{ svg: string }>) => void) | undefined;
     page.renderDiagram.mockImplementationOnce(
-      () =>
+      async () =>
         new Promise((resolve) => {
           late = resolve;
         }),

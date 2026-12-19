@@ -1,30 +1,103 @@
-import {
-  expect,
-  type Browser,
-  type BrowserContext,
-  type Page,
-  type TestInfo,
-} from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Browser, BrowserContext, Page, TestInfo } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { login } from "../support/authentication";
 import { seedLoadIdentities } from "../support/instance-identities";
 import { promoteCompatibleCandidate } from "../support/routed-rollout";
 
-type RecoveryClient = {
+interface RecoveryClient {
   context: BrowserContext;
   draft: string;
   group: number;
   page: Page;
   route: string;
-};
+}
 
 const { Given, Then, When } = createBdd();
+
+// A resumed turn has streamed at least its first update and one more.
+const RESUMED_UPDATE_COUNT = 2;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Ten synthetic visitors preserve recoverable state across three groups
 
 let recoveryClients: RecoveryClient[] = [];
 let expectedRecoveryClientCount = 0;
 let expectedRecoveryGroupCount = 0;
+
+async function createRecoveryClient(
+  browser: Browser,
+  origin: string,
+  identity: Readonly<{ password: string; username: string }>,
+  index: number,
+  groupCount: number,
+  route: string,
+): Promise<RecoveryClient> {
+  const context = await browser.newContext({ baseURL: origin });
+  try {
+    const page = await context.newPage();
+    await login(page, identity);
+    await page.goto(route);
+    await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
+    const draft = `Recovery draft ${index + 1}`;
+    await page.getByLabel("Message").fill(draft);
+    return { context, draft, group: (index % groupCount) + 1, page, route };
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
+}
+
+async function prepareRecoveryClients(
+  page: Page,
+  testInfo: TestInfo,
+  clientCount: number,
+  groupCount: number,
+  route: string,
+): Promise<RecoveryClient[]> {
+  const browser = page.context().browser();
+  if (!browser) {
+    throw new Error("Browser fixture is unavailable");
+  }
+  const { baseURL } = testInfo.project.use;
+  if (typeof baseURL !== "string") {
+    throw new TypeError("The E2E project must declare a string baseURL");
+  }
+  if (clientCount < 1 || groupCount < 1 || groupCount > clientCount) {
+    throw new RangeError(
+      "Recovery clients and groups must be positive and groups cannot exceed clients",
+    );
+  }
+
+  const identities = await seedLoadIdentities(clientCount);
+  const clients: RecoveryClient[] = [];
+  try {
+    for (const [index, identity] of identities.entries()) {
+      clients.push(
+        // oxlint-disable-next-line eslint/no-await-in-loop -- serial login avoids saturating Argon2 while concurrency remains under test during rollout.
+        await createRecoveryClient(
+          browser,
+          new URL(baseURL).origin,
+          identity,
+          index,
+          groupCount,
+          route,
+        ),
+      );
+    }
+    return clients;
+  } catch (error) {
+    await Promise.all(clients.map(async ({ context }) => context.close()));
+    throw error;
+  }
+}
+
+async function closeRecoveryClients(): Promise<void> {
+  const clients = recoveryClients;
+  recoveryClients = [];
+  expectedRecoveryClientCount = 0;
+  expectedRecoveryGroupCount = 0;
+  await Promise.all(clients.map(async ({ context }) => context.close()));
+}
 
 Given(
   "{int} synthetic visitors across {int} recovery groups have distinct drafts on {string}",
@@ -49,11 +122,13 @@ Given(
 When("every recovery-group visitor reconnects after a deployment", async () => {
   try {
     const observer = recoveryClients[0]?.page;
-    if (!observer) throw new Error("recovery clients were not prepared");
+    if (!observer) {
+      throw new Error("recovery clients were not prepared");
+    }
     const rollout = await promoteCompatibleCandidate(observer);
     expect(rollout.revision).not.toBe(rollout.previousRevision);
     await Promise.all(
-      recoveryClients.map(({ page: clientPage }) =>
+      recoveryClients.map(async ({ page: clientPage }) =>
         expect(clientPage.locator("[data-phx-main]")).toHaveClass(
           /phx-connected/u,
         ),
@@ -67,8 +142,7 @@ When("every recovery-group visitor reconnects after a deployment", async () => {
 
 Then(
   "every recovery-group visitor keeps its route and draft",
-  async ({ page }) => {
-    void page;
+  async ({ page: _page }) => {
     try {
       expect(recoveryClients).toHaveLength(expectedRecoveryClientCount);
       expect(new Set(recoveryClients.map(({ group }) => group)).size).toBe(
@@ -96,11 +170,11 @@ Then(
 
     await expect
       .poll(async () => {
-        if (
-          (await alert.count()) === 1 &&
-          (await alert.textContent())?.trim() === fallbackMessage
-        ) {
-          return "failed-safely";
+        if ((await alert.count()) === 1) {
+          const alertText = await alert.textContent();
+          if (alertText?.trim() === fallbackMessage) {
+            return "failed-safely";
+          }
         }
 
         const completed =
@@ -108,9 +182,11 @@ Then(
         const updateCount = Number(
           await response.getAttribute("data-update-count"),
         );
-        return completed && updateCount >= 2 ? "resumed" : "pending";
+        return completed && updateCount >= RESUMED_UPDATE_COUNT
+          ? "resumed"
+          : "pending";
       })
-      .toMatch(/^(failed-safely|resumed)$/u);
+      .toMatch(/^(?:failed-safely|resumed)$/u);
 
     await expect(
       page.locator("[data-role=user-message]", {
@@ -119,76 +195,3 @@ Then(
     ).toHaveCount(1);
   },
 );
-
-async function prepareRecoveryClients(
-  page: Page,
-  testInfo: TestInfo,
-  clientCount: number,
-  groupCount: number,
-  route: string,
-): Promise<RecoveryClient[]> {
-  const browser = page.context().browser();
-  if (!browser) throw new Error("Browser fixture is unavailable");
-  const baseURL = testInfo.project.use.baseURL;
-  if (typeof baseURL !== "string") {
-    throw new TypeError("The E2E project must declare a string baseURL");
-  }
-  if (clientCount < 1 || groupCount < 1 || groupCount > clientCount) {
-    throw new RangeError(
-      "Recovery clients and groups must be positive and groups cannot exceed clients",
-    );
-  }
-
-  const identities = await seedLoadIdentities(clientCount);
-  const clients: RecoveryClient[] = [];
-  try {
-    for (const [index, identity] of identities.entries()) {
-      clients.push(
-        // eslint-disable-next-line no-await-in-loop -- serial login avoids saturating Argon2 while concurrency remains under test during rollout.
-        await createRecoveryClient(
-          browser,
-          new URL(baseURL).origin,
-          identity,
-          index,
-          groupCount,
-          route,
-        ),
-      );
-    }
-    return clients;
-  } catch (error) {
-    await Promise.all(clients.map(({ context }) => context.close()));
-    throw error;
-  }
-}
-
-async function createRecoveryClient(
-  browser: Browser,
-  origin: string,
-  identity: { password: string; username: string },
-  index: number,
-  groupCount: number,
-  route: string,
-): Promise<RecoveryClient> {
-  const context = await browser.newContext({ baseURL: origin });
-  try {
-    const page = await context.newPage();
-    await login(page, identity);
-    await page.goto(route);
-    await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
-    const draft = `Recovery draft ${index + 1}`;
-    await page.getByLabel("Message").fill(draft);
-    return { context, draft, group: (index % groupCount) + 1, page, route };
-  } catch (error) {
-    await context.close();
-    throw error;
-  }
-}
-
-async function closeRecoveryClients(): Promise<void> {
-  const clients = recoveryClients;
-  recoveryClients = [];
-  expectedRecoveryClientCount = 0;
-  expectedRecoveryGroupCount = 0;
-  await Promise.all(clients.map(({ context }) => context.close()));
-}

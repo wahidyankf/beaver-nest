@@ -10,9 +10,13 @@ import { createBdd } from "playwright-bdd";
 
 const { Then, When } = createBdd();
 
+const HTTP_OK = 200;
+// The first card plus the one the step adds.
+const CARDS_AFTER_ONE_ADDED = 2;
+
 When("the setup page is shown", async ({ page }) => {
   const response = await page.goto("/setup");
-  expect(response?.status()).toBe(200);
+  expect(response?.status()).toBe(HTTP_OK);
   await expect(
     page.getByRole("heading", { name: "Create the first family accounts" }),
   ).toBeVisible();
@@ -38,7 +42,9 @@ Then("it offers to add another initial account", async ({ page }) => {
   await page
     .getByRole("button", { name: "Add another initial account" })
     .click();
-  await expect(page.locator("[data-account-card]")).toHaveCount(2);
+  await expect(page.locator("[data-account-card]")).toHaveCount(
+    CARDS_AFTER_ONE_ADDED,
+  );
 });
 
 Then("the card template numbers a new family member card", async ({ page }) => {

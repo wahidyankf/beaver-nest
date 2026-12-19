@@ -6,7 +6,7 @@ import {
   rmSync,
 } from "node:fs";
 import { deflateSync, inflateSync } from "node:zlib";
-import { join } from "node:path";
+import path from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { asText } from "./release-test-values.mjs";
@@ -42,8 +42,26 @@ export const releaseModules = [
  */
 export function toolSource(...names) {
   return names
-    .map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8"))
+    .map((name) => readFileSync(new URL(name, import.meta.url), "utf8"))
     .join("\n");
+}
+
+// IFF layout: a chunk is a four-byte id and a four-byte big-endian length,
+// then its data padded to a four-byte boundary. The FOR1 form header holds
+// the tag, the form length and the BEAM type tag.
+const wordBytes = 4;
+const chunkHeaderBytes = 8;
+const formHeaderBytes = 12;
+// A zlib stream with the default window starts with the byte 0x78.
+const zlibHeaderByte = 0x78;
+
+/**
+ * The padding that brings data of the given length to a word boundary.
+ * @param {number} length
+ * @returns {number}
+ */
+function wordPadding(length) {
+  return (wordBytes - (length % wordBytes)) % wordBytes;
 }
 
 // Synthetic BEAM files: the IFF form the audit reads (FOR1 and BEAM, an AtU8
@@ -55,14 +73,10 @@ export function toolSource(...names) {
  * @returns {Buffer}
  */
 export function beamChunk(id, data) {
-  const header = Buffer.alloc(8);
+  const header = Buffer.alloc(chunkHeaderBytes);
   header.write(id, 0, "latin1");
-  header.writeUInt32BE(data.length, 4);
-  return Buffer.concat([
-    header,
-    data,
-    Buffer.alloc((4 - (data.length % 4)) % 4),
-  ]);
+  header.writeUInt32BE(data.length, wordBytes);
+  return Buffer.concat([header, data, Buffer.alloc(wordPadding(data.length))]);
 }
 
 // Older OTP releases zlib-compress the literal table behind a size word; newer
@@ -73,8 +87,10 @@ export function beamChunk(id, data) {
  * @returns {Buffer}
  */
 export function literalChunkData(literals, compressed) {
-  if (!compressed) return Buffer.from(literals, "utf8");
-  const size = Buffer.alloc(4);
+  if (!compressed) {
+    return Buffer.from(literals, "utf8");
+  }
+  const size = Buffer.alloc(wordBytes);
   size.writeUInt32BE(Buffer.byteLength(literals));
   return Buffer.concat([size, deflateSync(literals)]);
 }
@@ -85,7 +101,7 @@ export function literalChunkData(literals, compressed) {
  */
 export function syntheticBeam({ atoms = [], literals, compressed = true }) {
   const names = atoms.map((atom) => Buffer.from(atom, "utf8"));
-  const count = Buffer.alloc(4);
+  const count = Buffer.alloc(wordBytes);
   count.writeUInt32BE(names.length);
   const chunks = [
     beamChunk(
@@ -96,10 +112,11 @@ export function syntheticBeam({ atoms = [], literals, compressed = true }) {
       ]),
     ),
   ];
-  if (literals !== undefined)
+  if (literals !== undefined) {
     chunks.push(beamChunk("LitT", literalChunkData(literals, compressed)));
+  }
   const body = Buffer.concat([Buffer.from("BEAM", "latin1"), ...chunks]);
-  const length = Buffer.alloc(4);
+  const length = Buffer.alloc(wordBytes);
   length.writeUInt32BE(body.length);
   return Buffer.concat([Buffer.from("FOR1", "latin1"), length, body]);
 }
@@ -118,7 +135,7 @@ export function syntheticRelease(
   root,
   { router = cleanRouter, beams = {} } = {},
 ) {
-  const ebin = join(root, "lib", "bnest_app-0.1.0", "ebin");
+  const ebin = path.join(root, "lib", "bnest_app-0.1.0", "ebin");
   mkdirSync(ebin, { recursive: true });
   /** @type {Record<string, Buffer>} */
   const files = {
@@ -127,24 +144,27 @@ export function syntheticRelease(
     }),
     ...beams,
   };
-  if (router !== null) files["Elixir.BnestAppWeb.Router.beam"] = router;
-  for (const [name, bytes] of Object.entries(files))
-    writeFileSync(join(ebin, name), bytes);
+  if (router !== null) {
+    files["Elixir.BnestAppWeb.Router.beam"] = router;
+  }
+  for (const [name, bytes] of Object.entries(files)) {
+    writeFileSync(path.join(ebin, name), bytes);
+  }
   return root;
 }
 
 /**
- * @template T
+ * @template T The value the run returns.
  * @param {(root: string) => T} run
  * @param {{ router?: Buffer | null, beams?: Record<string, Buffer> }} [options]
  * @returns {T}
  */
 export function withTempRelease(run, options) {
-  const parent = mkdtempSync(join(tmpdir(), "bnest-artifact-audit-"));
+  const parent = mkdtempSync(path.join(tmpdir(), "bnest-artifact-audit-"));
   try {
-    return run(syntheticRelease(join(parent, "release"), options));
+    return run(syntheticRelease(path.join(parent, "release"), options));
   } finally {
-    rmSync(parent, { recursive: true, force: true });
+    rmSync(parent, { force: true, recursive: true });
   }
 }
 
@@ -156,7 +176,7 @@ export function loadArtifactAudit() {
 // stripped of debug info, docs, and compile info. The audit reads only its name and BEAM header.
 export const realTestBeam = fileURLToPath(
   new URL(
-    "./fixtures/release-artifact-audit/Elixir.BnestApp.Test.Contracts.beam",
+    "fixtures/release-artifact-audit/Elixir.BnestApp.Test.Contracts.beam",
     import.meta.url,
   ),
 );
@@ -169,20 +189,23 @@ export const realTestBeam = fileURLToPath(
  */
 export function beamScanBuffers(bytes) {
   const buffers = [bytes];
-  let offset = 12;
-  while (offset + 8 <= bytes.length) {
-    const size = bytes.readUInt32BE(offset + 4);
-    const data = bytes.subarray(offset + 8, offset + 8 + size);
+  let offset = formHeaderBytes;
+  while (offset + chunkHeaderBytes <= bytes.length) {
+    const size = bytes.readUInt32BE(offset + wordBytes);
+    const dataStart = offset + chunkHeaderBytes;
+    const data = bytes.subarray(dataStart, dataStart + size);
     buffers.push(data);
     for (let index = 0; index < data.length; index += 1) {
-      if (data[index] !== 0x78) continue;
+      if (data[index] !== zlibHeaderByte) {
+        continue;
+      }
       try {
         buffers.push(inflateSync(data.subarray(index)));
       } catch {
         // Not a zlib stream at this offset.
       }
     }
-    offset += 8 + size + ((4 - (size % 4)) % 4);
+    offset += chunkHeaderBytes + size + wordPadding(size);
   }
   return buffers;
 }
@@ -191,11 +214,22 @@ export function loadRelease() {
   return import("./release.mjs");
 }
 
-// Runs the real `build` method. Git, the deployment tool, the capacity check and the logs are replaced,
-// so only the artifact audit and the manifest write run for real.
 /**
- * @param {string} deploymentRoot
+ * A finished command with the given output, in the shape spawnSync returns.
+ * @param {string} stdout
+ * @returns {import("node:child_process").SpawnSyncReturns<string>}
  */
+function spawnResult(stdout) {
+  return {
+    output: [null, stdout, ""],
+    pid: 0,
+    signal: null,
+    status: 0,
+    stderr: "",
+    stdout,
+  };
+}
+
 /**
  * The build's git worktree removal deletes its directory; every other command
  * reports success with no output.
@@ -210,18 +244,11 @@ function artifactBuildRun(command, commandArguments) {
     commandArguments[1] === "remove"
   ) {
     rmSync(asText(commandArguments.at(-1)), {
-      recursive: true,
       force: true,
+      recursive: true,
     });
   }
-  return (
-    /** @type {import("node:child_process").SpawnSyncReturns<string>} */
-    ({
-      stdout: "",
-      stderr: "",
-      status: 0,
-    })
-  );
+  return spawnResult("");
 }
 
 /**
@@ -231,57 +258,27 @@ function artifactBuildRun(command, commandArguments) {
  */
 function artifactBuildDeployment(command) {
   assert.equal(command, "release:build");
-  return (
-    /** @type {import("node:child_process").SpawnSyncReturns<string>} */
-    ({
-      stdout: `${revision}\n`,
-    })
-  );
+  return spawnResult(`${revision}\n`);
 }
 
+// Runs the real `build` method. Git, the deployment tool, the capacity check and the logs are replaced,
+// so only the artifact audit and the manifest write run for real.
 /**
  * @param {string} deploymentRoot
+ * @returns {Promise<import("./release-host.mjs").MachineHost>}
  */
 export async function buildHostFor(deploymentRoot) {
   const { MachineHost } = await loadRelease();
-  return new (class ArtifactBuildHost extends MachineHost {
-    constructor() {
-      super({
-        BNEST_DEPLOY_ROOT: deploymentRoot,
-        BNEST_PRODUCTION_ORIGIN: "https://service.example",
-        HIPPO_BIN: "unused-hippo",
-      });
-    }
-
-    /**
-     * @override
-     * @param {string} [expectedRevision]
-     * @returns {string}
-     */
-    assertReleaseSource(expectedRevision) {
-      return asText(expectedRevision);
-    }
-
-    /** @override */
-    assertCapacity() {}
-
-    /**
-     * @override
-     * @param {string} command
-     * @param {string[]} commandArguments
-     * @returns {import("node:child_process").SpawnSyncReturns<string>}
-     */
-    run(command, commandArguments) {
-      return artifactBuildRun(command, commandArguments);
-    }
-
-    /**
-     * @override
-     * @param {string} command
-     * @returns {import("node:child_process").SpawnSyncReturns<string>}
-     */
-    deployment(command) {
-      return artifactBuildDeployment(command);
-    }
-  })();
+  const host = new MachineHost({
+    BNEST_DEPLOY_ROOT: deploymentRoot,
+    BNEST_PRODUCTION_ORIGIN: "https://service.example",
+    HIPPO_BIN: "unused-hippo",
+  });
+  host.assertReleaseSource = (expectedRevision) => asText(expectedRevision);
+  host.assertCapacity = () => {
+    // The capacity double always has room.
+  };
+  host.run = artifactBuildRun;
+  host.deployment = artifactBuildDeployment;
+  return host;
 }

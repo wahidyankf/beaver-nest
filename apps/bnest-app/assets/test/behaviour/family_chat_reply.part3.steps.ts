@@ -45,9 +45,15 @@ step("the visitor's own message is in the {string} state", async (state) => {
   await open([{ body: "Dinner is ready" }]);
   const page = activePage();
   // Each state is reached the way the room really reaches it.
-  if (state === "Waiting for connection") setDeviceOnline(page.device, false);
-  if (state === "Sending") server().setSendOutcome(visitor().id, "hold");
-  if (state === "Retrying") server().setSendOutcome(visitor().id, "offline");
+  if (state === "Waiting for connection") {
+    setDeviceOnline(page.device, false);
+  }
+  if (state === "Sending") {
+    server().setSendOutcome(visitor().id, "hold");
+  }
+  if (state === "Retrying") {
+    server().setSendOutcome(visitor().id, "offline");
+  }
   if (state === "Couldn't send") {
     server().setSendOutcome(visitor().id, { code: "VALIDATION_FAILED" });
   }

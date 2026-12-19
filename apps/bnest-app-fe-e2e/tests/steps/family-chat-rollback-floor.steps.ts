@@ -8,9 +8,9 @@ import {
 } from "../support/family-chat-delivery";
 import { waitForRoomReady } from "../support/family-chat-resume";
 import { promoteCompatibleCandidate } from "../support/routed-rollout";
-import { messageById } from "../support/family-chat-gestures";
 import {
   expectMenuOpenFor,
+  messageById,
   openMenuItems,
   openMenuWithKeyboard,
   postMessage,
@@ -136,11 +136,12 @@ Then("the room loads", async ({ page, heldPage }) => {
       judged.get(operation) ?? 0,
       `the rolled-back schema judged no ${operation} the held page sent to open the room`,
     ).toBeGreaterThan(0);
-    if (!heldPage.rolledBack)
+    if (!heldPage.rolledBack) {
       expect(
         previousRevisionTraffic.rewritten.get(operation) ?? 0,
         `the held page sent no previous-bundle ${operation}`,
       ).toBeGreaterThan(0);
+    }
   }
   expect(
     refusals(),
@@ -158,7 +159,8 @@ Then("the visitor can send a message normally", async ({ page }) => {
   );
   await sendThroughComposer(page, uniqueBody("Compatibility send"));
   // Answered by the newly routed revision, through the held bundle.
-  expect((await sent).headers()["x-bnest-revision"]).toBe(routedRevision);
+  const sentResponse = await sent;
+  expect(sentResponse.headers()["x-bnest-revision"]).toBe(routedRevision);
   expect(
     previousRevisionTraffic.rewritten.get("SendFamilyChatMessage") ?? 0,
     "the older page sent no previous-bundle SendFamilyChatMessage",
@@ -271,7 +273,8 @@ When(
       (response.request().postData() ?? "").includes("SendFamilyChatMessage"),
     );
     await sendThroughComposer(page, uniqueBody("Floor reply"));
-    expect((await sent).headers()["x-bnest-revision"]).toBe(routedRevision);
+    const sentResponse = await sent;
+    expect(sentResponse.headers()["x-bnest-revision"]).toBe(routedRevision);
     expect(
       refusals(),
       "the rolled-back slot refuses a document the held bundle sends",

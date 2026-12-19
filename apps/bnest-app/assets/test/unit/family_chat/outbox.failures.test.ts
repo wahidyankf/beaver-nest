@@ -19,9 +19,14 @@ interface FailedMessageFixture {
   clock: ReturnType<typeof createFakeClock>;
 }
 
-/** A queue whose transport refuses every send terminally until told not to. */
+/**
+ * A queue whose transport refuses every send terminally until told not to.
+ *
+ * @param {{ online?: boolean }} [options] - Whether the browser reports itself online when the send fails.
+ * @returns {Promise<FailedMessageFixture>} The fixture holding the failed message and its outbox.
+ */
 async function failedMessage(
-  options: { online?: boolean } = {},
+  options: Readonly<{ online?: boolean }> = {},
 ): Promise<FailedMessageFixture> {
   const { userId, roomSlug } = uniqueIdentity();
   const clock = createFakeClock();
@@ -29,32 +34,34 @@ async function failedMessage(
   const outcome = { ok: asDouble<boolean>(false) };
   const sent: string[] = [];
   const outbox = createOutbox({
-    userId,
-    roomSlug,
     clock,
     persistence: {
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
-      loadAll: async () => [],
-      save: (_ns, message) => {
-        rows.set(message.clientMessageId, { ...message });
+      clear: () => {
+        rows.clear();
       },
+      loadAll: async () => [],
       remove: (_ns, clientMessageId) => {
         rows.delete(clientMessageId);
       },
-      clear: () => rows.clear(),
+      save: (_ns, message) => {
+        rows.set(message.clientMessageId, { ...message });
+      },
     },
-    // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+    roomSlug,
     transport: async ({ clientMessageId }) => {
       sent.push(clientMessageId);
       return outcome.ok
-        ? { ok: true, message: { id: `server-${clientMessageId}` } }
+        ? { message: { id: `server-${clientMessageId}` }, ok: true }
         : { ok: false, retryable: false };
     },
+    userId,
   });
   const id = await sendId(outbox, "Ditolak");
   await outbox.waitForStatus(id, STATUS.FAILED);
-  if (options.online === false) outbox.reportBrowserEvent("offline");
-  return { outbox, id, rows, outcome, sent, clock };
+  if (options.online === false) {
+    outbox.reportBrowserEvent("offline");
+  }
+  return { clock, id, outbox, outcome, rows, sent };
 }
 
 describe("a message that couldn't send: retrying", () => {
@@ -70,7 +77,9 @@ describe("a message that couldn't send: retrying", () => {
   });
   it("restarts the seven-day window from the retry", async () => {
     const { outbox, id, rows, clock } = await failedMessage({ online: false });
-    clock.advance(8 * 24 * 60 * 60 * 1000);
+    // Eight days, one past the seven-day window.
+    const eightDaysMs = 691_200_000;
+    clock.advance(eightDaysMs);
 
     outbox.retry(id);
 
@@ -91,13 +100,12 @@ describe("a message that couldn't send: a transport that throws", () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
     const outbox = createOutbox({
-      userId,
-      roomSlug,
       clock,
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      roomSlug,
       transport: async () => {
         throw new Error("network down");
       },
+      userId,
     });
 
     const id = await sendId(outbox, "Coba lagi");
@@ -119,10 +127,13 @@ describe("a message that couldn't send: refusing and discarding", () => {
   it("refuses to retry a message that has not failed", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const outbox = createOutbox({
-      userId,
-      roomSlug,
       clock: createFakeClock(),
-      transport: () => new Promise(() => {}),
+      roomSlug,
+      transport: async () =>
+        new Promise(() => {
+          // Never settles, so the call stays pending.
+        }),
+      userId,
     });
     const id = await sendId(outbox, "Still sending");
 
@@ -133,7 +144,9 @@ describe("a message that couldn't send: refusing and discarding", () => {
   it("drops a discarded message from the queue and the device without sending it", async () => {
     const { outbox, id, rows, sent } = await failedMessage();
     const seen: string[] = [];
-    outbox.onChange(id, (status) => seen.push(status));
+    outbox.onChange(id, (status) => {
+      seen.push(status);
+    });
 
     expect(outbox.discard(id)).toBe(true);
 
@@ -147,10 +160,13 @@ describe("a message that couldn't send: refusing and discarding", () => {
   it("refuses to discard a message that has not failed", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const outbox = createOutbox({
-      userId,
-      roomSlug,
       clock: createFakeClock(),
-      transport: () => new Promise(() => {}),
+      roomSlug,
+      transport: async () =>
+        new Promise(() => {
+          // Never settles, so the call stays pending.
+        }),
+      userId,
     });
     const id = await sendId(outbox, "Still sending");
 

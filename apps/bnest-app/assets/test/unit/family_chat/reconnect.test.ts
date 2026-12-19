@@ -16,7 +16,11 @@ describe("createReconnect / promoteSlot: promotions", () => {
   it("closes the bound socket client once per promotion", async () => {
     let closeCalls = 0;
     const reconnect = createReconnect({
-      socketClient: { close: () => (closeCalls += 1) },
+      socketClient: {
+        close: () => {
+          closeCalls += 1;
+        },
+      },
     });
 
     await promoteSlot(reconnect);
@@ -37,7 +41,8 @@ describe("createReconnect / promoteSlot: promotions", () => {
     await promoteSlot(reconnect);
     expect(reconnect.generation()).toBe(1);
     await promoteSlot(reconnect);
-    expect(reconnect.generation()).toBe(2);
+    const secondGeneration = 2;
+    expect(reconnect.generation()).toBe(secondGeneration);
   });
 });
 
@@ -45,25 +50,30 @@ describe("createReconnect / promoteSlot: bound callbacks", () => {
   it("runs every bound browser callback, in order, during one promotion", async () => {
     const calls: string[] = [];
     const reconnect = createReconnect({
-      socketClient: { close: () => calls.push("close") },
+      socketClient: {
+        close: () => {
+          calls.push("close");
+        },
+      },
     });
 
     reconnect.bindBrowserCallbacks({
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
-      resubscribe: async () => {
-        calls.push("resubscribe");
-      },
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       fetchMissed: async (afterId: unknown) => {
         calls.push(`fetchMissed:${asDouble<string>(afterId)}`);
         return [{ id: "server-1" }, { id: "server-2" }];
       },
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
-      mergeMessages: async (messages: unknown[]) => {
+      mergeMessages: async (messages: readonly unknown[]) => {
         calls.push(`mergeMessages:${messages.length}`);
       },
-      onPause: () => calls.push("onPause"),
-      onResume: () => calls.push("onResume"),
+      onPause: () => {
+        calls.push("onPause");
+      },
+      onResume: () => {
+        calls.push("onResume");
+      },
+      resubscribe: async () => {
+        calls.push("resubscribe");
+      },
     });
 
     reconnect.setHighestCommittedId("server-0");
@@ -86,9 +96,7 @@ describe("createReconnect / promoteSlot: catch-up and committed ids", () => {
     let mergeCalls = 0;
 
     reconnect.bindBrowserCallbacks({
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       fetchMissed: async () => [],
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       mergeMessages: async () => {
         mergeCalls += 1;
       },
@@ -102,7 +110,6 @@ describe("createReconnect / promoteSlot: catch-up and committed ids", () => {
     let fetchMissedArg: unknown;
 
     reconnect.bindBrowserCallbacks({
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       fetchMissed: async (afterId: unknown) => {
         fetchMissedArg = afterId;
         return [];
@@ -111,7 +118,7 @@ describe("createReconnect / promoteSlot: catch-up and committed ids", () => {
 
     reconnect.setHighestCommittedId("id-1");
     reconnect.setHighestCommittedId("id-2");
-    // a null/undefined update never clobbers the last real ID
+    // A null/undefined update never clobbers the last real ID
     reconnect.setHighestCommittedId(null);
     reconnect.setHighestCommittedId(undefined);
 
@@ -125,29 +132,32 @@ describe("createReconnect / promoteSlot: stale results", () => {
     // Drives the internal steps directly rather than racing two
     // `promoteSlot()` calls on hand-counted microtask ticks: a second socket
     // reconnect starts while the first catch-up query is still in flight.
-    const merged: unknown[][] = [];
-    const pending: { resolve: ((messages: unknown[]) => void) | null } = {
+    const merged: (readonly unknown[])[] = [];
+    const pending: {
+      resolve: ((messages: readonly unknown[]) => void) | null;
+    } = {
       resolve: null,
     };
     const reconnect = createReconnect();
     reconnect.bindBrowserCallbacks({
-      fetchMissed: () =>
+      fetchMissed: async () =>
         new Promise<unknown[]>((resolve) => {
-          pending.resolve = resolve;
+          pending.resolve = (messages) => {
+            resolve([...messages]);
+          };
         }),
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
-      mergeMessages: async (messages: unknown[]) => {
+      mergeMessages: async (messages: readonly unknown[]) => {
         merged.push(messages);
       },
     });
 
-    // generation 0 -> 1
+    // Generation 0 -> 1
     reconnect.recreateSocketStep();
     await Promise.resolve();
     const staleGeneration = reconnect.generation();
     const catchUpPromise = reconnect.catchUpQueryStep(staleGeneration);
 
-    // generation 1 -> 2
+    // Generation 1 -> 2
     reconnect.recreateSocketStep();
     await Promise.resolve();
     pending.resolve?.([{ id: "late" }]);
@@ -163,9 +173,15 @@ describe("a promotion that cannot finish", () => {
     const calls: string[] = [];
     const reconnect = createReconnect();
     reconnect.bindBrowserCallbacks({
-      onPause: () => calls.push("pause"),
-      fetchMissed: () => Promise.reject(new Error("Internal Server Error")),
-      onResume: () => calls.push("resume"),
+      fetchMissed: async () => {
+        throw new Error("Internal Server Error");
+      },
+      onPause: () => {
+        calls.push("pause");
+      },
+      onResume: () => {
+        calls.push("resume");
+      },
     });
 
     await expect(promoteSlot(reconnect)).rejects.toThrow("Internal Server");
@@ -182,6 +198,7 @@ describe("resumeFromBackground", () => {
     resumeFromBackground(socketClient);
     resumeFromBackground(socketClient);
 
-    expect(reconnects).toBe(2);
+    const resumes = 2;
+    expect(reconnects).toBe(resumes);
   });
 });

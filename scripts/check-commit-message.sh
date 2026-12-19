@@ -6,4 +6,4 @@ set -euo pipefail
 message_file=$(mktemp "${TMPDIR:-/tmp}/beaver-nest-commit-message.XXXXXX")
 trap 'rm -f -- "$message_file"' EXIT
 printf '%s\n' "$RHINO_GATE_MESSAGE" >"$message_file"
-npm exec -- commitlint --edit "$message_file"
+pnpm exec commitlint --edit "$message_file"

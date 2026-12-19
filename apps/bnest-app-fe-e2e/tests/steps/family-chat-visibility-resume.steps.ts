@@ -5,13 +5,12 @@ import {
   expectRoomConnected,
   watchJoins,
   watchSubscriptions,
-  type JoinLog,
-  type SubscriptionLog,
 } from "../support/family-chat-socket";
+import type { JoinLog, SubscriptionLog } from "../support/family-chat-socket";
 import { uniqueBody } from "../support/family-chat-reply";
 import { instanceIdentities } from "../support/instance-identities";
 
-// family_chat.feature's "Rule: Reconnect on visibility resume" -- split out
+// Steps for family_chat.feature's "Rule: Reconnect on visibility resume" -- split out
 // of family-chat.steps.ts purely to stay under this project's max-lines lint
 // budget (that file's own header explains the feature's overall proof
 // split).

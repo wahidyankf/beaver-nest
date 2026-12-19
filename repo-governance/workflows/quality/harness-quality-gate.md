@@ -30,7 +30,7 @@ The checker reports none of these properties. The entry and exit checks run thei
 | ------------------------------------------ | --------------------------- | --------------------------------- |
 | Committed adapters match their definitions | the adapter validator       | `rhino harness adapters validate` |
 | The harness declarations are well formed   | the configuration validator | `rhino repo-config validate`      |
-| Markdown formatting                        | the formatter               | `prettier --check`                |
+| Markdown formatting                        | the formatter               | `oxfmt --check`                   |
 
 A red adapter validator is a red entry check, repaired at its cause before cycle 1, never a finding. No validator checks
 canonical front matter here, so it is judgeable.

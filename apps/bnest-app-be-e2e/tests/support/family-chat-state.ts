@@ -10,7 +10,8 @@
 // to assign a value can never be masked by one an earlier scenario left.
 
 import type { GraphQlResponse, queryFamilyChatMessagesAfter } from "./graphql";
-import { currentIdentities, type TestIdentity } from "./instance-identities";
+import { currentIdentities } from "./instance-identities";
+import type { TestIdentity } from "./instance-identities";
 
 export interface FamilyChatScenarioState {
   afterId: string;
@@ -32,7 +33,7 @@ export interface FamilyChatScenarioState {
   replyTargetBody: string;
   replyTargetSender: string;
   /** The GraphQL envelope the scenario's last When received. */
-  response: GraphQlResponse<object> | null;
+  response: GraphQlResponse | null;
   /** The attachment IDs the scenario's own photo upload stored. */
   photoIds: string[];
   /** A photo another member uploaded, for the cross-owner rejection. */
@@ -55,10 +56,10 @@ function freshState(): FamilyChatScenarioState {
     identity: null,
     knownBody: "",
     originalId: "",
-    pushEndpoint: "",
-    photoIds: [],
     otherPhotoId: "",
     otherPhotoMessageId: "",
+    photoIds: [],
+    pushEndpoint: "",
     replyId: "",
     replyTargetBody: "",
     replyTargetId: "",
@@ -80,6 +81,8 @@ export function resetFamilyChatScenario(): void {
  * The identity a Given established. Reading it before that Given ran is a
  * step-ordering bug, so it says so rather than handing back a null that
  * surfaces later as an unrelated failure.
+ *
+ * @returns {TestIdentity} The established identity.
  */
 export function requireIdentity(): TestIdentity {
   if (!scenario.identity) {
@@ -92,13 +95,19 @@ export function requireIdentity(): TestIdentity {
  * The current test instance's own accounts, whose admin the Background "an
  * approved user is logged in" already logged this page in as. Computed once
  * per scenario: the accounts already exist in the instance, so this only names them.
+ *
+ * @returns {TestIdentity} The instance's accounts.
  */
 export function scenarioIdentity(): TestIdentity {
   scenario.identity ??= currentIdentities();
   return scenario.identity;
 }
 
-/** The catch-up page a When fetched, with the same contract. */
+/**
+ * The catch-up page a When fetched, with the same contract.
+ *
+ * @returns {NonNullable< FamilyChatScenarioState["catchUp"] >} The catch-up page.
+ */
 export function requireCatchUp(): NonNullable<
   FamilyChatScenarioState["catchUp"]
 > {
@@ -108,8 +117,12 @@ export function requireCatchUp(): NonNullable<
   return scenario.catchUp;
 }
 
-/** The GraphQL envelope a When received, with the same contract. */
-export function requireResponse(): GraphQlResponse<object> {
+/**
+ * The GraphQL envelope a When received, with the same contract.
+ *
+ * @returns {GraphQlResponse} The envelope.
+ */
+export function requireResponse(): GraphQlResponse {
   if (!scenario.response) {
     throw new Error("no GraphQL response: a When must send one");
   }

@@ -49,13 +49,14 @@ JSON
 	exit 0
 }
 
-launcher_hint="Run the program itself inside the boundary, not behind xargs or find -exec, which this guard cannot classify. Only echo, or prettier or markdownlint-cli2 named directly or in an allowed no-install spelling, may run behind them."
+launcher_hint="Run the program itself inside the boundary, not behind xargs or find -exec, which this guard cannot classify. Only echo, or oxfmt or markdownlint-cli2 named directly or in an allowed no-install or pnpm exec spelling, may run behind them."
 wrapper_hint="Run the program itself inside the boundary, without the wrapper or its options, because they hide the program from this guard."
 
 # Only these two tools run without HIPPO admission, and only through a no-install spelling that fails closed when the
 # tool is missing: `npx --no-install <tool>`, or `npm exec --no -- <tool>` where the `--` is optional. Verified with
 # npm 11: `npx --no` exits 0 without running a missing tool, and `npm exec --no-install` only warns and still
-# installs, so neither spelling is accepted. A version suffix, a path, any other flag, or any other tool stays guarded.
+# installs, so neither spelling is accepted. `pnpm exec <tool>` is admitted too: it runs only a binary that the lock
+# file installed and never fetches one. A version suffix, a path, any other flag, or any other tool stays guarded.
 # File arguments are never inspected.
 unadmitted_tool() {
 	# $1 is the no-install flag, $2 is `yes` when `--` may follow it, and the rest are the words after the launcher.
@@ -68,7 +69,38 @@ unadmitted_tool() {
 	[ "$seen" -eq 1 ] || return 1
 	if [ "$separator" = yes ] && [ "${1:-}" = "--" ]; then shift; fi
 	case "${1:-}" in
-	prettier | markdownlint-cli2) return 0 ;;
+	oxfmt | markdownlint-cli2) return 0 ;;
+	esac
+	return 1
+}
+
+# pnpm takes global flags before its verb. A flag that takes a value consumes the next word, so that
+# `pnpm -C apps install` and `pnpm --filter ./apps add x` are judged by the verb they really run.
+pnpm_verb_index() {
+	local index=1 word
+	local -a all=("$@")
+	while [ "$index" -lt "${#all[@]}" ]; do
+		word="${all[$index]}"
+		case "$word" in
+		-C | --dir | -F | --filter | --filter-prod | --reporter | --loglevel | --workspace-concurrency | --store-dir | \
+		--state-dir | --cache-dir | --lockfile-dir | --modules-dir | --virtual-store-dir | --registry | --env-file | \
+		--npmrc-auth-file | --userconfig | --workspace-packages | --test-pattern | --changed-files-ignore-pattern | \
+		--https-proxy | --http-proxy | --no-proxy)
+			index=$((index + 2))
+			;;
+		-*) index=$((index + 1)) ;;
+		*)
+			printf '%s\n' "$index"
+			return 0
+			;;
+		esac
+	done
+	return 1
+}
+# `pnpm exec` takes the same two admitted tools, by name, with no other program before them.
+pnpm_exec_admitted() {
+	case "${1:-}" in
+	oxfmt | markdownlint-cli2) return 0 ;;
 	esac
 	return 1
 }
@@ -78,9 +110,10 @@ unadmitted_tool() {
 # allowed spelling. Anything else, including no program at all, is refused.
 launched_safe() {
 	case "${1:-}" in
-	echo | prettier | markdownlint-cli2) return 0 ;;
+	echo | oxfmt | markdownlint-cli2) return 0 ;;
 	npx) unadmitted_tool --no-install no "${@:2}" ;;
 	npm) [ "${2:-}" = exec ] && unadmitted_tool --no yes "${@:3}" ;;
+	pnpm) [ "${2:-}" = exec ] && pnpm_exec_admitted "${@:3}" ;;
 	*) return 1 ;;
 	esac
 }
@@ -260,6 +293,27 @@ while IFS= read -r seg; do
 	npx)
 		# npm exec under another name; takes the boundary identically, except the no-install spelling above.
 		unadmitted_tool --no-install no "${words[@]:1}" || deny "'npx'"
+		;;
+	pnpm)
+		# The verb is the first word after pnpm's global flags. `pnpm exec <tool>` takes the boundary unless it names an
+		# admitted tool. Verbs that add, fetch, install, change dependencies, or run package code or lifecycle scripts take
+		# it too, as `npm install` does. A word that is no pnpm command runs the package script of that name if one exists,
+		# else a binary from node_modules/.bin, so it is judged as an exec and denied unless it names an admitted tool.
+		# The built-in script runners, such as `run` and `test`, run package.json entries that carry their own boundary.
+		verb_index="$(pnpm_verb_index "${words[@]}")" || verb_index=""
+		verb=""
+		if [ -n "$verb_index" ]; then verb="${words[$verb_index]}"; fi
+		case "$verb" in
+		"") ;;
+		exec) pnpm_exec_admitted "${words[@]:$((verb_index + 1))}" || deny "'pnpm exec'" ;;
+		install | i | install-test | it | add | dlx | x | create | update | up | upgrade | fetch | rebuild | rb | remove | rm | uninstall | un | uni | ci | clean-install | ic | install-clean | pipeline | recursive | multi | m | deploy | with | store | approve-builds | approve | permissions | dedupe | link | ln | unlink | dislink | patch | patch-commit | patch-remove | edit | pack | pack-app | publish | stage | version | prune | doctor | init | shim | setup | env | runtime | rt | self-update)
+			deny "'pnpm $verb'"
+			;;
+		access | adduser | audit | bin | bugs | c | cache | cat-file | cat-index | catalog | change | clean | completion | config | deprecate | dist-tag | dist-tags | docs | find | find-hash | fund | get | help | home | ignored-builds | import | info | issues | la | lane | licences | licenses | list | ll | login | logout | ls | outdated | owner | owners | peers | ping | pkg | prefix | profile | purge | repo | restart | root | run | run-script | s | sbom | se | search | set | set-script | show | ss | star | stars | start | stop | t | tasks | team | test | token | tst | undeprecate | unpublish | unstar | v | view | whoami | why) ;;
+		*)
+			pnpm_exec_admitted "${words[@]:$verb_index}" || deny "'pnpm $verb', a binary rather than a pnpm command" "Use 'pnpm run $verb' for a package script, or 'pnpm exec $verb' for an admitted tool."
+			;;
+		esac
 		;;
 	nx)
 		# A bare `nx` through a PATH shim expands into the same task graph as `npm exec nx`,

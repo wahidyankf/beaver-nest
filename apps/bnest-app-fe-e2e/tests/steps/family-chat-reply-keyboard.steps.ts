@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { composerInput } from "../support/family-chat";
 import { createBdd } from "playwright-bdd";
 import { waitForRoomReady } from "../support/family-chat-resume";
@@ -31,6 +32,17 @@ import {
 
 const { Given, Then, When } = createBdd();
 
+// The room holds at least three messages before the journey starts.
+const ROOM_MESSAGES_NEEDED = 3;
+// Key presses allowed before each stage of the journey must be reached.
+const MAX_TABS_TO_HISTORY = 40;
+const MAX_ARROWS_TO_TARGET = 60;
+const MAX_TABS_TO_ACTION = 5;
+// The start of a quoted message that its quote shows.
+const QUOTED_PREFIX_LENGTH = 40;
+// The message just above the newest one.
+const SECOND_NEWEST = -2;
+
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A quote exposes an accessible name naming its sender
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Sending clears the reply target
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Tab does not walk through every message in the room
@@ -38,19 +50,40 @@ const { Given, Then, When } = createBdd();
 
 // --- The keyboard journey -------------------------------------------------
 
-/** Why the focused element cannot be operated, or null when it can. */
-function inoperableFocus(page: Page): Promise<string | null> {
+/**
+ * Why the focused element cannot be operated, or null when it can.
+ * @param {Page} page - The Family Chat page.
+ * @returns {Promise<string | null>} The reason, or null when the focused element can be operated.
+ */
+async function inoperableFocus(page: Page): Promise<string | null> {
   return page.evaluate(() => {
-    const active = document.activeElement as HTMLElement | null;
-    if (!active) return "no active element";
-    if (active.getAttribute("aria-disabled") === "true") return "aria";
-    if ((active as HTMLButtonElement).disabled) return "disabled";
-    if (active.hidden || active.closest("[hidden]")) return "hidden";
+    const active = document.activeElement;
+    if (active === null) {
+      return "no active element";
+    }
+    if (active.getAttribute("aria-disabled") === "true") {
+      return "aria";
+    }
+    if ("disabled" in active && active.disabled === true) {
+      return "disabled";
+    }
+    if (
+      (active instanceof HTMLElement && active.hidden !== false) ||
+      active.closest("[hidden]") !== null
+    ) {
+      return "hidden";
+    }
     return null;
   });
 }
 
-/** Presses `key` until `reached` holds, checking focus after every press. */
+/**
+ * Presses `key` until `reached` holds, checking focus after every press.
+ * @param {Page} page - The Family Chat page.
+ * @param {string} key - The key to press.
+ * @param {() => Promise<boolean>} reached - Whether focus has arrived.
+ * @param {number} limit - The most presses allowed.
+ */
 async function pressUntil(
   page: Page,
   key: string,
@@ -58,11 +91,13 @@ async function pressUntil(
   limit: number,
 ): Promise<void> {
   for (let presses = 0; presses < limit; presses += 1) {
-    // eslint-disable-next-line no-await-in-loop -- each press is judged before the next.
-    if (await reached()) return;
-    // eslint-disable-next-line no-await-in-loop -- same.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each press is judged before the next.
+    if (await reached()) {
+      return;
+    }
+    // oxlint-disable-next-line eslint/no-await-in-loop -- same.
     await page.keyboard.press(key);
-    // eslint-disable-next-line no-await-in-loop -- same.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- same.
     expect(await inoperableFocus(page), `after ${key}`).toBeNull();
   }
   expect(await reached(), `${key} never got there`).toBe(true);
@@ -72,7 +107,7 @@ Given(
   "a visitor opens {string} using only a keyboard",
   async ({ page }, _route: string) => {
     await ensureRoomOpen(page);
-    await ensureAtLeast(page, 3);
+    await ensureAtLeast(page, ROOM_MESSAGES_NEEDED);
     scenario.targetBody = uniqueBody("Keyboard target");
     scenario.targetId = await postMessage(page, scenario.targetBody);
     await waitForMessage(page, scenario.targetId);
@@ -87,14 +122,14 @@ When(
       page,
       "Tab",
       async () => (await focusedMessageId(page)) !== null,
-      40,
+      MAX_TABS_TO_HISTORY,
     );
     await page.keyboard.press("End");
     await pressUntil(
       page,
       "ArrowUp",
       async () => (await focusedMessageId(page)) === scenario.targetId,
-      60,
+      MAX_ARROWS_TO_TARGET,
     );
     await page.keyboard.press("Enter");
     await expectMenuOpenFor(page, scenario.targetId);
@@ -102,12 +137,12 @@ When(
     await pressUntil(
       page,
       "Tab",
-      () =>
+      async () =>
         page.evaluate(
-          (text) => document.activeElement?.textContent?.trim() === text,
+          (text) => document.activeElement?.textContent.trim() === text,
           label,
         ),
-      5,
+      MAX_TABS_TO_ACTION,
     );
     await page.keyboard.press("Enter");
     await expect(composerInput(page)).toBeFocused();
@@ -124,7 +159,7 @@ Then(
     const sent = page.locator(MESSAGE).filter({ hasText: scenario.replyBody });
     await expect(sent.locator(QUOTE)).toBeVisible({ timeout: 15_000 });
     await expect(sent.locator(QUOTE)).toContainText(
-      scenario.targetBody.slice(0, 40),
+      scenario.targetBody.slice(0, QUOTED_PREFIX_LENGTH),
     );
   },
 );
@@ -142,7 +177,7 @@ Given("the history holds {int} messages", async ({ page }, count: number) => {
   await ensureRoomOpen(page);
   await ensureAtLeast(page, count);
   await expect
-    .poll(() => page.locator(MESSAGE).count(), { timeout: 20_000 })
+    .poll(async () => page.locator(MESSAGE).count(), { timeout: 20_000 })
     .toBeGreaterThanOrEqual(count);
 });
 
@@ -171,11 +206,13 @@ Then("the arrow keys move between messages", async ({ page }) => {
   await messageById(page, newest).focus();
 
   await page.keyboard.press("ArrowUp");
-  await expect.poll(() => focusedMessageId(page)).toBe(ids.at(-2));
+  await expect
+    .poll(async () => focusedMessageId(page))
+    .toBe(ids.at(SECOND_NEWEST));
   expect(await tabbableMessageCount(page)).toBe(1);
 
   await page.keyboard.press("ArrowDown");
-  await expect.poll(() => focusedMessageId(page)).toBe(newest);
+  await expect.poll(async () => focusedMessageId(page)).toBe(newest);
   expect(await tabbableMessageCount(page)).toBe(1);
 });
 

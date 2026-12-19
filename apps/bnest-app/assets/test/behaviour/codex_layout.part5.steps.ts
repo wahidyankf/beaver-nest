@@ -9,10 +9,18 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect } from "vitest";
-import { declarationsFor, type Environment } from "../support/shipped_css";
+import { declarationsFor } from "../support/shipped_css";
+import type { Environment } from "../support/shipped_css";
 import { remember } from "./support/scenario_memory";
 import { CODEX_TEMPLATE } from "./support/send_hint";
 import { laidOut, pixels, scrolls, step } from "./codex_layout.part1.steps";
+
+/** The message box's cap: 9.25rem at a 16 px root, or this share of the window, whichever is less. */
+const CAP_REM = 9.25;
+const ROOT_FONT_PX = 16;
+const CAP_WINDOW_SHARE = 0.22;
+/** Decimal places a laid-out length is compared to. */
+const LENGTH_DIGITS = 3;
 
 // --- Then: a long unbroken draft keeps the panel, the composer and Send inside the screen ------------------------
 step(
@@ -24,9 +32,13 @@ step(
   },
 );
 
-/** The shell keeps the panel inside the window: a grid window pairs the conversation rail sidebar (a fixed-minimum
+/**
+ *  The shell keeps the panel inside the window: a grid window pairs the conversation rail sidebar (a fixed-minimum
  * column no draft can widen) with the capped panel column, while a phone shell stacks the rail strip above the panel
- * instead of gridding them side by side. */
+ * instead of gridding them side by side.
+ * @param {Environment} env - The viewport the page is laid out for.
+ * @param {string} label - The window's name for failure messages.
+ */
 function expectShellWithinWindow(env: Environment, label: string): void {
   const shell = declarationsFor(".chat-shell", env);
   if (shell["display"] === "grid") {
@@ -78,6 +90,12 @@ step("the Codex page does not scroll sideways", () => {
   );
 });
 
+function messageBoxCapPx(env: Environment): number {
+  // Five lines of the 16 px body text at a 1.5 line height (7.5rem), plus the box's own padding and border (1.75rem),
+  // or 22 percent of the window, whichever is less.
+  return Math.min(CAP_REM * ROOT_FONT_PX, CAP_WINDOW_SHARE * env.height);
+}
+
 step(
   "the message box stops at its height cap and scrolls the rest of the draft",
   () => {
@@ -89,15 +107,12 @@ step(
       "the message box cap",
       env,
     );
-    expect(cap, "the message box cap").toBeCloseTo(messageBoxCapPx(env), 3);
+    expect(cap, "the message box cap").toBeCloseTo(
+      messageBoxCapPx(env),
+      LENGTH_DIGITS,
+    );
   },
 );
-
-function messageBoxCapPx(env: Environment): number {
-  // Five lines of the 16 px body text at a 1.5 line height (7.5rem), plus the box's own padding and border (1.75rem),
-  // or 22 percent of the window, whichever is less.
-  return Math.min(9.25 * 16, 0.22 * env.height);
-}
 
 // --- Budget rows (chat.feature, the Rules "Codex chat conversation has most of a phone screen" and "Codex chat on touch
 // and short screens"). The numeric budgets are measured in Chromium by `bnest-app-fe-e2e`: codex-phone-layout.steps.ts,
@@ -116,14 +131,22 @@ export const CODEX_ROOM_TEMPLATE = [
   ),
 ].join("\n");
 
-/** Whether a declared flex value lets a box grow: the `flex-grow` of `flex`, or the `flex-grow` when it is declared. */
-export function growsIn(declared: Record<string, string>): boolean {
+/**
+ * Whether a declared flex value lets a box grow: the `flex-grow` of `flex`, or the `flex-grow` when it is declared.
+ * @param {Readonly<Record<string, string>>} declared - The box's declarations.
+ * @returns {boolean} Whether the box grows.
+ */
+export function growsIn(declared: Readonly<Record<string, string>>): boolean {
   const grow =
     declared["flex-grow"] ?? declared["flex"]?.split(/\s+/u)[0] ?? "0";
   return Number(grow) > 0;
 }
 
-/** The place of a template fragment in chat_live.ex, failing when the fragment is missing. */
+/**
+ * The place of a template fragment in chat_live.ex, failing when the fragment is missing.
+ * @param {string} fragment - The template text to find.
+ * @returns {number} Its index in the template.
+ */
 export function codexTemplateIndex(fragment: string): number {
   const index = CODEX_ROOM_TEMPLATE.indexOf(fragment);
   expect(index, `chat_live.ex has no ${fragment}`).toBeGreaterThanOrEqual(0);
@@ -141,7 +164,10 @@ export function headerConversationComposerInOrder(): void {
   ).toBe(true);
 }
 
-/** The conversation takes the room left over and scrolls its own messages; the header and the composer do not grow. */
+/**
+ * The conversation takes the room left over and scrolls its own messages; the header and the composer do not grow.
+ * @param {Environment} env - The viewport the page is laid out for.
+ */
 export function conversationTakesTheRoomLeft(env: Environment): void {
   const conversation = declarationsFor(".conversation", env);
   expect(
@@ -164,7 +190,10 @@ export function conversationTakesTheRoomLeft(env: Environment): void {
   }
 }
 
-/** The header keeps its controls on rows that wrap, so a narrow phone adds a row instead of shrinking a control. */
+/**
+ * The header keeps its controls on rows that wrap, so a narrow phone adds a row instead of shrinking a control.
+ * @param {Environment} env - The viewport the page is laid out for.
+ */
 export function headerKeepsControlsOnRows(env: Environment): void {
   const header = declarationsFor(".chat-header", env);
   expect(

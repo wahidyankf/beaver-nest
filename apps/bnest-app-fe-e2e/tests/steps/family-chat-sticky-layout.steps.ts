@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import {
   boxOf,
@@ -24,7 +25,7 @@ interface VvhSync {
 }
 
 // The written --vvh, the visual viewport it should equal, and the Family shell's rendered height, read in one call.
-function familyVvh(page: Page): Promise<VvhSync> {
+async function familyVvh(page: Page): Promise<VvhSync> {
   return page.evaluate(() => {
     const visible = window.visualViewport?.height ?? window.innerHeight;
     const written = document.documentElement.style
@@ -32,9 +33,9 @@ function familyVvh(page: Page): Promise<VvhSync> {
       .trim();
     const shell = document.querySelector(".family-chat-shell");
     return {
+      shell: shell ? shell.getBoundingClientRect().height : -1,
       synced: written === `${visible}px`,
       visible,
-      shell: shell ? shell.getBoundingClientRect().height : -1,
     };
   });
 }
@@ -44,7 +45,9 @@ function familyVvh(page: Page): Promise<VvhSync> {
 Then(
   "the Family Chat room follows the visible area through the --vvh height",
   async ({ page }) => {
-    await expect.poll(() => familyVvh(page)).toMatchObject({ synced: true });
+    await expect
+      .poll(async () => familyVvh(page))
+      .toMatchObject({ synced: true });
     const state = await familyVvh(page);
     expect(
       state.shell,
@@ -82,19 +85,22 @@ When(
     const overflows = await history.evaluate(
       (element) => element.scrollHeight > element.clientHeight,
     );
-    if (!overflows) throw new Error("the history does not overflow its box");
+    if (!overflows) {
+      throw new Error("the history does not overflow its box");
+    }
     await history.evaluate((element) => {
+      const halfWay = 0.5;
       element.scrollTop = Math.floor(
-        (element.scrollHeight - element.clientHeight) / 2,
+        (element.scrollHeight - element.clientHeight) * halfWay,
       );
     });
     await expect
-      .poll(() => history.evaluate((element) => element.scrollTop))
+      .poll(async () => history.evaluate((element) => element.scrollTop))
       .toBeGreaterThan(0);
     await saveScrolledRoom(page, $testInfo, "family", {
-      scroller: FAMILY_HISTORY,
-      header: FAMILY_HEADER,
       composer: FAMILY_COMPOSER,
+      header: FAMILY_HEADER,
+      scroller: FAMILY_HISTORY,
     });
   },
 );

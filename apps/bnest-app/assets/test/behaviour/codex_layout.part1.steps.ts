@@ -10,15 +10,14 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect } from "vitest";
-import {
-  declarationsFor,
-  lengthPx,
-  resolveVars,
-  type Environment,
-} from "../support/shipped_css";
+import { declarationsFor, lengthPx, resolveVars } from "../support/shipped_css";
+import type { Environment } from "../support/shipped_css";
 import { recallOr, remember, recall } from "./support/scenario_memory";
 import type { StepDefinition, StepHandler } from "./family_chat.steps";
 import { fromJson } from "../support/boundary";
+
+/** The least space above the hero card: 1rem, less half a pixel of rounding. */
+const HEADER_GAP_MIN_PX = 15.5;
 
 // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 export const here = path.dirname(fileURLToPath(import.meta.url));
@@ -32,7 +31,7 @@ const FIXTURES = fromJson<Record<string, { text: string }>>(
   readFileSync(FIXTURE_PATH, "utf8"),
 );
 
-const DEFAULT_VIEWPORT = { width: 1280, height: 800 };
+const DEFAULT_VIEWPORT = { height: 800, width: 1280 };
 
 export const TOUCH_TARGET_PX = 44;
 
@@ -51,7 +50,7 @@ export const registry: StepDefinition[] = [];
 
 export function step(
   expression: string,
-  handler: (...args: string[]) => void | Promise<void>,
+  handler: (...args: readonly string[]) => void | Promise<void>,
 ): void {
   const wrapped: StepHandler = async (context, ...args) => {
     await handler(...args);
@@ -65,13 +64,16 @@ interface Laid {
   readonly coarse: boolean;
 }
 
-/** The environment the last "the page is laid out" step fixed; a Then cannot run before one. */
+/**
+ * The environment the last "the page is laid out" step fixed; a Then cannot run before one.
+ * @returns {Environment} The laid-out environment.
+ */
 export function laidOut(): Environment {
   const laid = recall<Laid>("codexLaidOut");
   return {
-    width: laid.viewport.width,
-    height: laid.viewport.height,
     coarse: laid.coarse,
+    height: laid.viewport.height,
+    width: laid.viewport.width,
   };
 }
 
@@ -81,21 +83,27 @@ export function pixels(
   env: Environment,
 ): number {
   const parsed = lengthPx(resolveVars(value ?? ""), env);
-  if (Number.isNaN(parsed))
-    throw new Error(`${label} is not a length: ${JSON.stringify(value)}`);
+  if (Number.isNaN(parsed)) {
+    throw new TypeError(`${label} is not a length: ${JSON.stringify(value)}`);
+  }
   return parsed;
 }
 
-/** The overflow a box has on one axis: its longhand, then the shorthand, else the initial value `visible`. */
+/**
+ * The overflow a box has on one axis: its longhand, then the shorthand, else the initial value `visible`.
+ * @param {Readonly<Record<string, string>>} declared - The box's declarations.
+ * @param {"x" | "y"} axis - The axis to read.
+ * @returns {string} The overflow value.
+ */
 export function overflowOn(
-  declared: Record<string, string>,
+  declared: Readonly<Record<string, string>>,
   axis: "x" | "y",
 ): string {
   return declared[`overflow-${axis}`] ?? declared["overflow"] ?? "visible";
 }
 
 export function scrolls(
-  declared: Record<string, string>,
+  declared: Readonly<Record<string, string>>,
   axis: "x" | "y",
 ): boolean {
   const value = overflowOn(declared, axis);
@@ -104,8 +112,9 @@ export function scrolls(
 
 function fixtureText(prompt: string): string {
   const text = FIXTURES[prompt]?.text;
-  if (text === undefined)
+  if (text === undefined) {
     throw new Error(`no fixture reply for ${JSON.stringify(prompt)}`);
+  }
   return text;
 }
 
@@ -119,20 +128,24 @@ function fixtureText(prompt: string): string {
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A wide Codex diagram uses the width of a desktop column
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Codex scrollable tables and code blocks are named as in Family Chat
 step("the Codex chat page is open at {string}", (spec) => {
-  const match = /^\w+ (\d+)x(\d+)$/u.exec(spec);
-  if (!match) throw new Error(`unreadable viewport ${JSON.stringify(spec)}`);
+  const match = /^\w+ (?<width>\d+)x(?<height>\d+)$/u.exec(spec);
+  if (!match) {
+    throw new Error(`unreadable viewport ${JSON.stringify(spec)}`);
+  }
   remember("codexViewport", {
-    width: Number(match[1]),
     height: Number(match[2]),
+    width: Number(match[1]),
   });
 });
 
 step("the home page is open at {string}", (spec) => {
-  const match = /^\w+ (\d+)x(\d+)$/u.exec(spec);
-  if (!match) throw new Error(`unreadable viewport ${JSON.stringify(spec)}`);
+  const match = /^\w+ (?<width>\d+)x(?<height>\d+)$/u.exec(spec);
+  if (!match) {
+    throw new Error(`unreadable viewport ${JSON.stringify(spec)}`);
+  }
   remember("homeViewport", {
-    width: Number(match[1]),
     height: Number(match[2]),
+    width: Number(match[1]),
   });
 });
 
@@ -148,7 +161,7 @@ step("the header keeps a gap above the hero card", () => {
   expect(
     gap,
     `the header keeps ${gap} px above the hero card`,
-  ).toBeGreaterThanOrEqual(15.5);
+  ).toBeGreaterThanOrEqual(HEADER_GAP_MIN_PX);
 });
 
 step("the visitor's pointer is a touch pointer", () => {
@@ -174,8 +187,8 @@ step("a Codex reply answers {string}", (prompt) => {
 // --- When ----------------------------------------------------------------------------
 step("the page is laid out", () => {
   remember("codexLaidOut", {
-    viewport: recallOr("codexViewport", DEFAULT_VIEWPORT),
     coarse: recallOr("codexCoarse", false),
+    viewport: recallOr("codexViewport", DEFAULT_VIEWPORT),
   });
 });
 

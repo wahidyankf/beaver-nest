@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import {
   boxOf,
@@ -74,7 +75,9 @@ Then(
   async ({ page }) => {
     const selectors = ["#model-selector", "#effort-selector", CLEAR];
     const boxes = await Promise.all(
-      selectors.map((selector) => boxOf(page.locator(selector), selector)),
+      selectors.map(async (selector) =>
+        boxOf(page.locator(selector), selector),
+      ),
     );
     for (const [index, box] of boxes.entries()) {
       expect(box.height, `${selectors[index]} height`).toBeGreaterThanOrEqual(

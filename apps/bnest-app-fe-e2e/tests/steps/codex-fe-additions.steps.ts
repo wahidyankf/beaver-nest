@@ -1,3 +1,4 @@
+import type { BrowserContext, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { login } from "../support/authentication";
@@ -17,8 +18,8 @@ const { Then, When, After } = createBdd();
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A runner exit or invalid runner output shows one fixed line
 // --- Second session (BN-DOC-01) --------------------------------------------
 
-let secondContext: import("@playwright/test").BrowserContext | undefined;
-let secondPage: import("@playwright/test").Page | undefined;
+let secondContext: BrowserContext | undefined;
+let secondPage: Page | undefined;
 
 When(
   "the same user opens {string} in another tab",
@@ -36,7 +37,9 @@ When(
 Then(
   "the other tab shows the visitor message {string}",
   async ({ page: _page }, message: string) => {
-    if (secondPage === undefined) throw new Error("no second tab is open");
+    if (secondPage === undefined) {
+      throw new Error("no second tab is open");
+    }
     await expect(
       secondPage.locator("[data-role=user-message]", { hasText: message }),
     ).toBeVisible();
@@ -44,7 +47,9 @@ Then(
 );
 
 Then("the other tab shows a completed Codex response", async () => {
-  if (secondPage === undefined) throw new Error("no second tab is open");
+  if (secondPage === undefined) {
+    throw new Error("no second tab is open");
+  }
   await expect(
     secondPage.locator("[data-role=assistant-message][data-streaming=false]"),
   ).toHaveCount(1);

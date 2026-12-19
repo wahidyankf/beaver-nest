@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   expectedSummary,
   openSchedules,
@@ -7,8 +8,8 @@ import {
   requireLabel,
   resultTimeout,
   rowSelector,
-  type IntegrityWorld,
 } from "./backup-integrity-label";
+import type { IntegrityWorld } from "./backup-integrity-label";
 import { readTrace, traceBeforeNavigation } from "./backup-integrity-page";
 import {
   pageOverflow,
@@ -22,7 +23,7 @@ import {
 export async function openWithTrace(
   page: Page,
   world: IntegrityWorld,
-  size?: { height: number; width: number },
+  size?: Readonly<{ height: number; width: number }>,
 ): Promise<void> {
   await traceBeforeNavigation(page);
   await openSchedules(page, world, size);
@@ -35,7 +36,7 @@ async function problemsRendered(
   const label = await requireLabel(page);
   const facts = required(world.facts);
   await expect
-    .poll(() => problemLines(label), { timeout: resultTimeout })
+    .poll(async () => problemLines(label), { timeout: resultTimeout })
     .toEqual(facts.problems);
 }
 
@@ -73,10 +74,11 @@ export async function expectProblemsInText(
   world: IntegrityWorld,
 ): Promise<void> {
   await problemsRendered(page, world);
-  for (const layout of await problemLayouts(page))
+  for (const layout of await problemLayouts(page)) {
     expect(layout.text).toMatch(
       /^\d{4}-\d{2}-\d{2}: file (?:missing|changed)$/u,
     );
+  }
 }
 
 // ---------------------------------------------------------------------------------------
@@ -104,14 +106,19 @@ export async function expectAnnouncedInPlace(
 }
 
 // Opens the page with the label traced from its first byte; the Thens judge what it read.
-export function walkPage(page: Page, world: IntegrityWorld): Promise<void> {
+export async function walkPage(
+  page: Page,
+  world: IntegrityWorld,
+): Promise<void> {
   return openWithTrace(page, world);
 }
 
 export async function expectFocusOrderUnchanged(page: Page): Promise<void> {
   await requireLabel(page);
   const walk = await walkTabStops(page);
-  expect(walk.domOrder.length).toBeGreaterThanOrEqual(4);
+  // The page's forms hold at least four focusable controls, so the walk has something to order.
+  const fewestControls = 4;
+  expect(walk.domOrder.length).toBeGreaterThanOrEqual(fewestControls);
   expect(walk.insideLabel, "no control of the label takes focus").toEqual([]);
   expect(walk.stops).toEqual(walk.domOrder);
 }
@@ -125,7 +132,7 @@ export async function expectPoliteAnnouncement(page: Page): Promise<void> {
   ).toHaveCount(0);
   const trace = await readTrace(page);
   const announced = Object.values(trace.regionTexts).some(
-    (texts) =>
+    (texts: readonly string[]) =>
       texts.some((text) => /\bchecking\b/u.test(text)) &&
       texts.some(
         (text) => /retained backup/u.test(text) && !/\bchecking\b/u.test(text),

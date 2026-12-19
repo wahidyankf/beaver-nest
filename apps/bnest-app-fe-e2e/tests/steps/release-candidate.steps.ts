@@ -1,11 +1,10 @@
-import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { composerInput } from "../support/family-chat";
 import { createBdd } from "playwright-bdd";
 import { login } from "../support/authentication";
-import {
-  instanceIdentities,
-  type InstanceIdentities,
-} from "../support/instance-identities";
+import { instanceIdentities } from "../support/instance-identities";
+import type { InstanceIdentities } from "../support/instance-identities";
 import {
   promoteCompatibleCandidate,
   restorePrimaryRoute,
@@ -102,7 +101,9 @@ Given("one member queues a message while offline", async () => {
 
 When("the offline member's connection is restored", async () => {
   interceptSend = false;
-  await memberAPage.evaluate(() => window.dispatchEvent(new Event("online")));
+  await memberAPage.evaluate(() =>
+    globalThis.dispatchEvent(new Event("online")),
+  );
 });
 
 Then(

@@ -27,6 +27,9 @@ const port = process.env["BNEST_BE_E2E_PORT"] ?? "4030";
 // origin for Phoenix.Socket transport." even though plain HTTP requests
 // (no socket layer) are unaffected and appear to work fine.
 const baseURL = `http://localhost:${port}`;
+// CI sets CI to a non-empty value.
+const ciFlag = process.env["CI"];
+const isContinuousIntegration = ciFlag !== undefined && ciFlag !== "";
 const runtime = {
   path:
     process.env["BNEST_E2E_RUNTIME_ROOT"] ??
@@ -34,13 +37,14 @@ const runtime = {
       import.meta.dirname,
       "../../data/test/runs/configuration-only",
     ),
+  runId: process.env["BNEST_E2E_RUN_ID"] ?? "configuration-only",
   // The SQLite run root (`~/bnest/data/test/runs/<run>`). Every instance and the storage pointer live under it, so
   // the server and the spawn must agree on this path (ADR 001, section 3).
   sqlitePath:
     process.env["BNEST_E2E_SQLITE_RUNTIME_ROOT"] ??
     path.join(os.homedir(), "bnest/data/test/runs/configuration-only"),
-  runId: process.env["BNEST_E2E_RUN_ID"] ?? "configuration-only",
 };
+
 const featuresRoot = path.resolve(
   import.meta.dirname,
   "../../specs/apps/bnest/app-be/behaviours",
@@ -61,14 +65,21 @@ const testDir = defineBddConfig({
 // Every scenario gets its own test instance (ADR 001, section 1), so no scenario depends on another's database and
 // no ordering project is needed: the `@open-setup` scenario closes setup only in its own instance.
 export default defineConfig({
-  testDir,
   fullyParallel: false,
-  timeout: 120_000,
-  workers: 1,
+  globalTeardown: path.resolve(
+    import.meta.dirname,
+    "tests/support/global-teardown.ts",
+  ),
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
   // The console reporter keeps the job log readable. The JSON summary is written at run end, after Playwright has
   // cleared its output directory, and the failure step reads it (scripts/e2e-failure-summary.mjs).
   reporter: [
-    [process.env["CI"] ? "dot" : "list"],
+    [isContinuousIntegration ? "dot" : "list"],
     [
       "json",
       {
@@ -80,10 +91,8 @@ export default defineConfig({
       },
     ],
   ],
-  globalTeardown: path.resolve(
-    import.meta.dirname,
-    "tests/support/global-teardown.ts",
-  ),
+  testDir,
+  timeout: 120_000,
   use: {
     baseURL,
     // Browsers get no test-control secret; the server and the test steps keep it.
@@ -95,14 +104,14 @@ export default defineConfig({
     cwd: appDirectory,
     env: {
       ...process.env,
-      BNEST_CODEX_MODELS_RUNNER: codexModelsRunner,
-      BNEST_CODEX_RUNNER: codexRunner,
-      BNEST_DEPLOY_SLOT: "blue",
       BNEST_BACKUP_CONFIG: path.join(
         runtime.sqlitePath,
         "storage-config",
         "backup.json",
       ),
+      BNEST_CODEX_MODELS_RUNNER: codexModelsRunner,
+      BNEST_CODEX_RUNNER: codexRunner,
+      BNEST_DEPLOY_SLOT: "blue",
       BNEST_RELEASE_REVISION: "be-e2e",
       BNEST_RUNTIME_ROOT: runtime.path,
       BNEST_STORAGE_CONFIG: path.join(
@@ -116,14 +125,9 @@ export default defineConfig({
       PHX_SERVER: "true",
       PORT: port,
     },
-    url: baseURL,
     reuseExistingServer: false,
     timeout: 120_000,
+    url: baseURL,
   },
-  projects: [
-    {
-      name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
-    },
-  ],
+  workers: 1,
 });

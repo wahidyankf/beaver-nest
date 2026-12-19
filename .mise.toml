@@ -1,0 +1,5 @@
+# Node and pnpm are pinned here by mise, the only source of the Node.js version. 24.22.3 is the version
+# the repository's CI ran before the toolchain migration; pnpm matches packageManager in package.json.
+[tools]
+node = "24.22.3"
+pnpm = "12.29.0"

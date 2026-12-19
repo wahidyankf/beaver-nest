@@ -22,7 +22,10 @@ let movingFocus = false;
 // click, so the focusout of that press reports no new focus target; the button must still receive its click.
 let pressInsideGroup = false;
 
-/** @param {ParentNode} root */
+/**
+ * @param {ParentNode} root
+ * @returns {Element | null}
+ */
 function confirmationOf(root) {
   return root.querySelector("[data-role='clear-chat-confirm']");
 }
@@ -34,14 +37,18 @@ function confirmationOf(root) {
 function setConfirmation(root, open) {
   const confirmation = confirmationOf(root);
   const trigger = root.querySelector("[data-role='clear-chat']");
-  if (!isElement(confirmation) || !isElement(trigger)) return;
+  if (!isElement(confirmation) || !isElement(trigger)) {
+    return;
+  }
   confirmation.hidden = !open;
   trigger.setAttribute("aria-expanded", String(open));
   movingFocus = true;
   try {
     if (open) {
       const cancel = root.querySelector("[data-role='clear-chat-cancel']");
-      if (isElement(cancel)) cancel.focus();
+      if (isElement(cancel)) {
+        cancel.focus();
+      }
     } else {
       trigger.focus();
     }
@@ -58,17 +65,27 @@ function setConfirmation(root, open) {
 function hideConfirmation(root) {
   const confirmation = confirmationOf(root);
   const trigger = root.querySelector("[data-role='clear-chat']");
-  if (!isElement(confirmation) || confirmation.hidden) return;
+  if (!isElement(confirmation) || confirmation.hidden) {
+    return;
+  }
   confirmation.hidden = true;
-  if (isElement(trigger)) trigger.setAttribute("aria-expanded", "false");
+  if (isElement(trigger)) {
+    trigger.setAttribute("aria-expanded", "false");
+  }
 }
 
-/** @param {Document} document */
+/**
+ * @param {Document} document
+ * @returns {Element | null}
+ */
 function optionsPanelOf(document) {
   return document.querySelector("[data-role='chat-options']");
 }
 
-/** @param {Document} document */
+/**
+ * @param {Document} document
+ * @returns {Element | null}
+ */
 function optionsToggleOf(document) {
   return document.querySelector("[data-role='chat-options-toggle']");
 }
@@ -79,15 +96,24 @@ function optionsToggleOf(document) {
  */
 function setOptions(document, open) {
   const panel = optionsPanelOf(document);
-  if (!isElement(panel)) return;
+  if (!isElement(panel)) {
+    return;
+  }
   panel.classList.toggle(OPEN_CLASS, open);
   const toggle = optionsToggleOf(document);
-  if (isElement(toggle)) toggle.setAttribute("aria-expanded", String(open));
+  if (isElement(toggle)) {
+    toggle.setAttribute("aria-expanded", String(open));
+  }
   // The confirmation belongs to the panel: closing the panel closes it too, so reopening never shows a stale question.
-  if (!open) hideConfirmation(document);
+  if (!open) {
+    hideConfirmation(document);
+  }
 }
 
-/** @param {Document} document */
+/**
+ * @param {Document} document
+ * @returns {boolean}
+ */
 function optionsAreOpen(document) {
   const panel = optionsPanelOf(document);
   return isElement(panel) && panel.classList.contains(OPEN_CLASS);
@@ -100,10 +126,16 @@ function optionsAreOpen(document) {
  * @param {HTMLElement} target
  */
 function closeOptionsOnOutsideTap(document, target) {
-  if (!optionsAreOpen(document)) return;
+  if (!optionsAreOpen(document)) {
+    return;
+  }
   const panel = optionsPanelOf(document);
-  if (!isElement(panel) || panel.contains(target)) return;
-  if (target.closest("[data-role='chat-options-toggle']")) return;
+  if (!isElement(panel) || panel.contains(target)) {
+    return;
+  }
+  if (target.closest("[data-role='chat-options-toggle']")) {
+    return;
+  }
   setOptions(document, false);
 }
 
@@ -123,13 +155,17 @@ function toggleOptions(document) {
  * @param {Element} to
  */
 export function keepOptionsState(from, to) {
-  if (!isElement(from) || !isElement(to)) return;
-  const role = from.dataset["role"];
+  if (!isElement(from) || !isElement(to)) {
+    return;
+  }
+  const { role } = from.dataset;
   if (role === "chat-options") {
     to.classList.toggle(OPEN_CLASS, from.classList.contains(OPEN_CLASS));
   } else if (role === "chat-options-toggle") {
     const expanded = from.getAttribute("aria-expanded");
-    if (expanded !== null) to.setAttribute("aria-expanded", expanded);
+    if (expanded !== null) {
+      to.setAttribute("aria-expanded", expanded);
+    }
   }
 }
 
@@ -144,8 +180,10 @@ function toggleRaw(message) {
  * @param {Document} document
  */
 function handleClick(event, document) {
-  const target = event.target;
-  if (!isElement(target)) return;
+  const { target } = event;
+  if (!isElement(target)) {
+    return;
+  }
 
   // The drawer toggle and its dismiss targets run before the options panel, so a tap on Chats never leaks through.
   handleDrawerClick(document, target);
@@ -189,7 +227,9 @@ function handleClick(event, document) {
   const raw = target.closest("[data-role='raw-toggle']");
   if (isElement(raw)) {
     const message = raw.closest("[data-role='own-message']");
-    if (isElement(message)) toggleRaw(message);
+    if (isElement(message)) {
+      toggleRaw(message);
+    }
   }
 }
 
@@ -201,9 +241,13 @@ function handleClick(event, document) {
  * @param {Document} document
  */
 function handleEscape(event, document) {
-  if (event.key !== "Escape") return;
-  const target = event.target;
-  if (!isElement(target)) return;
+  if (event.key !== "Escape") {
+    return;
+  }
+  const { target } = event;
+  if (!isElement(target)) {
+    return;
+  }
   const confirmation = confirmationOf(document);
   if (isElement(confirmation) && !confirmation.hidden) {
     // Escape closes the confirmation and keeps the conversation, like Cancel. Focus returns to Clear chat only when it
@@ -218,8 +262,12 @@ function handleEscape(event, document) {
     }
     return;
   }
-  if (handleDrawerEscape(event, document)) return;
-  if (!optionsAreOpen(document)) return;
+  if (handleDrawerEscape(event, document)) {
+    return;
+  }
+  if (!optionsAreOpen(document)) {
+    return;
+  }
   event.preventDefault();
   setOptions(document, false);
   // Focus goes back to the toggle only when the visitor was working in the panel or on the toggle. From the message box
@@ -227,7 +275,9 @@ function handleEscape(event, document) {
   const panel = optionsPanelOf(document);
   const toggle = optionsToggleOf(document);
   const inPanel = isElement(panel) && panel.contains(target);
-  if (isElement(toggle) && (inPanel || target === toggle)) toggle.focus();
+  if (isElement(toggle) && (inPanel || target === toggle)) {
+    toggle.focus();
+  }
 }
 
 /**
@@ -236,19 +286,27 @@ function handleEscape(event, document) {
  * @param {FocusEvent} event
  */
 function handleFocusOut(event) {
-  if (movingFocus || pressInsideGroup) return;
-  const target = event.target;
+  if (movingFocus || pressInsideGroup) {
+    return;
+  }
+  const { target } = event;
   const next = event.relatedTarget;
-  if (!isElement(target)) return;
+  if (!isElement(target)) {
+    return;
+  }
   const group = target.closest("[data-role='clear-chat-group']");
-  if (!isElement(group)) return;
-  if (isElement(next) && group.contains(next)) return;
+  if (!isElement(group)) {
+    return;
+  }
+  if (isElement(next) && group.contains(next)) {
+    return;
+  }
   hideConfirmation(group);
 }
 
 /** @param {PointerEvent} event */
 function handlePointerDown(event) {
-  const target = event.target;
+  const { target } = event;
   pressInsideGroup =
     isElement(target) &&
     target.closest("[data-role='clear-chat-group']") !== null;

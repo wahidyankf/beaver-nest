@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createServer } from "node:http";
+import type { Server } from "node:http";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { chromium, type Page } from "@playwright/test";
+import { chromium } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { networkDenied, reportLoopbackOnline } from "./network-state.mts";
 
 // Under the denial wrapper the network namespace has only loopback, and Chromium reports navigator.onLine false there.
@@ -17,25 +18,28 @@ const wrapper = fileURLToPath(
   new URL("../../tools/run-integration-denied.sh", import.meta.url),
 );
 
-function serveBlankPage(): Promise<{ server: Server; url: string }> {
+async function serveBlankPage(): Promise<{ server: Server; url: string }> {
   return new Promise((resolve) => {
     const server = createServer((_request, response) => {
       response.setHeader("content-type", "text/html");
       response.end("<!doctype html><title>network state</title>");
     });
     server.listen(0, "127.0.0.1", () => {
-      const { port } = server.address() as AddressInfo;
-      resolve({ server, url: `http://127.0.0.1:${port}/` });
+      const address = server.address();
+      if (address === null || typeof address === "string") {
+        throw new Error("the blank page server has no TCP port");
+      }
+      resolve({ server, url: `http://127.0.0.1:${address.port}/` });
     });
   });
 }
 
-function onLine(page: Page): Promise<boolean> {
+async function onLine(page: Page): Promise<boolean> {
   return page.evaluate(() => navigator.onLine);
 }
 
 if (networkDenied()) {
-  test("a page from a browser without the pin reports navigator.onLine false under denial", async () => {
+  await test("a page from a browser without the pin reports navigator.onLine false under denial", async () => {
     const { server, url } = await serveBlankPage();
     const browser = await chromium.launch();
     try {
@@ -50,12 +54,14 @@ if (networkDenied()) {
     } finally {
       await browser.close();
       await new Promise<void>((resolve) => {
-        server.close(() => resolve());
+        server.close(() => {
+          resolve();
+        });
       });
     }
   });
 
-  test("a page from the project's browser reports online, and emulated offline still reports offline", async () => {
+  await test("a page from the project's browser reports online, and emulated offline still reports offline", async () => {
     const browser = reportLoopbackOnline(await chromium.launch());
     const { server, url } = await serveBlankPage();
     try {
@@ -101,19 +107,22 @@ if (networkDenied()) {
     } finally {
       await browser.close();
       await new Promise<void>((resolve) => {
-        server.close(() => resolve());
+        server.close(() => {
+          resolve();
+        });
       });
     }
   });
 } else {
-  test(
+  await test(
     "under the denial wrapper this file's network-state tests run and pass",
     { timeout: 300_000 },
     () => {
       // A test run started by an outer node --test would otherwise report in the child format.
       const environment = Object.fromEntries(
         Object.entries(process.env).filter(
-          ([name]) => name !== "NODE_TEST_CONTEXT",
+          ([name]: readonly [string, string | undefined]) =>
+            name !== "NODE_TEST_CONTEXT",
         ),
       );
       const result = spawnSync(

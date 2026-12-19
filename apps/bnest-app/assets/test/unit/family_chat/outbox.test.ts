@@ -19,7 +19,7 @@ describe("createOutbox: the transport and the queue cap", () => {
     const { userId, roomSlug } = uniqueIdentity();
     expect(() =>
       // @ts-expect-error -- deliberately omitting the required transport
-      createOutbox({ userId, roomSlug }),
+      createOutbox({ roomSlug, userId }),
     ).toThrow(TypeError);
   });
   it("rejects the next queued message once 100 are already active", async () => {
@@ -27,14 +27,17 @@ describe("createOutbox: the transport and the queue cap", () => {
     let queueFullCalls = 0;
     const clock = createFakeClock();
     const outbox = createOutbox({
-      userId,
-      roomSlug,
       clock,
-      // never resolves: keeps every message "active"
-      transport: () => new Promise(() => {}),
       onQueueFull: () => {
         queueFullCalls += 1;
       },
+      roomSlug,
+      // Never resolves: keeps every message "active"
+      transport: async () =>
+        new Promise(() => {
+          // Never settles, so the call stays pending.
+        }),
+      userId,
     });
 
     for (let index = 0; index < MAX_QUEUED_PER_ROOM; index += 1) {
@@ -54,10 +57,10 @@ describe("createOutbox: status transitions", () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
     const outbox = createOutbox({
-      userId,
-      roomSlug,
       clock,
+      roomSlug,
       transport: okTransport(clock),
+      userId,
     });
 
     const id = await sendId(outbox, "hello family");
@@ -67,18 +70,18 @@ describe("createOutbox: status transitions", () => {
     const sent = await outbox.waitForStatus(id, STATUS.SENT);
     expect(sent).toBe(STATUS.SENT);
     expect(outbox.committedMessage(id)).toEqual({
-      id: `server-${id}`,
       body: "hello family",
+      id: `server-${id}`,
     });
   });
   it("stops reporting a message as pending the moment it reaches Sent", async () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
     const outbox = createOutbox({
-      userId,
-      roomSlug,
       clock,
+      roomSlug,
       transport: okTransport(clock),
+      userId,
     });
     const id = await sendId(outbox, "already committed");
     expect(
@@ -100,15 +103,17 @@ describe("createOutbox: change listeners", () => {
     const { userId, roomSlug } = uniqueIdentity();
     const clock = createFakeClock();
     const outbox = createOutbox({
-      userId,
-      roomSlug,
       clock,
+      roomSlug,
       transport: okTransport(clock),
+      userId,
     });
 
     const seen: string[] = [];
     const id = await sendId(outbox, "watch me");
-    const unsubscribe = outbox.onChange(id, (status) => seen.push(status));
+    const unsubscribe = outbox.onChange(id, (status) => {
+      seen.push(status);
+    });
     clock.advance(0);
     await outbox.waitForStatus(id, STATUS.SENT);
     unsubscribe();
@@ -129,14 +134,13 @@ describe("createOutbox: an auth pause", () => {
     const clock = createFakeClock();
     let authExpiredCalls = 0;
     const outbox = createOutbox({
-      userId,
-      roomSlug,
       clock,
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
-      transport: async () => ({ ok: false, authExpired: true }),
       onAuthExpired: () => {
         authExpiredCalls += 1;
       },
+      roomSlug,
+      transport: async () => ({ authExpired: true, ok: false }),
+      userId,
     });
 
     const id = await sendId(outbox, "will pause");
@@ -156,18 +160,17 @@ describe("createOutbox: an expired session", () => {
     const clock = createFakeClock();
     let attempts = 0;
     const outbox = createOutbox({
-      userId,
-      roomSlug,
       clock,
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      roomSlug,
       transport: async () => {
         attempts += 1;
         return nthReply(
           attempts,
-          { ok: false, authExpired: true },
-          { ok: true, message: { id: "server-1" } },
+          { authExpired: true, ok: false },
+          { message: { id: "server-1" }, ok: true },
         );
       },
+      userId,
     });
 
     const id = await sendId(outbox, "queued across expiry");

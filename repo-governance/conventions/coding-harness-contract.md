@@ -47,7 +47,8 @@ person may bind models and efforts in an ignored local override. The rules, the 
 - `.agents/skills/<name>/SKILL.md` and every regular supporting file below that skill directory form one canonical skill
   bundle.
 - `agents/<name>.md` is the only full custom-agent prompt and semantic capability source.
-- The required committed MCP capability is the credential-free `npx nx mcp` executable vector rooted at the workspace.
+- The required committed MCP capability is the credential-free `pnpm exec nx mcp` executable vector rooted at the
+  workspace.
 
 Adapters must route to these sources without copying, extending, or weakening them. Claude skill routes under
 `.claude/skills/` mirror each canonical skill description and contain only the fixed canonical route. Native agent

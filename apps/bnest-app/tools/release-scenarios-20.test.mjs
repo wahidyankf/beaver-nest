@@ -11,7 +11,7 @@ import {
 import { systemdLog } from "./release-test-support-05.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import path from "node:path";
 import { tmpdir, homedir } from "node:os";
 import { asText, bufferOf, violationsOf } from "./release-test-values.mjs";
 
@@ -19,7 +19,7 @@ import { asText, bufferOf, violationsOf } from "./release-test-values.mjs";
 // that an earlier test made.
 beforeEach(() => writeFileSync(systemdLog, ""));
 
-test("the test-build beam fixture holds no local path in any chunk, compressed or not", () => {
+await test("the test-build beam fixture holds no local path in any chunk, compressed or not", () => {
   const needles = [
     ["a home directory prefix", "/home/"],
     ["a macOS home prefix", "/Users/"],
@@ -27,20 +27,27 @@ test("the test-build beam fixture holds no local path in any chunk, compressed o
   ].filter(([, value]) => asText(value).length > 1);
   for (const buffer of beamScanBuffers(readFileSync(realTestBeam))) {
     const text = buffer.toString("latin1");
-    for (const [label, value] of needles)
+    for (const [label, value] of needles) {
       assert.equal(
         text.includes(asText(value)),
         false,
         `fixture holds ${label}`,
       );
+    }
   }
 });
 
-test("refuses a real compiled test-build beam by its module name", async () => {
+await test("refuses a real compiled test-build beam by its module name", async () => {
   const { auditReleaseArtifact } = await loadArtifactAudit();
+  // A BEAM file opens with the FOR1 form tag, a four-byte length, and the BEAM type tag.
+  const tagBytes = 4;
+  const typeTagOffset = 8;
   const beam = readFileSync(realTestBeam);
-  assert.equal(beam.toString("latin1", 0, 4), "FOR1");
-  assert.equal(beam.toString("latin1", 8, 12), "BEAM");
+  assert.equal(beam.toString("latin1", 0, tagBytes), "FOR1");
+  assert.equal(
+    beam.toString("latin1", typeTagOffset, typeTagOffset + tagBytes),
+    "BEAM",
+  );
 
   assert.throws(
     () =>
@@ -54,18 +61,23 @@ test("refuses a real compiled test-build beam by its module name", async () => {
   );
 });
 
-test("reports a router beam that cannot be read as a violation that names the file", async () => {
+await test("reports a router beam that cannot be read as a violation that names the file", async () => {
   const { auditReleaseArtifact, ReleaseArtifactAuditError } =
     await loadArtifactAudit();
   const routerLabel = "lib/bnest_app-0.1.0/ebin/Elixir.BnestAppWeb.Router.beam";
+  // Forty bytes end the synthetic beam inside its first chunk.
+  const truncatedLength = 40;
   const cases = {
+    "a chunk longer than the file": [
+      syntheticBeam({ atoms: ["Elixir.BnestAppWeb.Router"] }).subarray(
+        0,
+        truncatedLength,
+      ),
+      "truncated chunk",
+    ],
     "no FOR1 or BEAM header": [
       Buffer.from("synthetic text that is not a beam file"),
       "missing FOR1/BEAM header",
-    ],
-    "a chunk longer than the file": [
-      syntheticBeam({ atoms: ["Elixir.BnestAppWeb.Router"] }).subarray(0, 40),
-      "truncated chunk",
     ],
   };
 
@@ -78,7 +90,7 @@ test("reports a router beam that cannot be read as a violation that names the fi
       (error) =>
         error instanceof ReleaseArtifactAuditError &&
         error.violations.includes(
-          `${routerLabel}: unreadable BEAM file (${reason})`,
+          `${routerLabel}: unreadable BEAM file (${asText(reason)})`,
         ),
       caseName,
     );
@@ -86,14 +98,14 @@ test("reports a router beam that cannot be read as a violation that names the fi
 });
 
 // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: release refuses a built artifact that carries test-only code
-test("auditBuiltArtifact refuses a dirty artifact as an artifact error and logs the violation", async () => {
+await test("auditBuiltArtifact refuses a dirty artifact as an artifact error and logs the violation", async () => {
   const { auditBuiltArtifact, ReleaseError } = await loadRelease();
-  const parent = mkdtempSync(join(tmpdir(), "bnest-build-audit-"));
+  const parent = mkdtempSync(path.join(tmpdir(), "bnest-build-audit-"));
   /** @type {string[]} */
   const logged = [];
 
   try {
-    const dirty = syntheticRelease(join(parent, "dirty"), {
+    const dirty = syntheticRelease(path.join(parent, "dirty"), {
       beams: {
         "Elixir.BnestApp.TestInstance.beam": syntheticBeam({
           atoms: ["Elixir.BnestApp.TestInstance"],
@@ -114,6 +126,6 @@ test("auditBuiltArtifact refuses a dirty artifact as an artifact error and logs 
       /Elixir\.BnestApp\.TestInstance\.beam: test-only module/u,
     );
   } finally {
-    rmSync(parent, { recursive: true, force: true });
+    rmSync(parent, { force: true, recursive: true });
   }
 });

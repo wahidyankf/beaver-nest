@@ -16,11 +16,13 @@ import {
   parseSeedResult,
   parseSpawned,
   parseState,
-  type SeedRequest,
-  type SeedResult,
-  type SpawnedInstance,
-  type SpawnRequest,
-  type TestingState,
+} from "./testing-control-records.mts";
+import type {
+  SeedRequest,
+  SeedResult,
+  SpawnedInstance,
+  SpawnRequest,
+  TestingState,
 } from "./testing-control-records.mts";
 
 export {
@@ -35,82 +37,42 @@ const secretHeader = "x-bnest-testing";
 const secretEnvironmentName = "BNEST_TEST_CONTROL_SECRET";
 const minimumSecretBytes = 32;
 const requestTimeoutMs = 60_000;
+const HTTP_OK = 200;
+const HTTP_CREATED = 201;
+const HTTP_NO_CONTENT = 204;
+const HIGHEST_TCP_PORT = 65_535;
+// Matches the server's instance id rule (ADR 001, section 2), so a malformed id never leaves the client.
+const instanceIdPattern = /^[a-z0-9]{16}$/u;
 const loopbackHostnames: ReadonlySet<string> = new Set([
   "127.0.0.1",
   "localhost",
   "[::1]",
 ]);
 
-export type TestingControlOptions = {
-  origin: string;
-  env?: Readonly<Record<string, string | undefined>>;
-};
-
-export type TestingControlClient = {
-  state(): Promise<TestingState>;
-  spawnInstance(request: SpawnRequest): Promise<SpawnedInstance>;
-  seedInstance(instanceId: string, request: SeedRequest): Promise<SeedResult>;
-  deleteInstance(instanceId: string): Promise<void>;
-};
-
-type HttpMethod = "GET" | "POST" | "DELETE";
-type HttpReply = { status: number; text: string };
-type Env = Readonly<Record<string, string | undefined>>;
-
-// The origin must be a loopback http origin. The client never reaches a public host.
-export function createTestingControlClient(
-  options: TestingControlOptions,
-): TestingControlClient {
-  const origin = loopbackOrigin(options.origin);
-  const env = options.env ?? process.env;
-  const call = (method: HttpMethod, route: string, body?: unknown) =>
-    sendRequest({ origin, env, method, route, body });
-
-  return {
-    async state() {
-      return success(await call("GET", "/state"), 200, parseState);
-    },
-
-    async spawnInstance(request) {
-      const body = {
-        runId: request.runId,
-        label: request.label,
-        ...(request.instanceId === undefined
-          ? {}
-          : { instanceId: checkedInstanceId(request.instanceId) }),
-        phase: request.phase,
-        storage: request.storage,
-        seed: request.seed,
-      };
-      return success(await call("POST", "/instances", body), 201, parseSpawned);
-    },
-
-    async seedInstance(instanceId, request) {
-      const body = { seedKey: request.seedKey, seed: request.seed };
-      const route = `/instances/${encodeURIComponent(instanceId)}/seed`;
-      return success(await call("POST", route, body), 200, parseSeedResult);
-    },
-
-    async deleteInstance(instanceId) {
-      const route = `/instances/${encodeURIComponent(instanceId)}`;
-      expectNoContent(await call("DELETE", route));
-    },
-  };
+export interface TestingControlOptions {
+  readonly origin: string;
+  readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
-// The backend port in every E2E project is a loopback port on 127.0.0.1.
-export function backendOrigin(port: string | number): string {
-  const value =
-    typeof port === "number"
-      ? port
-      : /^[0-9]+$/u.test(port)
-        ? Number(port)
-        : Number.NaN;
+export interface TestingControlClient {
+  readonly state: () => Promise<TestingState>;
+  readonly spawnInstance: (request: SpawnRequest) => Promise<SpawnedInstance>;
+  readonly seedInstance: (
+    instanceId: string,
+    request: SeedRequest,
+  ) => Promise<SeedResult>;
+  readonly deleteInstance: (instanceId: string) => Promise<void>;
+}
 
-  if (!Number.isInteger(value) || value < 1 || value > 65_535) {
-    throw invalidOrigin("the backend port must be a TCP port number");
-  }
-  return `http://127.0.0.1:${value}`;
+type HttpMethod = "GET" | "POST" | "DELETE";
+interface HttpReply {
+  readonly status: number;
+  readonly text: string;
+}
+type Env = Readonly<Record<string, string | undefined>>;
+
+function invalidOrigin(detail: string): TestingControlError {
+  return new TestingControlError("invalid_origin", null, detail, null);
 }
 
 function loopbackOrigin(origin: string): string {
@@ -133,25 +95,6 @@ function loopbackOrigin(origin: string): string {
   return url.origin;
 }
 
-function invalidOrigin(detail: string): TestingControlError {
-  return new TestingControlError("invalid_origin", null, detail, null);
-}
-
-// Matches the server's instance id rule (ADR 001, section 2), so a malformed id never leaves the client.
-const instanceIdPattern = /^[a-z0-9]{16}$/u;
-
-function checkedInstanceId(instanceId: string): string {
-  if (!instanceIdPattern.test(instanceId)) {
-    throw new TestingControlError(
-      "invalid_request",
-      null,
-      "the instance id must be 16 lowercase letters or digits",
-      null,
-    );
-  }
-  return instanceId;
-}
-
 // Reads the secret at call time, so a rotated value applies to the next request.
 function readSecret(env: Env): string {
   const secret = env[secretEnvironmentName];
@@ -169,25 +112,6 @@ function readSecret(env: Env): string {
   return secret;
 }
 
-async function sendRequest(request: {
-  origin: string;
-  env: Env;
-  method: HttpMethod;
-  route: string;
-  body: unknown;
-}): Promise<HttpReply> {
-  const secret = readSecret(request.env);
-  const url = `${request.origin}${routePrefix}${request.route}`;
-  const response = await fetchOrThrow(
-    url,
-    requestInit(secret, request.method, request.body),
-  );
-  const text = await readText(response);
-
-  if (!response.ok) throw errorFromReply(response.status, text, secret);
-  return { status: response.status, text };
-}
-
 function requestInit(
   secret: string,
   method: HttpMethod,
@@ -198,8 +122,8 @@ function requestInit(
     [secretHeader]: secret,
   };
   const init: RequestInit = {
-    method,
     headers,
+    method,
     redirect: "error",
     signal: AbortSignal.timeout(requestTimeoutMs),
   };
@@ -211,9 +135,14 @@ function requestInit(
   return init;
 }
 
-async function fetchOrThrow(url: string, init: RequestInit): Promise<Response> {
+async function fetchOrThrow(
+  url: string,
+  secret: string,
+  method: HttpMethod,
+  body: unknown,
+): Promise<Response> {
   try {
-    return await fetch(url, init);
+    return await fetch(url, requestInit(secret, method, body));
   } catch {
     // The cause is dropped on purpose: a network error message could echo request details.
     throw new TestingControlError(
@@ -225,14 +154,68 @@ async function fetchOrThrow(url: string, init: RequestInit): Promise<Response> {
   }
 }
 
-async function readText(response: Response): Promise<string> {
+// Reads a reply body; a body that cannot be read is an unexpected response with the reply's status.
+async function readText(
+  status: number,
+  read: () => Promise<string>,
+): Promise<string> {
   try {
-    return await response.text();
+    return await read();
   } catch {
     throw new TestingControlError(
       "unexpected_response",
-      response.status,
+      status,
       "the response body could not be read",
+      null,
+    );
+  }
+}
+
+async function sendRequest(
+  request: Readonly<{
+    origin: string;
+    env: Env;
+    method: HttpMethod;
+    route: string;
+    body: unknown;
+  }>,
+): Promise<HttpReply> {
+  const secret = readSecret(request.env);
+  const url = `${request.origin}${routePrefix}${request.route}`;
+  const response = await fetchOrThrow(
+    url,
+    secret,
+    request.method,
+    request.body,
+  );
+  const text = await readText(response.status, async () => response.text());
+
+  if (!response.ok) {
+    throw errorFromReply(response.status, text, secret);
+  }
+  return { status: response.status, text };
+}
+
+function expectNoContent(reply: HttpReply): void {
+  if (reply.status !== HTTP_NO_CONTENT) {
+    throw new TestingControlError(
+      "unexpected_response",
+      reply.status,
+      "the delete route answers 204 with no body",
+      null,
+    );
+  }
+}
+
+function parseJson(text: string, status: number): unknown {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed;
+  } catch {
+    throw new TestingControlError(
+      "unexpected_response",
+      status,
+      "the response body is not JSON",
       null,
     );
   }
@@ -264,26 +247,81 @@ function success<T>(
   return parsed;
 }
 
-function expectNoContent(reply: HttpReply): void {
-  if (reply.status !== 204) {
+function checkedInstanceId(instanceId: string): string {
+  if (!instanceIdPattern.test(instanceId)) {
     throw new TestingControlError(
-      "unexpected_response",
-      reply.status,
-      "the delete route answers 204 with no body",
+      "invalid_request",
+      null,
+      "the instance id must be 16 lowercase letters or digits",
       null,
     );
   }
+  return instanceId;
 }
 
-function parseJson(text: string, status: number): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    throw new TestingControlError(
-      "unexpected_response",
-      status,
-      "the response body is not JSON",
-      null,
-    );
+// The origin must be a loopback http origin. The client never reaches a public host.
+export function createTestingControlClient(
+  options: TestingControlOptions,
+): TestingControlClient {
+  const origin = loopbackOrigin(options.origin);
+  const env = options.env ?? process.env;
+  const call = async (
+    method: HttpMethod,
+    route: string,
+    body?: unknown,
+  ): Promise<HttpReply> => sendRequest({ body, env, method, origin, route });
+
+  return {
+    async deleteInstance(instanceId) {
+      const route = `/instances/${encodeURIComponent(instanceId)}`;
+      expectNoContent(await call("DELETE", route));
+    },
+
+    async seedInstance(instanceId, request) {
+      const body = { seed: request.seed, seedKey: request.seedKey };
+      const route = `/instances/${encodeURIComponent(instanceId)}/seed`;
+      return success(await call("POST", route, body), HTTP_OK, parseSeedResult);
+    },
+
+    async spawnInstance(request) {
+      const instanceId =
+        request.instanceId === undefined
+          ? {}
+          : { instanceId: checkedInstanceId(request.instanceId) };
+      const body = {
+        label: request.label,
+        phase: request.phase,
+        runId: request.runId,
+        seed: request.seed,
+        storage: request.storage,
+        ...instanceId,
+      };
+      return success(
+        await call("POST", "/instances", body),
+        HTTP_CREATED,
+        parseSpawned,
+      );
+    },
+
+    async state() {
+      return success(await call("GET", "/state"), HTTP_OK, parseState);
+    },
+  };
+}
+
+// A port given as text counts only when it is all digits; anything else is no number.
+function portNumber(port: string | number): number {
+  if (typeof port === "number") {
+    return port;
   }
+  return /^[0-9]+$/u.test(port) ? Number(port) : Number.NaN;
+}
+
+// The backend port in every E2E project is a loopback port on 127.0.0.1.
+export function backendOrigin(port: string | number): string {
+  const value = portNumber(port);
+  if (!Number.isInteger(value) || value < 1 || value > HIGHEST_TCP_PORT) {
+    throw invalidOrigin("the backend port must be a TCP port number");
+  }
+  return `http://127.0.0.1:${value}`;
 }

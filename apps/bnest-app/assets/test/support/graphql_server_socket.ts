@@ -1,21 +1,26 @@
 import { asDouble } from "./boundary";
-import { type Member, type ServerMessage } from "./graphql_server_schema";
+import type { Member, ServerMessage } from "./graphql_server_schema";
 import { parseDocument, topLevelFields } from "./graphql_server_parse";
 
 // --- Socket ----------------------------------------------------------------
-type Handler = (payload: Record<string, unknown>) => void;
+type Handler = (payload: Readonly<Record<string, unknown>>) => void;
 
 interface FakePush {
   receive: (status: string, callback: (reply: never) => void) => FakePush;
 }
 
-/** One `receive` chain, answered on a later microtask as phoenix does. */
+/**
+ * One `receive` chain, answered on a later microtask as phoenix does.
+ * @param {string} status - The status to answer with.
+ * @param {unknown} payload - The reply payload.
+ * @returns {FakePush} The push double.
+ */
 function reply(status: string, payload: unknown): FakePush {
   const callbacks = new Map<string, (reply: never) => void>();
   queueMicrotask(() => callbacks.get(status)?.(asDouble<never>(payload)));
   const push: FakePush = {
-    receive(expected, callback) {
-      callbacks.set(expected, callback);
+    receive(expected, onReply) {
+      callbacks.set(expected, onReply);
       return push;
     },
   };
@@ -44,20 +49,23 @@ interface SubscriptionEntry {
   document: string;
 }
 
-type ChannelHandle = {
+interface ChannelHandle {
   join: () => FakePush;
   push: (
     event: string,
-    payload: Record<string, unknown>,
+    payload: Readonly<Record<string, unknown>>,
     receive?: (document: string) => void,
   ) => FakePush;
   on: (event: string, handler: Handler) => void;
   off: (event: string) => void;
-};
+}
 
 export class FakeSocket {
-  readonly record: SocketRecord;
-  readonly channels: { topic: string; handlers: Map<string, Handler> }[] = [];
+  public readonly record: SocketRecord;
+  public readonly channels: {
+    topic: string;
+    handlers: Map<string, Handler>;
+  }[] = [];
   private readonly openCallbacks: (() => void)[] = [];
   private readonly joined = new Set<string>();
 
@@ -66,55 +74,61 @@ export class FakeSocket {
     dropSocket: (socket: FakeSocket) => void;
     refuse: Refuse;
   };
-  constructor(
+  public constructor(
     member: Member,
-    server: {
+    server: Readonly<{
       subscribe: (entry: SubscriptionEntry) => string;
       dropSocket: (socket: FakeSocket) => void;
       refuse: Refuse;
-    },
+    }>,
   ) {
     this.server = server;
     this.record = {
-      member: member.id,
       connects: 0,
       disconnects: 0,
       joins: [],
+      member: member.id,
       open: false,
     };
   }
 
-  onOpen(callback: () => void): void {
-    this.openCallbacks.push(callback);
+  public onOpen(listener: () => void): void {
+    this.openCallbacks.push(listener);
   }
 
-  connect(): void {
-    if (this.record.open) return;
+  public connect(): void {
+    if (this.record.open) {
+      return;
+    }
     this.record.connects += 1;
     queueMicrotask(() => {
       this.record.open = true;
-      // phoenix rejoins every channel it had joined when a socket reopens.
+      // Phoenix rejoins every channel it had joined when a socket reopens.
       if (this.record.connects > 1) {
-        for (const topic of this.joined) this.record.joins.push(topic);
+        for (const topic of this.joined) {
+          this.record.joins.push(topic);
+        }
       }
-      for (const callback of this.openCallbacks) callback();
+      for (const listener of this.openCallbacks) {
+        listener();
+      }
     });
   }
 
-  disconnect(callback?: () => void): void {
+  public disconnect(onDisconnected?: () => void): void {
     this.record.disconnects += 1;
     this.record.open = false;
     this.server.dropSocket(this);
-    callback?.();
+    onDisconnected?.();
   }
 
-  sever(): void {
+  public sever(): void {
     this.record.open = false;
     this.server.dropSocket(this);
   }
 
-  channel(topic: string, _params: unknown): ChannelHandle {
-    const entry = { topic, handlers: new Map<string, Handler>() };
+  public channel(topic: string, _params: unknown): ChannelHandle {
+    const entry = { handlers: new Map<string, Handler>(), topic };
     this.channels.push(entry);
     return {
       join: () => {
@@ -122,9 +136,15 @@ export class FakeSocket {
         this.joined.add(topic);
         return reply("ok", {});
       },
+      off: (event: string) => {
+        entry.handlers.delete(event);
+      },
+      on: (event: string, handler: Handler) => {
+        entry.handlers.set(event, handler);
+      },
       push: (
         event: string,
-        payload: Record<string, unknown>,
+        payload: Readonly<Record<string, unknown>>,
         receive?: (document: string) => void,
       ) => {
         if (event === "doc") {
@@ -133,25 +153,21 @@ export class FakeSocket {
             String(payload["query"]),
             asDouble<Record<string, unknown>>(payload["variables"] ?? {}),
           );
-          if (refused.length > 0) return reply("error", { errors: refused });
+          if (refused.length > 0) {
+            return reply("error", { errors: refused });
+          }
           const subscriptionId = this.server.subscribe({
-            socket: this,
+            document: String(payload["query"]),
             roomSlug: String(
               asDouble<Record<string, unknown>>(payload["variables"])[
                 "roomSlug"
               ],
             ),
-            document: String(payload["query"]),
+            socket: this,
           });
           return reply("ok", { subscriptionId });
         }
         return reply("ok", {});
-      },
-      on: (event: string, handler: Handler) => {
-        entry.handlers.set(event, handler);
-      },
-      off: (event: string) => {
-        entry.handlers.delete(event);
       },
     };
   }
@@ -159,61 +175,15 @@ export class FakeSocket {
 
 type Refuse = (
   document: string,
-  variables: Record<string, unknown>,
+  variables: Readonly<Record<string, unknown>>,
 ) => string[];
 
-export function createSocketServer(refuse: Refuse): SocketServer {
-  const records: SocketRecord[] = [];
-  const subscriptions = new Map<string, SubscriptionEntry>();
-  const sockets = new Set<FakeSocket>();
-  let nextSubscription = 0;
-
-  const server = {
-    refuse,
-    subscribe(entry: SubscriptionEntry): string {
-      nextSubscription += 1;
-      const id = `__absinthe__:doc:${nextSubscription}`;
-      subscriptions.set(id, entry);
-      return id;
-    },
-    dropSocket(socket: FakeSocket): void {
-      for (const [id, entry] of subscriptions) {
-        if (entry.socket === socket) subscriptions.delete(id);
-      }
-    },
-  };
-
-  return {
-    records,
-    deliver(roomSlug, message) {
-      for (const [id, entry] of subscriptions) {
-        if (entry.roomSlug !== roomSlug || !entry.socket.record.open) continue;
-        const data = projectMessage(message, entry.document);
-        for (const channel of entry.socket.channels) {
-          if (channel.topic === id) {
-            channel.handlers.get("subscription:data")?.({
-              result: { data: { familyChatMessageCommitted: data } },
-            });
-          }
-        }
-      }
-    },
-    connectorFor(member) {
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
-      return async () => {
-        const socket = new FakeSocket(member, server);
-        sockets.add(socket);
-        records.push(socket.record);
-        return socket;
-      };
-    },
-    severAll() {
-      for (const socket of sockets) socket.sever();
-    },
-  };
-}
-
-/** Only the fields the document selected, as a GraphQL server answers. */
+/**
+ * Only the fields the document selected, as a GraphQL server answers.
+ * @param {ServerMessage} message - The stored message.
+ * @param {string} document - The subscription document.
+ * @returns {Record<string, unknown>} The projected fields.
+ */
 export function projectMessage(
   message: ServerMessage,
   document: string,
@@ -228,4 +198,60 @@ export function projectMessage(
   return Object.fromEntries(
     topLevelFields(selection).map(({ name }) => [name, record[name] ?? null]),
   );
+}
+
+export function createSocketServer(refuse: Refuse): SocketServer {
+  const records: SocketRecord[] = [];
+  const subscriptions = new Map<string, SubscriptionEntry>();
+  const sockets = new Set<FakeSocket>();
+  let nextSubscription = 0;
+
+  const server = {
+    dropSocket(socket: FakeSocket): void {
+      for (const [id, entry] of subscriptions) {
+        if (entry.socket === socket) {
+          subscriptions.delete(id);
+        }
+      }
+    },
+    refuse,
+    subscribe(entry: SubscriptionEntry): string {
+      nextSubscription += 1;
+      const id = `__absinthe__:doc:${nextSubscription}`;
+      subscriptions.set(id, entry);
+      return id;
+    },
+  };
+
+  return {
+    connectorFor(member) {
+      return async () => {
+        const socket = new FakeSocket(member, server);
+        sockets.add(socket);
+        records.push(socket.record);
+        return socket;
+      };
+    },
+    deliver(roomSlug, message) {
+      for (const [id, entry] of subscriptions) {
+        if (entry.roomSlug !== roomSlug || !entry.socket.record.open) {
+          continue;
+        }
+        const data = projectMessage(message, entry.document);
+        for (const channel of entry.socket.channels) {
+          if (channel.topic === id) {
+            channel.handlers.get("subscription:data")?.({
+              result: { data: { familyChatMessageCommitted: data } },
+            });
+          }
+        }
+      }
+    },
+    records,
+    severAll() {
+      for (const socket of sockets) {
+        socket.sever();
+      }
+    },
+  };
 }

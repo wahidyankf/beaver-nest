@@ -1,0 +1,5 @@
+{
+  "extends": "../../tools/tsconfig.json",
+  "include": ["codex_fixture_*.mjs", "codex_fixture_*.mts"],
+  "exclude": []
+}

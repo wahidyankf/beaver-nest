@@ -23,23 +23,33 @@ export const initializeIdentitySetup = () => {
     );
     const card = wrapper.firstElementChild;
 
-    if (!(card instanceof HTMLFieldSetElement)) return;
+    if (!(card instanceof HTMLFieldSetElement)) {
+      return;
+    }
 
     const number = card.querySelector("[data-account-number]");
-    if (number) number.textContent = String(index + 1);
+    if (number) {
+      number.textContent = String(index + 1);
+    }
     accountCards.append(card);
     card.querySelector("input")?.focus();
   });
 
   accountCards.addEventListener("click", (event) => {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
+    const { target } = event;
+    if (!(target instanceof Element)) {
+      return;
+    }
 
     const removeButton = target.closest("[data-remove-account]");
-    if (!(removeButton instanceof HTMLButtonElement)) return;
+    if (!(removeButton instanceof HTMLButtonElement)) {
+      return;
+    }
 
     const card = removeButton.closest("[data-account-card]");
-    if (!(card instanceof HTMLFieldSetElement)) return;
+    if (!(card instanceof HTMLFieldSetElement)) {
+      return;
+    }
 
     card.remove();
     addAccountButton.focus();

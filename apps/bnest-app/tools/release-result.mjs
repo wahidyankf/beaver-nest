@@ -15,54 +15,72 @@
  */
 
 /**
+ * The record a release path ends in.
+ * @typedef {object} ReleaseResult
+ * @property {number} durationMs
+ * @property {string | null} errorCategory
+ * @property {string[]} evidenceIds
+ * @property {string} fromState
+ * @property {string} migrationState
+ * @property {string} nextTransition
+ * @property {string} outcome
+ * @property {string | null} releaseRevision
+ * @property {number} schemaVersion
+ * @property {string} toState
+ */
+
+/**
+ * @param {{ releaseRevision: string | null, fromState: string, toState: string, outcome: string, evidenceIds: string[], startedAt: number, nextTransition: string, errorCategory: string | null, migrationState: string }} fields
+ * @returns {ReleaseResult}
+ */
+export function result(fields) {
+  return {
+    durationMs: Date.now() - fields.startedAt,
+    errorCategory: fields.errorCategory,
+    evidenceIds: [...new Set(fields.evidenceIds)],
+    fromState: fields.fromState,
+    migrationState: fields.migrationState,
+    nextTransition: fields.nextTransition,
+    outcome: fields.outcome,
+    releaseRevision: fields.releaseRevision,
+    schemaVersion: 1,
+    toState: fields.toState,
+  };
+}
+
+/**
  * @param {ReleaseRunState} state
+ * @returns {ReleaseResult}
  */
 export function complete(state) {
   return result({
-    releaseRevision: state.releaseRevision,
-    fromState: state.fromState,
-    toState: "complete",
-    outcome: "passed",
-    evidenceIds: state.evidenceIds,
-    startedAt: state.startedAt,
-    nextTransition: "complete",
     errorCategory: null,
+    evidenceIds: state.evidenceIds,
+    fromState: state.fromState,
     migrationState: state.migrationState,
+    nextTransition: "complete",
+    outcome: "passed",
+    releaseRevision: state.releaseRevision,
+    startedAt: state.startedAt,
+    toState: "complete",
   });
 }
 
 /**
  * @param {ReleaseRunState} state
  * @param {{ outcome: string, nextTransition: string, errorCategory: string | null }} fields
+ * @returns {ReleaseResult}
  */
 export function stopped(state, fields) {
   return result({
-    releaseRevision: state.releaseRevision,
-    fromState: state.fromState,
-    toState: "stopped",
     evidenceIds: state.evidenceIds,
-    startedAt: state.startedAt,
+    fromState: state.fromState,
     migrationState: state.migrationState,
+    releaseRevision: state.releaseRevision,
+    startedAt: state.startedAt,
+    toState: "stopped",
     ...fields,
   });
-}
-
-/**
- * @param {{ releaseRevision: string | null, fromState: string, toState: string, outcome: string, evidenceIds: string[], startedAt: number, nextTransition: string, errorCategory: string | null, migrationState: string }} fields
- */
-export function result(fields) {
-  return {
-    schemaVersion: 1,
-    releaseRevision: fields.releaseRevision,
-    fromState: fields.fromState,
-    toState: fields.toState,
-    outcome: fields.outcome,
-    evidenceIds: [...new Set(fields.evidenceIds)],
-    durationMs: Date.now() - fields.startedAt,
-    nextTransition: fields.nextTransition,
-    errorCategory: fields.errorCategory,
-    migrationState: fields.migrationState,
-  };
 }
 
 /**
@@ -73,6 +91,8 @@ export function result(fields) {
  * @returns {string}
  */
 export function recorded(value, name) {
-  if (value === null) throw new Error(`release state has no ${name}`);
+  if (value === null) {
+    throw new Error(`release state has no ${name}`);
+  }
   return value;
 }

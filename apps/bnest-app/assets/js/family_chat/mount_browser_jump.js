@@ -20,18 +20,17 @@ const HIGHLIGHT_MS = 2000;
 /**
  * @param {FamilyChatElements} elements
  * @param {string} messageId
+ * @returns {HTMLElement | null}
  */
 function landOn(elements, messageId) {
-  const target =
-    /** @type {HTMLElement | null} */
-    (
-      elements.list.querySelector(
-        `[data-role="family-chat-message"][data-message-id="${CSS.escape(messageId)}"]`,
-      )
-    );
-  if (!target) return null;
+  const target = elements.list.querySelector(
+    `[data-role="family-chat-message"][data-message-id="${CSS.escape(messageId)}"]`,
+  );
+  if (!(target instanceof HTMLElement)) {
+    return null;
+  }
 
-  target.scrollIntoView({ block: "center", behavior: "auto" });
+  target.scrollIntoView({ behavior: "auto", block: "center" });
   target.dataset["jumpHighlight"] = "on";
   globalThis.setTimeout(() => {
     delete target.dataset["jumpHighlight"];
@@ -46,7 +45,7 @@ function landOn(elements, messageId) {
  * sighted member watching five pages load and then nothing happen, which
  * reads as a broken control -- the very thing the refusal exists to avoid.
  * @param {FamilyChatElements} elements
- * @param {string} message empty clears both.
+ * @param {string} message - empty clears both.
  */
 function stateRefusal(elements, message) {
   elements.liveRegion.textContent = message;
@@ -69,7 +68,9 @@ async function activateQuote(room, elements, messageId) {
   }
 
   const target = landOn(elements, messageId);
-  if (!target) return;
+  if (!target) {
+    return;
+  }
   // The roving stop moves with the reader, so Tab still enters the history
   // once and lands where they actually are.
   room.store.rovingMoveTo(messageId);
@@ -82,12 +83,17 @@ async function activateQuote(room, elements, messageId) {
  */
 export function wireQuoteJump(room, elements) {
   elements.list.addEventListener("click", (event) => {
-    if (!(event.target instanceof Element)) return;
-    const quote =
-      /** @type {HTMLElement | null} */
-      (event.target.closest(QUOTE_SELECTOR));
-    const messageId = quote?.dataset["targetMessageId"];
-    if (!messageId) return;
+    if (!(event.target instanceof Element)) {
+      return;
+    }
+    const quote = event.target.closest(QUOTE_SELECTOR);
+    const messageId =
+      quote instanceof HTMLElement
+        ? quote.dataset["targetMessageId"]
+        : undefined;
+    if (!messageId) {
+      return;
+    }
     void activateQuote(room, elements, messageId);
   });
 }

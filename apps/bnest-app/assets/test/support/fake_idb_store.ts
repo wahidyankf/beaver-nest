@@ -5,31 +5,37 @@ import { FakeRequest } from "./fake_idb_request";
 import { FakeCursor } from "./fake_idb_cursor";
 
 export class FakeStore {
-  readonly rows = new Map<string, Row>();
+  public readonly rows = new Map<string, Row>();
+  /** How many indexes the code under test created; the double answers every index the same way. */
+  public indexCount = 0;
 
-  createIndex(): void {}
+  public createIndex(): void {
+    this.indexCount += 1;
+  }
 
-  put(row: Row): FakeRequest {
+  public put(row: Row): FakeRequest {
     const request = new FakeRequest();
     this.rows.set(row.key, row);
     request.succeed();
     return request;
   }
 
-  delete(key: string): FakeRequest {
+  public delete(key: string): FakeRequest {
     const request = new FakeRequest();
     this.rows.delete(key);
     request.succeed();
     return request;
   }
 
-  index(_name: string): {
+  public index(_name: string): {
     getAll: (namespace: string) => FakeRequest;
-    openKeyCursor: (range: {
-      matches: (namespace: string) => boolean;
-    }) => FakeRequest;
+    openKeyCursor: (
+      range: Readonly<{
+        matches: (namespace: string) => boolean;
+      }>,
+    ) => FakeRequest;
   } {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the index methods are object-literal methods with their own this, so the store is captured for them
+    // oxlint-disable-next-line typescript/no-this-alias -- the index methods are object-literal methods with their own this, so the store is captured for them
     const store = this; // oxlint-disable-line unicorn/no-this-assignment -- the index methods are object-literal methods with their own this, so the store is captured for them
     return {
       getAll(namespace: string): FakeRequest {
@@ -40,9 +46,11 @@ export class FakeStore {
         request.succeed(rows);
         return request;
       },
-      openKeyCursor(range: {
-        matches: (namespace: string) => boolean;
-      }): FakeRequest {
+      openKeyCursor(
+        range: Readonly<{
+          matches: (namespace: string) => boolean;
+        }>,
+      ): FakeRequest {
         const request = new FakeRequest();
         const keys = [...store.rows.values()]
           .filter((row) => range.matches(row.namespace))

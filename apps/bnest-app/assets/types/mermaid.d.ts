@@ -21,10 +21,15 @@ export interface MermaidConfig {
   fontFamily?: string;
 }
 
+/** The config as `initialize` takes it: the engine builds a new one per draw and never changes it afterwards. */
+type ReadonlyMermaidConfig = {
+  readonly [Key in keyof MermaidConfig]: Readonly<MermaidConfig[Key]>;
+};
+
 export interface Mermaid {
-  initialize(config: MermaidConfig): void;
-  parse(text: string): Promise<unknown>;
-  render(id: string, text: string): Promise<{ svg: string }>;
+  initialize: (config: ReadonlyMermaidConfig) => void;
+  parse: (text: string) => Promise<unknown>;
+  render: (id: string, text: string) => Promise<{ svg: string }>;
 }
 
 declare const mermaid: Mermaid;

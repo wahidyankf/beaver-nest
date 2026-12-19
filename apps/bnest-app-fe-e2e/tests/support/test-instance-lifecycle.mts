@@ -14,59 +14,60 @@ import type {
   TestingPhase,
   TestingSeed,
 } from "./testing-control-records.mts";
-import {
-  defaultBusyWait,
-  deleteWhenIdle,
-  type BusyWait,
-} from "./delete-when-idle.mts";
+import { defaultBusyWait, deleteWhenIdle } from "./delete-when-idle.mts";
+import type { BusyWait } from "./delete-when-idle.mts";
 import type { TestingControlClient } from "./testing-control.mts";
 
 export type TestRole = "admin" | "child" | "child-admin" | "parent";
 
-export type AccountPlan = {
-  role: string;
-  username: string;
-  password: string;
-  roles: string[];
-};
+export interface AccountPlan {
+  readonly role: string;
+  readonly username: string;
+  readonly password: string;
+  readonly roles: readonly string[];
+}
 
 // The accounts depend on the instance id, which only `begin` chooses, so the plan is built from it.
-export type BeginOptions = {
-  label: string;
-  phase: TestingPhase;
-  accounts: (instanceId: string) => readonly AccountPlan[];
-};
+export interface BeginOptions {
+  readonly label: string;
+  readonly phase: TestingPhase;
+  readonly accounts: (instanceId: string) => readonly AccountPlan[];
+}
 
 export type LifecycleClient = Pick<
   TestingControlClient,
   "spawnInstance" | "seedInstance" | "deleteInstance"
 >;
 
-export type InstanceLifecycle = {
-  current(): SpawnedInstance | undefined;
-  begin(options: BeginOptions): Promise<SpawnedInstance>;
-  seed(seedKey: string, seed: TestingSeed): Promise<SeedResult>;
-  end(): Promise<void>;
-  replace(options: BeginOptions): Promise<SpawnedInstance>;
-  reap(): Promise<void>;
-};
+export interface InstanceLifecycle {
+  readonly current: () => SpawnedInstance | undefined;
+  readonly begin: (options: BeginOptions) => Promise<SpawnedInstance>;
+  readonly seed: (seedKey: string, seed: TestingSeed) => Promise<SeedResult>;
+  readonly end: () => Promise<void>;
+  readonly replace: (options: BeginOptions) => Promise<SpawnedInstance>;
+  readonly reap: () => Promise<void>;
+}
 
 const instanceIdAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
 const instanceIdPattern = /^[a-z0-9]{16}$/u;
 const roleSegmentPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+const instanceIdLength = 16;
+const shortIdLength = 8;
 const maxUsernameLength = 32;
 const maxLabelLength = 60;
 const flatPrimaryTag = "@flat-primary";
 
 // Synthetic passwords for the seeded test accounts. They identify no person and no production user.
-const roleSettings: Record<TestRole, { roles: string[]; password: string }> = {
-  admin: { roles: ["admin", "parents"], password: "Synthetic E2E Admin!" },
-  child: { roles: ["children"], password: "Synthetic E2E Child!" },
+const roleSettings: Readonly<
+  Record<TestRole, Readonly<{ roles: readonly string[]; password: string }>>
+> = {
+  admin: { password: "Synthetic E2E Admin!", roles: ["admin", "parents"] },
+  child: { password: "Synthetic E2E Child!", roles: ["children"] },
   "child-admin": {
-    roles: ["children", "admin"],
     password: "Synthetic E2E Child Admin!",
+    roles: ["children", "admin"],
   },
-  parent: { roles: ["parents"], password: "Synthetic E2E Parent!" },
+  parent: { password: "Synthetic E2E Parent!", roles: ["parents"] },
 };
 
 // A lowercase slug of at most 60 characters, the server's `label` rule. A title with no letters or digits
@@ -92,7 +93,7 @@ export function newInstanceId(
   randomIndex: (exclusiveMax: number) => number = (max) => randomInt(max),
 ): string {
   let id = "";
-  for (let index = 0; index < 16; index += 1) {
+  for (let index = 0; index < instanceIdLength; index += 1) {
     id += instanceIdAlphabet.charAt(randomIndex(instanceIdAlphabet.length));
   }
   if (!instanceIdPattern.test(id)) {
@@ -107,7 +108,7 @@ export function shortIdOf(instanceId: string): string {
   if (!instanceIdPattern.test(instanceId)) {
     throw new Error("the instance id must be 16 lowercase letters or digits");
   }
-  return instanceId.slice(0, 8);
+  return instanceId.slice(0, shortIdLength);
 }
 
 // `test-user-<role>-<first eight characters of the instance id>`, within the 32-character username rule.
@@ -124,13 +125,21 @@ export function testUsername(role: string, instanceId: string): string {
   return username;
 }
 
+// The roles in the role table's order.
+const testRoles: readonly TestRole[] = [
+  "admin",
+  "child",
+  "child-admin",
+  "parent",
+];
+
 // The four accounts every scenario starts with, in the same order as the role table.
 export function accountPlan(instanceId: string): AccountPlan[] {
-  return (Object.keys(roleSettings) as TestRole[]).map((role) => ({
-    role,
-    username: testUsername(role, instanceId),
+  return testRoles.map((role) => ({
     password: roleSettings[role].password,
+    role,
     roles: [...roleSettings[role].roles],
+    username: testUsername(role, instanceId),
   }));
 }
 
@@ -150,52 +159,56 @@ export function instanceEnvironment(
     }
   }
   return {
-    BNEST_TEST_INSTANCE_ID: environment.BNEST_TEST_INSTANCE_ID,
     BNEST_RUNTIME_ROOT: environment.BNEST_RUNTIME_ROOT,
     BNEST_STORAGE_CONFIG: environment.BNEST_STORAGE_CONFIG,
+    BNEST_TEST_INSTANCE_ID: environment.BNEST_TEST_INSTANCE_ID,
   };
 }
 
-type LifecycleState = { current: SpawnedInstance | undefined; busy: boolean };
-
-type LifecycleContext = {
-  client: LifecycleClient;
-  runId: string;
-  nextInstanceId: () => string;
-  state: LifecycleState;
-  busyWait: BusyWait;
-};
-
-// Runs one operation at a time. A second one is refused at once rather than interleaving with the first.
-async function guarded<T>(
-  state: LifecycleState,
-  work: () => Promise<T>,
-): Promise<T> {
-  if (state.busy) throw new Error("another test instance operation is running");
-  state.busy = true;
-  try {
-    return await work();
-  } finally {
-    state.busy = false;
-  }
+// The fixed inputs every lifecycle operation reads.
+interface LifecycleContext {
+  readonly client: LifecycleClient;
+  readonly runId: string;
+  readonly nextInstanceId: () => string;
+  readonly busyWait: BusyWait;
 }
 
+// An empty account list sends no seed at all, so the server keeps its no-account defaults.
+function seedOf(accounts: readonly AccountPlan[]): { seed?: TestingSeed } {
+  if (accounts.length === 0) {
+    return {};
+  }
+  return {
+    seed: {
+      accounts: accounts.map(
+        ({ username, password, roles }: AccountPlan): SeedAccount => ({
+          password,
+          roles,
+          username,
+        }),
+      ),
+    },
+  };
+}
+
+// Spawns the instance `begin` asks for. The caller makes it current only when this resolves.
 async function spawnCurrent(
   context: LifecycleContext,
+  current: SpawnedInstance | undefined,
   beginOptions: BeginOptions,
 ): Promise<SpawnedInstance> {
-  const { client, runId, nextInstanceId, state } = context;
-  if (state.current !== undefined) {
+  const { client, runId, nextInstanceId } = context;
+  if (current !== undefined) {
     throw new Error(
       "a test instance is already current; end it before beginning another",
     );
   }
   const instanceId = nextInstanceId();
   const request: SpawnRequest = {
-    runId,
-    label: beginOptions.label,
     instanceId,
+    label: beginOptions.label,
     phase: beginOptions.phase,
+    runId,
     ...seedOf(beginOptions.accounts(instanceId)),
   };
   const spawned = await client.spawnInstance(request);
@@ -206,68 +219,91 @@ async function spawnCurrent(
       "the spawn answered a different instance than it was asked for",
     );
   }
-  state.current = spawned;
   return spawned;
-}
-
-// The current instance stays current when its delete fails, so the reaper can retry it.
-async function deleteCurrent(context: LifecycleContext): Promise<void> {
-  const instance = context.state.current;
-  if (instance === undefined) return;
-  await deleteWhenIdle(context.client, instance.instanceId, context.busyWait);
-  context.state.current = undefined;
-}
-
-// A seed with no current instance throws synchronously; `guarded` turns that into a rejection.
-function seedCurrent(
-  context: LifecycleContext,
-  seedKey: string,
-  seed: TestingSeed,
-): Promise<SeedResult> {
-  const instance = context.state.current;
-  if (instance === undefined) {
-    throw new Error("no test instance is current to seed");
-  }
-  return context.client.seedInstance(instance.instanceId, { seedKey, seed });
 }
 
 // Holds at most one current instance. A spawn that fails leaves none, and a delete that fails keeps the
 // instance current, so the reaper can retry it.
-export function createInstanceLifecycle(options: {
-  client: LifecycleClient;
-  runId: string;
-  newInstanceId?: () => string;
-  busyWait?: BusyWait;
-}): InstanceLifecycle {
+export function createInstanceLifecycle(
+  options: Readonly<{
+    client: LifecycleClient;
+    runId: string;
+    newInstanceId?: () => string;
+    busyWait?: BusyWait;
+  }>,
+): InstanceLifecycle {
   const context: LifecycleContext = {
-    client: options.client,
-    runId: options.runId,
-    nextInstanceId: options.newInstanceId ?? (() => newInstanceId()),
-    state: { current: undefined, busy: false },
     busyWait: options.busyWait ?? defaultBusyWait,
+    client: options.client,
+    nextInstanceId: options.newInstanceId ?? (() => newInstanceId()),
+    runId: options.runId,
   };
-  const { state } = context;
-  const begin = (beginOptions: BeginOptions) =>
-    guarded(state, () => spawnCurrent(context, beginOptions));
-  const end = () => guarded(state, () => deleteCurrent(context));
+  let current: SpawnedInstance | undefined;
+  let busy = false;
+
+  // Runs one operation at a time. A second one is refused at once rather than interleaving with the first.
+  async function guarded<T>(work: () => Promise<T>): Promise<T> {
+    if (busy) {
+      throw new Error("another test instance operation is running");
+    }
+    busy = true;
+    try {
+      return await work();
+    } finally {
+      busy = false;
+    }
+  }
+
+  const begin = async (beginOptions: BeginOptions): Promise<SpawnedInstance> =>
+    guarded(async () => {
+      const spawned = await spawnCurrent(context, current, beginOptions);
+      current = spawned;
+      return spawned;
+    });
+  // The current instance stays current when its delete fails, so the reaper can retry it.
+  const end = async (): Promise<void> =>
+    guarded(async () => {
+      const instance = current;
+      if (instance === undefined) {
+        return;
+      }
+      await deleteWhenIdle(
+        context.client,
+        instance.instanceId,
+        context.busyWait,
+      );
+      current = undefined;
+    });
   return {
-    current: () => state.current,
     begin,
-    seed: (seedKey, seed) =>
-      guarded(state, () => seedCurrent(context, seedKey, seed)),
+    current: () => current,
     end,
-    replace: async (beginOptions) => {
+    reap: end,
+    replace: async (beginOptions: BeginOptions): Promise<SpawnedInstance> => {
       await end();
       return begin(beginOptions);
     },
-    reap: end,
+    // A seed with no current instance is refused; `guarded` turns that into a rejection.
+    seed: async (seedKey: string, seed: TestingSeed): Promise<SeedResult> =>
+      guarded(async () => {
+        const instance = current;
+        if (instance === undefined) {
+          throw new Error("no test instance is current to seed");
+        }
+        return context.client.seedInstance(instance.instanceId, {
+          seed,
+          seedKey,
+        });
+      }),
   };
 }
 
 // The run's storage pointer and backup config. The server writes them under the SQLite run root (see
 // `BnestApp.TestInstance.Paths`), so the primary server and every secondary process must read these paths,
 // never the flat run root.
-export function runConfigPaths(input: { runId: string; home: string }): {
+export function runConfigPaths(
+  input: Readonly<{ runId: string; home: string }>,
+): {
   sqliteRunRoot: string;
   storageConfig: string;
   backupConfig: string;
@@ -279,22 +315,8 @@ export function runConfigPaths(input: { runId: string; home: string }): {
   );
   const storageConfigDirectory = path.join(sqliteRunRoot, "storage-config");
   return {
+    backupConfig: path.join(storageConfigDirectory, "backup.json"),
     sqliteRunRoot,
     storageConfig: path.join(storageConfigDirectory, "storage.json"),
-    backupConfig: path.join(storageConfigDirectory, "backup.json"),
-  };
-}
-
-// An empty account list sends no seed at all, so the server keeps its no-account defaults.
-function seedOf(accounts: readonly AccountPlan[]): { seed?: TestingSeed } {
-  if (accounts.length === 0) return {};
-  return {
-    seed: {
-      accounts: accounts.map(({ username, password, roles }): SeedAccount => ({
-        username,
-        password,
-        roles,
-      })),
-    },
   };
 }

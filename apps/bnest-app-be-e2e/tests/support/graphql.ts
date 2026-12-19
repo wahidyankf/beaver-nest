@@ -1,4 +1,33 @@
 import type { APIRequestContext, Page } from "@playwright/test";
+import {
+  decodedResponse,
+  familyChatMessagesResultOf,
+  graphQlEnvelope,
+  sendFamilyChatMessageResultOf,
+} from "./graphql-answers.mts";
+import type {
+  FamilyChatMessage,
+  FamilyChatMessagesResult,
+  GraphQlResponse,
+  SendFamilyChatMessageResult,
+} from "./graphql-answers.mts";
+
+export {
+  committedMessageOf,
+  dataField,
+  decodedResponse,
+  familyChatMessagesResultOf,
+  graphQlEnvelope,
+  isFamilyChatMessage,
+  selectedPageNodes,
+  sendFamilyChatMessageResultOf,
+  type FamilyChatMessage,
+  type FamilyChatMessageQuote,
+  type FamilyChatMessagesResult,
+  type GraphQlError,
+  type GraphQlResponse,
+  type SendFamilyChatMessageResult,
+} from "./graphql-answers.mts";
 
 // Minimal GraphQL HTTP client over Playwright's APIRequestContext, which
 // carries the browser context's session cookies (and therefore identity)
@@ -20,50 +49,55 @@ import type { APIRequestContext, Page } from "@playwright/test";
 // `replyTo` is a distinct object type, not a recursive message, so it can
 // never carry a quote of its own -- which is why the shape below bottoms out.
 
-export interface GraphQlResponse<T = Record<string, unknown>> {
-  data?: T | null;
-  errors?: { message: string; extensions?: Record<string, unknown> }[];
-}
-
 export async function readCsrfToken(page: Page): Promise<string> {
   const token = await page.evaluate(
     () =>
       document.querySelector<HTMLMetaElement>("meta[name='csrf-token']")
         ?.content,
   );
-  if (!token) throw new Error("missing csrf-token meta tag on the page");
+  if (token === undefined || token === "") {
+    throw new Error("missing csrf-token meta tag on the page");
+  }
   return token;
 }
 
-/** The HTTP status and the decoded envelope of one POST to `/api/graphql`. */
-export async function postGraphQlWithStatus<T = Record<string, unknown>>(
+/**
+ * The HTTP status and the decoded envelope of one POST to `/api/graphql`.
+ *
+ * @param {APIRequestContext} request - The request context that sends the POST.
+ * @param {Record<string, string>} headers - The headers the POST carries.
+ * @param {string} query - The GraphQL document.
+ * @param {Record<string, unknown>} variables - The variables of the document.
+ * @returns {Promise<{ status: number; body: GraphQlResponse }>} The status and the envelope.
+ */
+export async function postGraphQlWithStatus(
   request: APIRequestContext,
-  headers: Record<string, string>,
+  headers: Readonly<Record<string, string>>,
   query: string,
-  variables: Record<string, unknown> = {},
-): Promise<{ status: number; body: GraphQlResponse<T> }> {
+  variables: Readonly<Record<string, unknown>> = {},
+): Promise<{ status: number; body: GraphQlResponse }> {
   const response = await request.post("/api/graphql", {
-    headers,
     data: { query, variables },
+    headers,
   });
   return {
+    body: graphQlEnvelope(await response.json()),
     status: response.status(),
-    body: (await response.json()) as GraphQlResponse<T>,
   };
 }
 
-export async function postGraphQl<T = Record<string, unknown>>(
+export async function postGraphQl(
   page: Page,
   request: APIRequestContext,
   query: string,
-  variables: Record<string, unknown> = {},
-): Promise<GraphQlResponse<T>> {
+  variables: Readonly<Record<string, unknown>> = {},
+): Promise<GraphQlResponse> {
   // Real GraphQL POSTs require the same `x-csrf-token` header a real browser
   // fetch sends (tech-doc 008); Playwright's APIRequestContext shares the
   // page's cookies automatically but never reads or attaches this header on
   // its own, so it is read from the page's own CSRF meta tag here.
   const csrfToken = await readCsrfToken(page);
-  const { body } = await postGraphQlWithStatus<T>(
+  const { body } = await postGraphQlWithStatus(
     request,
     { "x-csrf-token": csrfToken },
     query,
@@ -72,41 +106,15 @@ export async function postGraphQl<T = Record<string, unknown>>(
   return body;
 }
 
-export interface FamilyChatMessageQuote {
-  id: string;
-  senderKind: string;
-  senderDisplayName: string;
-  bodyPreview: string;
-}
-
-export interface FamilyChatMessage {
-  id: string;
-  roomSlug: string;
-  senderKind: string;
-  senderId: string;
-  senderDisplayName: string;
-  body: string;
-  /** The server-rendered Markdown of `body` (ADR 003, Decision 2). Selected by the send and the subscription. */
-  bodyHtml?: string;
-  committedAt: string;
-  replyTo: FamilyChatMessageQuote | null;
-  /** Selected by the send mutation only, like `bodyHtml`. */
-  attachmentIds?: string[];
-}
-
-export interface SendFamilyChatMessageResult {
-  sendFamilyChatMessage: FamilyChatMessage | null;
-}
-
-export function sendFamilyChatMessage(
+export async function sendFamilyChatMessage(
   page: Page,
   request: APIRequestContext,
   body: string,
   clientMessageId: string,
   replyToMessageId: string | null = null,
-  attachmentIds: string[] | null = null,
+  attachmentIds: readonly string[] | null = null,
 ): Promise<GraphQlResponse<SendFamilyChatMessageResult>> {
-  return postGraphQl<SendFamilyChatMessageResult>(
+  const response = await postGraphQl(
     page,
     request,
     `mutation($roomSlug: String!, $clientMessageId: ID!, $body: String!, $replyToMessageId: ID, $attachmentIds: [ID!]) {
@@ -130,36 +138,54 @@ export function sendFamilyChatMessage(
       }
     }`,
     {
-      roomSlug: "ruang-keluarga",
-      clientMessageId,
-      body,
-      replyToMessageId,
       attachmentIds,
+      body,
+      clientMessageId,
+      replyToMessageId,
+      roomSlug: "ruang-keluarga",
     },
   );
+  return decodedResponse(response, sendFamilyChatMessageResultOf);
 }
 
-export interface FamilyChatMessagesResult {
-  familyChatMessages: {
-    nodes: FamilyChatMessage[];
-    hasOlder: boolean;
-    hasNewer: boolean;
-  } | null;
+/**
+ * The server ID of the message a send committed. A send that committed nothing fails here, naming the errors.
+ *
+ * @param {GraphQlResponse<SendFamilyChatMessageResult>} response - The envelope of the send.
+ * @returns {string} The committed message's server ID.
+ */
+export function committedMessageId(
+  response: GraphQlResponse<SendFamilyChatMessageResult>,
+): string {
+  const id = response.data?.sendFamilyChatMessage?.id;
+  if (id === undefined) {
+    throw new Error(
+      `the send committed no message: ${JSON.stringify(response.errors)}`,
+    );
+  }
+  return id;
 }
 
 export interface FamilyChatPageVariables {
-  afterId?: string;
-  beforeId?: string;
-  limit?: number;
+  readonly afterId?: string;
+  readonly beforeId?: string;
+  readonly limit?: number;
 }
 
-/** One `familyChatMessages` page of the room, with the cursors given. */
-export function queryFamilyChatMessages(
+/**
+ * One `familyChatMessages` page of the room, with the cursors given.
+ *
+ * @param {Page} page - The page whose CSRF token the query carries.
+ * @param {APIRequestContext} request - The request context of the page's session.
+ * @param {FamilyChatPageVariables} variables - The cursors and the limit of the page.
+ * @returns {Promise<GraphQlResponse<FamilyChatMessagesResult>>} The envelope of the page.
+ */
+export async function queryFamilyChatMessages(
   page: Page,
   request: APIRequestContext,
   variables: FamilyChatPageVariables = {},
 ): Promise<GraphQlResponse<FamilyChatMessagesResult>> {
-  return postGraphQl<FamilyChatMessagesResult>(
+  const response = await postGraphQl(
     page,
     request,
     `query($roomSlug: String!, $beforeId: ID, $afterId: ID, $limit: Int) {
@@ -174,9 +200,10 @@ export function queryFamilyChatMessages(
     }`,
     { roomSlug: "ruang-keluarga", ...variables },
   );
+  return decodedResponse(response, familyChatMessagesResultOf);
 }
 
-export function queryFamilyChatMessagesAfter(
+export async function queryFamilyChatMessagesAfter(
   page: Page,
   request: APIRequestContext,
   afterId: string,
@@ -188,17 +215,25 @@ export function queryFamilyChatMessagesAfter(
  * The nodes of a page, or a failure naming the errors the server answered
  * instead: a Then that silently read an empty page would pass for the wrong
  * reason.
+ *
+ * @param {GraphQlResponse<FamilyChatMessagesResult>} response - The envelope of a `familyChatMessages` query.
+ * @returns {readonly FamilyChatMessage[]} The page's nodes.
  */
 export function pageNodes(
   response: GraphQlResponse<FamilyChatMessagesResult>,
-): FamilyChatMessage[] {
+): readonly FamilyChatMessage[] {
   if (response.errors || !response.data?.familyChatMessages) {
     throw new Error(`no message page: ${JSON.stringify(response.errors)}`);
   }
   return response.data.familyChatMessages.nodes;
 }
 
-/** The newest message ID the room holds now, or "0" for an empty room. */
+/**
+ * The newest message ID the room holds now, or "0" for an empty room.
+ *
+ * @param {Page} page - The page whose session queries the room.
+ * @returns {Promise<string>} The newest message ID, or "0".
+ */
 export async function newestFamilyChatMessageId(page: Page): Promise<string> {
   const nodes = pageNodes(
     await queryFamilyChatMessages(page, page.context().request),

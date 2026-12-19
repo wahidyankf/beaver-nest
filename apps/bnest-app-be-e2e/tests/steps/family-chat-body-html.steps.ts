@@ -1,4 +1,4 @@
-// family_chat_graphql.feature's "Message body as safe HTML" Rule. Each Then reads the `bodyHtml` the send or the
+// `family_chat_graphql.feature`'s "Message body as safe HTML" Rule. Each Then reads the `bodyHtml` the send or the
 // live subscription push answered at the exact origin; nothing here renders or re-parses the message itself.
 //
 // @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A message carries its body as safe HTML
@@ -24,17 +24,15 @@ import {
 import { sendFromPage, sentMessage } from "../support/family-chat-messages";
 import { scenario } from "../support/family-chat-state";
 import {
+  committedMessageOf,
+  dataField,
   newestFamilyChatMessageId,
   postGraphQl,
-  type FamilyChatMessage,
 } from "../support/graphql";
+import { introspectedFieldNames } from "../support/public-schema.mts";
 import { familyChatSubscriptionEvents } from "../support/subscriptions.mts";
 
 const { Then, When } = createBdd();
-
-interface SubscriptionEvent {
-  result: { data: { familyChatMessageCommitted: FamilyChatMessage } };
-}
 
 function sentBodyHtml(): string | undefined {
   return sentMessage()?.bodyHtml;
@@ -46,21 +44,21 @@ Then("the response's bodyHtml is the family chat message body element", () => {
 
 Then(
   "the response's bodyHtml contains {string}",
-  ({ page }, fragment: string) => {
-    void page;
+  ({ page: _page }, fragment: string) => {
     expect(htmlContains(sentBodyHtml(), fragment), sentBodyHtml()).toBe(true);
   },
 );
 
-Then("the response's bodyHtml lacks {string}", ({ page }, fragment: string) => {
-  void page;
-  expect(htmlLacks(sentBodyHtml(), fragment), sentBodyHtml()).toBe(true);
-});
+Then(
+  "the response's bodyHtml lacks {string}",
+  ({ page: _page }, fragment: string) => {
+    expect(htmlLacks(sentBodyHtml(), fragment), sentBodyHtml()).toBe(true);
+  },
+);
 
 Then(
   "the response's bodyHtml shows the image as {string} at {string}",
-  ({ page }, decision: string, address: string) => {
-    void page;
+  ({ page: _page }, decision: string, address: string) => {
     expect(showsImage(sentBodyHtml(), decision, address), sentBodyHtml()).toBe(
       true,
     );
@@ -85,8 +83,7 @@ Then("the response's bodyHtml marks a diagram for drawing", () => {
 
 Then(
   "the response's bodyHtml keeps the diagram as a code block with the note {string}",
-  ({ page }, note: string) => {
-    void page;
+  ({ page: _page }, note: string) => {
     expect(keepsDiagramNote(sentBodyHtml(), note), sentBodyHtml()).toBe(true);
   },
 );
@@ -96,14 +93,18 @@ Then(
   "the subscriber receives exactly one committed-message event matching that message whose bodyHtml contains {string}",
   async ({ page }, fragment: string) => {
     await expect
-      .poll(async () => (await familyChatSubscriptionEvents(page)).length, {
-        timeout: 10_000,
-      })
+      .poll(
+        async () => {
+          const events = await familyChatSubscriptionEvents(page);
+          return events.length;
+        },
+        {
+          timeout: 10_000,
+        },
+      )
       .toBe(1);
-    const [event] = (await familyChatSubscriptionEvents(
-      page,
-    )) as SubscriptionEvent[];
-    const pushed = event?.result.data.familyChatMessageCommitted;
+    const [event] = await familyChatSubscriptionEvents(page);
+    const pushed = event === undefined ? undefined : committedMessageOf(event);
     expect(pushed?.id, "the event names the committed message").toBe(
       scenario.serverMessageId,
     );
@@ -120,13 +121,13 @@ const QUOTE_TYPE_INTROSPECTION = `{ quoteType: __type(name: "FamilyChatMessageQu
 Then(
   "the family chat quote type declares no bodyHtml field",
   async ({ page }) => {
-    const response = await postGraphQl<{
-      quoteType: { fields: { name: string }[] } | null;
-    }>(page, page.context().request, QUOTE_TYPE_INTROSPECTION);
-    expect(response.errors, JSON.stringify(response.errors)).toBeUndefined();
-    const names = (response.data?.quoteType?.fields ?? []).map(
-      (field) => field.name,
+    const response = await postGraphQl(
+      page,
+      page.context().request,
+      QUOTE_TYPE_INTROSPECTION,
     );
+    expect(response.errors, JSON.stringify(response.errors)).toBeUndefined();
+    const names = introspectedFieldNames(dataField(response, "quoteType"));
     expect(names, "the quote type is introspected").toContain("bodyPreview");
     expect(names).not.toContain("bodyHtml");
   },

@@ -18,13 +18,13 @@ import {
   systemdBin,
   systemdLog,
 } from "./release-test-support-05.mjs";
-import { join } from "node:path";
+import path from "node:path";
 
 // Every test starts with an empty call log, so no assertion can pass on a call
 // that an earlier test made.
 beforeEach(() => writeFileSync(systemdLog, ""));
 
-test("systemd caddy: installs the pinned Caddy tarball after its sha512 check, never through brew", () => {
+await test("systemd caddy: installs the pinned Caddy tarball after its sha512 check, never through brew", () => {
   // The pin is read from beaver-nest's CI workflow, which is the one place it
   // is kept; the adapter must carry the same version and digest, and check the
   // digest before anything is extracted or installed.
@@ -38,10 +38,11 @@ test("systemd caddy: installs the pinned Caddy tarball after its sha512 check, n
     ),
     "utf8",
   );
-  const digest = workflow.match(
-    /CADDY_LINUX_AMD64_SHA512: "([0-9a-f]{128})"/u,
-  )?.[1];
-  const version = workflow.match(/CADDY_VERSION: "([0-9.]+)"/u)?.[1];
+  const digest = /CADDY_LINUX_AMD64_SHA512: "(?<digest>[0-9a-f]{128})"/u.exec(
+    workflow,
+  )?.groups?.["digest"];
+  const version = /CADDY_VERSION: "(?<version>[0-9.]+)"/u.exec(workflow)
+    ?.groups?.["version"];
   assert.ok(digest, "the workflow pins a Caddy sha512");
   assert.ok(version, "the workflow pins a Caddy version");
   assert.ok(source.includes(digest), "the adapter pins the workflow's sha512");
@@ -57,8 +58,8 @@ test("systemd caddy: installs the pinned Caddy tarball after its sha512 check, n
   assert.doesNotMatch(source, /"brew"/u);
 });
 
-test("systemd caddy: refuses a download that does not match the pinned digest and installs nothing", async () => {
-  const home = join(systemdRoot, "caddy-home");
+await test("systemd caddy: refuses a download that does not match the pinned digest and installs nothing", async () => {
+  const home = path.join(systemdRoot, "caddy-home");
   mkdirSync(home, { recursive: true });
   rmSync(curlLog, { force: true });
   await withEnvironment(
@@ -78,8 +79,8 @@ test("systemd caddy: refuses a download that does not match the pinned digest an
   );
 });
 
-test("systemd caddy: names the host architecture and downloads nothing outside linux x64", async () => {
-  const home = join(systemdRoot, "caddy-architecture-home");
+await test("systemd caddy: names the host architecture and downloads nothing outside linux x64", async () => {
+  const home = path.join(systemdRoot, "caddy-architecture-home");
   mkdirSync(home, { recursive: true });
   rmSync(curlLog, { force: true });
   await withEnvironment(
@@ -101,7 +102,7 @@ test("systemd caddy: names the host architecture and downloads nothing outside l
   );
 });
 
-test("platform: darwin selects the launchd adapter", async () => {
+await test("platform: darwin selects the launchd adapter", async () => {
   await withEnvironment(systemdEnvironment(), async () => {
     const { serviceAdapter } = await import("./service-adapter.mjs");
     assert.equal(serviceAdapter("darwin"), await import("./launchd.mjs"));

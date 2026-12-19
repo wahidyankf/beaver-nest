@@ -5,33 +5,42 @@
 
 import { asDouble } from "../../support/boundary";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  DiagramError,
+  renderDiagram,
+} from "../../../js/diagrams/engine_core.js";
+import { callArgs } from "../../support/guards";
 
 const mermaid = vi.hoisted(() => ({
-  initialize: vi.fn<(...args: unknown[]) => unknown>(),
-  parse: vi.fn<(...args: unknown[]) => unknown>(),
+  initialize: vi.fn<(...args: readonly unknown[]) => unknown>(),
+  parse: vi.fn<(...args: readonly unknown[]) => unknown>(),
   render: vi.fn<(id: string) => unknown>(),
 }));
 
 vi.mock("mermaid", () => ({ default: mermaid }));
 
-import {
-  DiagramError,
-  renderDiagram,
-} from "../../../js/diagrams/engine_core.js";
-
-import { callArgs } from "../../support/guards";
-
-/** The order of the first call to a fake; a fake never called orders after every call. */
-function firstCallOrderOrLast(fake: {
-  mock: { invocationCallOrder: number[] };
-}): number {
+/**
+ * The order of the first call to a fake; a fake never called orders after every call.
+ *
+ * @param {{ mock: { invocationCallOrder: readonly number[] } }} fake - The fake to inspect.
+ * @returns {number} The order of its first call, or `Infinity` when it was never called.
+ */
+function firstCallOrderOrLast(
+  fake: Readonly<{
+    mock: Readonly<{ invocationCallOrder: readonly number[] }>;
+  }>,
+): number {
   return fake.mock.invocationCallOrder[0] ?? Infinity;
 }
 
 const THEME = { primaryColor: "rgb(216, 241, 236)" };
 const SOURCE = "flowchart TD\n  A --> B";
 
-/** A render that draws into the body the way Mermaid does, with its temporary element. */
+/**
+ * A render that draws into the body the way Mermaid does, with its temporary element.
+ *
+ * @param {string} svg - The SVG markup the render resolves to.
+ */
 function rendersInBody(svg: string): void {
   mermaid.render.mockImplementation((id: string) => {
     const holder = document.createElement("div");
@@ -58,8 +67,8 @@ describe("renderDiagram success: initializing and the source", () => {
 
     expect(mermaid.initialize).toHaveBeenCalledWith(
       expect.objectContaining({
-        securityLevel: "strict",
         htmlLabels: false,
+        securityLevel: "strict",
         startOnLoad: false,
         theme: "base",
       }),
@@ -128,16 +137,21 @@ describe("renderDiagram failures: refusals and limits", () => {
   it("reports a parser refusal as kind syntax and never renders", async () => {
     mermaid.parse.mockRejectedValue(new Error("Parse error on line 2"));
 
-    const error = await renderDiagram(SOURCE, THEME).catch((e: unknown) => e);
+    const error = await renderDiagram(SOURCE, THEME).catch(
+      (error_: unknown) => error_,
+    );
 
     expect(error).toBeInstanceOf(DiagramError);
     expect(asDouble<DiagramError>(error).kind).toBe("syntax");
     expect(mermaid.render).not.toHaveBeenCalled();
   });
   it("reports text over the size limit as kind limits, before Mermaid sees it", async () => {
-    const tooLong = `flowchart TD\n${"  A --> B\n".repeat(700)}`;
+    const lines = 700;
+    const tooLong = `flowchart TD\n${"  A --> B\n".repeat(lines)}`;
 
-    const error = await renderDiagram(tooLong, THEME).catch((e: unknown) => e);
+    const error = await renderDiagram(tooLong, THEME).catch(
+      (error_: unknown) => error_,
+    );
 
     expect(error).toBeInstanceOf(DiagramError);
     expect(asDouble<DiagramError>(error).kind).toBe("limits");
@@ -160,14 +174,18 @@ describe("renderDiagram failures: Mermaid failures and cleanup", () => {
       new Error("Edge limit exceeded. 61 edges found, but the limit is 60."),
     );
 
-    const error = await renderDiagram(SOURCE, THEME).catch((e: unknown) => e);
+    const error = await renderDiagram(SOURCE, THEME).catch(
+      (error_: unknown) => error_,
+    );
 
     expect(asDouble<DiagramError>(error).kind).toBe("limits");
   });
   it("reports a Mermaid failure after a valid parse as kind render", async () => {
     mermaid.render.mockRejectedValue(new Error("layout exploded"));
 
-    const error = await renderDiagram(SOURCE, THEME).catch((e: unknown) => e);
+    const error = await renderDiagram(SOURCE, THEME).catch(
+      (error_: unknown) => error_,
+    );
 
     expect(error).toBeInstanceOf(DiagramError);
     expect(asDouble<DiagramError>(error).kind).toBe("render");
@@ -180,13 +198,16 @@ describe("renderDiagram failures: Mermaid failures and cleanup", () => {
       throw new Error("layout exploded");
     });
 
-    await renderDiagram(SOURCE, THEME).catch(() => {});
+    await renderDiagram(SOURCE, THEME).catch(() => {
+      // The rejection is expected; the assertions check its effect.
+    });
 
     expect(document.body.children).toHaveLength(0);
   });
   it("rejects a source that is not a string with a TypeError", async () => {
+    const notAString = 42;
     await expect(
-      renderDiagram(asDouble<string>(42), THEME),
+      renderDiagram(asDouble<string>(notAString), THEME),
     ).rejects.toBeInstanceOf(TypeError);
   });
 });

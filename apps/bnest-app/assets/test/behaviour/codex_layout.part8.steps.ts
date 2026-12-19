@@ -17,6 +17,7 @@ import {
 } from "../support/shipped_css";
 import { recallOr, remember } from "./support/scenario_memory";
 import { here, laidOut, step } from "./codex_layout.part1.steps";
+import { TEXT_CONTRAST_MIN } from "../support/wcag_contrast";
 
 step(
   "the Codex Send button has the same background as the Family Chat Send button",
@@ -69,7 +70,7 @@ step("the Codex Send button text meets the contrast target", () => {
     resolveVars(declared["background"] ?? ""),
     resolveVars(declared["color"] ?? ""),
   );
-  expect(ratio).toBeGreaterThanOrEqual(4.5);
+  expect(ratio).toBeGreaterThanOrEqual(TEXT_CONTRAST_MIN);
 });
 
 // --- Attachments on a short window (chat.feature, Rule "Codex image attachments") ---------------------------------
@@ -132,18 +133,34 @@ function productionNumber(
   label: string,
 ): number {
   const match = pattern.exec(readFileSync(file, "utf8"));
-  if (!match) throw new Error(`production code declares no ${label}`);
+  if (!match) {
+    throw new Error(`production code declares no ${label}`);
+  }
   return Number(match[1]);
 }
 
-/** The most refusals the composer shows at once, as AttachmentRefusals declares it. */
+/**
+ * The most refusals the composer shows at once, as AttachmentRefusals declares it.
+ * @returns {number} The limit.
+ */
 export function visibleRefusalLimit(): number {
-  return productionNumber(REFUSALS_SOURCE, /@limit (\d+)/u, "refusal limit");
+  return productionNumber(
+    REFUSALS_SOURCE,
+    /@limit (?<limit>\d+)/u,
+    "refusal limit",
+  );
 }
 
-/** The most photos one message takes, as the domain declares it. */
+/**
+ * The most photos one message takes, as the domain declares it.
+ * @returns {number} The limit.
+ */
 function photoLimit(): number {
-  return productionNumber(DOMAIN_SOURCE, /@max_count (\d+)/u, "photo limit");
+  return productionNumber(
+    DOMAIN_SOURCE,
+    /@max_count (?<limit>\d+)/u,
+    "photo limit",
+  );
 }
 
 export function unsupportedRefusal(): string {
@@ -176,7 +193,7 @@ export function composerModel(): ComposerModel {
   return recallOr<ComposerModel>(COMPOSER_MODEL, { photos: 0, refusals: [] });
 }
 
-export function refuse(...messages: string[]): void {
+export function refuse(...messages: readonly string[]): void {
   const model = composerModel();
   remember(COMPOSER_MODEL, {
     photos: model.photos,

@@ -10,15 +10,18 @@
 import { sniffPhoto } from "./photo_bytes.js";
 import { sendWaitMethods } from "./chat_attach_send_wait.js";
 import { createUploader } from "./chat_attach_upload.js";
+import { isTimerHandle } from "./family_chat/clock.js";
 
 export const ATTACH_MAX_COUNT = 4;
-export const ATTACH_MAX_BYTES = 5 * 1024 * 1024;
+const ATTACH_MAX_MIB = 5;
+const BYTES_PER_MIB = 1_048_576;
+export const ATTACH_MAX_BYTES = ATTACH_MAX_MIB * BYTES_PER_MIB;
 
 export const ATTACH_REFUSAL_MESSAGES = Object.freeze({
   empty: "This file is empty.",
   tooLarge: "Each photo must be 5 MiB or smaller.",
-  unsupported: "Only PNG, JPEG, GIF or WebP photos can be attached.",
   tooMany: "You can attach up to 4 photos.",
+  unsupported: "Only PNG, JPEG, GIF or WebP photos can be attached.",
   uploadFailed: "The photo could not be saved. Try again.",
 });
 
@@ -37,10 +40,16 @@ export const ATTACH_REFUSAL_MESSAGES = Object.freeze({
  * @returns {Promise<"empty" | "tooLarge" | "unsupported" | null>} the refusal reason key, or null
  */
 async function refusalFor(file) {
-  if (file.size === 0) return "empty";
-  if (file.size > ATTACH_MAX_BYTES) return "tooLarge";
+  if (file.size === 0) {
+    return "empty";
+  }
+  if (file.size > ATTACH_MAX_BYTES) {
+    return "tooLarge";
+  }
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (sniffPhoto(bytes) === null) return "unsupported";
+  if (sniffPhoto(bytes) === null) {
+    return "unsupported";
+  }
   // Where the browser can decode, a payload it cannot open is refused too:
   // the structural walk cannot see a corrupt compressed stream inside an
   // otherwise well-formed container.
@@ -49,20 +58,53 @@ async function refusalFor(file) {
       const bitmap = await globalThis.createImageBitmap(file);
       const decodable = bitmap.width > 0 && bitmap.height > 0;
       bitmap.close();
-      if (!decodable) return "unsupported";
+      if (!decodable) {
+        return "unsupported";
+      }
     } catch (error) {
       // A TypeError means this realm's decoder will not take a File at all
       // (a test DOM shim), not that the bytes failed to decode; only a real
       // decode rejection refuses the photo.
-      if (!(error instanceof TypeError)) return "unsupported";
+      if (!(error instanceof TypeError)) {
+        return "unsupported";
+      }
     }
   }
   return null;
 }
 
-/** @param {AttachDraftItem[]} items */
+/**
+ * @typedef {object} DraftReadMethods
+ * @property {() => boolean} hasUnready
+ * @property {() => AttachDraftItem[]} items
+ * @property {() => string[]} readyIds
+ */
+
+/**
+ * @typedef {object} DraftEditMethods
+ * @property {() => void} clear
+ * @property {(key: string) => boolean} remove
+ * @property {(key: string) => boolean} retry
+ */
+
+/**
+ * @typedef {{add: (files: Iterable<File>) => Promise<{refusals: string[]}>}} DraftAddMethod
+ */
+
+/**
+ * @typedef {DraftReadMethods & DraftEditMethods & DraftAddMethod & ReturnType<typeof sendWaitMethods>} AttachDraft
+ */
+
+/**
+ * @param {AttachDraftItem[]} items
+ * @returns {DraftReadMethods}
+ */
 function readMethods(items) {
   return {
+    /** @returns {boolean} true while any photo is not ready to send */
+    hasUnready() {
+      return items.some((item) => item.status !== "ready");
+    },
     /** @returns {AttachDraftItem[]} the draft items in pick order */
     items() {
       return [...items];
@@ -75,10 +117,6 @@ function readMethods(items) {
           : [],
       );
     },
-    /** @returns {boolean} true while any photo is not ready to send */
-    hasUnready() {
-      return items.some((item) => item.status !== "ready");
-    },
   };
 }
 
@@ -90,22 +128,20 @@ function readMethods(items) {
  *   revokeObjectURL: (url: string) => void,
  *   onChange: () => void,
  * }} hooks
+ * @returns {DraftEditMethods}
  */
 function editMethods(
   items,
   { startUpload, discard, revokeObjectURL, onChange },
 ) {
   return {
-    /**
-     * Re-uploads one failed photo from the file the draft kept.
-     * @param {string} key
-     * @returns {boolean} whether the item was there to retry
-     */
-    retry(key) {
-      const item = items.find((candidate) => candidate.key === key);
-      if (!item || item.status !== "failed") return false;
-      startUpload(item);
-      return true;
+    /** Empties the draft, revoking every preview URL. Server copies are the caller's to discard. */
+    clear() {
+      for (const item of items) {
+        revokeObjectURL(item.previewUrl);
+      }
+      items.length = 0;
+      onChange();
     },
     /**
      * Drops one photo from the draft, discarding its server copy when it
@@ -116,18 +152,29 @@ function editMethods(
     remove(key) {
       const index = items.findIndex((candidate) => candidate.key === key);
       const item = items[index];
-      if (!item) return false;
+      if (!item) {
+        return false;
+      }
       items.splice(index, 1);
       revokeObjectURL(item.previewUrl);
-      if (item.attachmentId !== null) void discard(item.attachmentId);
+      if (item.attachmentId !== null) {
+        void discard(item.attachmentId);
+      }
       onChange();
       return true;
     },
-    /** Empties the draft, revoking every preview URL. Server copies are the caller's to discard. */
-    clear() {
-      for (const item of items) revokeObjectURL(item.previewUrl);
-      items.length = 0;
-      onChange();
+    /**
+     * Re-uploads one failed photo from the file the draft kept.
+     * @param {string} key
+     * @returns {boolean} whether the item was there to retry
+     */
+    retry(key) {
+      const item = items.find((candidate) => candidate.key === key);
+      if (item?.status !== "failed") {
+        return false;
+      }
+      startUpload(item);
+      return true;
     },
   };
 }
@@ -151,30 +198,40 @@ async function addFiles(items, hooks, files) {
   const reasons = await Promise.all(picked.map((file) => refusalFor(file)));
   /** @type {string[]} */
   const refusals = [];
-  picked.forEach((file, index) => {
+  for (const [index, file] of picked.entries()) {
     if (items.length >= ATTACH_MAX_COUNT) {
       refusals.push(ATTACH_REFUSAL_MESSAGES.tooMany);
-      return;
+      continue;
     }
     const reason = reasons[index];
     if (reason !== null && reason !== undefined) {
       refusals.push(ATTACH_REFUSAL_MESSAGES[reason]);
-      return;
+      continue;
     }
     /** @type {AttachDraftItem} */
     const item = {
-      key: `photo-${sequence()}`,
-      file,
-      previewUrl: createObjectURL(file),
-      status: "uploading",
       attachmentId: null,
       error: null,
+      file,
+      key: `photo-${sequence()}`,
+      previewUrl: createObjectURL(file),
+      status: "uploading",
     };
     items.push(item);
     startUpload(item);
-  });
-  if (refusals.length > 0) onChange();
+  }
+  if (refusals.length > 0) {
+    onChange();
+  }
   return { refusals };
+}
+
+/**
+ * The page's document, which a test without a DOM does not have.
+ * @returns {Document | undefined}
+ */
+function pageDocument() {
+  return globalThis.document;
 }
 
 /**
@@ -185,11 +242,9 @@ async function addFiles(items, hooks, files) {
  * @returns {string}
  */
 function defaultCreateObjectURL(file) {
-  const viewUrl = globalThis.document?.defaultView?.URL ?? globalThis.URL;
+  const viewUrl = pageDocument()?.defaultView?.URL ?? globalThis.URL;
   try {
-    return viewUrl && "createObjectURL" in viewUrl
-      ? viewUrl.createObjectURL(file)
-      : "";
+    return "createObjectURL" in viewUrl ? viewUrl.createObjectURL(file) : "";
   } catch {
     return "";
   }
@@ -197,13 +252,30 @@ function defaultCreateObjectURL(file) {
 
 /** @param {string} url */
 function defaultRevokeObjectURL(url) {
-  const viewUrl = globalThis.document?.defaultView?.URL ?? globalThis.URL;
+  const viewUrl = pageDocument()?.defaultView?.URL ?? globalThis.URL;
   try {
-    if (url && viewUrl && "revokeObjectURL" in viewUrl)
+    if (url && "revokeObjectURL" in viewUrl) {
       viewUrl.revokeObjectURL(url);
+    }
   } catch {
     // Already gone; revoking is cleanup, not behavior.
   }
+}
+
+/**
+ * Stops tracking a pick once it settles either way; a failed pick reaches its
+ * caller through `add`'s own promise.
+ * @param {Set<Promise<unknown>>} pendingAdds
+ * @param {Promise<unknown>} adding
+ * @returns {Promise<void>}
+ */
+async function forgetWhenSettled(pendingAdds, adding) {
+  try {
+    await adding;
+  } catch {
+    // Reported to the caller of `add`, not here.
+  }
+  pendingAdds.delete(adding);
 }
 
 /**
@@ -218,6 +290,7 @@ function defaultRevokeObjectURL(url) {
  *   onChange: () => void,
  * }} hooks
  * @param {Set<Promise<unknown>>} pendingAdds
+ * @returns {DraftAddMethod}
  */
 function addMethod(items, hooks, pendingAdds) {
   let counter = 0;
@@ -229,12 +302,14 @@ function addMethod(items, hooks, pendingAdds) {
     },
   };
   return {
-    /** @param {Iterable<File>} files */
+    /**
+     * @param {Iterable<File>} files
+     * @returns {Promise<{refusals: string[]}>}
+     */
     add(files) {
       const adding = addFiles(items, sequenced, files);
       pendingAdds.add(adding);
-      const forget = () => pendingAdds.delete(adding);
-      void adding.then(forget, forget);
+      void forgetWhenSettled(pendingAdds, adding);
       return adding;
     },
   };
@@ -251,19 +326,22 @@ function addMethod(items, hooks, pendingAdds) {
  *   setTimer?: (fn: () => void, delayMs: number) => unknown,
  *   clearTimer?: (handle: unknown) => void,
  * }} options
+ * @returns {AttachDraft}
  */
 export function createAttachDraft({
   upload,
   discard = () => Promise.resolve(),
-  onChange = () => {},
+  onChange = () => {
+    // Without a listener a change shows nowhere.
+  },
   createObjectURL = defaultCreateObjectURL,
   revokeObjectURL = defaultRevokeObjectURL,
   setTimer = (fn, delayMs) => setTimeout(fn, delayMs),
-  clearTimer = (handle) =>
-    clearTimeout(
-      /** @type {number} */
-      (handle),
-    ),
+  clearTimer = (handle) => {
+    if (isTimerHandle(handle)) {
+      clearTimeout(handle);
+    }
+  },
 }) {
   /** @type {AttachDraftItem[]} */
   const items = [];
@@ -272,24 +350,24 @@ export function createAttachDraft({
   /** @type {Set<Promise<unknown>>} */
   const pendingAdds = new Set();
   const startUpload = createUploader({
-    upload,
     onChange,
     pendingUploads,
+    upload,
     uploadFailedMessage: ATTACH_REFUSAL_MESSAGES.uploadFailed,
   });
   return {
     ...readMethods(items),
-    ...editMethods(items, { startUpload, discard, revokeObjectURL, onChange }),
+    ...editMethods(items, { discard, onChange, revokeObjectURL, startUpload }),
     ...sendWaitMethods({
-      items,
-      pendingUploads,
-      pendingAdds,
-      setTimer,
       clearTimer,
+      items,
+      pendingAdds,
+      pendingUploads,
+      setTimer,
     }),
     ...addMethod(
       items,
-      { startUpload, createObjectURL, onChange },
+      { createObjectURL, onChange, startUpload },
       pendingAdds,
     ),
   };

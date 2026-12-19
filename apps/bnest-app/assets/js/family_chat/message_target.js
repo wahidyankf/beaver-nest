@@ -8,11 +8,11 @@ export const MESSAGE_SELECTOR = '[data-role="family-chat-message"]';
  * @returns {HTMLElement | null}
  */
 export function messageElementFrom(target) {
-  if (!(target instanceof Element)) return null;
-  return (
-    /** @type {HTMLElement | null} */
-    (target.closest(MESSAGE_SELECTOR))
-  );
+  if (!(target instanceof Element)) {
+    return null;
+  }
+  const message = target.closest(MESSAGE_SELECTOR);
+  return message instanceof HTMLElement ? message : null;
 }
 
 /**

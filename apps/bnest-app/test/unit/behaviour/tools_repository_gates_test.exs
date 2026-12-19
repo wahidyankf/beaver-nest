@@ -593,7 +593,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
         - id: test-integration
           type: check
           command:
-            executable: npm
+            executable: pnpm
             args:
               - { literal: test:integration }
           run-on:
@@ -602,7 +602,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
         - id: test-e2e-be
           type: check
           command:
-            executable: npm
+            executable: pnpm
             args:
               - { literal: bnest-app-be-e2e }
           run-on:
@@ -610,7 +610,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
         - id: test-e2e-fe-chromium
           type: check
           command:
-            executable: npm
+            executable: pnpm
             args:
               - { literal: bnest-app-fe-e2e }
               - { literal: --project=chromium }
@@ -619,7 +619,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
         - id: test-e2e-fe-tablet-chromium
           type: check
           command:
-            executable: npm
+            executable: pnpm
             args:
               - { literal: bnest-app-fe-e2e }
               - { literal: --project=tablet-chromium }
@@ -628,7 +628,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
         - id: test-e2e-fe-mobile-chromium
           type: check
           command:
-            executable: npm
+            executable: pnpm
             args:
               - { literal: bnest-app-fe-e2e }
               - { literal: --project=mobile-chromium }

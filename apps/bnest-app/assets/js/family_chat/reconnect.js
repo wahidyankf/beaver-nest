@@ -22,17 +22,27 @@
  * }} ReconnectState
  */
 
+/**
+ * @typedef {{
+ *   resubscribe?: () => Promise<void>,
+ *   fetchMissed?: (highestCommittedId: string | null) => Promise<unknown[]>,
+ *   mergeMessages?: (messages: unknown[]) => Promise<void>,
+ *   onPause?: () => void,
+ *   onResume?: () => void,
+ * }} CallbackBindings
+ */
+
 /** @returns {ReconnectState} */
 function createReconnectState() {
   return {
+    fetchMissed: null,
     generation: 0,
     highestCommittedId: null,
-    pendingCatchUpMessages: [],
-    resubscribe: null,
-    fetchMissed: null,
     mergeMessages: null,
     onPause: null,
     onResume: null,
+    pendingCatchUpMessages: [],
+    resubscribe: null,
   };
 }
 
@@ -42,17 +52,10 @@ function createReconnectState() {
  * closures; every argument is optional so a partial binding skips the
  * corresponding step.
  * @param {ReconnectState} state
+ * @returns {(bindings?: CallbackBindings) => void}
  */
 function createCallbackBinder(state) {
-  /**
-   * @param {{
-   *   resubscribe?: () => Promise<void>,
-   *   fetchMissed?: (highestCommittedId: string | null) => Promise<unknown[]>,
-   *   mergeMessages?: (messages: unknown[]) => Promise<void>,
-   *   onPause?: () => void,
-   *   onResume?: () => void,
-   * }} [bindings]
-   */
+  /** @param {CallbackBindings} [bindings] */
   return function bindBrowserCallbacks({
     resubscribe,
     fetchMissed,
@@ -68,21 +71,36 @@ function createCallbackBinder(state) {
   };
 }
 
-// Not `async` (no `await` inside): `promoteSlot` still `await`s each call,
-// which resolves a non-Promise return value immediately, keeping the
-// ordered sequence's shape uniform across every step.
+// Not `async` (no `await` inside): `promoteSlot` calls each of these
+// in order, and takes a turn (`nextTurn`) after each one.
+/**
+ * @typedef {object} BookkeepingSteps
+ * @property {() => void} closePriorSocketStep
+ * @property {() => void} pauseDrainStep
+ * @property {() => void} recreateSocketStep
+ * @property {() => void} resumeDrainStep
+ */
+
+/**
+ * @typedef {object} AsyncSteps
+ * @property {(myGeneration: number) => Promise<void>} catchUpQueryStep
+ * @property {() => Promise<void>} mergeByServerIdStep
+ * @property {() => Promise<void>} subscribeFirstStep
+ */
+
 /**
  * @param {ReconnectState} state
  * @param {{close: () => void}|null} socketClient
+ * @returns {BookkeepingSteps}
  */
 function createBookkeepingSteps(state, socketClient) {
   return {
-    pauseDrainStep() {
-      state.onPause?.();
-    },
-
     closePriorSocketStep() {
       socketClient?.close();
+    },
+
+    pauseDrainStep() {
+      state.onPause?.();
     },
 
     recreateSocketStep() {
@@ -95,23 +113,23 @@ function createBookkeepingSteps(state, socketClient) {
   };
 }
 
-/** @param {ReconnectState} state */
+/**
+ * @param {ReconnectState} state
+ * @returns {AsyncSteps}
+ */
 function createAsyncSteps(state) {
   return {
-    async subscribeFirstStep() {
-      // The GraphQL subscription channel join must complete before the
-      // catch-up query runs, so no committed message can land in the gap
-      // between them.
-      if (state.resubscribe) await state.resubscribe();
-    },
-
     /** @param {number} myGeneration */
     async catchUpQueryStep(myGeneration) {
-      if (!state.fetchMissed) return;
-      const missed = (await state.fetchMissed(state.highestCommittedId)) ?? [];
+      if (!state.fetchMissed) {
+        return;
+      }
+      const missed = await state.fetchMissed(state.highestCommittedId);
       // A newer promotion started while this query was in flight; its own
       // catch-up owns the gap from here.
-      if (myGeneration !== state.generation) return;
+      if (myGeneration !== state.generation) {
+        return;
+      }
       state.pendingCatchUpMessages = missed;
     },
 
@@ -120,6 +138,15 @@ function createAsyncSteps(state) {
         await state.mergeMessages(state.pendingCatchUpMessages);
       }
       state.pendingCatchUpMessages = [];
+    },
+
+    async subscribeFirstStep() {
+      // The GraphQL subscription channel join must complete before the
+      // catch-up query runs, so no committed message can land in the gap
+      // between them.
+      if (state.resubscribe) {
+        await state.resubscribe();
+      }
     },
   };
 }
@@ -139,6 +166,11 @@ function createAsyncSteps(state) {
  *   feature-author-facing API -- deliberately named without a leading
  *   underscore (oxlint's `no-underscore-dangle` forbids that convention
  *   here), so the doc comments carry that signal instead.
+ * @returns {{
+ *   bindBrowserCallbacks: (bindings?: CallbackBindings) => void,
+ *   setHighestCommittedId: (id: string | null | undefined) => void,
+ *   generation: () => number,
+ * } & BookkeepingSteps & AsyncSteps}
  */
 export function createReconnect({ socketClient = null } = {}) {
   const state = createReconnectState();
@@ -150,7 +182,9 @@ export function createReconnect({ socketClient = null } = {}) {
      * `promoteSlot` knows where its catch-up gap starts. */
     /** @param {string | null | undefined} id */
     setHighestCommittedId(id) {
-      if (id !== null && id !== undefined) state.highestCommittedId = id;
+      if (id !== null && id !== undefined) {
+        state.highestCommittedId = id;
+      }
     },
 
     ...createBookkeepingSteps(state, socketClient),
@@ -160,24 +194,39 @@ export function createReconnect({ socketClient = null } = {}) {
 }
 
 /**
+ * Lets the work a synchronous step queued (the closed socket's own handlers
+ * among it) run before the next step starts. The sequence has always taken
+ * this turn after each step; run back to back, a reconnect after a dropped
+ * socket never settles.
+ * @returns {Promise<void>}
+ */
+function nextTurn() {
+  return Promise.resolve();
+}
+
+/**
  * Runs the full ordered reconnect sequence once Caddy has routed a
  * replacement slot (tech-doc 003).
  *
  * @param {ReturnType<typeof createReconnect>} reconnect
  */
 export async function promoteSlot(reconnect) {
-  await reconnect.pauseDrainStep();
+  reconnect.pauseDrainStep();
+  await nextTurn();
   // Resumed whether or not the rest finished: a catch-up that gave up would
   // otherwise leave the outbox paused for good, holding every queued send.
   try {
-    await reconnect.closePriorSocketStep();
-    await reconnect.recreateSocketStep();
+    reconnect.closePriorSocketStep();
+    await nextTurn();
+    reconnect.recreateSocketStep();
+    await nextTurn();
     const myGeneration = reconnect.generation();
     await reconnect.subscribeFirstStep();
     await reconnect.catchUpQueryStep(myGeneration);
     await reconnect.mergeByServerIdStep();
   } finally {
-    await reconnect.resumeDrainStep();
+    reconnect.resumeDrainStep();
+    await nextTurn();
   }
 }
 

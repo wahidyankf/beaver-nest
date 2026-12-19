@@ -7,7 +7,7 @@ import {
   expectDeploymentFailure,
 } from "./release-test-support-03.mjs";
 
-import { join } from "node:path";
+import path from "node:path";
 
 import { revision } from "./release-test-support-01.mjs";
 import { systemdLog } from "./release-test-support-05.mjs";
@@ -21,7 +21,13 @@ import {
   captureStdout,
 } from "./release-test-support-02.mjs";
 
-import { deploymentStateFor, failure } from "./release-test-values.mjs";
+import {
+  deploymentStateFor,
+  deploymentStateOf,
+  failure,
+  fieldOf,
+  parsedJson,
+} from "./release-test-values.mjs";
 
 // Every test starts with an empty call log, so no assertion can pass on a call
 // that an earlier test made.
@@ -37,46 +43,50 @@ function previousSlotRollbackScenario() {
   const runs = [];
   const tool = createDeploymentTool({
     commandArguments: ["deploy:rollback"],
-    paths,
     deploymentRoot: root,
-    service: recordingService([]),
+    paths,
     run: (command, args) => {
       runs.push([command, ...args]);
       return { status: 0, stdout: "" };
     },
+    service: recordingService([]),
     spawnSync: (_command, args) => {
-      if (args.includes("-w")) return { status: 0, stdout: "200" };
+      if (args.includes("-w")) {
+        return { status: 0, stdout: "200" };
+      }
       return {
         status: 0,
         stdout: `HTTP/1.1 200 OK\r\nx-bnest-revision: ${revision}\r\n`,
       };
     },
     state: () => {
+      /** @type {unknown} */
+      let saved;
       try {
-        return JSON.parse(readFileSync(paths.state, "utf8"));
+        saved = parsedJson(readFileSync(paths.state, "utf8"));
       } catch {
         return {
-          activeSlot: "green",
-          activeRevision: "new",
-          previousSlot: "blue",
+          ...deploymentStateFor("green", "new"),
           previousRevision: revision,
+          previousSlot: "blue",
         };
       }
+      return deploymentStateOf(saved);
     },
   });
   writeFileSync(
-    join(paths.slots, "blue.json"),
+    path.join(paths.slots, "blue.json"),
     `${JSON.stringify({ revision })}\n`,
   );
   const printed = captureStdout(() => tool.dispatch("deploy:rollback"));
-  assert.equal(JSON.parse(printed).activeSlot, "blue");
+  assert.equal(fieldOf(parsedJson(printed), "activeSlot"), "blue");
   assert.ok(
     runs.some(
       ([command, ...args]) => command === "caddy" && args[0] === "reload",
     ),
     "rollback reloads Caddy for the previous slot",
   );
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { force: true, recursive: true });
 }
 
 function noPreviousSlotRollbackScenario() {
@@ -84,10 +94,10 @@ function noPreviousSlotRollbackScenario() {
   const paths = makeDeploymentPaths(root);
   const tool = createDeploymentTool({
     commandArguments: ["deploy:rollback"],
-    paths,
     deploymentRoot: root,
-    service: recordingService([]),
+    paths,
     run: () => ({ status: 0, stdout: "" }),
+    service: recordingService([]),
     spawnSync: () => ({ status: 0, stdout: "" }),
     state: () => deploymentStateFor("blue", revision),
   });
@@ -96,10 +106,10 @@ function noPreviousSlotRollbackScenario() {
     failure(error).message,
     "No previous slot is available for rollback.",
   );
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { force: true, recursive: true });
 }
 
-test("deployment: rollback returns traffic to the previous slot or refuses", () => {
+await test("deployment: rollback returns traffic to the previous slot or refuses", () => {
   // A previous slot exists and becomes active again.
   previousSlotRollbackScenario();
 

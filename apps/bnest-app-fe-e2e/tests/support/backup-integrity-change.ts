@@ -1,5 +1,7 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
+  isStringList,
   liveJson,
   problemLines,
   required,
@@ -8,11 +10,18 @@ import {
   expectedSummary,
   expectSummary,
   summaryOf,
-  type IntegrityWorld,
 } from "./backup-integrity-label";
+import type { IntegrityWorld } from "./backup-integrity-label";
 import { focusDescriptor, readTrace } from "./backup-integrity-page";
 
 // The label as it changes after a save, and what it discloses.
+
+function resultIndex(
+  trace: { readonly texts: readonly string[] },
+  result: string,
+): number {
+  return trace.texts.findIndex((text) => text.includes(result));
+}
 
 export async function expectCheckingThenResult(
   page: Page,
@@ -31,10 +40,6 @@ export async function expectCheckingThenResult(
     -1,
   );
   expect(checking).toBeLessThan(resultIndex(trace, result));
-}
-
-function resultIndex(trace: { texts: string[] }, result: string): number {
-  return trace.texts.findIndex((text) => text.includes(result));
 }
 
 export async function expectOneNeedsAttention(
@@ -56,7 +61,7 @@ export async function expectFocusStays(
   // the reply, for every form of the app: the control must be back in focus once the save has
   // settled, and while the label changed focus was on it or nowhere, never on anything else.
   await expect
-    .poll(() => focusDescriptor(page), { timeout: resultTimeout })
+    .poll(async () => focusDescriptor(page), { timeout: resultTimeout })
     .toBe(stays);
   const trace = await readTrace(page);
   expect(
@@ -72,15 +77,26 @@ export function expectPrivateFree(world: IntegrityWorld): void {
   const html = required(world.labelHtml);
   const facts = required(world.facts);
   expect(html, "the Backup files label was rendered").toContain("Backup files");
-  for (const value of facts.privateValues) expect(html).not.toContain(value);
+  for (const value of facts.privateValues) {
+    expect(html).not.toContain(value);
+  }
   expect(html).not.toMatch(/[0-9a-f]{64}/iu);
   expect(html).not.toMatch(/(?:^|[\s"'=(])\/(?:[\w.~-]+\/)+[\w.~-]+/u);
 }
 
 export function readReport(world: IntegrityWorld): void {
-  world.report = liveJson<{ lines: string[] }>(
-    "BnestApp.Test.BackupIntegrity.browser_report!()",
-  ).lines;
+  const report = liveJson("BnestApp.Test.BackupIntegrity.browser_report!()");
+  if (
+    typeof report !== "object" ||
+    report === null ||
+    !("lines" in report) ||
+    !isStringList(report.lines)
+  ) {
+    throw new Error(
+      `the browser report is unreadable: ${JSON.stringify(report)}`,
+    );
+  }
+  world.report = [...report.lines];
 }
 
 export async function expectMatchesReport(

@@ -26,16 +26,22 @@ export const TOUCH_TARGET_PX = 44;
 /** The widest screen the phone header rules cover (the `max-width: 767px` media query). */
 export const PHONE_WIDTH_PX = 767;
 
-/** Fails the step when the condition does not hold. Vitest's `expect` without a matcher asserts nothing. */
+/**
+ * Fails the step when the condition does not hold. Vitest's `expect` without a matcher asserts nothing.
+ * @param {boolean} condition - The condition that must hold.
+ * @param {string} message - The failure message.
+ */
 export function check(condition: boolean, message: string): void {
-  if (!condition) throw new Error(message);
+  if (!condition) {
+    throw new Error(message);
+  }
 }
 
 const registry: StepDefinition[] = [];
 
 export function step(
   expression: string,
-  handler: (...args: string[]) => void | Promise<void>,
+  handler: (...args: readonly string[]) => void | Promise<void>,
 ): void {
   const wrapped: StepHandler = async (context, ...args) => {
     await handler(...args);
@@ -47,6 +53,8 @@ export function step(
 export function codexComposerSteps(): readonly StepDefinition[] {
   return registry;
 }
+
+let page: Page | null = null;
 
 /** Forgets the page a scenario built; `verify.ts` calls this after every scenario. */
 export function resetCodexComposer(): void {
@@ -64,36 +72,43 @@ interface Page {
   readonly form: HTMLFormElement;
   submits: number;
   clears: number;
-  hook?: { mounted(): void; beforeUpdate(): void; updated(): void };
+  hook?: { mounted: () => void; beforeUpdate: () => void; updated: () => void };
 }
-
-let page: Page | null = null;
 
 // The window the keys read: its width comes from the layout binding's viewport and its pointer from the pointer step.
 // The keys read the pointer only; the width is there so a rule that read it would change the outcome, and the cross
 // rows would catch it.
 const view = {
   get innerWidth(): number {
-    return recallOr("codexViewport", { width: 1280, height: 800 }).width;
+    return recallOr("codexViewport", { height: 800, width: 1280 }).width;
   },
   matchMedia(query: string) {
     // Only the pointer queries are evaluated. Any other query is a width or a preference the double cannot answer, so it
     // throws rather than answering false and letting a width rule pass unseen.
-    if (query === "(display-mode: standalone)")
+    if (query === "(display-mode: standalone)") {
       return asDouble<MediaQueryList>({
+        addEventListener() {
+          // The double's media query never changes, so no listener is ever called.
+        },
         matches: false,
         media: query,
-        addEventListener() {},
-        removeEventListener() {},
+        removeEventListener() {
+          // The double's media query never changes, so no listener is ever called.
+        },
       });
-    if (!/^\(pointer: (coarse|fine)\)$/u.test(query)) {
+    }
+    if (!/^\(pointer: (?:coarse|fine)\)$/u.test(query)) {
       throw new Error(`the matchMedia double does not evaluate ${query}`);
     }
     return {
+      addEventListener() {
+        // The double's media query never changes, so no listener is ever called.
+      },
       matches: query === "(pointer: coarse)" && recallOr("codexCoarse", false),
       media: query,
-      addEventListener() {},
-      removeEventListener() {},
+      removeEventListener() {
+        // The double's media query never changes, so no listener is ever called.
+      },
     };
   },
 };
@@ -124,27 +139,27 @@ const CHAT_PAGE_MARKUP = `
 
 function openPage(): Page {
   const window = new Window({ url: "http://localhost/chat" });
-  const document = window.document;
+  const { document } = window;
   document.body.innerHTML = CHAT_PAGE_MARKUP;
   const textarea = asDouble<HTMLTextAreaElement>(
     document.querySelector("textarea"),
   );
   const form = asDouble<HTMLFormElement>(document.querySelector("form"));
   const built: Page = {
-    window,
+    clears: 0,
     document: asDouble<Document>(document),
-    textarea,
     form,
     submits: 0,
-    clears: 0,
+    textarea,
+    window,
   };
   // The same hook app.js registers on the message box. It mounts before the submit model, so it records the sent text
   // first, as LiveView's own submit handling runs after the form's listeners.
   const hook = asDouble<{
     el: HTMLElement;
-    mounted(): void;
-    beforeUpdate(): void;
-    updated(): void;
+    mounted: () => void;
+    beforeUpdate: () => void;
+    updated: () => void;
   }>(Object.assign(Object.create(ChatComposer), { el: textarea }));
   hook.mounted();
   built.hook = hook;
@@ -173,30 +188,34 @@ function openPage(): Page {
 }
 
 export function currentPage(): Page {
-  if (page === null) page = openPage();
+  page ??= openPage();
   return page;
 }
 
-/** Dispatches a key press as the browser does; a key the page does not prevent types its newline. */
+/**
+ * Dispatches a key press as the browser does; a key the page does not prevent types its newline.
+ * @param {string} key - The key name.
+ * @param {Readonly<{ shiftKey?: boolean; isComposing?: boolean }>} [options] - The key's modifier and composition state.
+ */
 export function press(
   key: string,
-  options: { shiftKey?: boolean; isComposing?: boolean } = {},
+  options: Readonly<{ shiftKey?: boolean; isComposing?: boolean }> = {},
 ): void {
   const built = currentPage();
   // The keydown is dispatched even to a disabled box: the production guard in chat_keys.js must be what stops a send.
   const target = built.document.activeElement ?? built.document.body;
   const down = new built.window.KeyboardEvent("keydown", {
-    key,
-    shiftKey: options.shiftKey ?? false,
-    isComposing: options.isComposing ?? false,
     bubbles: true,
     cancelable: true,
+    isComposing: options.isComposing ?? false,
+    key,
+    shiftKey: options.shiftKey ?? false,
   });
   target.dispatchEvent(asDouble<Event>(down));
   if (
     !down.defaultPrevented &&
     key === "Enter" &&
-    !options.isComposing &&
+    options.isComposing !== true &&
     target === built.textarea
   ) {
     built.textarea.value += "\n";
@@ -205,6 +224,8 @@ export function press(
 
 export function click(selector: string): void {
   const element = currentPage().document.querySelector<HTMLElement>(selector);
-  if (!element) throw new Error(`no element matches ${selector}`);
+  if (!element) {
+    throw new Error(`no element matches ${selector}`);
+  }
   element.click();
 }

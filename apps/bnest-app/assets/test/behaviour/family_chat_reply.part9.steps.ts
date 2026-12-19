@@ -21,7 +21,7 @@ import {
 } from "./support/browser_room";
 import { recall, remember } from "./support/scenario_memory";
 import {
-  AYAH,
+  ayah,
   expect,
   messageElement,
   open,
@@ -34,21 +34,24 @@ import {
 } from "./family_chat_reply.part1.steps";
 import { ORIGINAL, sendAndCommit } from "./family_chat_reply.part4.steps";
 
+/** How long before now the leftover message was written. */
+const WRITTEN_AGO_MS = 60_000;
+
 step(
   "a message was left waiting to send before the app was updated",
   async () => {
-    post({ body: ORIGINAL, sender: AYAH() });
+    post({ body: ORIGINAL, sender: ayah() });
     const id = "a1b2c3d4-0000-4000-8000-000000000048";
     // The row exactly as a bundle from before replies wrote it: the key is
     // absent, not empty.
     device().persistence.seed(namespaceOf(visitor()), {
-      clientMessageId: id,
-      body: "Written before replies existed",
-      status: STATUS.WAITING,
       attempt: 0,
-      retryCount: 0,
-      createdAt: device().now - 60_000,
+      body: "Written before replies existed",
+      clientMessageId: id,
+      createdAt: device().now - WRITTEN_AGO_MS,
       nextRetryAt: 0,
+      retryCount: 0,
+      status: STATUS.WAITING,
     });
     remember("clientMessageId", id);
     setDeviceOnline(device(), false);
@@ -104,8 +107,8 @@ step(
   async (pathname) => {
     // The held bundle is the pre-reply bundle: every document it sends is
     // the frozen one from before replies, judged by this revision's schema.
-    post({ body: "Dinner is ready", sender: AYAH() });
-    await openRoomPage({ pathname, bundle: "previous" });
+    post({ body: "Dinner is ready", sender: ayah() });
+    await openRoomPage({ bundle: "previous", pathname });
   },
 );
 
@@ -125,11 +128,13 @@ step("the room loads", async () => {
   // the room needs cannot go missing without a failure.
   for (const message of server().messages) {
     expect(
-      rowFor(message.id)?.textContent?.includes(message.body) === true,
+      rowFor(message.id)?.textContent.includes(message.body) === true,
       `message ${message.id} is not shown with its body`,
     );
   }
-  if (page.bundle === "previous") expectPreviousBundle();
+  if (page.bundle === "previous") {
+    expectPreviousBundle();
+  }
 });
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A browser still running the older app version can open the room and send after an update

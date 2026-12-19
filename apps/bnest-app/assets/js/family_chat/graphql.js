@@ -21,13 +21,20 @@ const GRAPHQL_PATH = "/api/graphql";
 const SOCKET_PATH = "/api/graphql/socket";
 const CONTROL_TOPIC = "__absinthe__:control";
 
+/** @returns {string} the page's CSRF token, or empty when the page has none */
 function csrfToken() {
   const meta = document.querySelector("meta[name='csrf-token']");
   return meta instanceof HTMLMetaElement ? meta.content : "";
 }
 
 /**
- * @typedef {(query: string, variables: Record<string, unknown>) => Promise<any>} GraphqlRequest
+ * A GraphQL response body. Only its being an object is checked here; each caller narrows the `data` and `errors`
+ * its own document returns.
+ * @typedef {{data?: unknown, errors?: unknown}} GraphqlResponse
+ */
+
+/**
+ * @typedef {(query: string, variables: Record<string, unknown>) => Promise<GraphqlResponse>} GraphqlRequest
  */
 
 /**
@@ -36,55 +43,84 @@ function csrfToken() {
  */
 
 /**
+ * The `message` of one GraphQL error, as text; anything without one reads as empty.
+ * @param {unknown} error
+ * @returns {string}
+ */
+function errorMessage(error) {
+  if (typeof error !== "object" || error === null || !("message" in error)) {
+    return "";
+  }
+  return typeof error.message === "string" ? error.message : "";
+}
+
+/**
+ * @param {unknown} errors
+ * @returns {boolean}
+ */
+function mentionsAttachments(errors) {
+  if (!Array.isArray(errors)) {
+    return false;
+  }
+  return errors.some((error) => errorMessage(error).includes("attachmentIds"));
+}
+
+/**
+ * @param {string} query
+ * @returns {string}
+ */
+function withoutAttachments(query) {
+  return query.replace(/^.*attachmentIds.*$\n?/mu, "");
+}
+
+/**
+ * @param {Response} response
+ * @returns {Promise<GraphqlResponse>}
+ */
+async function responseBody(response) {
+  /** @type {unknown} */
+  const payload = await response.json();
+  if (typeof payload !== "object" || payload === null) {
+    throw new Error("the GraphQL endpoint answered without a response object");
+  }
+  return payload;
+}
+
+/**
  * Real HTTP query/mutation transport used by the outbox and room load.
  * @type {GraphqlRequest}
  */
 export async function request(query, variables) {
   const response = await fetch(GRAPHQL_PATH, {
-    method: "POST",
+    body: JSON.stringify({ query, variables }),
     credentials: "same-origin",
     headers: {
       "content-type": "application/json",
       "x-csrf-token": csrfToken(),
     },
-    body: JSON.stringify({ query, variables }),
+    method: "POST",
   });
-  const payload = await response.json();
+  const payload = await responseBody(response);
   // A slot rolled back to before photos existed refuses any document
   // naming attachmentIds. Retry once without the field (and its variable):
   // the caller reads a missing attachmentIds as no photos.
-  if (mentionsAttachments(payload?.errors) && query.includes("attachmentIds")) {
-    const { attachmentIds: _dropped, ...rest } = variables ?? {};
+  if (mentionsAttachments(payload.errors) && query.includes("attachmentIds")) {
+    const { attachmentIds: _dropped, ...rest } = variables;
     const retry = await fetch(GRAPHQL_PATH, {
-      method: "POST",
+      body: JSON.stringify({
+        query: withoutAttachments(query),
+        variables: rest,
+      }),
       credentials: "same-origin",
       headers: {
         "content-type": "application/json",
         "x-csrf-token": csrfToken(),
       },
-      body: JSON.stringify({
-        query: withoutAttachments(query),
-        variables: rest,
-      }),
+      method: "POST",
     });
-    return retry.json();
+    return responseBody(retry);
   }
   return payload;
-}
-
-/** @param {unknown} errors */
-function mentionsAttachments(errors) {
-  if (!Array.isArray(errors)) return false;
-  return errors.some((error) => {
-    /** @type {{message?: string}} */
-    const candidate = error;
-    return String(candidate?.message ?? "").includes("attachmentIds");
-  });
-}
-
-/** @param {string} query */
-function withoutAttachments(query) {
-  return query.replace(/^.*attachmentIds.*$\n?/mu, "");
 }
 
 /**
@@ -110,16 +146,21 @@ async function openPhoenixSocket(path) {
 function createSubscriptionState(connectSocket) {
   return {
     connectSocket,
-    socket: null,
     controlChannel: null,
     hasOpenedBefore: false,
     reconnectListeners: new Set(),
+    socket: null,
   };
 }
 
-/** @param {SubscriptionState} state */
+/**
+ * @param {SubscriptionState} state
+ * @returns {Promise<PhxChannel>}
+ */
 async function ensureControlChannel(state) {
-  if (state.controlChannel) return state.controlChannel;
+  if (state.controlChannel) {
+    return state.controlChannel;
+  }
 
   const socket = await state.connectSocket(SOCKET_PATH);
   state.socket = socket;
@@ -129,7 +170,9 @@ async function ensureControlChannel(state) {
   // reconnect sequence needs to trigger on.
   socket.onOpen(() => {
     if (state.hasOpenedBefore) {
-      for (const listener of state.reconnectListeners) listener();
+      for (const listener of state.reconnectListeners) {
+        listener();
+      }
     }
     state.hasOpenedBefore = true;
   });
@@ -138,6 +181,7 @@ async function ensureControlChannel(state) {
   const joinedChannel = socket.channel(CONTROL_TOPIC, {});
   state.controlChannel = joinedChannel;
   await new Promise((resolve, reject) => {
+    // oxlint-disable-next-line unicorn/require-array-join-separator -- Phoenix Channel#join takes a timeout, not a separator
     joinedChannel.join().receive("ok", resolve).receive("error", reject);
   });
   return joinedChannel;
@@ -171,6 +215,38 @@ function attachSubscriptionChannel(socket, subscriptionId, onData) {
 }
 
 /**
+ * One push of a subscription document, settled by the control channel's reply either way.
+ * @param {PhxChannel} channel
+ * @param {string} docQuery
+ * @param {Record<string, unknown>} variables
+ * @returns {Promise<{ok: true, reply: unknown} | {ok: false, reason: unknown}>}
+ */
+function pushDoc(channel, docQuery, variables) {
+  return new Promise((resolve) => {
+    channel
+      .push("doc", { query: docQuery, variables })
+      .receive("ok", (reply) => resolve({ ok: true, reply }))
+      .receive("error", (reason) => resolve({ ok: false, reason }));
+  });
+}
+
+/**
+ * @param {unknown} reply - the control channel's answer to a `"doc"` push
+ * @returns {string}
+ */
+function subscriptionIdOf(reply) {
+  if (
+    typeof reply === "object" &&
+    reply !== null &&
+    "subscriptionId" in reply &&
+    typeof reply.subscriptionId === "string"
+  ) {
+    return reply.subscriptionId;
+  }
+  throw new Error("the subscription reply carried no subscription id");
+}
+
+/**
  * One subscription attempt against the control channel. A slot rolled back
  * to before photos existed refuses any document naming attachmentIds; the
  * first such refusal resubscribes once without the field, so live updates
@@ -187,43 +263,58 @@ function createDocAttempt(channel, activeSocket, variables, onData) {
    * @param {boolean} stripped
    * @returns {Promise<{unsubscribe: () => void}>}
    */
-  function attempt(docQuery, stripped) {
-    return new Promise((resolve, reject) => {
-      channel
-        .push("doc", { query: docQuery, variables })
-        .receive("ok", ({ subscriptionId }) => {
-          const dataChannel = attachSubscriptionChannel(
-            activeSocket,
-            subscriptionId,
-            onData,
-          );
-          resolve({
-            unsubscribe: () => {
-              dataChannel.off("subscription:data");
-              channel.push("unsubscribe", { subscriptionId });
-            },
-          });
-        })
-        .receive("error", (error) => {
-          if (
-            !stripped &&
-            docQuery.includes("attachmentIds") &&
-            JSON.stringify(error).includes("attachmentIds")
-          ) {
-            attempt(withoutAttachments(docQuery), true).then(resolve, reject);
-            return;
-          }
-          reject(error);
-        });
-    });
+  async function attempt(docQuery, stripped) {
+    const answer = await pushDoc(channel, docQuery, variables);
+    if (answer.ok) {
+      const subscriptionId = subscriptionIdOf(answer.reply);
+      const dataChannel = attachSubscriptionChannel(
+        activeSocket,
+        subscriptionId,
+        onData,
+      );
+      return {
+        unsubscribe: () => {
+          dataChannel.off("subscription:data");
+          channel.push("unsubscribe", { subscriptionId });
+        },
+      };
+    }
+    if (
+      !stripped &&
+      docQuery.includes("attachmentIds") &&
+      JSON.stringify(answer.reason).includes("attachmentIds")
+    ) {
+      return attempt(withoutAttachments(docQuery), true);
+    }
+    throw new Error(
+      `the subscription was refused: ${JSON.stringify(answer.reason)}`,
+    );
   }
   return attempt;
 }
 
-/** @param {SubscriptionState} state */
+/**
+ * @typedef {(
+ *   query: string,
+ *   variables: Record<string, unknown>,
+ *   onData: (result: unknown) => void,
+ * ) => Promise<{unsubscribe: () => void}>} Subscribe
+ */
+
+/**
+ * @typedef {object} LifecycleMethods
+ * @property {() => void} close
+ * @property {(listener: () => void) => () => void} onReconnect
+ * @property {() => void} reconnectNow
+ */
+
+/**
+ * @param {SubscriptionState} state
+ * @returns {Subscribe}
+ */
 function createSubscribeMethod(state) {
   /**
-   * @param {string} query a GraphQL subscription document.
+   * @param {string} query - a GraphQL subscription document.
    * @param {Record<string, unknown>} variables
    * @param {(result: unknown) => void} onData
    * @returns {Promise<{unsubscribe: () => void}>}
@@ -244,15 +335,12 @@ function createSubscribeMethod(state) {
   };
 }
 
-/** @param {SubscriptionState} state */
+/**
+ * @param {SubscriptionState} state
+ * @returns {LifecycleMethods}
+ */
 function createLifecycleMethods(state) {
   return {
-    /** @param {() => void} callback @returns {() => void} unsubscribe */
-    onReconnect(callback) {
-      state.reconnectListeners.add(callback);
-      return () => state.reconnectListeners.delete(callback);
-    },
-
     close() {
       state.socket?.disconnect();
       state.socket = null;
@@ -261,6 +349,15 @@ function createLifecycleMethods(state) {
       // reconnect -- closing must not leave a stale "already open once"
       // memory behind for it.
       state.hasOpenedBefore = false;
+    },
+
+    /**
+     * @param {() => void} listener
+     * @returns {() => void} unsubscribe
+     */
+    onReconnect(listener) {
+      state.reconnectListeners.add(listener);
+      return () => state.reconnectListeners.delete(listener);
     },
 
     /**
@@ -281,7 +378,8 @@ function createLifecycleMethods(state) {
 /**
  * Lazily builds one `phoenix` Socket and one control-channel join per page,
  * shared by every subscription this room opens.
- * @param {{connectSocket?: ConnectSocket}} [options] a real `phoenix` Socket by default.
+ * @param {{connectSocket?: ConnectSocket}} [options] - a real `phoenix` Socket by default.
+ * @returns {{subscribe: Subscribe} & LifecycleMethods}
  */
 export function createSubscriptionClient({
   connectSocket = openPhoenixSocket,

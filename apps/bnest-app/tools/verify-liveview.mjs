@@ -1,7 +1,13 @@
 import { chromium } from "@playwright/test";
 
 const origin = process.env["BNEST_PRODUCTION_ORIGIN"];
-if (!origin) throw new Error("BNEST_PRODUCTION_ORIGIN is required");
+if (!origin) {
+  throw new Error("BNEST_PRODUCTION_ORIGIN is required");
+}
+
+// Ten clients spread over three groups.
+const clientTotal = 10;
+const groupTotal = 3;
 
 const browser = await chromium.launch({ headless: true });
 let outcome = "failed";
@@ -10,14 +16,14 @@ const clients = [];
 
 try {
   // Contexts open one at a time so each client's page loads in a known order.
-  for (let index = 0; index < 10; index += 1) {
+  for (let index = 0; index < clientTotal; index += 1) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- each context opens in turn so the page load order is fixed
     const context = await browser.newContext();
     // oxlint-disable-next-line eslint/no-await-in-loop -- the page belongs to the context opened just above
     const page = await context.newPage();
     clients.push({
       context,
-      group: (index % 3) + 1,
+      group: (index % groupTotal) + 1,
       page,
       pathBefore: null,
     });
@@ -32,7 +38,7 @@ try {
         .locator("[data-phx-main]")
         .waitFor({ state: "attached" });
       await client.page.waitForFunction(() =>
-        document
+        globalThis.document
           .querySelector("[data-phx-main]")
           ?.classList.contains("phx-connected"),
       );
@@ -43,19 +49,14 @@ try {
   await Promise.all(
     clients.map(({ page }) =>
       page.evaluate(() => {
-        /** @type {unknown} */
-        const liveWindow = window;
-        return (
-          /** @type {{ liveSocket: { disconnect: () => void } }} */
-          (liveWindow).liveSocket.disconnect()
-        );
+        globalThis.liveSocket.disconnect();
       }),
     ),
   );
   await Promise.all(
     clients.map(({ page }) =>
       page.waitForFunction(() =>
-        document
+        globalThis.document
           .querySelector("[data-phx-main]")
           ?.classList.contains("phx-client-error"),
       ),
@@ -64,24 +65,20 @@ try {
   await Promise.all(
     clients.map(({ page }) =>
       page.evaluate(() => {
-        /** @type {unknown} */
-        const liveWindow = window;
-        return (
-          /** @type {{ liveSocket: { connect: () => void } }} */
-          (liveWindow).liveSocket.connect()
-        );
+        globalThis.liveSocket.connect();
       }),
     ),
   );
   await Promise.all(
     clients.map(async ({ page, pathBefore }) => {
       await page.waitForFunction(() =>
-        document
+        globalThis.document
           .querySelector("[data-phx-main]")
           ?.classList.contains("phx-connected"),
       );
-      if (new URL(page.url()).pathname !== pathBefore)
+      if (new URL(page.url()).pathname !== pathBefore) {
         throw new Error("LiveView route changed during reconnect");
+      }
     }),
   );
   outcome = "passed";
@@ -92,11 +89,11 @@ try {
 
 process.stdout.write(
   `${JSON.stringify({
-    schemaVersion: 1,
-    outcome,
-    liveView: true,
-    reconnected: true,
     clientCount: clients.length,
     groupCount: new Set(clients.map(({ group }) => group)).size,
+    liveView: true,
+    outcome,
+    reconnected: true,
+    schemaVersion: 1,
   })}\n`,
 );

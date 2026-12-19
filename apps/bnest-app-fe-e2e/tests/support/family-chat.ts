@@ -1,15 +1,9 @@
-import {
-  expect,
-  type Browser,
-  type Locator,
-  type Page,
-} from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 import { login } from "./authentication";
 import { promoteCompatibleCandidate } from "./routed-rollout";
-import {
-  instanceIdentities,
-  type InstanceIdentities,
-} from "./instance-identities";
+import { instanceIdentities } from "./instance-identities";
+import type { InstanceIdentities } from "./instance-identities";
 
 // Support for family_chat.feature's browser-only scenarios (everything the
 // frontend Vitest+Gherkin harness cannot prove without a real browser layout
@@ -19,6 +13,13 @@ import {
 // role).
 
 export const ROOM_ROUTE = "/family-chat/ruang-keluarga";
+const HTTP_OK = 200;
+// The length of the tag that keeps one run's message bodies apart from another's.
+const RUN_TAG_LENGTH = 8;
+// How many messages overflow the room's scroll area by default.
+const DEFAULT_OVERFLOW_MESSAGES = 6;
+// The room renders at most 50 messages, so topping up past that leaves an older page.
+const OLDER_PAGE_TARGET = 55;
 
 /**
  * The composer's message input, by its own accessible name and nothing
@@ -28,6 +29,9 @@ export const ROOM_ROUTE = "/family-chat/ruang-keluarga";
  * typed into the composer failed on strict mode rather than on anything it
  * was testing. Exact, and in one place, so the next accessible name that
  * happens to contain the word cannot repeat it.
+ *
+ * @param {Page} page - The page showing the room.
+ * @returns {Locator} The composer's message input.
  */
 export function composerInput(page: Page): Locator {
   return page.getByLabel("Message the family", { exact: true });
@@ -86,18 +90,27 @@ export async function sendAsAnotherMember(
  * After a promotion, the prior slot's process is still up and ready, answering directly
  * with its own revision, while the routed origin answers only with the promoted slot's:
  * no routed request reaches the prior slot.
+ *
+ * @param {Page} page - The page showing the room.
+ * @param {Readonly<{ previousPort: number; previousRevision: string; revision: string }>} rollout - The promotion's prior port and the two revisions.
  */
 async function expectPriorSlotWarmAndUnrouted(
   page: Page,
-  rollout: { previousPort: number; previousRevision: string; revision: string },
+  rollout: Readonly<{
+    previousPort: number;
+    previousRevision: string;
+    revision: string;
+  }>,
 ): Promise<void> {
+  // How many routed requests must all reach the new slot.
+  const routedProbes = 5;
   const prior = await page.request.get(
     `http://127.0.0.1:${rollout.previousPort}/health/ready`,
   );
-  expect(prior.status(), "the prior slot is still ready").toBe(200);
+  expect(prior.status(), "the prior slot is still ready").toBe(HTTP_OK);
   expect(prior.headers()["x-bnest-revision"]).toBe(rollout.previousRevision);
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    // eslint-disable-next-line no-await-in-loop -- each routed request is observed on its own, after the one before it.
+  for (let attempt = 0; attempt < routedProbes; attempt += 1) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each routed request is observed on its own, after the one before it.
     const routed = await page.request.get("/health/ready");
     expect(routed.headers()["x-bnest-revision"]).toBe(rollout.revision);
   }
@@ -115,6 +128,12 @@ async function expectPriorSlotWarmAndUnrouted(
  * against an earlier project's own already-committed message (the same
  * problem PR #63's offline-persistence E2E scenario hit and fixed the same
  * way).
+ *
+ * @param {Page} page - The first member's page.
+ * @param {Browser} browser - The browser to open the second member in.
+ * @param {InstanceIdentities} identity - The instance's seeded identities.
+ * @param {() => Promise<void>,} [settled] - Awaited once the promotion settles, before the checks run.
+ * @returns {Promise<{ catchUpProbeBody: string; draftBody: string }>} The bodies of the catch-up probe and the queued draft.
  */
 export async function promoteWithConcurrentTraffic(
   page: Page,
@@ -122,7 +141,7 @@ export async function promoteWithConcurrentTraffic(
   identity: InstanceIdentities,
   settled?: () => Promise<void>,
 ): Promise<{ catchUpProbeBody: string; draftBody: string }> {
-  const runTag = crypto.randomUUID().slice(0, 8);
+  const runTag = crypto.randomUUID().slice(0, RUN_TAG_LENGTH);
   const catchUpProbeBody = `Catch-up probe ${runTag}`;
   const draftBody = `Queued across promotion ${runTag}`;
 
@@ -167,6 +186,9 @@ export async function promoteWithConcurrentTraffic(
  * (bypassing the composer UI, which would be much slower per message),
  * under the same authenticated session as `page`. Waits for the rendered
  * message count to reach at least `count` before returning.
+ *
+ * @param {Page} page - The page showing the room.
+ * @param {number} count - How many messages the room must reach.
  */
 export async function seedFamilyChatMessages(
   page: Page,
@@ -183,27 +205,27 @@ export async function seedFamilyChatMessages(
       }
     `;
     for (let index = 0; index < messageCount; index += 1) {
-      // eslint-disable-next-line no-await-in-loop -- sequential seeding keeps message order deterministic and stays under the same session as the viewer.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- sequential seeding keeps message order deterministic and stays under the same session as the viewer.
       await fetch("/api/graphql", {
-        method: "POST",
+        body: JSON.stringify({
+          query: mutation,
+          variables: {
+            body: `Padding message ${index}`,
+            clientMessageId: crypto.randomUUID(),
+            roomSlug: "ruang-keluarga",
+          },
+        }),
         credentials: "same-origin",
         headers: {
           "content-type": "application/json",
           "x-csrf-token": csrfToken,
         },
-        body: JSON.stringify({
-          query: mutation,
-          variables: {
-            roomSlug: "ruang-keluarga",
-            clientMessageId: crypto.randomUUID(),
-            body: `Padding message ${index}`,
-          },
-        }),
+        method: "POST",
       });
     }
   }, count);
   await expect
-    .poll(() => page.locator("[data-role=family-chat-message]").count())
+    .poll(async () => page.locator("[data-role=family-chat-message]").count())
     .toBeGreaterThanOrEqual(before + count);
 }
 
@@ -215,10 +237,13 @@ export async function seedFamilyChatMessages(
  * Shrinks the history viewport first so a handful of real messages reliably
  * overflow it on every browser project/viewport this feature's scenarios run
  * under, then scrolls away from the bottom.
+ *
+ * @param {Page} page - The page showing the room.
+ * @param {unknown} [count] - How many messages to seed.
  */
 export async function seedFamilyChatScrollOverflow(
   page: Page,
-  count = 6,
+  count = DEFAULT_OVERFLOW_MESSAGES,
 ): Promise<void> {
   await page.addStyleTag({
     content:
@@ -246,6 +271,8 @@ export async function seedFamilyChatScrollOverflow(
  * `hasOlder` -- only a fresh page load (`renderInitial`) does. So seeding
  * alone is not enough: the page must be reloaded afterward for the new,
  * now-correct `hasOlder: true` to actually take effect on the button.
+ *
+ * @param {Page} page - The page showing the room.
  */
 export async function ensureFamilyChatHasOlderPage(page: Page): Promise<void> {
   // The rendered count is capped at 50 by the query's own `limit` regardless
@@ -254,7 +281,7 @@ export async function ensureFamilyChatHasOlderPage(page: Page): Promise<void> {
   const rendered = await page
     .locator("[data-role=family-chat-message]")
     .count();
-  await seedFamilyChatMessages(page, Math.max(0, 55 - rendered));
+  await seedFamilyChatMessages(page, Math.max(0, OLDER_PAGE_TARGET - rendered));
   await page.reload();
   await expect(page.locator('[data-role="family-chat-room"]')).toHaveAttribute(
     "data-connection-state",

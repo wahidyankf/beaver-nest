@@ -7,6 +7,7 @@ import {
 } from "../support/shipped_css";
 import { remember } from "./support/scenario_memory";
 import { environment, step } from "./family_chat_layout_support";
+import { TEXT_CONTRAST_MIN } from "../support/wcag_contrast";
 
 step(
   "the message box placeholder has at least 4.5 to 1 contrast with the box",
@@ -23,7 +24,7 @@ step(
     expect(
       contrastRatio(background, ink),
       `${ink} on ${background}`,
-    ).toBeGreaterThanOrEqual(4.5);
+    ).toBeGreaterThanOrEqual(TEXT_CONTRAST_MIN);
   },
 );
 

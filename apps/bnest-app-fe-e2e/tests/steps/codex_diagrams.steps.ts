@@ -1,4 +1,5 @@
-import { expect, type Route } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Route } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import {
   DRAWN_FIGURE,
@@ -33,6 +34,10 @@ import { clearCodexChat } from "../support/chat-ui-steps";
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The largest allowed Codex flowchart is drawn within the time budget
 const { Before, Given, Then, When } = createBdd();
 
+// The first flowchart and the later one, both drawn.
+const BOTH_FLOWCHARTS = 2;
+const HTTP_OK = 200;
+
 // Every scenario in the group starts recording its requests before the first page opens.
 Before("@codex-diagram", ({ context }) => {
   recordRequests(context);
@@ -51,7 +56,7 @@ Given("the diagram engine cannot be loaded", async ({ page }) => {
   // Routed before the chat page opens, so the engine's import fails the first time a diagram needs it.
   await page
     .context()
-    .route("**/assets/js/diagrams/**", (route) => route.abort());
+    .route("**/assets/js/diagrams/**", async (route) => route.abort());
 });
 
 Given(
@@ -186,7 +191,9 @@ When("the browser draws the same flowchart again", async ({ page }) => {
     reply.append(pre);
   });
   await scrollMarkedIntoView(page);
-  await expect(drawnFigures(page)).toHaveCount(2, { timeout: 15_000 });
+  await expect(drawnFigures(page)).toHaveCount(BOTH_FLOWCHARTS, {
+    timeout: 15_000,
+  });
 });
 
 When("the chat page loads", async ({ page }) => {
@@ -253,13 +260,13 @@ Then("no diagram picture remains", async ({ page }) => {
 Then("the diagram engine stays available", async ({ page }) => {
   // The engine file is answered from the service worker's cache while the network is cut.
   const address = await engineAddress(page);
-  const status = await page.evaluate(
-    async (url) => (await fetch(url)).status,
-    address,
-  );
+  const status = await page.evaluate(async (url) => {
+    const response = await fetch(url);
+    return response.status;
+  }, address);
 
-  expect(status).toBe(200);
-  await expect(drawnFigures(page)).toHaveCount(2);
+  expect(status).toBe(HTTP_OK);
+  await expect(drawnFigures(page)).toHaveCount(BOTH_FLOWCHARTS);
 });
 
 Then("the diagram engine was not requested", ({ page }) => {
@@ -276,8 +283,8 @@ Then(
     // Chromium and about 2.4 s on mobile in the measured runs. Those numbers are reported only; the asserted bound is
     // 28 s (DRAW_TIME_LIMIT_MS).
     $testInfo.annotations.push({
-      type: "draw-time",
       description: `largest allowed Codex flowchart: marker to picture ${milliseconds.toFixed(0)} ms`,
+      type: "draw-time",
     });
     // The product's limit for a cold draw: the engine start timeout plus the render timeout (diagram_limits.js).
     expect(milliseconds).toBeLessThan(DRAW_TIME_LIMIT_MS);

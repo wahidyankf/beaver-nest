@@ -19,16 +19,18 @@
 import { CONTEXT_PAGE_SIZE, MESSAGE_PAGE_SIZE } from "./page_source.js";
 import { jumpToMessage } from "./jump_to_message.js";
 
-export { CONTEXT_PAGE_SIZE, MESSAGE_PAGE_SIZE };
+export { CONTEXT_PAGE_SIZE, MESSAGE_PAGE_SIZE } from "./page_source.js";
 
 /** @typedef {import("./real_store.js").RenderableMessage} RenderableMessage */
 
 /**
- * @typedef {object} MessagePage
- * @property {RenderableMessage[]} [nodes]
+ * @typedef {object} MessagePageFields
+ * @property {readonly RenderableMessage[]} [nodes]
  * @property {boolean} [hasOlder]
  * @property {boolean} [hasNewer]
  */
+
+/** @typedef {Readonly<MessagePageFields>} MessagePage */
 
 /**
  * @typedef {(cursor: {
@@ -43,10 +45,10 @@ export { CONTEXT_PAGE_SIZE, MESSAGE_PAGE_SIZE };
  * browser one also implements the pending/reconcile/arrival methods
  * `mount_browser.js` needs, which are none of this module's business.
  * @typedef {object} HistoryStore
- * @property {(messages: RenderableMessage[], hasOlder?: boolean) => void} renderInitial
+ * @property {(messages: readonly RenderableMessage[], hasOlder?: boolean) => void} renderInitial
  * @property {(page: ResumedPage) => void} renderResumed
- * @property {(messages: RenderableMessage[], hasOlder?: boolean) => void} prependOlder
- * @property {(messages: RenderableMessage[], hasNewer?: boolean) => void} appendNewer
+ * @property {(messages: readonly RenderableMessage[], hasOlder?: boolean) => void} prependOlder
+ * @property {(messages: readonly RenderableMessage[], hasNewer?: boolean) => void} appendNewer
  * @property {() => void} scrolledToBottom
  * @property {() => string | null} newestId
  * @property {() => string | null} oldestId
@@ -56,12 +58,14 @@ export { CONTEXT_PAGE_SIZE, MESSAGE_PAGE_SIZE };
  */
 
 /**
- * @typedef {object} ResumedPage
- * @property {RenderableMessage[]} contextNodes already-read messages above the marker
- * @property {RenderableMessage[]} unreadNodes messages committed after the stored position
+ * @typedef {object} ResumedPageFields
+ * @property {readonly RenderableMessage[]} contextNodes already-read messages above the marker
+ * @property {readonly RenderableMessage[]} unreadNodes messages committed after the stored position
  * @property {boolean} hasOlder
  * @property {boolean} hasNewer more unread messages exist than this page holds
  */
+
+/** @typedef {Readonly<ResumedPageFields>} ResumedPage */
 
 /**
  * @typedef {object} HistoryOptions
@@ -72,7 +76,28 @@ export { CONTEXT_PAGE_SIZE, MESSAGE_PAGE_SIZE };
 
 /** @typedef {{mode: "latest" | "resumed", newestId: string | null}} LoadResult */
 
-/** @param {HistoryOptions} options */
+/**
+ * @typedef {object} Pager
+ * @property {() => Promise<void>} loadNewer
+ * @property {() => void} rememberNewest
+ * @property {() => Promise<LoadResult>} renderLatest
+ */
+
+/**
+ * @typedef {object} Navigation
+ * @property {() => Promise<void>} jumpToLatest
+ * @property {() => Promise<void>} loadNewer
+ * @property {() => Promise<void>} loadOlder
+ * @property {() => void} noteArrival
+ * @property {() => Promise<void>} reportScrolledToBottom
+ */
+
+/** @typedef {{jumpToMessage: (messageId: string) => ReturnType<typeof jumpToMessage>}} JumpMethod */
+
+/**
+ * @param {HistoryOptions} options
+ * @returns {Pager}
+ */
 function createPager({ fetchPage, store, readMarker }) {
   function rememberNewest() {
     readMarker.remember(store.newestId());
@@ -89,7 +114,9 @@ function createPager({ fetchPage, store, readMarker }) {
   }
 
   async function loadNewer() {
-    if (!store.hasNewer()) return;
+    if (!store.hasNewer()) {
+      return;
+    }
     const page = await fetchPage({
       afterId: store.newestId(),
       limit: MESSAGE_PAGE_SIZE,
@@ -97,19 +124,22 @@ function createPager({ fetchPage, store, readMarker }) {
     store.appendNewer(page.nodes ?? [], page.hasNewer ?? false);
   }
 
-  return { rememberNewest, renderLatest, loadNewer };
+  return { loadNewer, rememberNewest, renderLatest };
 }
 
 /**
  * @param {HistoryOptions} options
- * @param {ReturnType<typeof createPager>} pager
+ * @param {Pager} pager
+ * @returns {{loadInitial: () => Promise<LoadResult>}}
  */
 function createInitialLoad({ fetchPage, store, readMarker }, pager) {
   return {
     /** @returns {Promise<LoadResult>} */
     async loadInitial() {
       const lastReadId = readMarker.lastReadId();
-      if (lastReadId === null) return pager.renderLatest();
+      if (lastReadId === null) {
+        return pager.renderLatest();
+      }
 
       const unread = await fetchPage({
         afterId: lastReadId,
@@ -121,7 +151,9 @@ function createInitialLoad({ fetchPage, store, readMarker }, pager) {
       // room, a marker copied between rooms). The newest page is the right
       // landing place for both, so a stale marker degrades instead of
       // showing an empty room.
-      if (unreadNodes.length === 0) return pager.renderLatest();
+      if (unreadNodes.length === 0) {
+        return pager.renderLatest();
+      }
 
       const context = await fetchPage({
         beforeId: unreadNodes[0]?.id ?? null,
@@ -129,14 +161,16 @@ function createInitialLoad({ fetchPage, store, readMarker }, pager) {
       });
       store.renderResumed({
         contextNodes: context.nodes ?? [],
-        unreadNodes,
-        hasOlder: context.hasOlder ?? true,
         hasNewer: unread.hasNewer ?? false,
+        hasOlder: context.hasOlder ?? true,
+        unreadNodes,
       });
       // A handful of unread messages can fit entirely on screen, in which
       // case the visitor is already at the bottom the moment the room opens
       // and there is no scroll event coming to record that.
-      if (store.isAtBottom()) pager.rememberNewest();
+      if (store.isAtBottom()) {
+        pager.rememberNewest();
+      }
       return { mode: "resumed", newestId: store.newestId() };
     },
   };
@@ -144,10 +178,16 @@ function createInitialLoad({ fetchPage, store, readMarker }, pager) {
 
 /**
  * @param {HistoryOptions} options
- * @param {ReturnType<typeof createPager>} pager
+ * @param {Pager} pager
+ * @returns {Navigation}
  */
 function createNavigation({ fetchPage, store }, pager) {
   return {
+    /** Abandons the resumed window and lands on the newest page instead. */
+    async jumpToLatest() {
+      await pager.renderLatest();
+    },
+
     loadNewer: pager.loadNewer,
 
     async loadOlder() {
@@ -158,18 +198,15 @@ function createNavigation({ fetchPage, store }, pager) {
       store.prependOlder(page.nodes ?? [], page.hasOlder);
     },
 
-    /** Abandons the resumed window and lands on the newest page instead. */
-    async jumpToLatest() {
-      await pager.renderLatest();
-    },
-
     /**
      * A message just landed in the rendered list (a live arrival, or our own
      * send being reconciled). It counts as read only if the visitor was at
      * the bottom, where the store has just scrolled it into view.
      */
     noteArrival() {
-      if (store.isAtBottom()) pager.rememberNewest();
+      if (store.isAtBottom()) {
+        pager.rememberNewest();
+      }
     },
 
     /**
@@ -197,20 +234,27 @@ function createNavigation({ fetchPage, store }, pager) {
  * scrolling through.
  * @param {HistoryOptions} options
  * @param {{loadOlder: () => Promise<void>}} navigation
+ * @returns {JumpMethod}
  */
 function createJumpMethod({ store }, navigation) {
   return {
-    /** @param {string} messageId */
+    /**
+     * @param {string} messageId
+     * @returns {ReturnType<typeof jumpToMessage>}
+     */
     jumpToMessage(messageId) {
       return jumpToMessage(
-        { store, loadOlder: navigation.loadOlder },
+        { loadOlder: navigation.loadOlder, store },
         messageId,
       );
     },
   };
 }
 
-/** @param {HistoryOptions} options */
+/**
+ * @param {HistoryOptions} options
+ * @returns {{loadInitial: () => Promise<LoadResult>} & Navigation & JumpMethod}
+ */
 export function createHistory(options) {
   const pager = createPager(options);
   const navigation = createNavigation(options, pager);

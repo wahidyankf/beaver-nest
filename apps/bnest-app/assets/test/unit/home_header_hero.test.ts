@@ -8,12 +8,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 // oxlint-disable-next-line no-restricted-imports -- reads shipped CSS: the scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof
-import {
-  declarationsFor,
-  lengthPx,
-  resolveVars,
-  type Environment,
-} from "../support/shipped_css";
+import { declarationsFor, lengthPx, resolveVars } from "../support/shipped_css";
+import type { Environment } from "../support/shipped_css";
 
 import { valueOr, valueOrEmpty } from "../support/guards";
 
@@ -24,17 +20,20 @@ const HOME_TEMPLATE = path.resolve(
   "../../../lib/bnest_app_web/controllers/page_html/home.html.heex",
 );
 
-const WIDTHS: Array<[number, number, boolean]> = [
-  [320, 568, true],
-  [1440, 900, false],
-];
+// A small touch phone and a desktop window.
+const SMALL_PHONE = { coarse: true, height: 568, width: 320 } as const;
+const DESKTOP = { coarse: false, height: 900, width: 1440 } as const;
+// Width, height and pointer, for the scenario names.
+const WIDTHS: [number, number, boolean][] = [SMALL_PHONE, DESKTOP].map(
+  ({ width, height, coarse }) => [width, height, coarse],
+);
 
 function environment(
   width: number,
   height: number,
   coarse: boolean,
 ): Environment {
-  return { width, height, coarse };
+  return { coarse, height, width };
 }
 
 function template(): string {

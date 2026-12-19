@@ -8,30 +8,43 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   discardFamilyChatAttachment,
+  initRoom,
   uploadFamilyChatAttachment,
 } from "../../../js/family_chat.js";
 import { createRealTransport } from "../../../js/family_chat/transport.js";
 
-type FakeResponse = {
-  data?: Record<string, unknown>;
-  errors?: { message: string; extensions?: { code: string } }[];
-};
+// A server attachment id is 32 characters long.
+const ID_LENGTH = 32;
 
-function transportWith(responses: (FakeResponse | Error)[]): {
+interface FakeResponse {
+  readonly data?: Readonly<Record<string, unknown>>;
+  readonly errors?: readonly Readonly<{
+    message: string;
+    extensions?: Readonly<{ code: string }>;
+  }>[];
+}
+
+function isFailure(
+  value: FakeResponse | Readonly<Error>,
+): value is Readonly<Error> {
+  return value instanceof Error;
+}
+
+function transportWith(
+  responses: readonly (FakeResponse | Readonly<Error>)[],
+): {
   transport: ReturnType<typeof createRealTransport>;
   documents: string[];
 } {
   const documents: string[] = [];
   const transport = createRealTransport("ruang-keluarga", {
-    request: (document: string) => {
+    request: async (document: string) => {
+      const next = responses[documents.length] ?? { data: {} };
       documents.push(document);
-      const next = responses.shift() ?? { data: {} };
-      return next instanceof Error
-        ? Promise.reject(next)
-        : Promise.resolve(next);
+      return isFailure(next) ? Promise.reject(next) : Promise.resolve(next);
     },
   });
-  return { transport, documents };
+  return { documents, transport };
 }
 
 const OLD_SLOT_REFUSAL: FakeResponse = {
@@ -49,12 +62,13 @@ describe("createRealTransport: rolled-back slot", () => {
     ]);
 
     const result = await transport({
-      clientMessageId: "client-1",
       body: "still here",
+      clientMessageId: "client-1",
     });
 
-    expect(result).toEqual({ ok: true, message: { id: "7" } });
-    expect(documents).toHaveLength(2);
+    const attempts = 2;
+    expect(result).toEqual({ message: { id: "7" }, ok: true });
+    expect(documents).toHaveLength(attempts);
     expect(documents[0]).toContain("attachmentIds");
     expect(documents[1]).not.toContain("attachmentIds");
   });
@@ -63,9 +77,9 @@ describe("createRealTransport: rolled-back slot", () => {
     const { transport, documents } = transportWith([OLD_SLOT_REFUSAL]);
 
     const result = await transport({
-      clientMessageId: "client-2",
+      attachmentIds: ["a".repeat(ID_LENGTH)],
       body: "",
-      attachmentIds: ["a".repeat(32)],
+      clientMessageId: "client-2",
     });
 
     expect(result).toEqual({ ok: false, retryable: false });
@@ -76,11 +90,19 @@ describe("createRealTransport: rolled-back slot", () => {
     const { transport } = transportWith([OLD_SLOT_REFUSAL, new Error("down")]);
 
     const result = await transport({
-      clientMessageId: "client-3",
       body: "still here",
+      clientMessageId: "client-3",
     });
 
     expect(result).toEqual({ ok: false, retryable: true });
+  });
+});
+
+describe("initRoom off the family chat route", () => {
+  it("builds no room when the page has no family chat room", async () => {
+    document.body.innerHTML = "<main><p>Another page</p></main>";
+
+    await expect(initRoom("/family-chat/ruang-keluarga")).resolves.toBeNull();
   });
 });
 
@@ -88,17 +110,17 @@ describe("the default photo endpoints", () => {
   it("uploads a photo as multipart with the CSRF header", async () => {
     document.head.innerHTML = `<meta name="csrf-token" content="tok">`;
     const calls: { url: string; init: RequestInit }[] = [];
-    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
-      calls.push({ url, init });
-      return Promise.resolve({
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      calls.push({ init, url });
+      return {
+        json: async () => ({ id: "a".repeat(ID_LENGTH) }),
         ok: true,
-        json: () => Promise.resolve({ id: "a".repeat(32) }),
-      });
+      };
     });
     const file = new File(["x"], "photo.png", { type: "image/png" });
 
     await expect(uploadFamilyChatAttachment(file)).resolves.toEqual({
-      id: "a".repeat(32),
+      id: "a".repeat(ID_LENGTH),
     });
     expect(calls[0]?.url).toBe("/family-chat/attachments");
     expect(calls[0]?.init.method).toBe("POST");
@@ -106,9 +128,22 @@ describe("the default photo endpoints", () => {
   });
 
   it("fails the upload when the server refuses it", async () => {
-    vi.stubGlobal("fetch", () =>
-      Promise.resolve({ ok: false, json: () => Promise.resolve({}) }),
+    vi.stubGlobal("fetch", async () => ({
+      json: async () => ({}),
+      ok: false,
+    }));
+    const file = new File(["x"], "photo.png", { type: "image/png" });
+    await expect(uploadFamilyChatAttachment(file)).rejects.toThrow(
+      "photo upload failed",
     );
+    vi.unstubAllGlobals();
+  });
+
+  it("fails the upload when the server answers without an attachment id", async () => {
+    vi.stubGlobal("fetch", async () => ({
+      json: async () => ({ name: "photo.png" }),
+      ok: true,
+    }));
     const file = new File(["x"], "photo.png", { type: "image/png" });
     await expect(uploadFamilyChatAttachment(file)).rejects.toThrow(
       "photo upload failed",
@@ -118,14 +153,16 @@ describe("the default photo endpoints", () => {
 
   it("discards a pending photo by id", async () => {
     const calls: { url: string; init: RequestInit }[] = [];
-    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
-      calls.push({ url, init });
-      return Promise.resolve({ ok: true });
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      calls.push({ init, url });
+      return { ok: true };
     });
 
-    await discardFamilyChatAttachment("b".repeat(32));
+    await discardFamilyChatAttachment("b".repeat(ID_LENGTH));
 
-    expect(calls[0]?.url).toBe(`/family-chat/attachments/${"b".repeat(32)}`);
+    expect(calls[0]?.url).toBe(
+      `/family-chat/attachments/${"b".repeat(ID_LENGTH)}`,
+    );
     expect(calls[0]?.init.method).toBe("DELETE");
     vi.unstubAllGlobals();
   });

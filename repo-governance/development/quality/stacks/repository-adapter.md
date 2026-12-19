@@ -95,5 +95,5 @@ Closing the last two is separate work; this adoption changed no project configur
 ## Version Sources
 
 - `elixir`, `phoenix-liveview`: `apps/bnest-app/mix.exs` and its `mix.lock` file
-- `javascript`, `typescript`, `nx`: `package.json` and `package-lock.json`
+- `javascript`, `typescript`, `nx`: `package.json`, `pnpm-lock.yaml`, and `.mise.toml`
 - `shell`: the interpreter line of each script

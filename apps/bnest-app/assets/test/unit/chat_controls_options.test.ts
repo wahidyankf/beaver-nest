@@ -112,9 +112,9 @@ describe("installChatControls: options panel, Escape", () => {
     it("Escape closes an open panel, returns focus to its toggle, and stops the default", () => {
       click("[data-role='chat-options-toggle']");
       const escape = new KeyboardEvent("keydown", {
-        key: "Escape",
         bubbles: true,
         cancelable: true,
+        key: "Escape",
       });
       el("[data-role='chat-options-toggle']").dispatchEvent(escape);
 
@@ -128,9 +128,9 @@ describe("installChatControls: options panel, Escape", () => {
     });
     it("Escape does nothing when the panel is already closed", () => {
       const escape = new KeyboardEvent("keydown", {
-        key: "Escape",
         bubbles: true,
         cancelable: true,
+        key: "Escape",
       });
       el("[data-role='chat-options-toggle']").dispatchEvent(escape);
 
@@ -196,9 +196,9 @@ describe("installChatControls: Clear chat confirmation, Escape and other keys", 
       el("[data-role='clear-chat-cancel']").focus();
 
       const escape = new KeyboardEvent("keydown", {
-        key: "Escape",
         bubbles: true,
         cancelable: true,
+        key: "Escape",
       });
       el("[data-role='clear-chat-cancel']").dispatchEvent(escape);
 
@@ -208,9 +208,9 @@ describe("installChatControls: Clear chat confirmation, Escape and other keys", 
     });
     it("Escape does nothing when the confirmation is already closed", () => {
       const escape = new KeyboardEvent("keydown", {
-        key: "Escape",
         bubbles: true,
         cancelable: true,
+        key: "Escape",
       });
       el("[data-role='clear-chat']").dispatchEvent(escape);
 

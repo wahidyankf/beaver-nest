@@ -1,0 +1,703 @@
+{
+  // Canonical oxlint configuration for wkf projects. Every category runs at error; the rules below are the only
+  // exception catalog. A rule is off only under one of the class headings (a) to (f), each with a one-line reason.
+  // Run as: oxlint -c .oxlintrc.json --deny-warnings --type-aware --report-unused-disable-directives <paths>
+  // Port gap: oxlint 1.97 has no naming-convention rule for type-like names (PascalCase).
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "node", "jsdoc"],
+  "env": { "builtin": true, "node": true, "es2024": true },
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "pedantic": "error",
+    "perf": "error",
+    "style": "error",
+    "restriction": "error",
+    "nursery": "error"
+  },
+  "rules": {
+    // Consecutive comment lines are one comment, so only its first line starts with a capital letter.
+    "capitalized-comments": ["error", "always", { "ignoreConsecutiveComments": true }],
+    // (a) it contradicts another enabled rule or oxfmt.
+    // With import/no-default-export on, a module that also loses its named exports could export nothing at all.
+    "import/no-named-export": "off",
+    // It asks for the default export that import/no-default-export forbids.
+    "import/prefer-default-export": "off",
+    // promise-function-async makes every promise-returning function async; this rule flags those that await nothing.
+    "require-await": "off",
+    // The same conflict as require-await, in the typed rule.
+    "typescript/require-await": "off",
+
+    // (b) it bans a language feature the code legitimately uses.
+    // ESM entrypoints use top-level await, which Node 24 runs.
+    "node/no-top-level-await": "off",
+    // async/await is the project's asynchronous style for Node I/O.
+    "oxc/no-async-await": "off",
+    // Ternary expressions choose between two values in expressions.
+    "no-ternary": "off",
+    // ++ and -- count loop positions and offsets.
+    "no-plusplus": "off",
+    // continue skips the rest of a loop body in validation loops.
+    "no-continue": "off",
+    // undefined marks a missing optional value in typed and JSON-shaped data.
+    "no-undefined": "off",
+    // null is the value Node APIs and JSON use for absence.
+    "unicorn/no-null": "off",
+    // ?. reads an optional property that the code checks for absence.
+    "oxc/no-optional-chaining": "off",
+    // Object spread copies and merges configuration objects.
+    "oxc/no-rest-spread-properties": "off",
+    // Wrapping a callback-based Node API in new Promise is how the code awaits it.
+    "promise/avoid-new": "off",
+
+    // (d) a layout, declaration-form, ordering, length, or description style rule: a contested style choice (rule 13).
+    // The autofix sorted the named members; the residual is the order of import statements, a layout choice.
+    "sort-imports": "off",
+    // Statement count per function is a size preference.
+    "max-statements": "off",
+    // Parameter count per function is a size preference.
+    "max-params": "off",
+    // File length is a size preference; the code is split where a file reads badly.
+    "max-lines": "off",
+    // Function length is a size preference.
+    "max-lines-per-function": "off",
+    // Nesting depth of call arguments is a size preference.
+    "unicorn/max-nested-calls": "off",
+    // Identifier length is a naming preference.
+    "id-length": "off",
+    // Export grouping is a layout order, not a defect.
+    "import/group-exports": "off",
+    // Export position is a layout order, not a defect.
+    "import/exports-last": "off",
+    // Description text for JSDoc tags is documentation style; the tags themselves stay required.
+    "jsdoc/require-param-description": "off",
+    // Description text for JSDoc tags is documentation style; the tags themselves stay required.
+    "jsdoc/require-returns-description": "off",
+    // Description text for JSDoc tags is documentation style; the tags themselves stay required.
+    "jsdoc/require-property-description": "off",
+    // The autofix combines declarations that sort-vars rejects and no-unsafe-argument flags, so it is not a safe fix.
+    "one-var": "off",
+    // Arrow and declaration forms are a contested style choice; oxlint has no autofix for it.
+    "func-style": "off",
+    // Where a variable takes its initializer is a contested style choice; oxlint has no autofix for it.
+    "init-declarations": "off",
+    "eslint/no-magic-numbers": ["error", { "ignore": [-1, 0, 1], "ignoreArrayIndexes": true }],
+    "typescript/explicit-function-return-type": [
+      "error",
+      { "allowExpressions": true, "allowTypedFunctionExpressions": true, "allowHigherOrderFunctions": true }
+    ],
+    "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }]
+  },
+  "overrides": [
+    {
+      // (e) a typed rule beyond the recommended typed set, on untyped JavaScript, where tsc checkJs owns types.
+      "files": ["**/*.{js,mjs,cjs}"],
+      "rules": {
+        // Parameters of untyped JavaScript carry no readonly type; tsc checkJs owns the parameter types.
+        "typescript/prefer-readonly-parameter-types": "off",
+        // Truthiness checks are the JavaScript idiom; tsc checkJs owns the value types.
+        "typescript/strict-boolean-expressions": "off",
+        // A function returns a value on some paths and nothing on others, as the guard and loader code does.
+        "typescript/consistent-return": "off",
+        // A callback that returns a value is passed where a void callback is expected; Node ignores the value.
+        "typescript/strict-void-return": "off",
+        // A function that returns a promise without async is valid JavaScript; tsc checkJs owns the promise type.
+        "typescript/promise-function-async": "off",
+        // A void call as an arrow body is how the Promise callbacks are written; tsc checkJs owns void checks.
+        "typescript/no-confusing-void-expression": "off"
+      }
+    },
+    {
+      // (c) it bans the platform the code runs on, scoped here to the Node tooling paths.
+      "files": ["scripts/**", ".opencode/plugins/**", ".pi/extensions/**"],
+      "rules": {
+        // These paths are Node tooling, and Node tooling imports the Node standard library.
+        "import/no-nodejs-modules": "off",
+        // The tooling reads and writes files synchronously in its startup and gate paths.
+        "node/no-sync": "off",
+        // The tooling reads the environment that its host and the gates pass in.
+        "node/no-process-env": "off"
+      }
+    },
+    {
+      // (b) it bans a language feature the code legitimately uses.
+      "files": ["commitlint.config.mjs"],
+      "rules": {
+        // commitlint reads its configuration through the default export, the shape its loader requires.
+        "import/no-default-export": "off"
+      }
+    },
+    {
+      // (c) it bans the platform the code runs on; OpenCode and Pi load these plugins by their default export.
+      "files": [".opencode/plugins/**", ".pi/extensions/**"],
+      "rules": {
+        // The host loader reads each plugin through its default export.
+        "import/no-default-export": "off"
+      }
+    },
+    {
+      // The browser bundle, its Vitest tests under happy-dom, and the Playwright page callbacks run in a browser and
+      // read browser globals. This sets the environment; it turns no rule off.
+      "files": [
+        "apps/bnest-app/assets/js/**",
+        "apps/bnest-app/assets/test/**",
+        "apps/bnest-app/assets/types/**",
+        "apps/bnest-app-fe-e2e/tests/**",
+        "apps/bnest-app-be-e2e/tests/**"
+      ],
+      "env": { "browser": true }
+    },
+    {
+      // The service worker runs in the service-worker global scope. This sets the environment; it turns no rule off.
+      "files": ["apps/bnest-app/priv/static/service-worker.js"],
+      "env": { "serviceworker": true },
+      // (c) it bans the platform the code runs on, scoped here to the classic service-worker script.
+      "rules": {
+        // The page registers this file as a classic worker script, which cannot contain import or export.
+        "import/unambiguous": "off"
+      }
+    },
+    {
+      // The Codex runners and the Codex fixture runners, which the Elixir app starts by path as child processes.
+      "files": ["apps/bnest-app/priv/codex/**", "apps/bnest-app/test/support/**"],
+      // (c) it bans the platform the code runs on, scoped here to the runner processes.
+      "rules": {
+        // A runner ends its own process on EPIPE and with the fixture exit status that a test checks.
+        "unicorn/no-process-exit": "off",
+        // Elixir code, config, tests, Playwright suites, and ADRs name these files by path in snake_case.
+        "unicorn/filename-case": ["error", { "case": "snakeCase" }]
+      }
+    },
+    {
+      // This repository's Node tooling: the release tool, the Codex runners, the Playwright suites and their runners,
+      // the Vitest configuration, and the CI skill scripts.
+      "files": [
+        "apps/bnest-app/tools/**",
+        "apps/bnest-app/priv/codex/**",
+        "apps/bnest-app/test/support/**",
+        "apps/bnest-app/assets/vitest*.mts",
+        "apps/bnest-app-be-e2e/**",
+        "apps/bnest-app-fe-e2e/**",
+        ".agents/skills/monitor-ci/scripts/**"
+      ],
+      // (c) it bans the platform the code runs on, scoped here to the Node tooling paths above.
+      "rules": {
+        // These paths run on Node, and Node code imports the Node standard library.
+        "import/no-nodejs-modules": "off",
+        // The tooling and the suites read and write files synchronously in setup and gate paths.
+        "node/no-sync": "off",
+        // The tooling and the suites read the environment their runner passes in.
+        "node/no-process-env": "off"
+      }
+    },
+    {
+      // The Playwright suites: their step, support, and integration files, and the fe-e2e runner tools.
+      "files": ["apps/bnest-app-be-e2e/tests/**", "apps/bnest-app-fe-e2e/tests/**", "apps/bnest-app-fe-e2e/tools/**"],
+      // (b) it bans a language feature the code legitimately uses.
+      "rules": {
+        // Steps import ../support and the runner tools import ../tests, and the suites have no path alias.
+        "import/no-relative-parent-imports": "off",
+        // Playwright, the DOM, Node, and the scenario worlds that setup helpers fill hand the suites mutable objects.
+        "typescript/prefer-readonly-parameter-types": [
+          "error",
+          {
+            "ignoreInferredTypes": true,
+            "allow": [
+              {
+                "from": "package",
+                "package": "playwright-core",
+                "name": [
+                  "Page",
+                  "Locator",
+                  "Browser",
+                  "BrowserContext",
+                  "Route",
+                  "Request",
+                  "Response",
+                  "ElementHandle",
+                  "Frame",
+                  "APIRequestContext",
+                  "APIResponse",
+                  "BrowserContextOptions"
+                ]
+              },
+              { "from": "package", "package": "playwright", "name": ["TestInfo"] },
+              {
+                "from": "lib",
+                "name": [
+                  "HTMLElement",
+                  "HTMLImageElement",
+                  "HTMLButtonElement",
+                  "Element",
+                  "SVGElement",
+                  "HTMLFormElement",
+                  "HTMLInputElement",
+                  "HTMLTextAreaElement",
+                  "MessageEvent",
+                  "Promise",
+                  "ReadonlyMap"
+                ]
+              },
+              { "from": "package", "package": "@types/node", "name": ["Buffer", "ChildProcess"] },
+              { "from": "file", "name": ["IntegrityWorld", "ScheduledBackupWorld"] }
+            ]
+          }
+        ],
+        // A separate type-only import is the form that import/consistent-type-specifier-style asks for.
+        "eslint/no-duplicate-imports": ["error", { "allowSeparateTypeImports": true }]
+      }
+    },
+    {
+      "files": ["apps/bnest-app-be-e2e/tests/steps/**", "apps/bnest-app-fe-e2e/tests/steps/**"],
+      "rules": {
+        // playwright-bdd step builders like Given, When, Then, and BeforeStep are capitalised, not constructors.
+        "eslint/new-cap": [
+          "error",
+          { "capIsNewExceptions": ["Given", "When", "Then", "Before", "After", "BeforeStep"] }
+        ]
+      }
+    },
+    {
+      "files": ["apps/bnest-app-fe-e2e/tests/**"],
+      "rules": {
+        // READMEs, docs, other steps, and Elixir and asset files name the snake_case step and support files by path.
+        "unicorn/filename-case": ["error", { "cases": { "kebabCase": true, "snakeCase": true } }]
+      }
+    },
+    {
+      "files": ["apps/bnest-app/assets/**"],
+      "rules": {
+        // Phoenix names asset modules in snake_case, and Elixir, esbuild, and the tests load them by that path.
+        "unicorn/filename-case": ["error", { "case": "snakeCase" }],
+        // A separate type-only import is the form that import/consistent-type-specifier-style asks for.
+        "eslint/no-duplicate-imports": ["error", { "allowSeparateTypeImports": true }],
+        // A void statement is the one unawaited-promise form both no-floating-promises and prefer-await-to-then accept.
+        "eslint/no-void": ["error", { "allowAsStatement": true }]
+      }
+    },
+    {
+      // The Vitest unit, integration, and behaviour tests of the browser bundle.
+      "files": ["apps/bnest-app/assets/test/**"],
+      // (b) it bans a language feature the code legitimately uses.
+      "rules": {
+        // Tests import the code under test through ../../js, and the bundle has no path alias.
+        "import/no-relative-parent-imports": "off",
+        // The DOM, Node, and the test worlds, fakes, and harnesses that steps fill hand the tests mutable objects.
+        "typescript/prefer-readonly-parameter-types": [
+          "error",
+          {
+            "ignoreInferredTypes": true,
+            "treatMethodsAsReadonly": true,
+            "allow": [
+              {
+                "from": "lib",
+                "name": [
+                  "HTMLElement",
+                  "HTMLImageElement",
+                  "HTMLButtonElement",
+                  "HTMLFormElement",
+                  "HTMLInputElement",
+                  "HTMLTextAreaElement",
+                  "Element",
+                  "SVGElement",
+                  "Event",
+                  "KeyboardEvent",
+                  "MouseEvent",
+                  "Window",
+                  "Document",
+                  "Node",
+                  "File",
+                  "Response",
+                  "RequestInit",
+                  "Window",
+                  "RegExp"
+                ]
+              },
+              {
+                "from": "package",
+                "package": "playwright-core",
+                "name": [
+                  "Page",
+                  "Locator",
+                  "Browser",
+                  "BrowserContext",
+                  "Route",
+                  "Request",
+                  "Response",
+                  "ElementHandle",
+                  "Frame"
+                ]
+              },
+              { "from": "package", "package": "playwright", "name": ["TestInfo"] },
+              { "from": "package", "package": "@types/node", "name": ["Buffer"] },
+              // happy-dom exports its Window as the package default export, which the checker names "default".
+              { "from": "package", "package": "happy-dom", "name": ["Window", "default"] },
+              {
+                "from": "file",
+                "name": [
+                  "Page",
+                  "Input",
+                  "Member",
+                  "ServerState",
+                  "Scene",
+                  "Layout",
+                  "Device",
+                  "FakeSocket",
+                  "HistoryState",
+                  "Hook",
+                  "StepContext",
+                  "SubscriptionEntry",
+                  "WorkerHarness",
+                  "Harness",
+                  "FakeDatabase",
+                  "FakeStore",
+                  "FakeRequest",
+                  "ClockState",
+                  "TimerHooks"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The unit specs whose scenarios assert on a shipped file or start the shipped Node command.
+      "files": [
+        "apps/bnest-app/assets/test/unit/backup_label_widths.test.ts",
+        "apps/bnest-app/assets/test/unit/chat_attachment_css_support.ts",
+        "apps/bnest-app/assets/test/unit/home_header_hero.test.ts",
+        "apps/bnest-app/assets/test/unit/phone_drawer_reach.test.ts",
+        "apps/bnest-app/assets/test/unit/proxy_commands.test.ts",
+        "apps/bnest-app/assets/test/unit/service_worker.test.ts",
+        "apps/bnest-app/assets/test/unit/service_worker_support.ts",
+        "apps/bnest-app/assets/test/unit/caddy_configuration.test.ts"
+      ],
+      // (c) it bans the platform the code runs on, scoped here to the specs that read shipped files under Node.
+      "rules": {
+        // These specs import the Node standard library to read the shipped file they assert on.
+        "import/no-nodejs-modules": "off",
+        // These specs read the shipped file synchronously before the assertions run.
+        "node/no-sync": "off"
+      }
+    },
+    {
+      // Playwright loads its configuration and the global teardown through their default exports.
+      "files": [
+        "apps/bnest-app-be-e2e/playwright.config.mts",
+        "apps/bnest-app-be-e2e/tests/support/global-teardown.ts",
+        "apps/bnest-app-fe-e2e/playwright.config.mts",
+        "apps/bnest-app-fe-e2e/tests/support/global-teardown.ts"
+      ],
+      // (c) it bans the platform the code runs on, scoped here to the files the Playwright loader reads.
+      "rules": {
+        // The Playwright loader reads each of these files through its default export.
+        "import/no-default-export": "off"
+      }
+    },
+    {
+      // The be-e2e runner tools, which start the suite's runtime and the shared test-data cleanup.
+      "files": ["apps/bnest-app-be-e2e/tools/**"],
+      // (b) it bans a language feature the code legitimately uses.
+      "rules": {
+        // The runner imports ../tests/support and the bnest-app cleanup tool, and the workspace has no path alias.
+        "import/no-relative-parent-imports": "off"
+      }
+    },
+    {
+      "files": ["apps/bnest-app/assets/js/photo_format_checks.js"],
+      // (a) it contradicts another enabled rule or oxfmt.
+      "rules": {
+        // oxfmt lowercases hexadecimal digits, and this rule asks for uppercase ones.
+        "unicorn/number-literal-case": "off",
+        // (b) it bans a language feature the code legitimately uses.
+        // The binary format walker reads the specification's offsets, markers, and CRC-32 constants.
+        "eslint/no-magic-numbers": "off",
+        // The CRC-32 and the big-endian field reads are bitwise operations by definition.
+        "eslint/no-bitwise": "off"
+      }
+    },
+    {
+      "files": ["apps/bnest-app/assets/types/phoenix_html.d.ts"],
+      // (a) it contradicts another enabled rule or oxfmt.
+      "rules": {
+        // The module declaration has no import or export, which the declaration-file rules require of an ambient stub.
+        "unicorn/require-module-specifiers": "off"
+      }
+    },
+    {
+      // Vitest, the diagram engine loader, and the mermaid type declaration read these modules by their default export.
+      "files": [
+        "apps/bnest-app/assets/vitest.config.mts",
+        "apps/bnest-app/assets/vitest.integration.config.mts",
+        "apps/bnest-app/assets/js/diagrams/elk_disabled.js",
+        "apps/bnest-app/assets/types/mermaid.d.ts"
+      ],
+      // (c) it bans the platform the code runs on, scoped here to the modules a tool loads by default export.
+      "rules": {
+        // The loading tool reads each of these modules through its default export.
+        "import/no-default-export": "off"
+      }
+    },
+    {
+      "files": ["apps/bnest-app/assets/js/**"],
+      // (b) it bans a language feature the code legitimately uses.
+      "rules": {
+        // The bundle imports sibling directories through ../, and its esbuild alias is unknown to tsconfig and Vitest.
+        "import/no-relative-parent-imports": "off"
+      }
+    },
+    {
+      "files": ["apps/bnest-app/assets/js/app.js"],
+      // (d) a layout, declaration-form, ordering, length, or description style rule: a contested style choice (rule 13).
+      "rules": {
+        // The Phoenix entry file wires every hook and module of the bundle, so it imports more than ten.
+        "import/max-dependencies": "off"
+      }
+    },
+    {
+      "files": ["apps/bnest-app/assets/js/app.js"],
+      // (c) it bans the platform the code runs on, scoped here to the Phoenix bundle entry file.
+      "rules": {
+        // The entry file imports the stylesheet and topbar for their side effects, as the Phoenix bundle requires.
+        "import/no-unassigned-import": "off",
+        // esbuild replaces process.env.NODE_ENV in the entry file at build time.
+        "node/no-process-env": "off"
+      }
+    },
+    {
+      // The Vitest suites that read shipped files or run under Node: the integration tests, the shared support, and the
+      // behaviour runner, its support modules, and the steps that read a shipped file.
+      "files": [
+        "apps/bnest-app/assets/test/integration/**",
+        "apps/bnest-app/assets/test/support/**",
+        "apps/bnest-app/assets/test/behaviour/support/**",
+        "apps/bnest-app/assets/test/behaviour/**/*support*.ts",
+        "apps/bnest-app/assets/test/behaviour/family_chat_phone_1.steps.ts",
+        "apps/bnest-app/assets/test/behaviour/family_chat_layout_1.steps.ts",
+        "apps/bnest-app/assets/test/behaviour/codex_layout.part1.steps.ts",
+        "apps/bnest-app/assets/test/behaviour/codex_layout.part8.steps.ts",
+        "apps/bnest-app/assets/test/behaviour/codex_layout.part5.steps.ts",
+        "apps/bnest-app/assets/test/behaviour/codex_composer_2.steps.ts",
+        "apps/bnest-app/assets/test/behaviour/codex_composer_3.steps.ts",
+        "apps/bnest-app/assets/test/behaviour/codex_composer_4.steps.ts",
+        "apps/bnest-app/assets/test/behaviour/codex_composer_5.steps.ts",
+        "apps/bnest-app/assets/test/behaviour/codex_sticky_1.steps.ts",
+        "apps/bnest-app/assets/test/behaviour/corpus_runner.ts",
+        "apps/bnest-app/assets/test/behaviour/verify.ts"
+      ],
+      // (c) it bans the platform the code runs on, scoped here to the test files that run under Node.
+      "rules": {
+        // These files import the Node standard library to read shipped files and to drive the behaviour corpus.
+        "import/no-nodejs-modules": "off",
+        // These files read shipped files synchronously before their assertions run.
+        "node/no-sync": "off"
+      }
+    },
+    {
+      "files": ["apps/bnest-app/assets/test/behaviour/**"],
+      "rules": {
+        // A Gherkin step module registers its steps when it loads, so the corpus imports step modules for that effect.
+        "import/no-unassigned-import": ["error", { "allow": ["**/*.steps"] }]
+      }
+    },
+    {
+      // Unit tests are hermetic (decision D10): no file system, process, network, clock, or randomness. These rules add
+      // checks on top of the profile; they turn nothing off.
+      "files": ["apps/bnest-app/assets/test/unit/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "node:fs",
+                  "node:fs/*",
+                  "fs",
+                  "fs/*",
+                  "node:os",
+                  "os",
+                  "node:child_process",
+                  "child_process",
+                  "node:http",
+                  "http",
+                  "node:https",
+                  "https",
+                  "node:net",
+                  "net",
+                  "node:dgram",
+                  "dgram",
+                  "node:dns",
+                  "dns",
+                  "node:crypto",
+                  "crypto",
+                  "node:timers",
+                  "node:timers/*",
+                  "timers",
+                  "timers/*"
+                ],
+                "message": "Unit tests are hermetic: use a double for file system, process, network, OS, clock or randomness (decision D10)."
+              },
+              {
+                "group": ["node:process", "process"],
+                "message": "Unit tests read no process state through a module: pass the value in."
+              },
+              {
+                "group": ["node:perf_hooks", "perf_hooks"],
+                "message": "Unit tests use no real clock: inject a fixed clock."
+              },
+              {
+                "group": ["node:worker_threads", "worker_threads"],
+                "message": "Unit tests start no threads: use a double."
+              },
+              {
+                "group": ["node:module", "module"],
+                "message": "Unit tests load no code through node:module: use a double."
+              },
+              {
+                "group": [
+                  "**/support/shipped_css",
+                  "**/support/diagram_css",
+                  "**/support/service_worker",
+                  "**/support/graphql_server",
+                  "**/behaviour/support/send_hint",
+                  "**/behaviour/support/browser_room"
+                ],
+                "allowTypeImports": true,
+                "message": "Unit tests must not load repository files or real timers through this test helper: move the test to test/integration with the same assertions."
+              }
+            ]
+          }
+        ],
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "fetch",
+            "message": "Unit tests must not reach the network. Inject a double (a fake GraphQL server or response) or move the test to the integration layer."
+          },
+          {
+            "name": "process",
+            "message": "Unit tests must not read the process environment. Inject a double (pass the config value as an argument) or move the test to the integration layer."
+          },
+          {
+            "name": "XMLHttpRequest",
+            "message": "Unit tests use no network: inject a double."
+          },
+          {
+            "name": "WebSocket",
+            "message": "Unit tests use no network: inject a double."
+          },
+          {
+            "name": "setTimeout",
+            "message": "Unit tests use no real clock: use fake timers or an injected clock."
+          },
+          {
+            "name": "setInterval",
+            "message": "Unit tests use no real clock: use fake timers or an injected clock."
+          },
+          {
+            "name": "setImmediate",
+            "message": "Unit tests use no real clock: use fake timers or an injected clock."
+          },
+          {
+            "name": "Date",
+            "message": "Unit tests use no real clock: inject a fixed clock."
+          },
+          {
+            "name": "performance",
+            "message": "Unit tests use no real clock: inject a fixed clock."
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "process",
+            "property": "env",
+            "message": "Unit tests read no environment: pass an env record in."
+          },
+          {
+            "object": "Math",
+            "property": "random",
+            "message": "Unit tests use no randomness: inject an id generator."
+          },
+          {
+            "object": "crypto",
+            "property": "randomUUID",
+            "message": "Unit tests use no randomness: inject an id generator."
+          },
+          {
+            "object": "crypto",
+            "property": "getRandomValues",
+            "message": "Unit tests use no randomness: inject an id generator."
+          },
+          {
+            "object": "globalThis",
+            "property": "process",
+            "message": "Unit tests read no environment or process state through globalThis: pass it in."
+          },
+          {
+            "object": "globalThis",
+            "property": "Math",
+            "message": "Unit tests use no randomness through globalThis: inject an id generator."
+          },
+          {
+            "object": "globalThis",
+            "property": "fetch",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "XMLHttpRequest",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "WebSocket",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "setTimeout",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "setInterval",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "setImmediate",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "Date",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
+          },
+          {
+            "object": "globalThis",
+            "property": "performance",
+            "message": "Unit tests use no network or real clock through globalThis: use a double or an injected clock."
+          }
+        ]
+      }
+    }
+  ],
+  // node_modules, worktrees, and local-tmp are not source. apps/bnest-app/assets/vendor holds third-party code that
+  // this repository copies in unchanged, and deps, _build, the built static assets, and coverage reports are generated.
+  "ignorePatterns": [
+    "node_modules/**",
+    "worktrees/**",
+    "local-tmp/**",
+    "specs/fixtures/**",
+    "apps/bnest-app/assets/vendor/**",
+    "apps/bnest-app/deps/**",
+    "apps/bnest-app/_build/**",
+    "apps/bnest-app/priv/static/assets/**",
+    "**/coverage/**",
+    "cover/**",
+    "tmp/**"
+  ]
+}

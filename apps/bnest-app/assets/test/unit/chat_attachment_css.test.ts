@@ -26,13 +26,15 @@ describe("the pending photo thumbnails", () => {
   const preview = '[data-role="attachment-preview"]';
 
   it("are 64 CSS pixels square on a phone", () => {
-    expect(px(preview, "width", PHONE)).toBe(64);
-    expect(px(preview, "height", PHONE)).toBe(64);
+    const side = 64;
+    expect(px(preview, "width", PHONE)).toBe(side);
+    expect(px(preview, "height", PHONE)).toBe(side);
   });
 
   it("are 88 CSS pixels square from 42rem", () => {
-    expect(px(preview, "width", WIDE)).toBe(88);
-    expect(px(preview, "height", WIDE)).toBe(88);
+    const side = 88;
+    expect(px(preview, "width", WIDE)).toBe(side);
+    expect(px(preview, "height", WIDE)).toBe(side);
   });
 
   it("show the whole photo, not a crop, on a neutral background", () => {
@@ -45,9 +47,14 @@ describe("the pending photo thumbnails", () => {
   it("keep the remove badge inside the previews row, so the row does not scroll sideways", () => {
     // The badge hangs 0.9rem past its thumbnail's top and end edges; the row's padding holds it.
     const row = '[data-role="attachment-previews"]';
+    const overhang = 14.4;
 
-    expect(px(row, "padding-inline-end", PHONE)).toBeGreaterThanOrEqual(14.4);
-    expect(px(row, "padding-block-start", PHONE)).toBeGreaterThanOrEqual(14.4);
+    expect(px(row, "padding-inline-end", PHONE)).toBeGreaterThanOrEqual(
+      overhang,
+    );
+    expect(px(row, "padding-block-start", PHONE)).toBeGreaterThanOrEqual(
+      overhang,
+    );
   });
 });
 
@@ -59,8 +66,9 @@ describe("a pending family photo", () => {
     '.family-chat-message-bubble [data-role="message-attachments"] > [data-role="message-attachment"]';
 
   it("keeps the same fixed 112 by 112 box as a committed photo", () => {
-    expect(px(pending, "width", PHONE)).toBe(112);
-    expect(px(pending, "height", PHONE)).toBe(112);
+    const side = 112;
+    expect(px(pending, "width", PHONE)).toBe(side);
+    expect(px(pending, "height", PHONE)).toBe(side);
   });
 
   it("shows the whole photo, not a crop", () => {
@@ -72,9 +80,10 @@ describe("the refusal text", () => {
   it("reads at least 4.5 to 1 against the composer's fill", () => {
     const text = valueOrEmpty('[data-role="attachment-error"]', "color", PHONE);
     const composer = valueOrEmpty(".composer", "background", PHONE);
+    const minimumContrast = 4.5;
 
     expect(contrastRatio(hexOf(text), hexOf(composer))).toBeGreaterThanOrEqual(
-      4.5,
+      minimumContrast,
     );
   });
 
@@ -99,8 +108,9 @@ describe("a sent photo", () => {
 
     expect(value(image, "object-fit", PHONE)).toBe("contain");
     expect(value(link, "background", PHONE)).toBe("var(--bnest-paper)");
-    expect(px(link, "width", PHONE)).toBe(112);
-    expect(px(link, "height", PHONE)).toBe(112);
+    const side = 112;
+    expect(px(link, "width", PHONE)).toBe(side);
+    expect(px(link, "height", PHONE)).toBe(side);
   });
 });
 
@@ -112,8 +122,9 @@ describe("the pending photos on a short window", () => {
     ["landscape", LANDSCAPE],
     ["compact", COMPACT],
   ])("are 48 CSS pixels square in one row on a %s window", (_name, env) => {
-    expect(px(preview, "width", env)).toBe(48);
-    expect(px(preview, "height", env)).toBe(48);
+    const side = 48;
+    expect(px(preview, "width", env)).toBe(side);
+    expect(px(preview, "height", env)).toBe(side);
     expect(value(row, "flex-wrap", env)).toBe("nowrap");
   });
 
@@ -139,23 +150,26 @@ describe("the refusal row on a short window", () => {
 
   it("keeps the dismiss button at the shared 44 CSS pixel token and stops it shrinking when its text wraps", () => {
     expect(value(dismiss, "flex", PHONE)).toBe("none");
-    expect(px(dismiss, "min-width", PHONE)).toBe(44);
-    expect(px(dismiss, "height", PHONE)).toBe(44);
+    const touchTarget = 44;
+    expect(px(dismiss, "min-width", PHONE)).toBe(touchTarget);
+    expect(px(dismiss, "height", PHONE)).toBe(touchTarget);
   });
 
   it("takes 24 CSS pixels of height beside its text, the rest of its hit area reaching above and below", () => {
     const hit = px(dismiss, "height", PHONE);
     const above = px(inRow, "margin-block-start", PHONE);
     const below = px(inRow, "margin-block-end", PHONE);
+    const height = 24;
 
-    expect(hit + above + below).toBe(24);
+    expect(hit + above + below).toBe(height);
   });
 
   it("sets its text on a line no taller than 24 CSS pixels", () => {
     const fontSize = px(text, "font-size", PHONE);
     const lineHeight = Number(value(text, "line-height", PHONE));
+    const tallestLine = 24;
 
-    expect(lineHeight * fontSize).toBeLessThanOrEqual(24);
+    expect(lineHeight * fontSize).toBeLessThanOrEqual(tallestLine);
   });
 });
 
@@ -166,15 +180,19 @@ describe("the composer on a short window", () => {
   ])(
     "packs the composer's rows flush on a %s window, with a 4 CSS pixel column gap so the box's focus ring clears its neighbours",
     (_name, env) => {
+      const focusRingGap = 4;
       expect(px(".composer", "row-gap", env)).toBe(0);
-      expect(px(".composer", "column-gap", env)).toBeGreaterThanOrEqual(4);
+      expect(px(".composer", "column-gap", env)).toBeGreaterThanOrEqual(
+        focusRingGap,
+      );
       expect(px('[data-role="attachment-errors"]', "gap", env)).toBe(0);
     },
   );
 
   it("trims the composer's own padding and the message field's top padding", () => {
+    const trimmedPadding = 6.4;
     expect(px(".composer", "padding-block-end", LANDSCAPE)).toBeLessThanOrEqual(
-      6.4,
+      trimmedPadding,
     );
     expect(px(".composer .fieldset", "padding-block-start", LANDSCAPE)).toBe(0);
   });
@@ -186,8 +204,9 @@ describe("the composer on a short window", () => {
   });
 
   it("trims the page shell's vertical padding, which belongs to the Codex chat alone", () => {
+    const trimmedPadding = 6;
     expect(px(".chat-shell", "padding-block", LANDSCAPE)).toBeLessThanOrEqual(
-      6,
+      trimmedPadding,
     );
   });
 });
@@ -207,7 +226,8 @@ describe("the Attach button and Send share one height", () => {
 
       expect(px(attach, "min-height", env)).toBe(send);
       expect(px(".composer textarea", "min-height", env)).toBe(send);
-      expect(send).toBeGreaterThanOrEqual(44);
+      const touchTarget = 44;
+      expect(send).toBeGreaterThanOrEqual(touchTarget);
     },
   );
 });

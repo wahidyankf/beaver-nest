@@ -37,15 +37,24 @@
  */
 
 /**
- * `room` is left as the raw, possibly-null query result -- the one field
- * every caller checks before trusting the rest (see `FamilyChatElements`'s
- * own doc comment). Every sibling field is cast to its real element type: it
- * is guaranteed present by the same static template whenever `room` is, so
- * asserting that here once is what lets every call site elsewhere in this
- * module skip repeating the same null check the template itself already
- * rules out.
- * @returns {FamilyChatElements}
+ * One handle of the room template, by its `data-role`. `room` is left as the
+ * raw, possibly-null query result -- the one field every caller checks before
+ * trusting the rest (see `FamilyChatElements`'s own doc comment). Every
+ * sibling handle is typed as its real element: the same static template
+ * renders it whenever it renders `room`, so asserting that here once is what
+ * lets every call site skip repeating the null check the template rules out.
+ * @template {Element} Handle - the element type the template renders for this role
+ * @param {string} role
+ * @returns {Handle}
  */
+function templateElement(role) {
+  const handle = document.querySelector(`[data-role="${role}"]`);
+  const typed =
+    /** @type {Handle} */
+    (handle); // oxlint-disable-line typescript/no-unsafe-type-assertion -- the room template renders every handle whenever it renders the room; see FamilyChatElements
+  return typed;
+}
+
 /**
  * The shell: header, history, and the surfaces that sit beside them.
  * Split from the composer's own handles only to stay inside this project's
@@ -54,40 +63,18 @@
  */
 function findShellElements() {
   return {
+    empty: templateElement("family-chat-empty"),
+    history: templateElement("family-chat-history"),
+    list: templateElement("family-chat-message-list"),
+    liveRegion: templateElement("family-chat-live-region"),
+    loadOlder: templateElement("family-chat-load-older"),
+    messageActions: templateElement("family-chat-message-actions"),
+    newMessages: templateElement("family-chat-new-messages"),
+    offlineBanner: templateElement("family-chat-offline-banner"),
+    pushControl: templateElement("family-chat-push-control"),
+    pushDisable: templateElement("family-chat-push-disable"),
     room: document.querySelector('[data-role="family-chat-room"]'),
-    offlineBanner:
-      /** @type {HTMLElement} */
-      (document.querySelector('[data-role="family-chat-offline-banner"]')),
-    history:
-      /** @type {HTMLElement} */
-      (document.querySelector('[data-role="family-chat-history"]')),
-    loadOlder:
-      /** @type {HTMLButtonElement} */
-      (document.querySelector('[data-role="family-chat-load-older"]')),
-    empty:
-      /** @type {HTMLElement} */
-      (document.querySelector('[data-role="family-chat-empty"]')),
-    list:
-      /** @type {HTMLElement} */
-      (document.querySelector('[data-role="family-chat-message-list"]')),
-    scrollAnchor:
-      /** @type {HTMLElement} */
-      (document.querySelector('[data-role="family-chat-scroll-anchor"]')),
-    newMessages:
-      /** @type {HTMLElement} */
-      (document.querySelector('[data-role="family-chat-new-messages"]')),
-    liveRegion:
-      /** @type {HTMLElement} */
-      (document.querySelector('[data-role="family-chat-live-region"]')),
-    pushControl:
-      /** @type {HTMLButtonElement} */
-      (document.querySelector('[data-role="family-chat-push-control"]')),
-    pushDisable:
-      /** @type {HTMLButtonElement} */
-      (document.querySelector('[data-role="family-chat-push-disable"]')),
-    messageActions:
-      /** @type {HTMLElement} */
-      (document.querySelector('[data-role="family-chat-message-actions"]')),
+    scrollAnchor: templateElement("family-chat-scroll-anchor"),
   };
 }
 
@@ -97,45 +84,22 @@ function findShellElements() {
  */
 function findComposerElements() {
   return {
-    composer:
-      /** @type {HTMLFormElement} */
-      (document.querySelector('[data-role="family-chat-composer"]')),
-    input:
-      /** @type {HTMLInputElement} */
-      (document.querySelector('[data-role="family-chat-message-input"]')),
-    send:
-      /** @type {HTMLButtonElement} */
-      (document.querySelector('[data-role="family-chat-send"]')),
-    remediation:
-      /** @type {HTMLElement} */
-      (document.querySelector('[data-role="family-chat-remediation"]')),
-    outboxStatus:
-      /** @type {HTMLElement} */
-      (document.querySelector('[data-role="family-chat-outbox-status"]')),
-    replyStrip:
-      /** @type {HTMLElement} */
-      (document.querySelector('[data-role="family-chat-reply-strip"]')),
-    replyStripName:
-      /** @type {HTMLElement} */
-      (document.querySelector('[data-role="family-chat-reply-strip-name"]')),
-    replyStripPreview:
-      /** @type {HTMLElement} */
-      (document.querySelector('[data-role="family-chat-reply-strip-preview"]')),
-    replyStripCancel:
-      /** @type {HTMLButtonElement} */
-      (document.querySelector('[data-role="family-chat-reply-strip-cancel"]')),
-    attachInput:
-      /** @type {HTMLInputElement} */
-      (document.querySelector('[data-role="attach-input"]')),
-    attachmentPreviews:
-      /** @type {HTMLElement} */
-      (document.querySelector('[data-role="attachment-previews"]')),
-    attachmentErrors:
-      /** @type {HTMLElement} */
-      (document.querySelector('[data-role="attachment-errors"]')),
+    attachInput: templateElement("attach-input"),
+    attachmentErrors: templateElement("attachment-errors"),
+    attachmentPreviews: templateElement("attachment-previews"),
+    composer: templateElement("family-chat-composer"),
+    input: templateElement("family-chat-message-input"),
+    outboxStatus: templateElement("family-chat-outbox-status"),
+    remediation: templateElement("family-chat-remediation"),
+    replyStrip: templateElement("family-chat-reply-strip"),
+    replyStripCancel: templateElement("family-chat-reply-strip-cancel"),
+    replyStripName: templateElement("family-chat-reply-strip-name"),
+    replyStripPreview: templateElement("family-chat-reply-strip-preview"),
+    send: templateElement("family-chat-send"),
   };
 }
 
+/** @returns {FamilyChatElements} */
 export function findElements() {
   return { ...findShellElements(), ...findComposerElements() };
 }

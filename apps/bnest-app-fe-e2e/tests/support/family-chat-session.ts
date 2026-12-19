@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { currentInstance } from "./active-instance";
 import { runLiveMix } from "./routed-rollout";
 
@@ -13,10 +14,20 @@ const IDENTITY_COOKIE = "_bnest_identity";
 // `BnestApp.Test.RecordingPushSender` (config/test.exs) answers this host and
 // never dials out, so a binding to it can never reach a real push service.
 const SYNTHETIC_PUSH_HOST = "push.allowed.example.com";
+// A Web Push subscription's auth secret is 16 bytes, and its p256dh key is an uncompressed 65-byte P-256 point.
+const PUSH_AUTH_BYTES = 16;
+const PUSH_P256DH_BYTES = 65;
+
+// A property of a parsed JSON value, or undefined when the value is no object.
+function field(value: unknown, key: string): unknown {
+  return typeof value === "object" && value !== null
+    ? Reflect.get(value, key)
+    : undefined;
+}
 
 // Server user ids are random, so the guard is membership: only an account of the current test instance.
 function requireTestUserId(userId: string): void {
-  const accounts = currentInstance().accounts;
+  const { accounts } = currentInstance();
   if (!accounts.some((account) => account.userId === userId)) {
     throw new Error(
       "server state may be read only for a test user of the current instance",
@@ -38,15 +49,20 @@ function mixOutput(expression: string, marker: string): string {
   return line.slice(marker.length + 1);
 }
 
-function graphql(
+async function graphql(
   page: Page,
   query: string,
-  variables: Record<string, string>,
+  variables: Readonly<Record<string, string>>,
 ): Promise<unknown> {
   return page.evaluate(
-    async (input) => {
+    async (
+      input: Readonly<{
+        query: string;
+        variables: Readonly<Record<string, string>>;
+      }>,
+    ) => {
       const response = await fetch("/api/graphql", {
-        method: "POST",
+        body: JSON.stringify(input),
         credentials: "same-origin",
         headers: {
           "content-type": "application/json",
@@ -54,9 +70,10 @@ function graphql(
             document.querySelector<HTMLMetaElement>("meta[name='csrf-token']")
               ?.content ?? "",
         },
-        body: JSON.stringify(input),
+        method: "POST",
       });
-      return response.json() as Promise<unknown>;
+      const body: unknown = await response.json();
+      return body;
     },
     { query, variables },
   );
@@ -74,9 +91,11 @@ function randomKey(bytes: number): string {
  * subscribed. The browser half cannot happen here -- headless Chromium has no
  * push service and reports the notification permission as denied -- so the
  * subscription the server receives is a synthetic one.
+ *
+ * @param {Page} page - The signed-in page.
  */
 export async function bindPushSubscription(page: Page): Promise<void> {
-  const bound = (await graphql(
+  const bound = await graphql(
     page,
     `
       mutation UpsertWebPushSubscription(
@@ -94,24 +113,40 @@ export async function bindPushSubscription(page: Page): Promise<void> {
       }
     `,
     {
+      auth: randomKey(PUSH_AUTH_BYTES),
       endpoint: `https://${SYNTHETIC_PUSH_HOST}/${crypto.randomUUID()}`,
-      p256dh: randomKey(65),
-      auth: randomKey(16),
+      p256dh: randomKey(PUSH_P256DH_BYTES),
     },
-  )) as { data?: { upsertWebPushSubscription?: { enabled?: boolean } } };
-  expect(bound.data?.upsertWebPushSubscription?.enabled).toBe(true);
+  );
+  expect(
+    field(field(field(bound, "data"), "upsertWebPushSubscription"), "enabled"),
+  ).toBe(true);
 }
 
-/** The raw session token the identity cookie carries (httpOnly). */
+/**
+ * The raw session token the identity cookie carries (httpOnly).
+ *
+ * @param {Page} page - The signed-in page.
+ * @returns {Promise<string>} The identity session token.
+ */
 export async function identityToken(page: Page): Promise<string> {
-  const cookie = (await page.context().cookies()).find(
-    (candidate) => candidate.name === IDENTITY_COOKIE,
+  const cookies = await page.context().cookies();
+  const cookie = cookies.find(
+    ({ name }: Readonly<{ name: string }>) => name === IDENTITY_COOKIE,
   );
-  if (!cookie) throw new Error("the visitor has no identity session");
+  if (!cookie) {
+    throw new Error("the visitor has no identity session");
+  }
   return cookie.value;
 }
 
-/** Whether the server still holds an active push binding for that session. */
+/**
+ * Whether the server still holds an active push binding for that session.
+ *
+ * @param {string} userId - The server id of a test user of the current instance.
+ * @param {string} token - The session token.
+ * @returns {boolean} Whether the server holds an active push binding for that session.
+ */
 export function serverPushEnabled(userId: string, token: string): boolean {
   requireTestUserId(userId);
   const expression = [
@@ -125,6 +160,9 @@ export function serverPushEnabled(userId: string, token: string): boolean {
  * Commits a system message the way the server's internal producers do
  * (`FamilyChat.post_system_message/3`, which no request can reach) and
  * returns its server ID.
+ *
+ * @param {string} body - The system message body.
+ * @returns {string} The server id of the posted message.
  */
 export function postSystemMessage(body: string): string {
   const producerKey = `test-e2e-system-${crypto.randomUUID()}`;

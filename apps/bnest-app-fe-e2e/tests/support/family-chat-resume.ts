@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 // Support for family_chat.feature's "Resuming at the last read position" and
 // "Composer focus and keyboard" rules -- where a returning member is placed
@@ -46,7 +47,7 @@ export async function waitForRoomReady(page: Page): Promise<void> {
   );
 }
 
-function currentUserId(page: Page): Promise<string> {
+async function currentUserId(page: Page): Promise<string> {
   return page.evaluate(
     () =>
       document.querySelector<HTMLElement>('[data-role="family-chat-room"]')
@@ -59,7 +60,9 @@ function currentUserId(page: Page): Promise<string> {
 // page itself does rather than assuming one.
 async function readMarkerKey(page: Page): Promise<string> {
   const userId = await currentUserId(page);
-  if (!userId) throw new Error("the family chat room is not open on this page");
+  if (!userId) {
+    throw new Error("the family chat room is not open on this page");
+  }
   return `${READ_MARKER_PREFIX}.${userId}.${ROOM_SLUG}`;
 }
 
@@ -69,7 +72,7 @@ export async function rememberReadPosition(
 ): Promise<void> {
   const key = await readMarkerKey(page);
   await page.evaluate(
-    (entry) => {
+    (entry: Readonly<{ key: string; value: string }>) => {
       localStorage.setItem(entry.key, entry.value);
     },
     { key, value: messageId },
@@ -88,7 +91,7 @@ export async function storedReadPosition(page: Page): Promise<string | null> {
   return page.evaluate((storageKey) => localStorage.getItem(storageKey), key);
 }
 
-export function renderedMessageIds(page: Page): Promise<string[]> {
+export async function renderedMessageIds(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     [
       ...document.querySelectorAll<HTMLElement>(
@@ -101,12 +104,19 @@ export function renderedMessageIds(page: Page): Promise<string[]> {
 export async function newestRenderedMessageId(page: Page): Promise<string> {
   const ids = await renderedMessageIds(page);
   const newest = ids.at(-1);
-  if (!newest) throw new Error("the family chat room rendered no messages");
+  if (newest === undefined || newest === "") {
+    throw new Error("the family chat room rendered no messages");
+  }
   return newest;
 }
 
-/** Splits the rendered window at the unread marker, in document order. */
-export function inspectResumeWindow(page: Page): Promise<ResumeWindow> {
+/**
+ * Splits the rendered window at the unread marker, in document order.
+ *
+ * @param {Page} page - The page showing the room.
+ * @returns {Promise<ResumeWindow>} The message ids before and after the unread marker, and how many markers there are.
+ */
+export async function inspectResumeWindow(page: Page): Promise<ResumeWindow> {
   return page.evaluate(() => {
     const list = document.querySelector(
       '[data-role="family-chat-message-list"]',
@@ -115,9 +125,11 @@ export function inspectResumeWindow(page: Page): Promise<ResumeWindow> {
     const unreadIds: string[] = [];
     let seenDivider = false;
     let dividerCount = 0;
-    for (const child of list?.children ?? []) {
-      const node = child as HTMLElement;
-      const role = node.dataset["role"];
+    for (const node of list?.children ?? []) {
+      if (!(node instanceof HTMLElement)) {
+        continue;
+      }
+      const { role } = node.dataset;
       if (role === "family-chat-unread-divider") {
         seenDivider = true;
         dividerCount += 1;
@@ -126,17 +138,26 @@ export function inspectResumeWindow(page: Page): Promise<ResumeWindow> {
         bucket.push(node.dataset["messageId"] ?? "");
       }
     }
-    return { contextIds, unreadIds, dividerCount };
+    return { contextIds, dividerCount, unreadIds };
   });
 }
 
-/** Where the room placed the visitor, measured against the history viewport. */
-export function inspectResumePlacement(page: Page): Promise<ResumePlacement> {
+/**
+ * Where the room placed the visitor, measured against the history viewport.
+ *
+ * @param {Page} page - The page showing the room.
+ * @returns {Promise<ResumePlacement>} The history's scroll position, the marker's offset, and whether the view is at the bottom.
+ */
+export async function inspectResumePlacement(
+  page: Page,
+): Promise<ResumePlacement> {
   return page.evaluate((bottomThreshold) => {
     const historyEl = document.querySelector(
       '[data-role="family-chat-history"]',
     );
-    if (!historyEl) throw new Error("the family chat history is not rendered");
+    if (!historyEl) {
+      throw new Error("the family chat history is not rendered");
+    }
     const historyTop = historyEl.getBoundingClientRect().top;
     const offsetOf = (node: Element | null): number | null =>
       node === null ? null : node.getBoundingClientRect().top - historyTop;
@@ -153,18 +174,18 @@ export function inspectResumePlacement(page: Page): Promise<ResumePlacement> {
         ? null
         : newest.getBoundingClientRect().bottom - historyTop;
     return {
-      dividerOffset: offsetOf(divider),
-      firstUnreadOffset: offsetOf(divider?.nextElementSibling ?? null),
-      viewportHeight: historyEl.clientHeight,
-      scrollTop: historyEl.scrollTop,
       atBottom:
         historyEl.scrollHeight - historyEl.scrollTop - historyEl.clientHeight <=
         bottomThreshold,
+      dividerOffset: offsetOf(divider),
+      firstUnreadOffset: offsetOf(divider?.nextElementSibling ?? null),
       newestVisible:
         newestTop !== null &&
         newestBottom !== null &&
         newestTop < historyEl.clientHeight &&
         newestBottom > 0,
+      scrollTop: historyEl.scrollTop,
+      viewportHeight: historyEl.clientHeight,
     };
   }, BOTTOM_THRESHOLD_PX);
 }
@@ -179,6 +200,8 @@ export function inspectResumePlacement(page: Page): Promise<ResumePlacement> {
  * viewport the room lands at the bottom with the marker further down, which
  * is the same place and the correct one. So the tight anchor bound is
  * required only while there is still room left to scroll.
+ *
+ * @param {Page} page - The page showing the room.
  */
 export async function expectPlacedOnUnreadMarker(page: Page): Promise<void> {
   await expect
@@ -207,6 +230,8 @@ export async function expectPlacedOnUnreadMarker(page: Page): Promise<void> {
  * position or, while it still stops short of the newest committed message,
  * loads the next page -- so this repeats until the stored position is the
  * newest rendered message.
+ *
+ * @param {Page} page - The page showing the room.
  */
 export async function readDownToNewest(page: Page): Promise<void> {
   const historyEl = page.locator('[data-role="family-chat-history"]');

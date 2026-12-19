@@ -27,7 +27,7 @@ The checker reports none of these properties. The entry and exit checks run thei
 | -------------------------------------- | ------------------------------ | ----------------------------------------- |
 | Every scenario is bound and covered    | the behaviour coverage checks  | each project's `test:behaviour:coverage`  |
 | Scenarios pass against implementation  | the unit and end-to-end suites | `test:unit`, `test:e2e` of each project   |
-| Markdown formatting                    | the formatter                  | `prettier --check`                        |
+| Markdown formatting                    | the formatter                  | `oxfmt --check`                           |
 | Internal links, directory maps resolve | the link and map validators    | `rhino md internal-link validate` and map |
 
 No Gherkin linter or specification-index validator runs here, so scenario wording and index content are judgeable. A

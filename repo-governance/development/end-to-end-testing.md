@@ -53,7 +53,7 @@ Do not expand this into a full-site audit.
 For example:
 
 ```sh
-npm exec -- nx run -p bnest-app-fe-e2e -t test:e2e -- --project chromium --grep "A visitor opens a fresh chat"
+pnpm exec nx run -p bnest-app-fe-e2e -t test:e2e -- --project chromium --grep "A visitor opens a fresh chat"
 ```
 
 ## In-Flight Async Actions

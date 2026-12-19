@@ -36,12 +36,11 @@ import { Window } from "happy-dom";
 import { recallOr } from "./scenario_memory";
 import {
   ASSETS,
-  type Device,
-  type Page,
   RENDERED_BODY_HTML,
   createDevicePersistence,
   here,
 } from "./browser_room.part1";
+import type { Device, Page } from "./browser_room.part1";
 
 const APP_CSS = path.resolve(ASSETS, "css/app.css");
 
@@ -74,67 +73,82 @@ export function renderedBodyHtml(body: string): string | null {
 
 export function createDevice(): Device {
   return {
+    clipboard: { refuse: false, writes: [] },
+    now: 1_767_225_600_000,
+    online: true,
     persistence: createDevicePersistence(),
-    readStorage: new Map(),
-    clipboard: { writes: [], refuse: false },
     push: "unsupported",
     pushUnsubscribes: 0,
+    readStorage: new Map(),
     reducedMotion: false,
-    viewport: { width: 1280, height: 800, deviceScaleFactor: 1 },
-    online: true,
     serviceWorker: null,
-    now: 1_767_225_600_000,
+    viewport: { deviceScaleFactor: 1, height: 800, width: 1280 },
   };
 }
 
 export function createWindow(clientDevice: Device, pathname: string): Window {
   return new Window({
-    url: `${ORIGIN}${pathname}`,
     settings: {
-      disableJavaScriptEvaluation: true,
-      disableJavaScriptFileLoading: true,
-      disableCSSFileLoading: true,
-      navigation: { disableMainFrameNavigation: true },
       device: {
         prefersReducedMotion: clientDevice.reducedMotion
           ? "reduce"
           : "no-preference",
       },
+      disableJavaScriptFileLoading: true,
+      navigation: { disableMainFrameNavigation: true },
       viewport: {
-        width: clientDevice.viewport.width,
-        height: clientDevice.viewport.height,
         devicePixelRatio: clientDevice.viewport.deviceScaleFactor,
+        height: clientDevice.viewport.height,
+        width: clientDevice.viewport.width,
       },
     },
+    url: `${ORIGIN}${pathname}`,
   });
 }
 
-/** The pointer media queries the device answers, which the family pointer steps set (ADR 005, decision 1). */
+/**
+ * The pointer media queries the device answers, which the family pointer steps set (ADR 005, decision 1).
+ * @returns {Window["matchMedia"]} The matchMedia double.
+ */
 export function pointerMediaQueries(): Window["matchMedia"] {
   // The pointer the device reports is the one the family pointer steps set (ADR 005, decision 1): a touch pointer
   // sends on Shift+Enter, a fine pointer on Enter. The room reads it at each key press, never the window size.
   return asDouble<Window["matchMedia"]>((query: string) => {
     // Only the pointer queries are evaluated; any other query throws rather than answering false (round 3).
-    if (query === "(display-mode: standalone)")
+    if (query === "(display-mode: standalone)") {
       return asDouble<MediaQueryList>({
+        addEventListener() {
+          // The double's media query never changes, so no listener is ever called.
+        },
         matches: false,
         media: query,
-        addEventListener() {},
-        removeEventListener() {},
+        removeEventListener() {
+          // The double's media query never changes, so no listener is ever called.
+        },
       });
-    if (!/^\(pointer: (coarse|fine)\)$/u.test(query)) {
+    }
+    if (!/^\(pointer: (?:coarse|fine)\)$/u.test(query)) {
       throw new Error(`the matchMedia double does not evaluate ${query}`);
     }
     return {
+      addEventListener() {
+        // The double's media query never changes, so no listener is ever called.
+      },
       matches: query === "(pointer: coarse)" && recallOr("familyCoarse", false),
       media: query,
-      addEventListener() {},
-      removeEventListener() {},
+      removeEventListener() {
+        // The double's media query never changes, so no listener is ever called.
+      },
     };
   });
 }
 
-/** The browser dialog and visibility state a page reads, bound to the page the member answers for. */
+/**
+ * The browser dialog and visibility state a page reads, bound to the page the member answers for.
+ * @param {ReturnType<typeof createWindow>} win - The page's window.
+ * @param {Document} document - The page's document.
+ * @param {Page} page - The page the state belongs to.
+ */
 export function bindPageState(
   win: ReturnType<typeof createWindow>,
   document: Document,
@@ -145,7 +159,7 @@ export function bindPageState(
   Object.defineProperty(win, "confirm", {
     configurable: true,
     value: (message: string) => {
-      page.dialogs.push(String(message));
+      page.dialogs.push(message);
       return page.confirmAnswer;
     },
   });

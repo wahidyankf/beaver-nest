@@ -1,4 +1,5 @@
-import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
 import { setRequestedImageResponse } from "../support/codex-image-response";
@@ -8,6 +9,10 @@ import { instanceIdentities } from "../support/instance-identities";
 import { login } from "../support/authentication";
 
 const { After, Before, Then, When } = createBdd();
+
+// The refusal's dismiss button sits at most this far after the end of its last line.
+const MAX_DISMISS_GAP_PX = 16;
+const HTTP_NOT_FOUND = 404;
 
 let otherVisitorContext: BrowserContext | undefined;
 
@@ -59,7 +64,7 @@ async function waitForLiveView(page: Page): Promise<void> {
   await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
 }
 
-function visitorMessage(page: Page, text: string) {
+function visitorMessage(page: Page, text: string): Locator {
   return page.locator(USER_MESSAGE).filter({ hasText: text }).first();
 }
 
@@ -69,7 +74,7 @@ When(
     await waitForLiveView(page);
     await page
       .locator(PHOTO_INPUT)
-      .setInputFiles({ name, mimeType: "image/png", buffer: photoBytes() });
+      .setInputFiles({ buffer: photoBytes(), mimeType: "image/png", name });
   },
 );
 
@@ -98,7 +103,7 @@ Then(
 
 // A refusal the server gives (a file that is not a photo) has a dismiss button with its own name.
 Then("the refusal has a {string} button", async ({ page }, name: string) => {
-  const dismiss = page.getByRole("button", { name, exact: true });
+  const dismiss = page.getByRole("button", { exact: true, name });
   await expect(dismiss).toBeVisible();
 
   // The button sits right after the text's last line, not at the far edge of the row. The text's box can be wider
@@ -109,7 +114,7 @@ Then("the refusal has a {string} button", async ({ page }, name: string) => {
     .evaluate((element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
-      const lines = Array.from(range.getClientRects()).filter(
+      const lines = [...range.getClientRects()].filter(
         (rect) => rect.width > 0 && rect.height > 0,
       );
       const lowest = Math.max(...lines.map((rect) => rect.bottom));
@@ -123,7 +128,7 @@ Then("the refusal has a {string} button", async ({ page }, name: string) => {
   if (button === null) {
     throw new Error("The refusal's dismiss button is not on screen.");
   }
-  expect(button.x - lastLineEnd).toBeLessThanOrEqual(16);
+  expect(button.x - lastLineEnd).toBeLessThanOrEqual(MAX_DISMISS_GAP_PX);
 });
 
 // The composer's refusals, oldest first. A third refusal pushes out the oldest, so these are the two newest.
@@ -131,7 +136,7 @@ Then(
   "the composer's refusals are {string} and {string}",
   async ({ page }, first: string, second: string) => {
     await expect
-      .poll(() => page.locator(REFUSAL).allTextContents())
+      .poll(async () => page.locator(REFUSAL).allTextContents())
       .toEqual([first, second]);
   },
 );
@@ -141,7 +146,7 @@ Then(
   async ({ page }, first: string, second: string) => {
     // Each upload is added when it finishes, so the names are read once both are in the composer.
     await expect
-      .poll(() =>
+      .poll(async () =>
         page
           .locator(REMOVE)
           .evaluateAll((buttons) =>
@@ -185,7 +190,7 @@ Then("the earlier photo link answers not found", async ({ page }) => {
   const response = await page.request.get(rememberedPath(), {
     maxRedirects: 0,
   });
-  expect(response.status()).toBe(404);
+  expect(response.status()).toBe(HTTP_NOT_FOUND);
 });
 
 When(

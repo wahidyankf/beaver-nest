@@ -9,7 +9,8 @@
       "cache": true
     },
     "lint": {
-      "cache": true
+      "cache": true,
+      "inputs": ["default", "{workspaceRoot}/.oxlintrc.json"]
     }
   },
   "analytics": false

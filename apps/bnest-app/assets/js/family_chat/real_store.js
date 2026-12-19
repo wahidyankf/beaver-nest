@@ -31,23 +31,76 @@ import { removeKeepingFocus, replaceKeepingFocus } from "./row_focus.js";
 /** @typedef {import("./message_render.js").RenderableMessage} RenderableMessage */
 /** @typedef {import("./real_store_render.js").RealStoreState} RealStoreState */
 
+/**
+ * @typedef {object} PendingRenderMethods
+ * @property {(clientMessageId: string) => void} removePending
+ * @property {(message: RenderableMessage) => void} renderPending
+ * @property {(clientMessageId: string, status: string) => void} updatePendingStatus
+ */
+
+/**
+ * @typedef {object} ArrivalMethods
+ * @property {(clientMessageId: string, committedMessage: RenderableMessage) => void} reconcile
+ * @property {(message: RenderableMessage) => Promise<void>} receiveRemoteMessage
+ */
+
+/**
+ * @typedef {object} ReaderMethods
+ * @property {() => boolean} hasNewer
+ * @property {() => boolean} isAtBottom
+ * @property {() => void} scrolledToBottom
+ * @property {(id: string) => boolean} hasRendered
+ * @property {() => string | null} newestId
+ * @property {() => string | null} oldestId
+ */
+
+/** @typedef {import("./roving_focus.js").RovingFocus} RovingFocus */
+
+/**
+ * @typedef {ReturnType<typeof createInitialRenderMethods>
+ *   & ReturnType<typeof createResumeRenderMethods>
+ *   & ReturnType<typeof createPrependOlderMethods>
+ *   & ReturnType<typeof createAppendNewerMethods>
+ *   & PendingRenderMethods
+ *   & ArrivalMethods} RenderingMethods
+ */
+
+/**
+ * @typedef {RenderingMethods & ReaderMethods & {
+ *   rovingCurrent: RovingFocus["current"],
+ *   rovingMove: RovingFocus["move"],
+ *   rovingMoveTo: RovingFocus["moveTo"],
+ * }} RealStore
+ */
+
 /** @returns {RealStoreState} */
 function createRealStoreState() {
   return {
-    rendered: new Map(),
-    oldestKnownId: null,
-    newestKnownId: null,
-    hasNewer: false,
     atBottom: true,
+    hasNewer: false,
+    newestKnownId: null,
+    oldestKnownId: null,
+    rendered: new Map(),
   };
 }
 
 /**
  * @param {import("./elements.js").FamilyChatElements} elements
  * @param {RealStoreState} state
+ * @returns {PendingRenderMethods}
  */
 function createPendingRenderMethods(elements, state) {
   return {
+    /**
+     * A discarded message leaves the room with no committed copy.
+     * @param {string} clientMessageId
+     */
+    removePending(clientMessageId) {
+      state.rendered.get(clientMessageId)?.remove();
+      state.rendered.delete(clientMessageId);
+      elements.empty.hidden = state.rendered.size > 0;
+    },
+
     /** @param {RenderableMessage} message */
     renderPending(message) {
       const node = messageNode(message, { pending: true });
@@ -78,18 +131,13 @@ function createPendingRenderMethods(elements, state) {
       const statusNode = node?.querySelector(
         '[data-role="family-chat-message-status"]',
       );
-      if (statusNode) statusNode.textContent = status;
+      if (statusNode) {
+        statusNode.textContent = status;
+      }
       if (node) {
         node.dataset["deliveryState"] = status;
         syncManualActions(node, status);
       }
-    },
-
-    /** A discarded message leaves the room with no committed copy. @param {string} clientMessageId */
-    removePending(clientMessageId) {
-      state.rendered.get(clientMessageId)?.remove();
-      state.rendered.delete(clientMessageId);
-      elements.empty.hidden = state.rendered.size > 0;
     },
   };
 }
@@ -98,6 +146,7 @@ function createPendingRenderMethods(elements, state) {
  * @param {import("./elements.js").FamilyChatElements} elements
  * @param {RealStoreState} state
  * @param {string | null} currentUserId
+ * @returns {Pick<ArrivalMethods, "reconcile">}
  */
 function createReconcileMethod(elements, state, currentUserId) {
   return {
@@ -116,15 +165,16 @@ function createReconcileMethod(elements, state, currentUserId) {
       // the committed row is already correct on screen, so just drop the
       // now-redundant pending row instead of creating a second copy of it.
       if (existingCommittedNode) {
-        if (pendingNode && pendingNode !== existingCommittedNode)
+        if (pendingNode && pendingNode !== existingCommittedNode) {
           removeKeepingFocus(pendingNode, existingCommittedNode);
+        }
         state.rendered.delete(clientMessageId);
         return;
       }
 
       const node = messageNode(committedMessage, {
-        pending: false,
         currentUserId,
+        pending: false,
       });
       if (pendingNode) {
         replaceKeepingFocus(pendingNode, node);
@@ -161,6 +211,7 @@ function reportPending(elements, state) {
  * @param {import("./elements.js").FamilyChatElements} elements
  * @param {RealStoreState} state
  * @param {string | null} currentUserId
+ * @returns {Pick<ArrivalMethods, "receiveRemoteMessage">}
  */
 function createReceiveRemoteMessageMethod(elements, state, currentUserId) {
   return {
@@ -169,7 +220,9 @@ function createReceiveRemoteMessageMethod(elements, state, currentUserId) {
       await Promise.resolve();
       const key = message.id ?? "";
       // Already reconciled from our own send.
-      if (state.rendered.has(key)) return;
+      if (state.rendered.has(key)) {
+        return;
+      }
 
       // The rendered window deliberately stops short of the newest committed
       // message, so this arrival is not contiguous with it: appending would
@@ -184,8 +237,8 @@ function createReceiveRemoteMessageMethod(elements, state, currentUserId) {
 
       const wasNearBottom = isNearBottom(elements);
       const node = messageNode(message, {
-        pending: false,
         currentUserId,
+        pending: false,
       });
       elements.list.append(node);
       state.rendered.set(key, node);
@@ -207,15 +260,16 @@ function createReceiveRemoteMessageMethod(elements, state, currentUserId) {
 /**
  * @param {import("./elements.js").FamilyChatElements} elements
  * @param {RealStoreState} state
+ * @returns {Pick<ReaderMethods, "hasNewer" | "isAtBottom" | "scrolledToBottom">}
  */
 function createArrivalReaderMethods(elements, state) {
   return {
-    isAtBottom() {
-      return state.atBottom;
-    },
-
     hasNewer() {
       return state.hasNewer;
+    },
+
+    isAtBottom() {
+      return state.atBottom;
     },
 
     /** Records that the visitor has reached the end of the rendered window. */
@@ -228,20 +282,26 @@ function createArrivalReaderMethods(elements, state) {
   };
 }
 
-/** @param {RealStoreState} state */
+/**
+ * @param {RealStoreState} state
+ * @returns {Pick<ReaderMethods, "hasRendered" | "newestId" | "oldestId">}
+ */
 function createCursorReaderMethods(state) {
   return {
-    oldestId() {
-      return state.oldestKnownId;
+    /**
+     * @param {string} id
+     * @returns {boolean}
+     */
+    hasRendered(id) {
+      return state.rendered.has(id);
     },
 
     newestId() {
       return state.newestKnownId;
     },
 
-    /** @param {string} id */
-    hasRendered(id) {
-      return state.rendered.has(id);
+    oldestId() {
+      return state.oldestKnownId;
     },
   };
 }
@@ -252,10 +312,12 @@ function createCursorReaderMethods(state) {
  *   elements: import("./elements.js").FamilyChatElements,
  *   currentUserId?: string | null,
  * }} options
+ * @returns {RealStore}
  */
 export function createRealStore({ elements, currentUserId = null }) {
   const state = createRealStoreState();
   const roving = createRovingFocus(elements.list);
+  /** @type {RenderingMethods} */
   const rendering = {
     ...createInitialRenderMethods(elements, state, currentUserId),
     ...createResumeRenderMethods(elements, state, currentUserId),
@@ -276,10 +338,8 @@ export function createRealStore({ elements, currentUserId = null }) {
     ...withRovingRefresh(rendering, roving),
     ...createArrivalReaderMethods(elements, state),
     ...createCursorReaderMethods(state),
-    /** @param {string} key */
-    rovingMove: (key) => roving.move(key),
-    /** @param {string} messageKey */
-    rovingMoveTo: (messageKey) => roving.moveTo(messageKey),
     rovingCurrent: () => roving.current(),
+    rovingMove: (key) => roving.move(key),
+    rovingMoveTo: (messageKey) => roving.moveTo(messageKey),
   };
 }

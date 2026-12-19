@@ -29,17 +29,18 @@ import {
   uploadControl,
   watchPendingRows,
   waitFor,
-  type Page,
 } from "./support/browser_room";
+import type { Page } from "./support/browser_room";
 import { remember } from "./support/scenario_memory";
 import type { StepDefinition, StepHandler } from "./family_chat.steps";
 import { asDouble } from "../support/boundary";
+import { onePixelPng, pngSignature } from "../support/png_fixture";
 
 const registry: StepDefinition[] = [];
 
 function step(
   expression: string,
-  handler: (...args: string[]) => void | Promise<void>,
+  handler: (...args: readonly string[]) => void | Promise<void>,
 ): void {
   const wrapped: StepHandler = async (context, ...args) => {
     await handler(...args);
@@ -53,21 +54,14 @@ export function familyChatAttachmentSteps(): readonly StepDefinition[] {
 }
 
 function expect(condition: boolean, message: string): void {
-  if (!condition) throw new Error(message);
+  if (!condition) {
+    throw new Error(message);
+  }
 }
-
-// One-by-one real PNG bytes: the production draft walks the PNG chunks, so
-// only bytes a decoder can open earn a preview.
-const PNG_BYTES = [
-  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0,
-  0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, 84, 120,
-  156, 99, 248, 207, 192, 0, 0, 3, 1, 1, 0, 201, 254, 146, 239, 0, 0, 0, 0, 73,
-  69, 78, 68, 174, 66, 96, 130,
-];
 
 function photoFile(page: Page, name: string): File {
   return asDouble<File>(
-    new page.window.File([new Uint8Array(PNG_BYTES)], name, {
+    new page.window.File([onePixelPng()], name, {
       type: "image/png",
     }),
   );
@@ -91,12 +85,15 @@ function composerExplanation(page: Page = activePage()): string {
       '[data-role="attachment-error"], [data-role="family-chat-remediation"]',
     ),
   ]
-    .map((element) => element.textContent?.trim() ?? "")
+    .map((element) => element.textContent.trim())
     .filter((text) => text !== "");
   return explanations.join(" ");
 }
 
-/** Sends whatever the draft holds (text already typed, photos attached) and remembers the queued id. */
+/**
+ * Sends whatever the draft holds (text already typed, photos attached) and remembers the queued id.
+ * @param {string} body - The text to type before sending.
+ */
 async function sendDraft(body: string): Promise<void> {
   const page = activePage();
   const queued = watchPendingRows(page);
@@ -132,14 +129,9 @@ step("the visitor attaches {int} photos to the draft", async (count) => {
 step("the visitor attaches a corrupt photo to the draft", async () => {
   const page = activePage();
   const corrupt = asDouble<File>(
-    new page.window.File(
-      [
-        new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
-        "junk-bytes-not-a-png",
-      ],
-      "fake.png",
-      { type: "image/png" },
-    ),
+    new page.window.File([pngSignature(), "junk-bytes-not-a-png"], "fake.png", {
+      type: "image/png",
+    }),
   );
   await attachFilesToDraft(page, [corrupt]);
 });
@@ -173,7 +165,9 @@ step("the visitor removes the attached photo", async () => {
     '[data-role="attachment-remove"]',
   );
   expect(remove !== null, "the photo preview has no remove control");
-  if (!remove) throw new Error("the photo preview has no remove control");
+  if (!remove) {
+    throw new Error("the photo preview has no remove control");
+  }
   await clickOn(remove);
   await settle(page);
 });
@@ -212,16 +206,18 @@ step("the visitor retries the photo upload", async () => {
     '[data-role="attachment-retry"]',
   );
   expect(retry !== null, "the failed photo has no retry control");
-  if (!retry) throw new Error("the failed photo has no retry control");
+  if (!retry) {
+    throw new Error("the failed photo has no retry control");
+  }
   await clickOn(retry);
   await settle(page);
 });
 
 step("another member has sent a photo message", () => {
   post({
+    attachmentIds: ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
     body: "",
     sender: otherMember("Ayah"),
-    attachmentIds: ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
   });
 });
 
@@ -233,14 +229,6 @@ function sentMessagePhotos(page: Page = activePage()): Element[] {
   return own;
 }
 
-step("the sent message shows {int} photo(s)", (count) => {
-  const committed = serverMessagesWithPhotos();
-  expect(
-    committed === Number(count),
-    `committed messages show ${committed} photos, not ${count}`,
-  );
-});
-
 function serverMessagesWithPhotos(page: Page = activePage()): number {
   return messageRows(page).reduce(
     (total, row) =>
@@ -248,6 +236,14 @@ function serverMessagesWithPhotos(page: Page = activePage()): number {
     0,
   );
 }
+
+step("the sent message shows {int} photo(s)", (count) => {
+  const committed = serverMessagesWithPhotos();
+  expect(
+    committed === Number(count),
+    `committed messages show ${committed} photos, not ${count}`,
+  );
+});
 
 step("the received message shows {int} photo(s)", (count) => {
   expect(
@@ -264,7 +260,7 @@ step("the photo keeps a fixed 112 by 112 size", () => {
   expect(image !== null, "the received photo has no image");
   expect(
     image?.getAttribute("width") === "112" &&
-      image?.getAttribute("height") === "112",
+      image.getAttribute("height") === "112",
     `the received photo is sized ${image?.getAttribute("width")}x${image?.getAttribute("height")}, not 112x112`,
   );
 });

@@ -1,9 +1,9 @@
 import type { LiveSocket } from "phoenix_live_view";
 
 interface LiveReloader {
-  enableServerLogs(): void;
-  openEditorAtCaller(target: EventTarget | null): void;
-  openEditorAtDef(target: EventTarget | null): void;
+  enableServerLogs: () => void;
+  openEditorAtCaller: (target: Readonly<EventTarget> | null) => void;
+  openEditorAtDef: (target: Readonly<EventTarget> | null) => void;
 }
 
 declare global {
@@ -16,5 +16,3 @@ declare global {
     "phx:live_reload:attached": CustomEvent<LiveReloader>;
   }
 }
-
-export {};

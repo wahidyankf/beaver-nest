@@ -16,7 +16,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsIntegrationTest do
 
   # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-  # @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: npm start serves the development app on its loopback port
+  # @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: pnpm start serves the development app on its loopback port
   test "the start command leases its port and the endpoint binds loopback" do
     for {dev_port, port} <- [{"(unset)", 4020}, {"4025", 4025}] do
       context()

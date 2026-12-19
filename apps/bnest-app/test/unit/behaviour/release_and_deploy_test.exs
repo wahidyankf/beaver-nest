@@ -97,8 +97,8 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
     revision = "0123456789abcdef0123456789abcdef01234567"
 
     for {command, artifact, worktree, calls, prints, failure} <- [
-          {"release:build", "missing", "isolated", "npm ci, mix release steps, copy artifact",
-           revision, "none"},
+          {"release:build", "missing", "isolated",
+           "pnpm install, mix release steps, copy artifact", revision, "none"},
           {"release:build", "present", "isolated", "(none)", "(none)",
            "Release #{revision} already exists; refuse to overwrite an immutable artifact."},
           {"release:build", "missing", "inside checkout", "(none)", "(none)",

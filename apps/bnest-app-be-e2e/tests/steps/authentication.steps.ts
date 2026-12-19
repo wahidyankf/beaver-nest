@@ -1,15 +1,21 @@
-import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { currentInstance } from "../support/active-instance.mts";
 import {
   login,
   submitInitialAccountsWithSafetyChecks,
-  type InitialAccount,
-  type SetupSafetyChecks,
+} from "../support/authentication";
+import type {
+  InitialAccount,
+  SetupSafetyChecks,
 } from "../support/authentication";
 import { currentIdentities, userIdFor } from "../support/instance-identities";
 import { instanceRecord } from "../support/instance-records";
 import { testUsername } from "../support/test-instance-lifecycle.mts";
+
+const HTTP_OK = 200;
+const HTTP_NOT_FOUND = 404;
 
 // Trimmed from bnest-app-e2e's authentication.steps.ts to this project's owned scenarios (password hashing, session
 // persistence, independent browser sessions, and the accounts/password-policy half of initial setup); the
@@ -30,9 +36,9 @@ let restartedContext: BrowserContext | undefined;
 let restartedPage: Page | undefined;
 let droppedSessionCookies: string[] = [];
 let setupSafetyChecks: SetupSafetyChecks = {
-  sawIrreversibleWarning: false,
-  passwordRequirementsEnforced: false,
   noPasswordLengthRule: false,
+  passwordRequirementsEnforced: false,
+  sawIrreversibleWarning: false,
 };
 
 Given("an approved user is logged in", async ({ page }) => {
@@ -41,7 +47,7 @@ Given("an approved user is logged in", async ({ page }) => {
 
 Given("Bnest has not been set up yet", async ({ page }) => {
   const response = await page.goto("/setup");
-  expect(response?.status()).toBe(200);
+  expect(response?.status()).toBe(HTTP_OK);
   await expect(
     page.getByRole("heading", { name: "Create the first family accounts" }),
   ).toBeVisible();
@@ -54,15 +60,15 @@ When(
   async ({ page }) => {
     const identities = currentIdentities();
     const accounts: InitialAccount[] = [
-      { ...identities.admin, role: "Parents", admin: true },
-      { ...identities.child, role: "Children", admin: false },
-      { ...identities.parent, role: "Parents", admin: false },
+      { ...identities.admin, admin: true, role: "Parents" },
+      { ...identities.child, admin: false, role: "Children" },
+      { ...identities.parent, admin: false, role: "Parents" },
     ];
     const passwordLengthAccount: InitialAccount = {
-      username: testUsername("short-pass", currentInstance().instanceId),
+      admin: false,
       password: "a_1",
       role: "Children",
-      admin: false,
+      username: testUsername("short-pass", currentInstance().instanceId),
     };
     setupSafetyChecks = await submitInitialAccountsWithSafetyChecks(
       page,
@@ -84,23 +90,23 @@ Then("Bnest creates the accounts exactly once", async ({ page }) => {
 Then(
   "setup and public registration are unavailable afterward",
   async ({ page }) => {
-    expect((await page.request.get("/setup")).status()).toBe(404);
-    expect((await page.request.get("/register")).status()).toBe(404);
+    const setup = await page.request.get("/setup");
+    expect(setup.status()).toBe(HTTP_NOT_FOUND);
+    const register = await page.request.get("/register");
+    expect(register.status()).toBe(HTTP_NOT_FOUND);
   },
 );
 
 Then(
   "Bnest accepts the passwords without a character-count rule",
-  ({ page }) => {
-    void page;
+  ({ page: _page }) => {
     expect(setupSafetyChecks.noPasswordLengthRule).toBe(true);
   },
 );
 
 Then(
   "Bnest rejects a password missing a letter, number, or punctuation mark",
-  ({ page }) => {
-    void page;
+  ({ page: _page }) => {
     expect(setupSafetyChecks.passwordRequirementsEnforced).toBe(true);
   },
 );
@@ -135,7 +141,7 @@ Then(
   "no plaintext password is stored, logged, or rendered",
   async ({ page }) => {
     const identity = currentIdentities().admin;
-    const password = identity.password;
+    const { password } = identity;
     await expect(page).toHaveURL(/\/$/u);
     await expect(page.locator(".home-status")).toContainText(identity.username);
     const accountText = JSON.stringify(
@@ -162,7 +168,9 @@ When(
       .filter((cookie) => cookie.expires === -1)
       .map((cookie) => cookie.name);
     const browser = page.context().browser();
-    if (!browser) throw new Error("Browser fixture is unavailable");
+    if (!browser) {
+      throw new Error("Browser fixture is unavailable");
+    }
     restartedContext = await browser.newContext({
       baseURL: new URL(page.url()).origin,
       storageState: {
@@ -175,10 +183,10 @@ When(
   },
 );
 
-Then("the same browser remains authenticated", async ({ page }) => {
-  void page;
-  if (!restartedPage || !restartedContext)
+Then("the same browser remains authenticated", async ({ page: _page }) => {
+  if (!restartedPage || !restartedContext) {
     throw new Error("The browser was not restarted");
+  }
   expect(droppedSessionCookies).toContain("_bnest_app_key");
   await expect(restartedPage).toHaveURL(/\/$/u);
   await expect(restartedPage.locator(".home-status")).toContainText(
@@ -195,7 +203,9 @@ Given(
     const identity = currentIdentities().admin;
     await login(page, identity);
     const browser = page.context().browser();
-    if (!browser) throw new Error("Browser fixture is unavailable");
+    if (!browser) {
+      throw new Error("Browser fixture is unavailable");
+    }
     browserBContext = await browser.newContext({
       baseURL: new URL(page.url()).origin,
     });
@@ -217,10 +227,10 @@ Then("browser A must log in again", async ({ page }) => {
   await expect(page).toHaveURL(/\/login/u);
 });
 
-Then("browser B remains authenticated", async ({ page }) => {
-  void page;
-  if (!browserBPage || !browserBContext)
+Then("browser B remains authenticated", async ({ page: _page }) => {
+  if (!browserBPage || !browserBContext) {
     throw new Error("Browser B was not created");
+  }
   await browserBPage.goto("/");
   await expect(browserBPage.locator(".home-status")).toContainText(
     currentIdentities().admin.username,

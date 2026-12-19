@@ -11,13 +11,7 @@
 // width. Here the image element and its address are read, and the shipped stylesheet's declared width rules are
 // read through the page's computed style.
 
-import * as familyChatMarkdownSupportModule from "./family_chat_markdown_support";
-import * as familyChatMarkdown1StepsModule from "./family_chat_markdown_1.steps";
-import * as familyChatMarkdown2StepsModule from "./family_chat_markdown_2.steps";
-export { familyChatMarkdownSteps } from "./family_chat_markdown_support";
+import "./family_chat_markdown_1.steps";
+import "./family_chat_markdown_2.steps";
 
-export const loadedModules = [
-  familyChatMarkdownSupportModule,
-  familyChatMarkdown1StepsModule,
-  familyChatMarkdown2StepsModule,
-];
+export { familyChatMarkdownSteps } from "./family_chat_markdown_support";

@@ -27,9 +27,9 @@ const sharedNames = [
   "testing-control.test.mts",
 ];
 
-test("keeps the shared support files byte-identical in both E2E projects", () => {
+await test("keeps the shared support files byte-identical in both E2E projects", () => {
   for (const name of sharedNames) {
-    const backend = readFileSync(new URL(`./${name}`, import.meta.url));
+    const backend = readFileSync(new URL(name, import.meta.url));
     const frontend = readFileSync(
       new URL(
         `../../../bnest-app-fe-e2e/tests/support/${name}`,

@@ -8,6 +8,7 @@ export class ReleaseError extends Error {
    */
   constructor(category, message, outcome = "failed") {
     super(message);
+    this.name = "ReleaseError";
     /** @type {string} */
     this.category = category;
     /** @type {string} */
@@ -18,16 +19,14 @@ export class ReleaseError extends Error {
 // Runs a step that has no await, now, and wraps its value or its error in a promise. The
 // step runs synchronously, as an async function body does, and a throw becomes a rejection.
 /**
- * @template T
+ * @template T The value the step returns.
  * @param {() => T} step
  * @returns {Promise<Awaited<T>>}
  */
 export function settled(step) {
-  try {
-    return Promise.resolve(step());
-  } catch (error) {
-    return Promise.reject(error);
-  }
+  return new Promise((resolve) => {
+    resolve(Promise.resolve(step()));
+  });
 }
 
 /**

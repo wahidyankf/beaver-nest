@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
@@ -11,12 +12,16 @@ import { createBdd } from "playwright-bdd";
 
 const { Then, When } = createBdd();
 
+const HTTP_OK = 200;
+// One character past the 32-character username limit.
+const OVERLONG_USERNAME_LENGTH = 33;
+
 // --- Refused setups (BN-SETUP-03, BN-SETUP-04, BN-SETUP-06) ------------------------
 
 const setupPassword = "Setup password 1!";
 
 async function fillSetupCard(
-  page: import("@playwright/test").Page,
+  page: Page,
   index: number,
   username: string,
   password: string,
@@ -30,36 +35,28 @@ async function fillSetupCard(
     .fill(confirmation);
 }
 
-async function submitSetupForm(
-  page: import("@playwright/test").Page,
-): Promise<void> {
-  await page
-    .locator("#bootstrap-form")
-    .evaluate((form) => (form as HTMLFormElement).submit());
+async function submitSetupForm(page: Page): Promise<void> {
+  await page.locator("#bootstrap-form").evaluate((form: HTMLFormElement) => {
+    form.submit();
+  });
   await page.waitForURL(/\/setup$/u, { timeout: 15_000 });
 }
 
-async function openSetupPage(
-  page: import("@playwright/test").Page,
-): Promise<void> {
+async function openSetupPage(page: Page): Promise<void> {
   await page.goto("/setup");
   await expect(
     page.getByRole("heading", { name: "Create the first family accounts" }),
   ).toBeVisible();
 }
 
-async function acknowledgeAndCreate(
-  page: import("@playwright/test").Page,
-): Promise<void> {
+async function acknowledgeAndCreate(page: Page): Promise<void> {
   await page.getByLabel(/I understand setup closes permanently/u).check();
   await page
     .getByRole("button", { name: "Create accounts and close setup" })
     .click();
 }
 
-async function submitNoAdminSetup(
-  page: import("@playwright/test").Page,
-): Promise<void> {
+async function submitNoAdminSetup(page: Page): Promise<void> {
   await fillSetupCard(
     page,
     0,
@@ -72,9 +69,7 @@ async function submitNoAdminSetup(
   await acknowledgeAndCreate(page);
 }
 
-async function submitDuplicateUsernameSetup(
-  page: import("@playwright/test").Page,
-): Promise<void> {
+async function submitDuplicateUsernameSetup(page: Page): Promise<void> {
   await page
     .getByRole("button", { name: "Add another initial account" })
     .click();
@@ -84,17 +79,13 @@ async function submitDuplicateUsernameSetup(
   await acknowledgeAndCreate(page);
 }
 
-async function submitEmptyUsernameSetup(
-  page: import("@playwright/test").Page,
-): Promise<void> {
+async function submitEmptyUsernameSetup(page: Page): Promise<void> {
   await fillSetupCard(page, 0, "", setupPassword, setupPassword);
   await page.getByLabel(/I understand setup closes permanently/u).check();
   await submitSetupForm(page);
 }
 
-async function submitLongUsernameSetup(
-  page: import("@playwright/test").Page,
-): Promise<void> {
+async function submitLongUsernameSetup(page: Page): Promise<void> {
   // `maxlength` would trim a typed value to 32 characters, so the
   // overlong name is set directly and the form is posted past it.
   await page.getByLabel("Password", { exact: true }).nth(0).fill(setupPassword);
@@ -105,16 +96,14 @@ async function submitLongUsernameSetup(
   await page
     .getByLabel("Username")
     .nth(0)
-    .evaluate((input, value) => {
-      (input as HTMLInputElement).value = value;
-    }, "a".repeat(33));
+    .evaluate((input: HTMLInputElement, value) => {
+      input.value = value;
+    }, "a".repeat(OVERLONG_USERNAME_LENGTH));
   await page.getByLabel(/I understand setup closes permanently/u).check();
   await submitSetupForm(page);
 }
 
-async function submitPasswordMismatchSetup(
-  page: import("@playwright/test").Page,
-): Promise<void> {
+async function submitPasswordMismatchSetup(page: Page): Promise<void> {
   await fillSetupCard(
     page,
     0,
@@ -125,9 +114,7 @@ async function submitPasswordMismatchSetup(
   await acknowledgeAndCreate(page);
 }
 
-async function submitUncheckedBoxSetup(
-  page: import("@playwright/test").Page,
-): Promise<void> {
+async function submitUncheckedBoxSetup(page: Page): Promise<void> {
   await fillSetupCard(
     page,
     0,
@@ -182,7 +169,8 @@ Then("setup stays open with {string}", async ({ page }, message: string) => {
 
 Then("no account is created", async ({ page }) => {
   await expect(page.locator("#bootstrap-form")).toBeVisible();
-  expect((await page.request.get("/setup")).status()).toBe(200);
+  const setupResponse = await page.request.get("/setup");
+  expect(setupResponse.status()).toBe(HTTP_OK);
 });
 
 // --- Failed setup redisplay (BN-SETUP-07) --------------------------------------------
@@ -231,7 +219,7 @@ Then(
 Then("every password field is empty", async ({ page }) => {
   for (const label of ["Password", "Confirm password"]) {
     for (const index of [0, 1]) {
-      // eslint-disable-next-line no-await-in-loop -- two cards read in order so a failure names its field.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- two cards read in order so a failure names its field.
       await expect(
         page.getByLabel(label, { exact: true }).nth(index),
       ).toHaveValue("");

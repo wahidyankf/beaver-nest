@@ -1,19 +1,19 @@
 import { createBdd } from "playwright-bdd";
+import { prepareNoBackupOverride } from "../support/default-backup-destination";
+import type { DefaultBackupWorld } from "../support/default-backup-destination";
 import {
   expectDefaultBackupFolder,
   expectVerifiedResultWithoutPrivatePath,
-  prepareNoBackupOverride,
   resolveDefaultDestination,
-  type DefaultBackupWorld,
-} from "../support/default-backup-destination";
+} from "../support/default-backup-results";
 import {
   expectAtomicBackupConfig,
   expectOneSetupClaim,
   expectSavedFolderAndOneCheck,
   performScheduledBackup,
   prepareScheduledBackup,
-  type ScheduledBackupWorld,
 } from "../support/scheduled-backups";
+import type { ScheduledBackupWorld } from "../support/scheduled-backups";
 
 // Trimmed from bnest-app-e2e's scheduled-backups.steps.ts to this
 // project's owned, non-exempt scenarios ("A daily backup with no saved
@@ -26,16 +26,18 @@ import {
 // @scenario specs/apps/bnest/app-be/behaviours/scheduled_backups.feature: Saving a backup folder confirms the save and queues one first check, however often it is submitted
 
 const { Given, Then, When } = createBdd();
-const world: ScheduledBackupWorld = {};
-const defaultWorld: DefaultBackupWorld = {};
+let world: ScheduledBackupWorld = {};
+let defaultWorld: DefaultBackupWorld = {};
 
-Given("no backup override exists", ({ page }) =>
-  prepareNoBackupOverride(page, defaultWorld),
-);
+Given("no backup override exists", async ({ page }) => {
+  const prepared = await prepareNoBackupOverride(page);
+  defaultWorld = { ...defaultWorld, ...prepared };
+});
 
-When("the daily backup runs", ({ page }) =>
-  resolveDefaultDestination(page, defaultWorld),
-);
+When("the daily backup runs", async ({ page }) => {
+  const resolved = await resolveDefaultDestination(page);
+  defaultWorld = { ...defaultWorld, ...resolved };
+});
 
 Then(
   "the backup and its receipt appear in the ignored repository folder and the receipt holds no private path",
@@ -45,21 +47,34 @@ Then(
   },
 );
 
-Given("an administrator opened schedules and backups", ({ page, $testInfo }) =>
-  prepareScheduledBackup(page, world, "admin_opened_schedules", $testInfo),
+Given(
+  "an administrator opened schedules and backups",
+  async ({ page, $testInfo }) => {
+    const prepared = await prepareScheduledBackup(
+      page,
+      "admin_opened_schedules",
+      $testInfo,
+    );
+    world = { ...world, ...prepared };
+  },
 );
 
-When("the administrator saves a safe backup override", ({ page }) =>
-  performScheduledBackup(page, world, "save_backup_override"),
-);
+When("the administrator saves a safe backup override", async ({ page }) => {
+  const saved = await performScheduledBackup(
+    page,
+    world,
+    "save_backup_override",
+  );
+  world = { ...world, ...saved };
+});
 
 Then(
   "the page shows the saved confirmation, shows the folder when reopened, and one first verification runs for a double submit",
-  ({ page }) => expectSavedFolderAndOneCheck(page, world),
+  async ({ page }) => expectSavedFolderAndOneCheck(page, world),
 );
-Then("Bnest stores the private backup configuration atomically", () =>
-  expectAtomicBackupConfig(world),
-);
-Then("Bnest creates one idempotent setup claim for that destination", () =>
-  expectOneSetupClaim(world),
-);
+Then("Bnest stores the private backup configuration atomically", () => {
+  expectAtomicBackupConfig(world);
+});
+Then("Bnest creates one idempotent setup claim for that destination", () => {
+  expectOneSetupClaim(world);
+});

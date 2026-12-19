@@ -6,10 +6,8 @@
 
 import { randomInt } from "node:crypto";
 import path from "node:path";
-import {
-  instanceIdPattern,
-  type AccountPlan,
-} from "./test-instance-accounts.mts";
+import { instanceIdPattern } from "./test-instance-accounts.mts";
+import type { AccountPlan } from "./test-instance-accounts.mts";
 import type {
   SeedAccount,
   SeedResult,
@@ -19,12 +17,11 @@ import type {
   TestingSeed,
   TestingStorage,
 } from "./testing-control-records.mts";
-import {
-  defaultBusyWait,
-  deleteWhenIdle,
-  type BusyWait,
-} from "./delete-when-idle.mts";
+import { defaultBusyWait, deleteWhenIdle } from "./delete-when-idle.mts";
+import type { BusyWait } from "./delete-when-idle.mts";
 import type { TestingControlClient } from "./testing-control.mts";
+
+const INSTANCE_ID_LENGTH = 16;
 
 export {
   accountPlan,
@@ -39,32 +36,34 @@ export {
 } from "./test-instance-accounts.mts";
 
 // The accounts depend on the instance id, which only `begin` chooses, so the plan is built from it.
-export type BeginOptions = {
-  label: string;
-  phase: TestingPhase;
-  storage?: TestingStorage;
-  accounts: (instanceId: string) => readonly AccountPlan[];
-};
+export interface BeginOptions {
+  readonly label: string;
+  readonly phase: TestingPhase;
+  readonly storage?: TestingStorage;
+  readonly accounts: (instanceId: string) => readonly AccountPlan[];
+}
 
-export type LifecycleClient = Pick<
-  TestingControlClient,
-  "spawnInstance" | "seedInstance" | "deleteInstance"
+export type LifecycleClient = Readonly<
+  Pick<
+    TestingControlClient,
+    "spawnInstance" | "seedInstance" | "deleteInstance"
+  >
 >;
 
-export type InstanceLifecycle = {
-  current(): SpawnedInstance | undefined;
-  begin(options: BeginOptions): Promise<SpawnedInstance>;
-  seed(seedKey: string, seed: TestingSeed): Promise<SeedResult>;
-  end(): Promise<void>;
-  replace(options: BeginOptions): Promise<SpawnedInstance>;
-  reap(): Promise<void>;
-};
+export interface InstanceLifecycle {
+  current: () => SpawnedInstance | undefined;
+  begin: (options: BeginOptions) => Promise<SpawnedInstance>;
+  seed: (seedKey: string, seed: TestingSeed) => Promise<SeedResult>;
+  end: () => Promise<void>;
+  replace: (options: BeginOptions) => Promise<SpawnedInstance>;
+  reap: () => Promise<void>;
+}
 
-export type InstanceEnvironment = {
+export interface InstanceEnvironment {
   BNEST_TEST_INSTANCE_ID: string;
   BNEST_RUNTIME_ROOT: string;
   BNEST_STORAGE_CONFIG: string;
-};
+}
 
 const instanceIdAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
 const maxLabelLength = 60;
@@ -114,7 +113,7 @@ export function newInstanceId(
   randomIndex: (exclusiveMax: number) => number = (max) => randomInt(max),
 ): string {
   let id = "";
-  for (let index = 0; index < 16; index += 1) {
+  for (let index = 0; index < INSTANCE_ID_LENGTH; index += 1) {
     id += instanceIdAlphabet.charAt(randomIndex(instanceIdAlphabet.length));
   }
   if (!instanceIdPattern.test(id)) {
@@ -141,52 +140,53 @@ export function instanceEnvironment(
     }
   }
   return {
-    BNEST_TEST_INSTANCE_ID: environment.BNEST_TEST_INSTANCE_ID,
     BNEST_RUNTIME_ROOT: environment.BNEST_RUNTIME_ROOT,
     BNEST_STORAGE_CONFIG: environment.BNEST_STORAGE_CONFIG,
+    BNEST_TEST_INSTANCE_ID: environment.BNEST_TEST_INSTANCE_ID,
   };
 }
 
-type LifecycleState = { current: SpawnedInstance | undefined; busy: boolean };
+// The lifecycle's fixed collaborators. The current instance and the busy flag live in `createInstanceLifecycle`.
+interface LifecycleContext {
+  readonly client: LifecycleClient;
+  readonly runId: string;
+  readonly nextInstanceId: () => string;
+  readonly busyWait: BusyWait;
+}
 
-type LifecycleContext = {
-  client: LifecycleClient;
-  runId: string;
-  nextInstanceId: () => string;
-  state: LifecycleState;
-  busyWait: BusyWait;
-};
-
-// Runs one operation at a time. A second one is refused at once rather than interleaving with the first.
-async function guarded<T>(
-  state: LifecycleState,
-  work: () => Promise<T>,
-): Promise<T> {
-  if (state.busy) throw new Error("another test instance operation is running");
-  state.busy = true;
-  try {
-    return await work();
-  } finally {
-    state.busy = false;
+// An empty account list sends no seed at all, so the server keeps its no-account defaults.
+function seedOf(accounts: readonly AccountPlan[]): { seed?: TestingSeed } {
+  if (accounts.length === 0) {
+    return {};
   }
+  return {
+    seed: {
+      accounts: accounts.map(({ username, password, roles }): SeedAccount => ({
+        password,
+        roles: [...roles],
+        username,
+      })),
+    },
+  };
 }
 
 async function spawnCurrent(
   context: LifecycleContext,
   beginOptions: BeginOptions,
+  currentId: string | undefined,
 ): Promise<SpawnedInstance> {
-  const { client, runId, nextInstanceId, state } = context;
-  if (state.current !== undefined) {
+  const { client, runId, nextInstanceId } = context;
+  if (currentId !== undefined) {
     throw new Error(
       "a test instance is already current; end it before beginning another",
     );
   }
   const instanceId = nextInstanceId();
   const request: SpawnRequest = {
-    runId,
-    label: beginOptions.label,
     instanceId,
+    label: beginOptions.label,
     phase: beginOptions.phase,
+    runId,
     ...(beginOptions.storage === undefined
       ? {}
       : { storage: beginOptions.storage }),
@@ -200,94 +200,120 @@ async function spawnCurrent(
       "the spawn answered a different instance than it was asked for",
     );
   }
-  state.current = spawned;
   return spawned;
 }
 
-// The current instance stays current when its delete fails, so the reaper can retry it.
-async function deleteCurrent(context: LifecycleContext): Promise<void> {
-  const instance = context.state.current;
-  if (instance === undefined) return;
-  await deleteWhenIdle(context.client, instance.instanceId, context.busyWait);
-  context.state.current = undefined;
-}
-
-// A seed with no current instance throws synchronously; `guarded` turns that into a rejection.
-function seedCurrent(
+// A seed with no current instance is refused with a rejection.
+async function seedCurrent(
   context: LifecycleContext,
+  currentId: string | undefined,
   seedKey: string,
   seed: TestingSeed,
 ): Promise<SeedResult> {
-  const instance = context.state.current;
-  if (instance === undefined) {
+  if (currentId === undefined) {
     throw new Error("no test instance is current to seed");
   }
-  return context.client.seedInstance(instance.instanceId, { seedKey, seed });
+  return context.client.seedInstance(currentId, { seed, seedKey });
 }
 
 // Holds at most one current instance. A spawn that fails leaves none, and a delete that fails keeps the instance
 // current, so the reaper can retry it.
-export function createInstanceLifecycle(options: {
-  client: LifecycleClient;
-  runId: string;
-  newInstanceId?: () => string;
-  busyWait?: BusyWait;
-}): InstanceLifecycle {
+export function createInstanceLifecycle(
+  options: Readonly<{
+    client: LifecycleClient;
+    runId: string;
+    newInstanceId?: () => string;
+    busyWait?: BusyWait;
+  }>,
+): InstanceLifecycle {
   const context: LifecycleContext = {
-    client: options.client,
-    runId: options.runId,
-    nextInstanceId: options.newInstanceId ?? (() => newInstanceId()),
-    state: { current: undefined, busy: false },
     busyWait: options.busyWait ?? defaultBusyWait,
+    client: options.client,
+    nextInstanceId: options.newInstanceId ?? (() => newInstanceId()),
+    runId: options.runId,
   };
-  const { state } = context;
-  const begin = (beginOptions: BeginOptions) =>
-    guarded(state, () => spawnCurrent(context, beginOptions));
-  const end = () => guarded(state, () => deleteCurrent(context));
+  let busy = false;
+  let current: SpawnedInstance | undefined;
+  // Runs one operation at a time. A second one is refused at once rather than interleaving with the first.
+  const guarded = async <T,>(work: () => Promise<T>): Promise<T> => {
+    if (busy) {
+      throw new Error("another test instance operation is running");
+    }
+    busy = true;
+    try {
+      return await work();
+    } finally {
+      busy = false;
+    }
+  };
+  const begin = async (beginOptions: BeginOptions): Promise<SpawnedInstance> =>
+    guarded(async () => {
+      const spawned = await spawnCurrent(
+        context,
+        beginOptions,
+        current?.instanceId,
+      );
+      current = spawned;
+      return spawned;
+    });
+  // The current instance stays current when its delete fails, so the reaper can retry it.
+  const end = async (): Promise<void> =>
+    guarded(async () => {
+      if (current === undefined) {
+        return;
+      }
+      await deleteWhenIdle(
+        context.client,
+        current.instanceId,
+        context.busyWait,
+      );
+      current = undefined;
+    });
   return {
-    current: () => state.current,
     begin,
-    seed: (seedKey, seed) =>
-      guarded(state, () => seedCurrent(context, seedKey, seed)),
+    current: () => current,
     end,
+    reap: end,
     replace: async (beginOptions) => {
       await end();
       return begin(beginOptions);
     },
-    reap: end,
+    seed: async (seedKey, seed) =>
+      guarded(async () =>
+        seedCurrent(context, current?.instanceId, seedKey, seed),
+      ),
   };
+}
+
+// Runs the steps from `index` on, each once the previous one has settled, and returns every failure in order.
+async function settleFrom(
+  steps: readonly (() => Promise<void>)[],
+  index: number,
+): Promise<unknown[]> {
+  const step = steps[index];
+  if (step === undefined) {
+    return [];
+  }
+  let failed: unknown[] = [];
+  try {
+    await step();
+  } catch (error: unknown) {
+    failed = [error];
+  }
+  return [...failed, ...(await settleFrom(steps, index + 1))];
 }
 
 // Runs every cleanup step, even after one fails, so a failed page close cannot keep the instance from being
 // deleted. The steps run one after another, each once the previous one has settled. The failures are rethrown
 // afterwards.
 export async function settleAll(
-  steps: ReadonlyArray<() => Promise<void>>,
+  steps: readonly (() => Promise<void>)[],
 ): Promise<void> {
-  const failures: unknown[] = [];
-  await steps.reduce<Promise<void>>(
-    (previous, step) =>
-      previous.then(step).catch((error: unknown) => {
-        failures.push(error);
-      }),
-    Promise.resolve(),
-  );
-  if (failures.length === 1) throw failures[0];
+  const failures = await settleFrom(steps, 0);
+  if (failures.length === 1) {
+    throw failures[0];
+  }
   if (failures.length > 1) {
     throw new AggregateError(failures, "several cleanup steps failed");
   }
-}
-
-// An empty account list sends no seed at all, so the server keeps its no-account defaults.
-function seedOf(accounts: readonly AccountPlan[]): { seed?: TestingSeed } {
-  if (accounts.length === 0) return {};
-  return {
-    seed: {
-      accounts: accounts.map(({ username, password, roles }): SeedAccount => ({
-        username,
-        password,
-        roles,
-      })),
-    },
-  };
 }

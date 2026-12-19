@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import {
   expectRowStatus,
@@ -29,6 +30,12 @@ import { postSystemMessage } from "../support/family-chat-session";
 
 const { After, Given, Then, When } = createBdd();
 
+const HALF = 0.5;
+// The press moves this far while held, enough to count as a drag.
+const DRAG_PX = 30;
+// The press is held this much longer than the threshold.
+const HOLD_MARGIN_MS = 300;
+
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A message that is not yet committed cannot be replied to
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A press that turns into a scroll does not open the menu
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A system message can be replied to like any other
@@ -47,7 +54,10 @@ After(async ({ page }) => {
   await page.context().setOffline(false);
 });
 
-function menuItem(page: Parameters<typeof openMenuItems>[0], label: string) {
+function menuItem(
+  page: Parameters<typeof openMenuItems>[0],
+  label: string,
+): Locator {
   return openMenuItems(page).filter({ hasText: label }).first();
 }
 
@@ -144,12 +154,12 @@ Given(
 
 Then("the clipboard holds exactly {string}", async ({ page }, text: string) => {
   await expect
-    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .poll(async () => page.evaluate(async () => navigator.clipboard.readText()))
     .toBe(text);
 });
 
 Then("the room announces that the message was copied", async ({ page }) => {
-  await expect.poll(() => liveRegionText(page)).toBe("Message copied.");
+  await expect.poll(async () => liveRegionText(page)).toBe("Message copied.");
 });
 
 // --- A press that becomes a scroll ----------------------------------------
@@ -163,14 +173,16 @@ When(
     const message = messageById(page, scenario.targetId);
     await message.scrollIntoViewIfNeeded();
     const box = await message.boundingBox();
-    if (!box) throw new Error("the pressed message has no box");
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
+    if (!box) {
+      throw new Error("the pressed message has no box");
+    }
+    const x = box.x + box.width * HALF;
+    const y = box.y + box.height * HALF;
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x, y - 30, { steps: 6 });
+    await page.mouse.move(x, y - DRAG_PX, { steps: 6 });
     // Held past the threshold: only the movement may stop the menu.
-    await page.waitForTimeout(HOLD_THRESHOLD_MS + 300);
+    await page.waitForTimeout(HOLD_THRESHOLD_MS + HOLD_MARGIN_MS);
     await page.mouse.up();
   },
 );

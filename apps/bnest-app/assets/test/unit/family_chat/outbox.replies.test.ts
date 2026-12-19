@@ -13,9 +13,15 @@ import {
 } from "../../../js/family_chat/outbox.js";
 import { createFakeClock } from "../../support/fake_clock";
 import { asDouble } from "../../support/boundary";
-import { type Persistence, sendId, uniqueIdentity } from "./outbox_support";
+import { sendId, uniqueIdentity } from "./outbox_support";
+import type { Persistence } from "./outbox_support";
 
-/** A row written before replies existed, as it sits in storage. */
+/**
+ * A row written before replies existed, as it sits in storage.
+ *
+ * @param {number} createdAt - When the row was queued, in clock milliseconds.
+ * @returns {object} The stored row, with no reply target.
+ */
 function legacyRow(createdAt: number): {
   clientMessageId: string;
   body: string;
@@ -27,13 +33,13 @@ function legacyRow(createdAt: number): {
   timerHandle: undefined;
 } {
   return {
-    clientMessageId: "legacy-1",
-    body: "queued before replies existed",
-    status: STATUS.WAITING,
     attempt: 0,
-    retryCount: 0,
+    body: "queued before replies existed",
+    clientMessageId: "legacy-1",
     createdAt,
     nextRetryAt: 0,
+    retryCount: 0,
+    status: STATUS.WAITING,
     timerHandle: undefined,
   };
 }
@@ -44,14 +50,13 @@ describe("queuing a reply: carrying the target", () => {
     const clock = createFakeClock();
     const seen: unknown[] = [];
     const outbox = createOutbox({
-      userId,
-      roomSlug,
       clock,
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      roomSlug,
       transport: async (message) => {
         seen.push(message.replyToMessageId);
-        return { ok: true, message: { id: "server-1" } };
+        return { message: { id: "server-1" }, ok: true };
       },
+      userId,
     });
 
     await outbox.send("Oke, aku siapin", { replyToMessageId: "41" });
@@ -67,23 +72,27 @@ describe("queuing a reply: surviving a round trip", () => {
     const clock = createFakeClock();
     const rows = new Map<string, Record<string, unknown>>();
     const persistence: Persistence = {
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
-      loadAll: async () => asDouble<never>(Array.from(rows.values())),
-      save: (_ns, message) => {
-        rows.set(message.clientMessageId, { ...message });
+      clear: () => {
+        rows.clear();
       },
+      loadAll: async () => asDouble<never>([...rows.values()]),
       remove: (_ns: string, clientMessageId: string) => {
         rows.delete(clientMessageId);
       },
-      clear: () => rows.clear(),
+      save: (_ns, message) => {
+        rows.set(message.clientMessageId, { ...message });
+      },
     };
 
     const outbox = createOutbox({
-      userId,
-      roomSlug,
       clock,
       persistence,
-      transport: () => new Promise(() => {}),
+      roomSlug,
+      transport: async () =>
+        new Promise(() => {
+          // Never settles, so the call stays pending.
+        }),
+      userId,
     });
 
     const id = await sendId(outbox, "Oke, aku siapin", {
@@ -106,11 +115,16 @@ describe("queuing a reply: a legacy row", () => {
     const legacy = legacyRow(clock.now());
 
     const persistence = {
-      // eslint-disable-next-line @typescript-eslint/require-await -- the persistence contract returns a Promise
+      clear: () => {
+        // The double records nothing.
+      },
       loadAll: async () => [legacy],
-      save: () => {},
-      remove: () => {},
-      clear: () => {},
+      remove: () => {
+        // The double records nothing.
+      },
+      save: () => {
+        // The double records nothing.
+      },
     };
 
     // Hydration happens before construction, exactly as `family_chat.js`
@@ -118,18 +132,20 @@ describe("queuing a reply: a legacy row", () => {
     await hydrateNamespace(namespaceKey(userId, roomSlug), persistence);
 
     const outbox = createOutbox({
-      userId,
-      roomSlug,
       clock,
       persistence,
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
-      transport: async (message: {
-        body: string;
-        replyToMessageId?: string;
-      }) => {
+      roomSlug,
+      // The contract this function implements returns a Promise.
+      transport: async (
+        message: Readonly<{
+          body: string;
+          replyToMessageId?: string;
+        }>,
+      ) => {
         seen.push(message);
-        return { ok: true, message: { id: "server-legacy" } };
+        return { message: { id: "server-legacy" }, ok: true };
       },
+      userId,
     });
 
     await outbox.waitForStatus("legacy-1", STATUS.SENT);

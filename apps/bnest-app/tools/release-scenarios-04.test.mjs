@@ -21,7 +21,16 @@ import { readFileSync, writeFileSync } from "node:fs";
 // that an earlier test made.
 beforeEach(() => writeFileSync(systemdLog, ""));
 
-test("stops before build when a gate fails", async () => {
+/**
+ * Checks that the recorded host calls end with the expected ones.
+ * @param {readonly string[]} calls
+ * @param {readonly string[]} expected
+ */
+function assertCallsEndWith(calls, expected) {
+  assert.deepEqual(calls.slice(-expected.length), expected);
+}
+
+await test("stops before build when a gate fails", async () => {
   const host = fakeHost({
     runGates: () =>
       settled(() => {
@@ -35,7 +44,7 @@ test("stops before build when a gate fails", async () => {
   assert.deepEqual(host.calls, ["preflight", "gates", "unlock"]);
 });
 
-test("removes a partial artifact when stage capacity is lost before candidate work", async () => {
+await test("removes a partial artifact when stage capacity is lost before candidate work", async () => {
   const host = fakeHost({
     build: () =>
       settled(() => {
@@ -56,7 +65,7 @@ test("removes a partial artifact when stage capacity is lost before candidate wo
   assert.ok(!host.calls.some((call) => call.startsWith("candidate")));
 });
 
-test("rolls back routed proof failure before cleanup", async () => {
+await test("rolls back routed proof failure before cleanup", async () => {
   const host = fakeHost({
     proveRouted: () =>
       settled(() => {
@@ -67,7 +76,7 @@ test("rolls back routed proof failure before cleanup", async () => {
   const result = await executeRelease(host);
   assert.equal(result.outcome, "rolled-back");
   assert.equal(result.errorCategory, "routed-proof");
-  assert.deepEqual(host.calls.slice(-5), [
+  assertCallsEndWith(host.calls, [
     "routed",
     "rollback",
     "discard:green",
@@ -77,7 +86,7 @@ test("rolls back routed proof failure before cleanup", async () => {
   assert.ok(!host.calls.some((call) => call.startsWith("cleanup")));
 });
 
-test("retires a failed candidate without changing the active route", async () => {
+await test("retires a failed candidate without changing the active route", async () => {
   const host = fakeHost({
     prepareCandidate: (slot) =>
       settled(() => {
@@ -88,7 +97,7 @@ test("retires a failed candidate without changing the active route", async () =>
   const result = await executeRelease(host);
   assert.equal(result.outcome, "failed");
   assert.equal(result.errorCategory, "candidate");
-  assert.deepEqual(host.calls.slice(-4), [
+  assertCallsEndWith(host.calls, [
     "candidate:green",
     "discard:green",
     "discard-artifact",
@@ -97,7 +106,7 @@ test("retires a failed candidate without changing the active route", async () =>
   assert.ok(!host.calls.some((call) => call.startsWith("activate")));
 });
 
-test("inspects and recovers a failed promotion", async () => {
+await test("inspects and recovers a failed promotion", async () => {
   const host = fakeHost({
     activate: (slot) =>
       settled(() => {
@@ -108,7 +117,7 @@ test("inspects and recovers a failed promotion", async () => {
   const result = await executeRelease(host);
   assert.equal(result.outcome, "failed");
   assert.equal(result.errorCategory, "promotion");
-  assert.deepEqual(host.calls.slice(-4), [
+  assertCallsEndWith(host.calls, [
     "activate:green",
     "recover-activation",
     "discard-artifact",
@@ -116,7 +125,7 @@ test("inspects and recovers a failed promotion", async () => {
   ]);
 });
 
-test("keeps the proven route when only final cleanup fails", async () => {
+await test("keeps the proven route when only final cleanup fails", async () => {
   const host = fakeHost({
     drainAndCleanup: (slot) =>
       settled(() => {
@@ -128,10 +137,10 @@ test("keeps the proven route when only final cleanup fails", async () => {
   assert.equal(result.outcome, "failed");
   assert.equal(result.nextTransition, "cleanup");
   assert.ok(!host.calls.includes("rollback"));
-  assert.deepEqual(host.calls.slice(-2), ["cleanup:blue", "unlock"]);
+  assertCallsEndWith(host.calls, ["cleanup:blue", "unlock"]);
 });
 
-test("rolls back when resource evidence finds a continuity failure", async () => {
+await test("rolls back when resource evidence finds a continuity failure", async () => {
   const host = fakeHost({
     drainAndCleanup: (slot) =>
       settled(() => {
@@ -142,7 +151,7 @@ test("rolls back when resource evidence finds a continuity failure", async () =>
   const result = await executeRelease(host);
   assert.equal(result.outcome, "rolled-back");
   assert.equal(result.nextTransition, "preflight");
-  assert.deepEqual(host.calls.slice(-5), [
+  assertCallsEndWith(host.calls, [
     "cleanup:blue",
     "rollback",
     "discard:green",
@@ -151,8 +160,9 @@ test("rolls back when resource evidence finds a continuity failure", async () =>
   ]);
 });
 
-test("runs three serialized release transactions without residual state", async () => {
-  for (let cycle = 0; cycle < 3; cycle += 1) {
+await test("runs three serialized release transactions without residual state", async () => {
+  const transactions = 3;
+  for (let cycle = 0; cycle < transactions; cycle += 1) {
     const host = fakeHost();
     // oxlint-disable-next-line eslint/no-await-in-loop -- the three transactions run one after another so residual state would show
     const result = await executeRelease(host, { drainMs: 0 });
@@ -162,7 +172,7 @@ test("runs three serialized release transactions without residual state", async 
   }
 });
 
-test("returns a non-mutating capacity deferral", async () => {
+await test("returns a non-mutating capacity deferral", async () => {
   const host = fakeHost({
     preflight: () =>
       settled(() => {
@@ -176,7 +186,7 @@ test("returns a non-mutating capacity deferral", async () => {
   assert.deepEqual(host.calls, ["preflight", "unlock"]);
 });
 
-test("returns a non-mutating queued result for lock contention", async () => {
+await test("returns a non-mutating queued result for lock contention", async () => {
   const host = fakeHost({
     preflight: () =>
       settled(() => {
@@ -190,29 +200,26 @@ test("returns a non-mutating queued result for lock contention", async () => {
   assert.deepEqual(host.calls, ["preflight", "unlock"]);
 });
 
-// oxlint-disable-next-line eslint/max-lines-per-function -- the approved, mismatched and declared sets are checked against one checksum rule in sequence
-test("accepts only checksum-verified approved migration sets", () => {
+await test("accepts only checksum-verified approved migration sets", () => {
   const emptyChecksum = createHash("sha256").update("[]").digest("hex");
   assert.equal(
     verifyMigrationManifest({
-      migrations: [],
       migrationSetChecksum: emptyChecksum,
+      migrations: [],
     }),
     "not-required",
   );
   assert.throws(
     () =>
       verifyMigrationManifest({
-        migrations: [],
         migrationSetChecksum: "invalid",
+        migrations: [],
       }),
     /checksum does not match/u,
   );
   const approvedMigrations = [
     { id: "flat-files-v1-to-sqlite-v1" },
     {
-      id: "bnest-persistent-schedules-v1",
-      version: 20260830000000,
       checksum: createHash("sha256")
         .update(
           readFileSync(
@@ -223,6 +230,8 @@ test("accepts only checksum-verified approved migration sets", () => {
           ),
         )
         .digest("hex"),
+      id: "bnest-persistent-schedules-v1",
+      version: 20_260_830_000_000,
     },
   ];
   const approvedChecksum = createHash("sha256")
@@ -230,25 +239,25 @@ test("accepts only checksum-verified approved migration sets", () => {
     .digest("hex");
   assert.equal(
     verifyMigrationManifest({
-      migrations: approvedMigrations,
       migrationSetChecksum: approvedChecksum,
+      migrations: approvedMigrations,
     }),
     "declared",
   );
   const mismatchedMigrations = [
     {
-      id: "bnest-persistent-schedules-v1",
-      version: 20260830000000,
       checksum: "stale",
+      id: "bnest-persistent-schedules-v1",
+      version: 20_260_830_000_000,
     },
   ];
   assert.throws(
     () =>
       verifyMigrationManifest({
-        migrations: mismatchedMigrations,
         migrationSetChecksum: createHash("sha256")
           .update(JSON.stringify(mismatchedMigrations))
           .digest("hex"),
+        migrations: mismatchedMigrations,
       }),
     /immutable adapter/u,
   );
@@ -259,14 +268,14 @@ test("accepts only checksum-verified approved migration sets", () => {
   assert.throws(
     () =>
       verifyMigrationManifest({
-        migrations: declaredMigrations,
         migrationSetChecksum: declaredChecksum,
+        migrations: declaredMigrations,
       }),
     /approved migration adapter/u,
   );
 });
 
-test("runs the persistent schedules adapter from the immutable release", () => {
+await test("runs the persistent schedules adapter from the immutable release", () => {
   const source = toolSource(
     "deployment.mjs",
     "deployment-slots.mjs",

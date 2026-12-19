@@ -19,6 +19,9 @@ export function output(command, commandArguments, cwd) {
   }).trim();
 }
 
+// The exit status hippo gives when the machine lacks capacity for now (EX_TEMPFAIL).
+const capacityExitStatus = 75;
+
 /**
  * @param {import("./release-host.mjs").MachineHost} host
  */
@@ -28,30 +31,55 @@ export function assertCapacity(host) {
     ["release", "check", "--disk-path", host.deploymentRoot],
     { encoding: "utf8" },
   );
-  if (capacity.status !== 0)
+  if (capacity.status !== 0) {
     throw new ReleaseError(
-      capacity.status === 75 ? "capacity" : "configuration",
+      capacity.status === capacityExitStatus ? "capacity" : "configuration",
       capacity.stderr.trim() || "Resource capacity check failed",
       "deferred",
     );
+  }
 }
+
+/**
+ * @param {number | undefined} port
+ * @returns {string[]}
+ */
+function listenerPids(port) {
+  const spawned = spawnSync(
+    "lsof",
+    ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"],
+    { encoding: "utf8" },
+  );
+  if (spawned.status !== 0) {
+    return [];
+  }
+  return spawned.stdout.trim().split(/\s+/u).filter(Boolean);
+}
+
+// The stable Caddy port and the port the release E2E suite binds.
+const caddyPort = 4100;
+const releaseE2ePort = 4010;
 
 /**
  * @param {string} activeSlot
  */
 export function assertPorts(activeSlot) {
   const inactiveSlot = activeSlot === "blue" ? "green" : "blue";
-  if (listenerPids(slots[activeSlot]).length === 0)
+  if (listenerPids(slots[activeSlot]).length === 0) {
     throw new ReleaseError(
       "port",
       "The active production port has no listener",
     );
-  if (listenerPids(slots[inactiveSlot]).length > 0)
+  }
+  if (listenerPids(slots[inactiveSlot]).length > 0) {
     throw new ReleaseError("port", "The inactive production port is occupied");
-  if (listenerPids(4100).length === 0)
+  }
+  if (listenerPids(caddyPort).length === 0) {
     throw new ReleaseError("port", "The stable Caddy port has no listener");
-  if (listenerPids(4010).length > 0)
+  }
+  if (listenerPids(releaseE2ePort).length > 0) {
     throw new ReleaseError("port", "The release E2E port is occupied");
+  }
 }
 
 /**
@@ -62,11 +90,12 @@ export function assertActiveHealth(host) {
     host.deployment("proxy:status").stdout,
     "proxy status",
   );
-  if (!status.caddyReady)
+  if (!status.caddyReady) {
     throw new ReleaseError(
       "preflight",
       "Active route degraded during release gates",
     );
+  }
 }
 
 /**
@@ -87,24 +116,11 @@ export function assertReleaseSource(expectedRevision) {
     status ||
     revision !== remoteRevision ||
     (expectedRevision && revision !== expectedRevision)
-  )
+  ) {
     throw new ReleaseError(
       "preflight",
       "Release source must remain clean origin/main",
     );
+  }
   return revision;
-}
-
-/**
- * @param {number | undefined} port
- * @returns {string[]}
- */
-function listenerPids(port) {
-  const spawned = spawnSync(
-    "lsof",
-    ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"],
-    { encoding: "utf8" },
-  );
-  if (spawned.status !== 0) return [];
-  return spawned.stdout.trim().split(/\s+/u).filter(Boolean);
 }

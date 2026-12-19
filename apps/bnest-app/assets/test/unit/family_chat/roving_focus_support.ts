@@ -2,18 +2,21 @@ import { vi } from "vitest";
 import { messageNode } from "../../../js/family_chat/message_render.js";
 import { asDom } from "../../support/boundary";
 
+// The first message id; the rest count up from it.
+const FIRST_ID = 1000;
+
 export function renderList(count: number): HTMLElement {
   const list = document.createElement("ol");
   for (let index = 0; index < count; index += 1) {
     list.append(
       messageNode(
         {
-          id: String(1000 + index),
           body: `Message ${index}`,
+          id: String(FIRST_ID + index),
           senderDisplayName: "Ayah",
           senderId: "u-ayah",
         },
-        { pending: false, currentUserId: "u-me" },
+        { currentUserId: "u-me", pending: false },
       ),
     );
   }
@@ -45,13 +48,13 @@ export function linkedList(count: number): HTMLElement {
     list.append(
       messageNode(
         {
-          id: String(1000 + index),
           body: `Note ${index}`,
           bodyHtml: `${BODY_OPEN}<p>Note ${index} <a href="https://example.test/${index}">link ${index}</a></p></div>`,
+          id: String(FIRST_ID + index),
           senderDisplayName: "Ayah",
           senderId: "u-ayah",
         },
-        { pending: false, currentUserId: "u-me" },
+        { currentUserId: "u-me", pending: false },
       ),
     );
   }
@@ -61,7 +64,9 @@ export function linkedList(count: number): HTMLElement {
 
 export function messageById(list: HTMLElement, id: string): HTMLElement {
   const item = list.querySelector<HTMLElement>(`[data-message-id="${id}"]`);
-  if (!item) throw new Error(`no message ${id}`);
+  if (!item) {
+    throw new Error(`no message ${id}`);
+  }
   return item;
 }
 

@@ -9,7 +9,7 @@
 //
 //     import "../vendor/some-package.js"
 //
-// Alternatively, you can `npm install some-package --prefix assets` and import
+// Alternatively, you can `pnpm add some-package --dir assets` and import
 // them using a path starting with the package name:
 //
 //     import "some-package"
@@ -60,10 +60,12 @@ void initRoomFromDocument();
 wireLogoutQueueClearing();
 
 const storedChat = () => {
-  if (!browserPersistenceEnabled) return "";
+  if (!browserPersistenceEnabled) {
+    return "";
+  }
 
   try {
-    return window.sessionStorage.getItem(chatStorageKey) ?? "";
+    return globalThis.window.sessionStorage.getItem(chatStorageKey) ?? "";
   } catch {
     return "";
   }
@@ -71,30 +73,39 @@ const storedChat = () => {
 
 /** @param {unknown} snapshot */
 const persistChat = (snapshot) => {
-  if (!browserPersistenceEnabled) return;
+  if (!browserPersistenceEnabled) {
+    return;
+  }
 
   try {
-    window.sessionStorage.setItem(chatStorageKey, JSON.stringify(snapshot));
+    globalThis.window.sessionStorage.setItem(
+      chatStorageKey,
+      JSON.stringify(snapshot),
+    );
   } catch {
     // Storage can be unavailable in privacy-restricted browser contexts.
   }
 };
 
 const clearStoredChat = () => {
-  if (!browserPersistenceEnabled) return;
+  if (!browserPersistenceEnabled) {
+    return;
+  }
 
   try {
-    window.sessionStorage.removeItem(chatStorageKey);
+    globalThis.window.sessionStorage.removeItem(chatStorageKey);
   } catch {
     // Clearing the server-side view must still succeed when storage is unavailable.
   }
 };
 
 const storedSifatAllah = () => {
-  if (!browserPersistenceEnabled) return "";
+  if (!browserPersistenceEnabled) {
+    return "";
+  }
 
   try {
-    return window.localStorage.getItem(sifatAllahStorageKey) ?? "";
+    return globalThis.window.localStorage.getItem(sifatAllahStorageKey) ?? "";
   } catch {
     return "";
   }
@@ -102,17 +113,21 @@ const storedSifatAllah = () => {
 
 /** @param {unknown} snapshot */
 const persistSifatAllah = (snapshot) => {
-  if (!browserPersistenceEnabled) return;
+  if (!browserPersistenceEnabled) {
+    return;
+  }
 
   try {
-    window.localStorage.setItem(sifatAllahStorageKey, JSON.stringify(snapshot));
+    globalThis.window.localStorage.setItem(
+      sifatAllahStorageKey,
+      JSON.stringify(snapshot),
+    );
   } catch {
     // The learning flow still works when browser storage is unavailable.
   }
 };
 
 const liveSocket = new LiveSocket("/live", Socket, {
-  longPollFallbackMs: 2500,
   // A patch rebuilds server-rendered attributes; the keepers carry the open Options panel and the open
   // conversation drawer across it (ADR 005).
   dom: {
@@ -122,11 +137,6 @@ const liveSocket = new LiveSocket("/live", Socket, {
       keepConversationDrawerState(from, to);
     },
   },
-  params: () => ({
-    _csrf_token: csrfToken,
-    chat: storedChat(),
-    sifat_allah: storedSifatAllah(),
-  }),
   hooks: {
     ...colocatedHooks,
     BrowserImport,
@@ -135,56 +145,78 @@ const liveSocket = new LiveSocket("/live", Socket, {
     SifatHistory,
     SifatSwipe,
   },
+  longPollFallbackMs: 2500,
+  params: () => ({
+    _csrf_token: csrfToken,
+    chat: storedChat(),
+    sifat_allah: storedSifatAllah(),
+  }),
 });
 
-window.addEventListener("phx:persist-chat", (event) => {
-  if (event instanceof CustomEvent) persistChat(event.detail);
+globalThis.window.addEventListener("phx:persist-chat", (event) => {
+  if (event instanceof CustomEvent) {
+    persistChat(event.detail);
+  }
 });
 
-window.addEventListener("phx:clear-chat-storage", () => {
+globalThis.window.addEventListener("phx:clear-chat-storage", () => {
   clearStoredChat();
 });
 
-window.addEventListener("phx:persist-sifat-allah", (event) => {
-  if (event instanceof CustomEvent) persistSifatAllah(event.detail);
+globalThis.window.addEventListener("phx:persist-sifat-allah", (event) => {
+  if (event instanceof CustomEvent) {
+    persistSifatAllah(event.detail);
+  }
 });
 
-window.addEventListener("phx:sifat-celebrate", celebrateSifatAnswer);
+globalThis.window.addEventListener("phx:sifat-celebrate", celebrateSifatAnswer);
 
 // The Codex message box's Enter and Shift+Enter follow the visitor's primary pointer, never the screen width (chat_keys.js, ADR 005).
-installComposerKeys(window, window);
-keepFocusOnSendPress(window);
+installComposerKeys(globalThis.window, globalThis.window);
+keepFocusOnSendPress(globalThis.window);
 installChatControls(document);
 installChatAttach(document);
 
+/** @returns {Promise<void>} */
+const registerServiceWorker = async () => {
+  try {
+    await navigator.serviceWorker.register("/service-worker.js");
+  } catch {
+    // Installation remains available when a browser disables service workers.
+  }
+};
+
 if ("serviceWorker" in navigator) {
-  window.addEventListener(
+  globalThis.window.addEventListener(
     "load",
     () => {
-      navigator.serviceWorker.register("/service-worker.js").catch(() => {
-        // Installation remains available when a browser disables service workers.
-      });
+      void registerServiceWorker();
     },
     { once: true },
   );
 }
 
-// Show progress bar on live navigation and form submits
+// Show progress bar on live navigation and form submits, after this many milliseconds.
+const TOPBAR_DELAY_MS = 300;
 topbar.config({ barColors: { 0: "#29d" }, shadowColor: "rgba(0, 0, 0, .3)" });
-window.addEventListener("phx:page-loading-start", (_info) => topbar.show(300));
-window.addEventListener("phx:page-loading-stop", (_info) => topbar.hide());
+globalThis.window.addEventListener("phx:page-loading-start", (_info) =>
+  topbar.show(TOPBAR_DELAY_MS),
+);
+globalThis.window.addEventListener("phx:page-loading-stop", (_info) =>
+  topbar.hide(),
+);
 
-// connect if there are any LiveViews on the page
+// Connect if there are any LiveViews on the page
 liveSocket.connect();
 
-// expose liveSocket on window for web console debug logs and latency simulation:
+// Expose liveSocket on window for web console debug logs and latency simulation:
 // >> liveSocket.enableDebug()
 // >> liveSocket.enableLatencySim(1000)  // enabled for duration of browser session
 // >> liveSocket.disableLatencySim()
-window.liveSocket = liveSocket;
+globalThis.window.liveSocket = liveSocket;
 
 if (process.env["NODE_ENV"] === "development") {
-  window.addEventListener(
+  globalThis.window.addEventListener(
     "phx:live_reload:attached",
     ({ detail: reloader }) => {
       // Enable server log streaming to client.
@@ -197,9 +229,9 @@ if (process.env["NODE_ENV"] === "development") {
       //   * click with "d" key pressed to open at function component definition location
       /** @type {string | null} */
       let keyDown = null;
-      window.addEventListener("keydown", (e) => (keyDown = e.key));
-      window.addEventListener("keyup", (_e) => (keyDown = null));
-      window.addEventListener(
+      globalThis.window.addEventListener("keydown", (e) => (keyDown = e.key));
+      globalThis.window.addEventListener("keyup", (_e) => (keyDown = null));
+      globalThis.window.addEventListener(
         "click",
         (e) => {
           if (keyDown === "c") {
@@ -215,7 +247,7 @@ if (process.env["NODE_ENV"] === "development") {
         true,
       );
 
-      window.liveReloader = reloader;
+      globalThis.window.liveReloader = reloader;
     },
   );
 }

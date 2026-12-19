@@ -9,7 +9,7 @@ import {
   stopInterfering,
 } from "../support/family-chat-delivery";
 
-// family_chat.feature's "Rule: Resume, online reaction, backoff, and
+// Steps for family_chat.feature's "Rule: Resume, online reaction, backoff, and
 // seven-day expiry" -- "A queued message survives a real browser reload
 // while offline" is the one scenario in that rule needing a real browser:
 // AC-FC-12's promised cross-reload IndexedDB durability (tech-doc 003) is
@@ -25,6 +25,9 @@ import {
 // step sent it.
 
 const { Given, Then, When } = createBdd();
+
+// The leading characters of a random UUID that make each run's body its own.
+const PROBE_ID_LENGTH = 8;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A member sends a message online and sees it reach Sent
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A network failure shows Retrying then automatic recovery
@@ -53,7 +56,7 @@ When(
     // every project this suite runs, so each run's body is its own.
     await sendThroughComposer(
       page,
-      `Offline reload probe ${crypto.randomUUID().slice(0, 8)}`,
+      `Offline reload probe ${crypto.randomUUID().slice(0, PROBE_ID_LENGTH)}`,
     );
   },
 );

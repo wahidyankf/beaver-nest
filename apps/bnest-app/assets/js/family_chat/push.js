@@ -3,12 +3,14 @@
 // state itself is read from the browser by `push_ux.js`.
 
 export const CONTROL_TEXT = Object.freeze({
-  UNSUPPORTED: "Notifications unavailable in this browser",
-  REQUIRES_INSTALL: "Install Beaver Nest first",
   DENIED: "Notifications blocked",
-  ON: "Notifications on",
   OFF: "Enable notifications",
+  ON: "Notifications on",
+  REQUIRES_INSTALL: "Install Beaver Nest first",
+  UNSUPPORTED: "Notifications unavailable in this browser",
 });
+
+/** @typedef {(typeof CONTROL_TEXT)[keyof typeof CONTROL_TEXT]} ControlText */
 
 // The short labels the compact header actually shows, keyed by the full
 // text each one keeps as its accessible name, so the two can never drift
@@ -32,11 +34,13 @@ export const DISABLE_COMPACT_TEXT = "Off";
 const ROOM_PATH = "/family-chat/ruang-keluarga";
 
 const GENERIC_NOTIFICATION_PAYLOAD = Object.freeze({
-  title: "New family message",
   body: "",
   tag: "family-chat-message",
+  title: "New family message",
   url: ROOM_PATH,
 });
+
+/** @typedef {{body: string, tag: string, title: string, url: string}} NotificationPayload */
 
 /**
  * Parses a service worker `push` event's decoded JSON data into the bounded
@@ -51,40 +55,45 @@ const GENERIC_NOTIFICATION_PAYLOAD = Object.freeze({
  * this exact logic. Keep both copies in sync when either changes.
  *
  * @param {unknown} rawData
+ * @returns {Readonly<NotificationPayload>}
  */
 export function resolveNotificationPayload(rawData) {
-  if (rawData === null || typeof rawData !== "object")
+  if (rawData === null || typeof rawData !== "object") {
     return GENERIC_NOTIFICATION_PAYLOAD;
-
-  const data =
-    /** @type {Record<string, unknown>} */
-    (rawData);
+  }
 
   if (
-    data["type"] === "family-chat-message" &&
-    typeof data["title"] === "string" &&
-    typeof data["body"] === "string" &&
-    typeof data["tag"] === "string" &&
-    data["url"] === ROOM_PATH
+    "type" in rawData &&
+    rawData.type === "family-chat-message" &&
+    "title" in rawData &&
+    typeof rawData.title === "string" &&
+    "body" in rawData &&
+    typeof rawData.body === "string" &&
+    "tag" in rawData &&
+    typeof rawData.tag === "string" &&
+    "url" in rawData &&
+    rawData.url === ROOM_PATH
   ) {
     return {
-      title: data["title"],
-      body: data["body"],
-      tag: data["tag"],
-      url: data["url"],
+      body: rawData.body,
+      tag: rawData.tag,
+      title: rawData.title,
+      url: ROOM_PATH,
     };
   }
 
   return GENERIC_NOTIFICATION_PAYLOAD;
 }
 
-/** @param {unknown} rawData @returns {unknown} */
+/**
+ * @param {unknown} rawData
+ * @returns {unknown}
+ */
 function readUrlField(rawData) {
-  if (rawData === null || typeof rawData !== "object") return;
-  const record =
-    /** @type {Record<string, unknown>} */
-    (rawData);
-  return record["url"];
+  if (rawData === null || typeof rawData !== "object" || !("url" in rawData)) {
+    return;
+  }
+  return rawData.url;
 }
 
 /**
@@ -96,6 +105,7 @@ function readUrlField(rawData) {
  * its own literal copy of this logic instead of importing it.
  *
  * @param {unknown} rawData
+ * @returns {string}
  */
 export function resolveNotificationClickTarget(rawData) {
   const allowedPaths =
@@ -103,12 +113,15 @@ export function resolveNotificationClickTarget(rawData) {
     (new Set([ROOM_PATH]));
   const url = readUrlField(rawData);
 
-  // v1 seeds exactly one room, so `allowedPaths` has exactly one member
+  // V1 seeds exactly one room, so `allowedPaths` has exactly one member
   // today; this still validates against the allowlist itself (not a
   // hardcoded equality check) so a future additional room's path does not
   // require rewriting this function's logic, only extending the set.
   return typeof url === "string" && allowedPaths.has(url) ? url : ROOM_PATH;
 }
+
+/** Base64 encodes in groups of four characters, so a padded string's length is a multiple of four. */
+const BASE64_QUANTUM = 4;
 
 /**
  * Converts a VAPID public key (URL-safe base64, as returned by
@@ -118,9 +131,12 @@ export function resolveNotificationClickTarget(rawData) {
  * real browser and Vitest's Node environment).
  *
  * @param {string} base64String
+ * @returns {Uint8Array<ArrayBuffer>}
  */
 export function urlBase64ToUint8Array(base64String) {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const padding = "=".repeat(
+    (BASE64_QUANTUM - (base64String.length % BASE64_QUANTUM)) % BASE64_QUANTUM,
+  );
   const base64 = (base64String + padding)
     .replaceAll("-", "+")
     .replaceAll("_", "/");
@@ -138,23 +154,23 @@ export function urlBase64ToUint8Array(base64String) {
  * called once it confirms a binding -- while the device state decides
  * whether there is anything to enable at all.
  * @param {{devicePushState?: string | undefined}} options
+ * @returns {{controlText: () => ControlText, enable: () => void, select: (control: string) => Promise<void>}}
  */
 export function createPush({ devicePushState } = {}) {
   const state = { enabled: false };
 
   return {
     controlText() {
-      if (devicePushState === "unsupported") return CONTROL_TEXT.UNSUPPORTED;
-      if (devicePushState === "requires installation")
+      if (devicePushState === "unsupported") {
+        return CONTROL_TEXT.UNSUPPORTED;
+      }
+      if (devicePushState === "requires installation") {
         return CONTROL_TEXT.REQUIRES_INSTALL;
-      if (devicePushState === "permission denied") return CONTROL_TEXT.DENIED;
+      }
+      if (devicePushState === "permission denied") {
+        return CONTROL_TEXT.DENIED;
+      }
       return state.enabled ? CONTROL_TEXT.ON : CONTROL_TEXT.OFF;
-    },
-
-    /** @param {string} control */
-    async select(control) {
-      await Promise.resolve();
-      if (control === DISABLE_TEXT) state.enabled = false;
     },
 
     // Called only after a real `upsertWebPushSubscription` mutation (or an
@@ -163,6 +179,14 @@ export function createPush({ devicePushState } = {}) {
     // server has agreed.
     enable() {
       state.enabled = true;
+    },
+
+    /** @param {string} control */
+    async select(control) {
+      await Promise.resolve();
+      if (control === DISABLE_TEXT) {
+        state.enabled = false;
+      }
     },
   };
 }

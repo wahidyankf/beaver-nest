@@ -17,6 +17,9 @@ import { present } from "../../support/guards";
 const PREFIX = "data:image/svg+xml;charset=utf-8,";
 const SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 418"><g><rect width="10" height="10"/><text>A</text></g></svg>';
+// The size the SVG's viewBox gives.
+const VIEW_WIDTH = 360;
+const VIEW_HEIGHT = 418;
 const SOURCE = "flowchart TD\n  A --> B";
 const HOSTILE = '<img src="x" onerror="alert(1)"><script>alert(2)</script>';
 
@@ -26,14 +29,15 @@ describe("svgToImage accepts a safe picture", () => {
 
     expect(image.src.startsWith(PREFIX)).toBe(true);
     expect(decodeURIComponent(image.src.slice(PREFIX.length))).toBe(SVG);
-    expect(image.width).toBe(360);
-    expect(image.height).toBe(418);
+    expect(image.width).toBe(VIEW_WIDTH);
+    expect(image.height).toBe(VIEW_HEIGHT);
   });
 
   it("clamps the size to 1 to 4000 pixels", () => {
     const image = svgToImage('<svg viewBox="0 0 9000 0.5"></svg>');
 
-    expect(image.width).toBe(4000);
+    const largestSide = 4000;
+    expect(image.width).toBe(largestSide);
     expect(image.height).toBe(1);
   });
 
@@ -92,13 +96,16 @@ describe("svgToImage refuses an unsafe or malformed picture", () => {
   });
 
   it("refuses an svg longer than 300000 characters", () => {
-    const big = `<svg viewBox="0 0 10 10">${"<g/>".repeat(100001)}</svg>`;
+    // Each group is four characters, so this many pass the limit.
+    const groups = 100_001;
+    const big = `<svg viewBox="0 0 10 10">${"<g/>".repeat(groups)}</svg>`;
 
     expect(() => svgToImage(big)).toThrow(UNSAFE_SIZE);
   });
 
   it("refuses a value that is not a string", () => {
-    expect(() => svgToImage(asDouble<string>(42))).toThrow(UNSAFE_SIZE);
+    const notAString = 42;
+    expect(() => svgToImage(asDouble<string>(notAString))).toThrow(UNSAFE_SIZE);
   });
 });
 
@@ -106,10 +113,10 @@ describe("drawnFigure: the figure", () => {
   const image = svgToImage(SVG);
   it("builds the figure, canvas and source as the ADR markup describes", () => {
     const figure = drawnFigure({
+      focusable: true,
       image,
       kind: "Flowchart",
       source: SOURCE,
-      focusable: true,
     });
 
     expect(figure.tagName).toBe("FIGURE");
@@ -137,10 +144,10 @@ describe("drawnFigure: the figure", () => {
   });
   it("keeps a picture that fits out of the tab order in the Codex chat (focusable true)", () => {
     const figure = drawnFigure({
+      focusable: true,
       image,
       kind: "Pie chart",
       source: SOURCE,
-      focusable: true,
     });
 
     expect(
@@ -156,10 +163,10 @@ describe("drawnFigure: tab stops and source text", () => {
   const image = svgToImage(SVG);
   it("removes the tab stops in Family Chat (focusable false)", () => {
     const figure = drawnFigure({
+      focusable: false,
       image,
       kind: "Pie chart",
       source: SOURCE,
-      focusable: false,
     });
 
     expect(
@@ -171,10 +178,10 @@ describe("drawnFigure: tab stops and source text", () => {
   });
   it("shows hostile source as text inside the code element and adds no element", () => {
     const figure = drawnFigure({
+      focusable: true,
       image,
       kind: "Flowchart",
       source: HOSTILE,
-      focusable: true,
     });
     const code = figure.querySelector("pre > code");
 
@@ -188,10 +195,10 @@ describe("drawnFigure: tab stops and source text", () => {
 describe("setFocusable", () => {
   it("moves the canvas and summary in and out of the tab order", () => {
     const figure = drawnFigure({
+      focusable: true,
       image: svgToImage(SVG),
       kind: "Flowchart",
       source: SOURCE,
-      focusable: true,
     });
 
     const canvas = present(
@@ -233,7 +240,7 @@ describe("fallbackFigure", () => {
     ],
   ])("states the %s reason in a note", (reason, text) => {
     const figure = fallbackFigure({
-      reason: reason,
+      reason,
       source: SOURCE,
     });
     const note = figure.querySelector("p.bnest-diagram-note");

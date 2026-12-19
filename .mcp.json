@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "nx-mcp": {
-      "command": "npx",
-      "args": ["nx", "mcp"]
+      "command": "pnpm",
+      "args": ["exec", "nx", "mcp"]
     }
   }
 }

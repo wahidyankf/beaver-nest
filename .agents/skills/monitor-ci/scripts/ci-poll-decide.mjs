@@ -24,69 +24,41 @@
  * is the wall-clock time since monitoring began, carried across attempts by the
  * orchestrator, and is the authoritative signal for the --timeout budget.
  */
-import { nextNoProgressCount, readState } from "./ci-poll-decide-state.mjs";
+import {
+  nextNoProgressCount,
+  readCiFields,
+  readState,
+} from "./ci-poll-decide-state.mjs";
 import { classify } from "./ci-poll-decide-classify.mjs";
 import { buildOutput } from "./ci-poll-decide-output.mjs";
 
-const state = readState(process.argv.slice(2));
+// The command-line arguments start after the node binary and the script path.
+const FIRST_ARGUMENT = 2;
+
+const state = readState(process.argv.slice(FIRST_ARGUMENT));
 
 // --- Parse CI info ---
 
-/** @type {Record<string, any>} */
+/** @type {unknown} */
 let ci;
 try {
   ci = JSON.parse(String(state.ciInfoJson));
 } catch {
   process.stdout.write(
-    JSON.stringify({
+    `${JSON.stringify({
       action: "done",
       code: "error",
+      envRerunCount: state.envRerunCount,
       message: "Failed to parse ci_information JSON",
       noProgressCount: state.inputNoProgressCount + 1,
-      envRerunCount: state.envRerunCount,
-    }) + "\n",
+    })}\n`,
   );
   process.exit(0);
 }
 
-const {
-  cipeStatus,
-  selfHealingStatus,
-  verificationStatus,
-  selfHealingEnabled,
-  selfHealingSkippedReason,
-  failureClassification: rawFailureClassification,
-  failedTaskIds = [],
-  verifiedTaskIds = [],
-  couldAutoApplyTasks,
-  autoApplySkipped,
-  autoApplySkipReason,
-  userAction,
-  cipeUrl,
-  commitSha,
-} = ci;
-
-const failureClassification = rawFailureClassification?.toLowerCase() ?? null;
-
 // --- Run ---
 
-const base = {
-  ...state,
-  cipeStatus,
-  selfHealingStatus,
-  verificationStatus,
-  selfHealingEnabled,
-  selfHealingSkippedReason,
-  failureClassification,
-  failedTaskIds,
-  verifiedTaskIds,
-  couldAutoApplyTasks,
-  autoApplySkipped,
-  autoApplySkipReason,
-  userAction,
-  cipeUrl,
-  commitSha,
-};
+const base = { ...state, ...readCiFields(ci) };
 const ctx = { ...base, noProgressCount: nextNoProgressCount(base) };
 
-process.stdout.write(JSON.stringify(buildOutput(ctx, classify(ctx))) + "\n");
+process.stdout.write(`${JSON.stringify(buildOutput(ctx, classify(ctx)))}\n`);

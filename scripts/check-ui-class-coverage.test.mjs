@@ -22,7 +22,7 @@ beforeEach(() => {
   mkdirSync(path.join(scratch, "templates", "live"), { recursive: true });
   mkdirSync(path.join(scratch, "css"), { recursive: true });
 });
-afterEach(() => rmSync(scratch, { recursive: true, force: true }));
+afterEach(() => rmSync(scratch, { force: true, recursive: true }));
 
 /**
  * @param {string} name
@@ -38,15 +38,28 @@ const write = (name, content) => {
 
 /**
  * @param {Record<string, string>} [overrides]
+ * @returns {NodeJS.ProcessEnv}
  */
 const env = (overrides = {}) => ({
   ...process.env,
-  UI_COVERAGE_TEMPLATES: path.join(scratch, "templates"),
-  UI_COVERAGE_CSS: path.join(scratch, "css"),
-  UI_COVERAGE_BUNDLE: path.join(scratch, "bundle.css"),
   UI_COVERAGE_ALLOWLIST: path.join(scratch, "allowlist.txt"),
+  UI_COVERAGE_BUNDLE: path.join(scratch, "bundle.css"),
+  UI_COVERAGE_CSS: path.join(scratch, "css"),
+  UI_COVERAGE_TEMPLATES: path.join(scratch, "templates"),
   ...overrides,
 });
+
+/**
+ * The text of a captured stream; execFileSync gives a string with the utf8 encoding and a Buffer otherwise.
+ * @param {unknown} value
+ * @returns {string}
+ */
+const streamText = (value) => {
+  if (typeof value === "string") {
+    return value;
+  }
+  return Buffer.isBuffer(value) ? value.toString() : "";
+};
 
 /**
  * @param {Record<string, string>} [overrides]
@@ -55,17 +68,19 @@ const env = (overrides = {}) => ({
 const run = (overrides) => {
   try {
     const stdout = execFileSync(process.execPath, [script], {
-      env: env(overrides),
       encoding: "utf8",
+      env: env(overrides),
       stdio: ["ignore", "pipe", "pipe"],
     });
-    return { code: 0, stdout, stderr: "" };
+    return { code: 0, stderr: "", stdout };
   } catch (error) {
-    if (typeof error !== "object" || error === null) throw error;
+    if (typeof error !== "object" || error === null) {
+      throw error;
+    }
     return {
       code: Reflect.get(error, "status"),
-      stdout: Reflect.get(error, "stdout")?.toString() ?? "",
-      stderr: Reflect.get(error, "stderr")?.toString() ?? "",
+      stderr: streamText(Reflect.get(error, "stderr")),
+      stdout: streamText(Reflect.get(error, "stdout")),
     };
   }
 };
@@ -161,32 +176,32 @@ const failsWhenBundleMissing = () => {
   assert.match(result.stderr, /assets:build/u);
 };
 
-describe("check-ui-class-coverage", () => {
-  it(
+await describe("check-ui-class-coverage", async () => {
+  await it(
     "passes when every class is defined in sources or the bundle",
     passesWhenEveryClassIsDefined,
   );
-  it(
+  await it(
     "extracts string literals from multiline class={...} lists",
     extractsMultilineLists,
   );
-  it(
+  await it(
     "matches tailwind-escaped selectors back to the used token",
     matchesEscapedSelectors,
   );
-  it(
+  await it(
     "splits compound and pseudo selectors into their own classes",
     splitsCompoundSelectors,
   );
-  it(
+  await it(
     "fails with the exact missing list and where each is used",
     failsWithMissingList,
   );
-  it(
+  await it(
     "allows exact and prefix entries, and rejects entries without a reason",
     allowsAndRejectsAllowlist,
   );
-  it(
+  await it(
     "fails when the built bundle is missing, with the rebuild command",
     failsWhenBundleMissing,
   );

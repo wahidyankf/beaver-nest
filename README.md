@@ -67,8 +67,8 @@ Beaver Nest is in its first implementation stage.
   centralized chat/learning/theme records, and recoverable browser import.
 - Centralized records move from flat files into a private local SQLite database through a headless, checksum-verified
   migration
-  (`./hippo run --class transactional --resource-tier standard --disk-path . -- npm exec -- nx run -p bnest-app -t
-storage:migrate -- --activate`).
+  (`./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm exec nx run -p bnest-app -t
+  storage:migrate -- --activate`).
   The stable pointer remains configuration at `~/.config/bnest/storage.json`, production data defaults to
   `~/bnest/data/prod/bnest.sqlite3`, and verified legacy flat files are retired only after the routed service proves the
   relocated database generation.
@@ -88,7 +88,7 @@ storage:migrate -- --activate`).
 
 Prerequisites:
 
-- Node.js and npm
+- [mise](https://mise.jdx.dev), which installs the Node.js and pnpm versions that `.mise.toml` pins
 - `curl` and `tar` on macOS or Linux for the pinned HIPPO bootstrap
 - Codex authentication for the local account (`codex login`)
 - Elixir and Erlang/OTP, including Mix
@@ -99,11 +99,12 @@ Prerequisites:
 Install dependencies and start the development server:
 
 ```sh
-npm install
-npm start
+mise install
+pnpm install
+pnpm start
 ```
 
-Coding-harness agent adapters are generated on each machine and ignored by Git. `npm install`, a merge, a branch
+Coding-harness agent adapters are generated on each machine and ignored by Git. `pnpm install`, a merge, a branch
 checkout, and a harness session start generate them, and only warn when they cannot. By hand:
 `./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rhino harness adapters generate`. To choose
 your own models or declare machine facts, copy [repo-config.local.example.yml](repo-config.local.example.yml) or
@@ -116,7 +117,7 @@ Open [http://localhost:4020](http://localhost:4020). Development leases `4020`�
 The stable development server enters **HIPPO** — **H**ost **I**nfrastructure **P**ressure & **P**rocess **O**rchestrator
 — automatically. Inspect current host state with `./hippo status --json --disk-path .`, or monitor transitions with
 `./hippo monitor --disk-path .`. Run compute-bearing Nx work through
-`./hippo run --class ephemeral --resource-tier standard --disk-path . -- npm exec -- nx ...`. Independent work may
+`./hippo run --class ephemeral --resource-tier standard --disk-path . -- pnpm exec nx ...`. Independent work may
 overlap only after HIPPO grants fixed CPU-and-memory allocations in FIFO order. Exit `124` means a limit stopped the
 work, so wait and retry only that same command; exit `125` means HIPPO started nothing and retrying unchanged will not
 help. The tracked bootstrap installs the checksum-pinned release from the public
@@ -127,15 +128,15 @@ To keep private HTTPS routing available independently from Phoenix, install Cadd
 endpoint through Tailscale without storing the machine-derived URL in the repository:
 
 ```sh
-BNEST_DEPLOY_ROOT=/machine-local/path npm exec -- nx run -p bnest-app -t proxy:install
-npm run tailnet:up
-npm run tailnet:status
+BNEST_DEPLOY_ROOT=/machine-local/path pnpm exec nx run -p bnest-app -t proxy:install
+pnpm run tailnet:up
+pnpm run tailnet:status
 ```
 
-Use `npm exec -- nx run -p bnest-app -t release:run -- --revision <sha>` for a routine deterministic release, following
+Use `pnpm exec nx run -p bnest-app -t release:run -- --revision <sha>` for a routine deterministic release, following
 the [release how-to guide](docs/how-to-guides/releasing-bnest.md); do not stop Caddy or reconfigure Tailscale for normal
 deploys. Caddy stays bound to loopback while accepting the Host header forwarded by Tailscale Serve. Run
-`npm run tailnet:down` when private HTTPS access should be removed. The first `tailnet:up` may require tailnet approval
+`pnpm run tailnet:down` when private HTTPS access should be removed. The first `tailnet:up` may require tailnet approval
 for HTTPS certificates; see the
 [Caddy deployment workflow](repo-governance/workflows/maintenance/development-caddy-deployment.md).
 
@@ -167,19 +168,19 @@ opens a fresh thread.
 ## Test
 
 ```sh
-npm test
+pnpm test
 ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p bnest-app -t test:integration
+  pnpm exec nx run -p bnest-app -t test:integration
 ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p bnest-app -t test:behaviour:verify
+  pnpm exec nx run -p bnest-app -t test:behaviour:verify
 ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p bnest-app -t test:behaviour:coverage
-npm exec -- nx run -p bnest-app-fe-e2e -t test:e2e -- --grep "An automatic LiveView reconnect preserves"
+  pnpm exec nx run -p bnest-app -t test:behaviour:coverage
+pnpm exec nx run -p bnest-app-fe-e2e -t test:e2e -- --grep "An automatic LiveView reconnect preserves"
 ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p rhino-consumer -t test:integration
+  pnpm exec nx run -p rhino-consumer -t test:integration
 ```
 
-`npm test` runs the Phoenix unit suite through Nx. Executable unit and integration tests live in separate layer
+`pnpm test` runs the Phoenix unit suite through Nx. Executable unit and integration tests live in separate layer
 directories; public-boundary E2E tests live in dedicated Nx apps. Bnest's unit, integration, and browser adapters
 consume the same recursively discovered feature corpus; each project's `test:behaviour:verify` proves that the adapters
 it owns bind that corpus completely, and `test:behaviour:coverage` statically checks the declared corpus with RHINO. Run
@@ -245,7 +246,7 @@ oseplatform wiki, per the [Technical Plan convention](repo-governance/convention
 
 ## Development checks
 
-Husky runs `format-staged` and the `tracked-paths` guard before each commit. Prettier rewrites supported staged files.
+Husky runs `format-staged` and the `tracked-paths` guard before each commit. oxfmt rewrites supported staged files.
 Commitlint requires Conventional Commit messages, for example:
 
 ```text

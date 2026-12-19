@@ -9,7 +9,11 @@ import { initializeIdentitySetup } from "../../js/identity_setup.js";
 
 import { instanceOf } from "../support/guards";
 
-/** The family member add button on the setup page. */
+/**
+ * The family member add button on the setup page.
+ *
+ * @returns {HTMLButtonElement} The add button.
+ */
 function addButtonOf(): HTMLButtonElement {
   return instanceOf(
     document.querySelector("[data-add-account]"),
@@ -18,7 +22,11 @@ function addButtonOf(): HTMLButtonElement {
   );
 }
 
-/** The account cards container on the setup page. */
+/**
+ * The account cards container on the setup page.
+ *
+ * @returns {HTMLElement} The cards container.
+ */
 function cardsOf(): HTMLElement {
   return instanceOf(
     document.querySelector("#account-cards"),
@@ -27,10 +35,13 @@ function cardsOf(): HTMLElement {
   );
 }
 
-/** The remove button of one account card. */
-function removeButtonIn(
-  card: ParentNode | null | undefined,
-): HTMLButtonElement {
+/**
+ * The remove button of one account card.
+ *
+ * @param {Element | null | undefined} card - The account card.
+ * @returns {HTMLButtonElement} Its remove button.
+ */
+function removeButtonIn(card: Element | null | undefined): HTMLButtonElement {
   return instanceOf(
     card?.querySelector("[data-remove-account]"),
     HTMLButtonElement,
@@ -54,8 +65,12 @@ function renderShell(): {
     <div id="account-cards"></div>`;
   const add = document.querySelector("[data-add-account]");
   const cards = document.querySelector("#account-cards");
-  if (!(add instanceof HTMLButtonElement)) throw new Error("no add button");
-  if (!(cards instanceof HTMLElement)) throw new Error("no cards");
+  if (!(add instanceof HTMLButtonElement)) {
+    throw new TypeError("no add button");
+  }
+  if (!(cards instanceof HTMLElement)) {
+    throw new TypeError("no cards");
+  }
   return { add, cards };
 }
 
@@ -72,7 +87,8 @@ describe("initializeIdentitySetup: cards", () => {
     add.click();
 
     const rendered = cards.querySelectorAll("[data-account-card]");
-    expect(rendered).toHaveLength(2);
+    const added = 2;
+    expect(rendered).toHaveLength(added);
     expect(
       rendered[0]?.querySelector("[data-account-number]")?.textContent,
     ).toBe("1");
@@ -93,9 +109,47 @@ describe("initializeIdentitySetup: cards", () => {
     expect(cards.querySelectorAll("[data-account-card]")).toHaveLength(0);
     expect(document.activeElement).toBe(add);
   });
+  it("adds nothing when the template holds no account card", () => {
+    const { add, cards } = renderShell();
+    const template = instanceOf(
+      document.querySelector("#account-card-template"),
+      HTMLTemplateElement,
+      "no template",
+    );
+    template.innerHTML = "<p>Not a card</p>";
+    initializeIdentitySetup();
+
+    add.click();
+
+    expect(cards.children).toHaveLength(0);
+  });
+  it("ignores clicks in the cards that are not on a card's remove button", () => {
+    const { add, cards } = renderShell();
+    initializeIdentitySetup();
+    add.click();
+    cards.insertAdjacentHTML(
+      "beforeend",
+      '<button type="button" data-remove-account>Loose</button>',
+    );
+    const loose = instanceOf(
+      cards.lastElementChild,
+      HTMLButtonElement,
+      "no loose button",
+    );
+    const text = document.createTextNode("text");
+    cards.append(text);
+
+    text.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    cards.querySelector("input")?.click();
+    loose.click();
+
+    expect(cards.querySelectorAll("[data-account-card]")).toHaveLength(1);
+  });
   it("stays inert when the setup shell is absent", () => {
     document.body.innerHTML = `<main><p>No setup here</p></main>`;
-    expect(() => initializeIdentitySetup()).not.toThrow();
+    expect(() => {
+      initializeIdentitySetup();
+    }).not.toThrow();
   });
 });
 
@@ -129,7 +183,8 @@ describe("initializeIdentitySetup: the setup form", () => {
     add.click();
 
     const grown = cards.querySelectorAll("[data-account-card]");
-    expect(grown).toHaveLength(2);
+    const withTheAdded = 2;
+    expect(grown).toHaveLength(withTheAdded);
     expect(grown[1]?.querySelector("[data-account-number]")?.textContent).toBe(
       "2",
     );

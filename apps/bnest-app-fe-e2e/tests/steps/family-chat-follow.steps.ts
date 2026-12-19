@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { sendThroughComposer } from "../support/family-chat-delivery";
 import {
@@ -14,7 +15,7 @@ import {
   DRAWN_FIGURE,
 } from "../support/codex-diagrams";
 
-// family_chat.feature's diagram re-stick scenario and the room header's place, in Chromium at the
+// Steps for family_chat.feature's diagram re-stick scenario and the room header's place, in Chromium at the
 // served origin. The Vitest bindings (family_chat_follow.steps.ts, family_chat_layout.steps.ts) prove the follow contract
 // and the declared CSS; these read the rendered boxes.
 
@@ -35,11 +36,17 @@ const NOT_YET_DRAWN_MS = 8000;
 // held in a WeakMap, not in module state, so a failed scenario leaves no baseline for the next one.
 const beforeDrawByPage = new WeakMap<Page, { scrollHeight: number }>();
 
-/** The history's full height, and the distance the reader is above its newest content. */
-function sizeOf(page: Page) {
+/**
+ * The history's full height, and the distance the reader is above its newest content.
+ * @param {Page} page - The Family Chat page.
+ * @returns {Promise<{ gap: number; scrollHeight: number }>} The gap below the reader's view and the full height.
+ */
+async function sizeOf(
+  page: Page,
+): Promise<{ gap: number; scrollHeight: number }> {
   return page.locator(HISTORY).evaluate((element) => ({
-    scrollHeight: element.scrollHeight,
     gap: element.scrollHeight - element.scrollTop - element.clientHeight,
+    scrollHeight: element.scrollHeight,
   }));
 }
 
@@ -47,6 +54,8 @@ function sizeOf(page: Page) {
  * Whether the newest message's bottom edge sits above the composer, inside the visible history. Returns `true` when it
  * does, and otherwise what the page showed. This runs inside `expect.poll`, which retries a returned value but not a
  * thrown one, so a box that is missing for a moment (the room re-renders) is "not settled yet", not a failure.
+ * @param {Page} page - The Family Chat page.
+ * @returns {Promise<true | string>} `true`, or what the page showed instead.
  */
 async function newestAboveComposer(page: Page): Promise<true | string> {
   if ((await page.locator(MESSAGE).count()) === 0) {
@@ -57,9 +66,15 @@ async function newestAboveComposer(page: Page): Promise<true | string> {
     page.locator(COMPOSER).boundingBox(),
     page.locator(HISTORY).boundingBox(),
   ]);
-  if (message === null) return "the newest message has no box yet";
-  if (composer === null) return "the composer has no box yet";
-  if (history === null) return "the history has no box yet";
+  if (message === null) {
+    return "the newest message has no box yet";
+  }
+  if (composer === null) {
+    return "the composer has no box yet";
+  }
+  if (history === null) {
+    return "the history has no box yet";
+  }
   if (message.y + message.height > composer.y + 1) {
     return "the newest message's bottom edge is below the composer";
   }
@@ -69,10 +84,22 @@ async function newestAboveComposer(page: Page): Promise<true | string> {
   return true;
 }
 
-/** The newest message's bottom edge sits above the composer, inside the visible history, once the page settles. */
+// Each message is committed before the next is sent, so the room receives them in order.
+async function sendFollowProbes(page: Page, round = 0): Promise<void> {
+  if (round >= ROUNDS_TO_OVERFLOW) {
+    return;
+  }
+  await sendThroughComposer(page, uniqueBody(`Follow probe ${round}`));
+  await sendFollowProbes(page, round + 1);
+}
+
+/**
+ * The newest message's bottom edge sits above the composer, inside the visible history, once the page settles.
+ * @param {Page} page - The Family Chat page.
+ */
 async function expectNewestAboveComposer(page: Page): Promise<void> {
   await expect
-    .poll(() => newestAboveComposer(page), {
+    .poll(async () => newestAboveComposer(page), {
       message: "the newest message is above the composer",
       timeout: 10_000,
     })
@@ -84,14 +111,7 @@ Given(
   async ({ page }) => {
     await holdDiagramEngine(page.context(), NOT_YET_DRAWN_MS);
     await openFamilyChatRoom(page);
-    // Each message is committed before the next is sent, so the room receives them in order.
-    await Array.from(
-      { length: ROUNDS_TO_OVERFLOW },
-      (_, round) => round,
-    ).reduce(async (previous, round) => {
-      await previous;
-      await sendThroughComposer(page, uniqueBody(`Follow probe ${round}`));
-    }, Promise.resolve());
+    await sendFollowProbes(page);
     await page.locator(HISTORY).evaluate((element) => {
       element.scrollTop = element.scrollHeight;
     });
@@ -109,7 +129,7 @@ Given(
 Given(
   "{word} has sent a family chat message with a mermaid flowchart that is not yet drawn",
   async ({ browser, page }, _sender: string) => {
-    await asAnotherMember(browser, instanceIdentities(), (other) =>
+    await asAnotherMember(browser, instanceIdentities(), async (other) =>
       postMessage(other, FLOWCHART),
     );
     // The message arrives live. Its diagram is marked and not yet drawn, and the reader is measured in that state.
@@ -129,10 +149,16 @@ Then("the newest message is in view above the composer", async ({ page }) => {
   const before = beforeDrawByPage.get(page);
   if (before !== undefined) {
     await expect
-      .poll(async () => (await sizeOf(page)).scrollHeight, {
-        message: "the draw did not grow the history",
-        timeout: 15_000,
-      })
+      .poll(
+        async () => {
+          const { scrollHeight } = await sizeOf(page);
+          return scrollHeight;
+        },
+        {
+          message: "the draw did not grow the history",
+          timeout: 15_000,
+        },
+      )
       .toBeGreaterThan(before.scrollHeight);
     beforeDrawByPage.delete(page);
   }

@@ -168,7 +168,7 @@ Which API is used:
   - Purpose: diagnostics and leak audit
 - **`POST /instances`**
   - Success: 201 `{instanceId, label, phase, generation, accounts:[{username,userId,roles}],
-environment:{BNEST_TEST_INSTANCE_ID, BNEST_RUNTIME_ROOT, BNEST_STORAGE_CONFIG}}`
+    environment:{BNEST_TEST_INSTANCE_ID, BNEST_RUNTIME_ROOT, BNEST_STORAGE_CONFIG}}`
   - Purpose: spawn, migrate, seed
 - **`POST /instances/:id/seed`**
   - Success: 200 `{seedKey, applied}`
@@ -513,13 +513,13 @@ checkout on a clean `origin/main`, baseline
 [live-service continuity](../../../repo-governance/development/live-service-continuity.md) first (12 exact-origin
 samples, p95 at most 500 ms, no sample above 2 s, a representative routed journey), and:
 
-1. `npm exec -- nx run -p bnest-app -t release:run -- --revision <sha>` (default `--mode compatibility`). The existing
+1. `pnpm exec nx run -p bnest-app -t release:run -- --revision <sha>` (default `--mode compatibility`). The existing
    gates (quick, integration, both E2E quick suites, recovery and load E2E, repository) now run on the new harness; any
    failure stops before promotion with no production effect. Then build, `artifact-audit`, no-op migrate, candidate on
    the idle slot, promotion by graceful Caddy reload (with the new Caddyfile), routed LiveView proof, bounded drain
    (clients reconnect without a manual refresh), and cleanup.
 2. A compatibility release boots with `BNEST_FAMILY_CHAT_ENABLED` unset. If the previous release was promoted in
-   experience mode, run `npm exec -- nx run -p bnest-app -t release:run -- --revision <same sha> --mode experience`
+   experience mode, run `pnpm exec nx run -p bnest-app -t release:run -- --revision <same sha> --mode experience`
    after the drain: it re-runs only the experience gate and promotes a flag-on candidate of the same revision. Skip it
    only if production did not have Family Chat enabled before.
 3. Verify the routed backend serves `<sha>`, and that `/__bnest_testing/v1/state` returns 404 on the production origin

@@ -3,7 +3,7 @@
   "mcp": {
     "nx-mcp": {
       "type": "local",
-      "command": ["npx", "nx", "mcp"],
+      "command": ["pnpm", "exec", "nx", "mcp"],
       "enabled": true
     }
   }

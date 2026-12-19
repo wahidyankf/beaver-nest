@@ -21,6 +21,7 @@ import {
   step,
   targetRow,
 } from "./family_chat_markdown_support";
+import { TEXT_CONTRAST_MIN, ratioText } from "../support/wcag_contrast";
 
 // --- Given and When: who sent what -----------------------------------------------
 
@@ -69,7 +70,9 @@ step("the server holds the visitor's next message unanswered", () => {
 step("the visitor replies to the message with {string}", async (body) => {
   await waitFor(() => targetRow() !== null, "the message to reply to");
   const id = await replyThroughMenu(asDom<HTMLElement>(targetRow()), body);
-  if (id === null) throw new Error("the room refused the reply");
+  if (id === null) {
+    throw new Error("the room refused the reply");
+  }
   remember("markdownTarget", id);
 });
 
@@ -96,8 +99,8 @@ step(
     for (const { label, selector } of OWN_INLINE_ELEMENTS) {
       const ratio = ownInlineContrast(selector);
       assertThat(
-        ratio >= 4.5,
-        `${label} is ${ratio.toFixed(2)}:1 on the own bubble`,
+        ratio >= TEXT_CONTRAST_MIN,
+        `${label} is ${ratioText(ratio)}:1 on the own bubble`,
       );
     }
   },
@@ -128,7 +131,7 @@ step("the message links {string} to {string}", async (text, address) => {
 step("the message shows the text {string}", async (text) => {
   const body = await renderedBody();
   assertThat(
-    (body.textContent ?? "").includes(text),
+    body.textContent.includes(text),
     `the message reads ${JSON.stringify(body.textContent)}`,
   );
 });
@@ -160,7 +163,7 @@ step(
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Typed line breaks in a message are kept
 step("the message keeps its two lines on separate lines", async () => {
   const body = await renderedBody();
-  const text = (body.textContent ?? "").replaceAll(/\s+/gu, " ").trim();
+  const text = body.textContent.replaceAll(/\s+/gu, " ").trim();
   assertThat(body.querySelector("br") !== null, "no line break in the message");
   assertThat(
     text.includes("First line") && text.includes("Second line"),

@@ -64,6 +64,7 @@
     "types/**/*.d.ts",
     "test/**/*",
     "vitest.config.mts",
-    "vitest.integration.config.mts"
+    "vitest.integration.config.mts",
+    "vitest.shared.mts"
   ]
 }

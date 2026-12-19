@@ -15,20 +15,41 @@ const CLEAR_TIMEOUT_MS = 2000;
 /**
  * @param {QueueClearing} persistence
  * @param {string} userId
+ * @returns {Promise<void>}
+ */
+async function clearQuietly(persistence, userId) {
+  try {
+    await persistence.clearUser(userId);
+  } catch {
+    // A device that refuses storage has nothing queued to leak, and the
+    // member must still be able to log out.
+  }
+}
+
+/**
+ * @param {QueueClearing} persistence
+ * @param {string} userId
  * @param {number} timeoutMs
  * @returns {Promise<void>}
  */
 async function clearWithin(persistence, userId, timeoutMs) {
-  const cleared = Promise.resolve()
-    .then(() => persistence.clearUser(userId))
-    .catch(() => {
-      // A device that refuses storage has nothing queued to leak, and the
-      // member must still be able to log out.
-    });
+  const cleared = clearQuietly(persistence, userId);
   const timedOut = new Promise((resolve) => {
     setTimeout(resolve, timeoutMs);
   });
   await Promise.race([cleared, timedOut]);
+}
+
+/**
+ * @param {HTMLFormElement} form
+ * @param {QueueClearing} persistence
+ * @param {string} userId
+ * @param {number} timeoutMs
+ * @returns {Promise<void>}
+ */
+async function clearThenLeave(form, persistence, userId, timeoutMs) {
+  await clearWithin(persistence, userId, timeoutMs);
+  form.submit();
 }
 
 /**
@@ -39,17 +60,23 @@ export function wireLogoutQueueClearing({
   timeoutMs = CLEAR_TIMEOUT_MS,
 } = {}) {
   const form = document.querySelector('form[data-role="logout"]');
-  if (!(form instanceof HTMLFormElement)) return;
+  if (!(form instanceof HTMLFormElement)) {
+    return;
+  }
   const userId = form.dataset["currentUserId"];
-  if (!userId) return;
+  if (!userId) {
+    return;
+  }
 
   let leaving = false;
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (leaving) return;
+    if (leaving) {
+      return;
+    }
     leaving = true;
     // Opened only on a page that is logging out, never on every page load.
     const store = persistence ?? createIndexedDbPersistence();
-    void clearWithin(store, userId, timeoutMs).then(() => form.submit());
+    void clearThenLeave(form, store, userId, timeoutMs);
   });
 }

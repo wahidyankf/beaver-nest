@@ -5,6 +5,13 @@ import { DRAWN, settledTarget } from "../support/family-chat-diagram-settle";
 
 const { Then } = createBdd();
 
+// A picture keeps at least 0.75 of its natural width.
+const READABLE_SHARE = 0.75;
+// Layout rounds widths to fractions of a pixel, so width checks allow half a pixel.
+const SUBPIXEL_TOLERANCE_PX = 0.5;
+// The diagram bubble takes at least 80 percent of the message list.
+const MIN_BUBBLE_SHARE = 0.8;
+
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A wide diagram in a message uses most of a desktop column
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A wide diagram keeps a readable size and scrolls inside its own box at 320 px
 
@@ -28,12 +35,12 @@ Then("the diagram keeps a readable size", async ({ page }) => {
   expect(sizes.natural, "the picture's natural width").toBeGreaterThan(0);
   const readable = Math.min(
     sizes.natural,
-    Math.max(READABLE_REM_PX, sizes.natural * 0.75),
+    Math.max(READABLE_REM_PX, sizes.natural * READABLE_SHARE),
   );
   expect(
     sizes.rendered,
     "the rendered picture width against its readable width",
-  ).toBeGreaterThanOrEqual(readable - 0.5);
+  ).toBeGreaterThanOrEqual(readable - SUBPIXEL_TOLERANCE_PX);
 });
 
 Then("the diagram scrolls inside its own box", async ({ page }) => {
@@ -44,10 +51,10 @@ Then("the diagram scrolls inside its own box", async ({ page }) => {
     const canvas = element.querySelector<HTMLElement>(".bnest-diagram-canvas");
     const bubble = element.closest<HTMLElement>(".family-chat-message-bubble");
     return {
-      overflowX: canvas ? getComputedStyle(canvas).overflowX : "missing",
+      bubbleWidth: bubble?.clientWidth ?? 0,
       canvasScrolls: canvas ? canvas.scrollWidth > canvas.clientWidth : false,
       canvasWidth: canvas?.getBoundingClientRect().width ?? 0,
-      bubbleWidth: bubble?.clientWidth ?? 0,
+      overflowX: canvas ? getComputedStyle(canvas).overflowX : "missing",
     };
   });
   expect(box.overflowX, "the canvas overflow").toBe("auto");
@@ -68,11 +75,12 @@ Then(
     const history = page.locator('[data-role="family-chat-history"]');
     const bubbleBox = await bubble.boundingBox();
     const historyBox = await history.boundingBox();
-    if (bubbleBox === null || historyBox === null)
+    if (bubbleBox === null || historyBox === null) {
       throw new Error("the diagram bubble or the message list has no box");
+    }
     expect(
       bubbleBox.width / historyBox.width,
       "the diagram bubble share of the message list",
-    ).toBeGreaterThanOrEqual(0.8);
+    ).toBeGreaterThanOrEqual(MIN_BUBBLE_SHARE);
   },
 );

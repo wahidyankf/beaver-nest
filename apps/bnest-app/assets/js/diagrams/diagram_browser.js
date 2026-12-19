@@ -54,24 +54,22 @@ export function createEngineImporter(io) {
     const engine = await engineModule.loadEngine();
     return {
       ENGINE_API: engineModule.ENGINE_API,
-      renderDiagram: engine.renderDiagram,
       discard: engineModule.discardEngine,
+      renderDiagram: engine.renderDiagram,
     };
   };
 }
 
-const readPageTheme = makeThemeReader(() => readThemeVariables());
-
 const importEngineFromPage = createEngineImporter({
-  readUrl: () =>
-    document
-      .querySelector('meta[name="bnest-diagram-engine"]')
-      ?.getAttribute("content") ?? undefined,
   importModule: (address) =>
     import(
       /* @vite-ignore */
       address
     ),
+  readUrl: () =>
+    document
+      .querySelector('meta[name="bnest-diagram-engine"]')
+      ?.getAttribute("content") ?? undefined,
 });
 
 /**
@@ -79,7 +77,7 @@ const importEngineFromPage = createEngineImporter({
  * match the page's styles, and a page with several diagrams asks once per diagram. The cache ends with the batch
  * (a microtask), so the next draw reads a theme change.
  *
- * @template T
+ * @template T - the value a read returns
  * @param {() => T} read
  * @returns {() => T}
  */
@@ -87,7 +85,9 @@ export function makeThemeReader(read) {
   /** @type {T | null} */
   let cached = null;
   return () => {
-    if (cached !== null) return cached;
+    if (cached !== null) {
+      return cached;
+    }
     cached = read();
     queueMicrotask(() => {
       cached = null;
@@ -96,21 +96,23 @@ export function makeThemeReader(read) {
   };
 }
 
+const readPageTheme = makeThemeReader(() => readThemeVariables());
+
 /** @returns {RendererDeps} the browser's services */
 export function browserDeps() {
   return {
-    importEngine: importEngineFromPage,
-    readTheme: readPageTheme,
-    now: () => performance.now(),
-    setTimer: (callback, ms) => window.setTimeout(callback, ms),
-    clearTimer: (handle) => window.clearTimeout(handle),
-    yieldTurn: () =>
-      new Promise((resolve) => {
-        window.setTimeout(resolve, 0);
-      }),
+    clearTimer: (handle) => globalThis.window.clearTimeout(handle),
     createIntersectionObserver: (callback, options) =>
       typeof IntersectionObserver === "function"
         ? new IntersectionObserver(callback, options)
         : null,
+    importEngine: importEngineFromPage,
+    now: () => performance.now(),
+    readTheme: readPageTheme,
+    setTimer: (callback, ms) => globalThis.window.setTimeout(callback, ms),
+    yieldTurn: () =>
+      new Promise((resolve) => {
+        globalThis.window.setTimeout(resolve, 0);
+      }),
   };
 }

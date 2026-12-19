@@ -1,4 +1,4 @@
-import { resolve as resolvePath } from "node:path";
+import path from "node:path";
 
 // Settings shared by the unit run (vitest.config.mts) and the integration run
 // (vitest.integration.config.mts). Both load the same Phoenix and LiveView
@@ -14,21 +14,21 @@ export const sharedResolve = {
   alias: [
     {
       find: "phoenix_html",
-      replacement: resolvePath(
+      replacement: path.resolve(
         here,
         "../deps/phoenix_html/priv/static/phoenix_html.js",
       ),
     },
     {
       find: "phoenix_live_view",
-      replacement: resolvePath(
+      replacement: path.resolve(
         here,
         "../deps/phoenix_live_view/priv/static/phoenix_live_view.esm.js",
       ),
     },
     {
       find: "phoenix-colocated/bnest_app",
-      replacement: resolvePath(
+      replacement: path.resolve(
         here,
         "../_build/test/phoenix-colocated/bnest_app/index.js",
       ),

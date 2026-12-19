@@ -7,7 +7,7 @@ import {
   recordReadExpression,
 } from "./instance-record-read.mts";
 
-test("reads one record through the production routed records repository", () => {
+await test("reads one record through the production routed records repository", () => {
   const expression = recordReadExpression("account", "user-abc_1");
 
   assert.match(
@@ -19,21 +19,21 @@ test("reads one record through the production routed records repository", () => 
   assert.ok(expression.includes(instanceReadMarker));
 });
 
-test("refuses a user id that could reach the code text", () => {
+await test("refuses a user id that could reach the code text", () => {
   assert.throws(
     () => recordReadExpression("chat", 'x"; System.halt(); "'),
     /not a safe record key/u,
   );
 });
 
-test("refuses a record kind that this module does not read", () => {
-  assert.throws(
-    () => recordReadExpression("family_chat" as "chat", "user-1"),
-    /not readable/u,
-  );
+await test("refuses a record kind that this module does not read", () => {
+  assert.throws(() => {
+    // A kind outside the typed set, as a caller without types could pass it.
+    Reflect.apply(recordReadExpression, undefined, ["family_chat", "user-1"]);
+  }, /not readable/u);
 });
 
-test("parses a present record from the marked line", () => {
+await test("parses a present record from the marked line", () => {
   const stdout = `warning: compiling\n${instanceReadMarker}{"present":true,"record":{"state":{"thread_id":null}}}\n`;
 
   assert.deepEqual(parseRecordState(stdout), {
@@ -42,7 +42,7 @@ test("parses a present record from the marked line", () => {
   });
 });
 
-test("keeps the server's reason when a record is absent", () => {
+await test("keeps the server's reason when a record is absent", () => {
   const stdout = `${instanceReadMarker}{"present":false,"reason":"missing"}`;
 
   assert.deepEqual(parseRecordState(stdout), {
@@ -51,11 +51,11 @@ test("keeps the server's reason when a record is absent", () => {
   });
 });
 
-test("fails when the marked line is absent", () => {
+await test("fails when the marked line is absent", () => {
   assert.throws(() => markedPayload("no marker here\n"), /marker was absent/u);
 });
 
-test("fails when the state is not a record state", () => {
+await test("fails when the state is not a record state", () => {
   assert.throws(
     () => parseRecordState(`${instanceReadMarker}{"present":"yes"}`),
     /did not report a record state/u,
@@ -67,6 +67,6 @@ test("fails when the state is not a record state", () => {
   );
 });
 
-test("returns the payload of a count line for a numeric read", () => {
+await test("returns the payload of a count line for a numeric read", () => {
   assert.equal(markedPayload(`${instanceReadMarker}3\n`), "3");
 });

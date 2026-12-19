@@ -16,6 +16,7 @@ export const MANUAL_ACTIONS_SELECTOR =
  * @param {string} role
  * @param {string} label
  * @param {string} statusId
+ * @returns {HTMLButtonElement}
  */
 function manualButton(role, label, statusId) {
   const button = document.createElement("button");
@@ -34,8 +35,8 @@ function manualButton(role, label, statusId) {
 }
 
 /**
- * @param {HTMLElement} row a pending message row.
- * @param {string} status the status the row now shows.
+ * @param {HTMLElement} row - a pending message row.
+ * @param {string} status - the status the row now shows.
  */
 export function syncManualActions(row, status) {
   const existing = row.querySelector(MANUAL_ACTIONS_SELECTOR);
@@ -43,7 +44,9 @@ export function syncManualActions(row, status) {
     existing?.remove();
     return;
   }
-  if (existing) return;
+  if (existing) {
+    return;
+  }
   const statusId =
     row.querySelector('[data-role="family-chat-message-status"]')?.id ?? "";
   const group = document.createElement("div");

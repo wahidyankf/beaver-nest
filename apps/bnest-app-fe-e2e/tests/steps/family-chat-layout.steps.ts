@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { composerInput } from "../support/family-chat";
 
@@ -17,44 +18,92 @@ const { Then, When } = createBdd();
 
 // One composer line is 1.5 em of 16 pixels; the composer adds 0.7 rem of padding and 2 pixels of border on each side.
 const LINE_PX = 24;
-const COMPOSER_CHROME_PX = 2 * 11.2 + 2 * 2;
-const FIVE_LINES_PX = 5 * LINE_PX + COMPOSER_CHROME_PX;
+const COMPOSER_PADDING_PX = 11.2;
+const COMPOSER_BORDER_PX = 2;
+// Padding and border sit on both the top and the bottom side.
+const SIDES = 2;
+const COMPOSER_CHROME_PX =
+  SIDES * COMPOSER_PADDING_PX + SIDES * COMPOSER_BORDER_PX;
+const CAP_LINES = 5;
+const FIVE_LINES_PX = CAP_LINES * LINE_PX + COMPOSER_CHROME_PX;
+// A short draft still shows two lines.
+const MIN_COMPOSER_LINES = 2;
+// The composer stops at 22 percent of a short window.
+const COMPOSER_WINDOW_SHARE = 0.22;
 const CONVERSATION_SHARE = 0.5;
 const MESSAGE_SHARE = 0.8;
 const CONTRAST_TARGET = 4.5;
 
+// WCAG 2 relative luminance of an sRGB colour (https://www.w3.org/TR/WCAG21/#dfn-relative-luminance).
+const CHANNEL_MAX = 255;
+const SRGB_LINEAR_LIMIT = 0.03928;
+const SRGB_LINEAR_SLOPE = 12.92;
+const SRGB_GAMMA_OFFSET = 0.055;
+const SRGB_GAMMA_SCALE = 1.055;
+const SRGB_GAMMA = 2.4;
+const RED_WEIGHT = 0.2126;
+const GREEN_WEIGHT = 0.7152;
+const BLUE_WEIGHT = 0.0722;
+// The flare term WCAG adds to both luminances of a contrast ratio.
+const CONTRAST_FLARE = 0.05;
+
 function channel(value: number): number {
-  const scaled = value / 255;
-  return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+  const scaled = value / CHANNEL_MAX;
+  return scaled <= SRGB_LINEAR_LIMIT
+    ? scaled / SRGB_LINEAR_SLOPE
+    : ((scaled + SRGB_GAMMA_OFFSET) / SRGB_GAMMA_SCALE) ** SRGB_GAMMA;
 }
 
-/** The WCAG contrast ratio of two colours in the `rgb(r, g, b)` form the browser reports. */
+/**
+ * The relative luminance of a colour in the `rgb(r, g, b)` form the browser reports.
+ * @param {string} rgb - The computed colour.
+ * @returns {number} The relative luminance, from 0 to 1.
+ */
+function luminance(rgb: string): number {
+  const parts = /rgba?\((?<red>\d+),\s*(?<green>\d+),\s*(?<blue>\d+)/u.exec(
+    rgb,
+  );
+  if (!parts) {
+    throw new Error(`not an rgb colour: ${rgb}`);
+  }
+  const { blue, green, red } = parts.groups ?? {};
+  return (
+    RED_WEIGHT * channel(Number(red)) +
+    GREEN_WEIGHT * channel(Number(green)) +
+    BLUE_WEIGHT * channel(Number(blue))
+  );
+}
+
+/**
+ * The WCAG contrast ratio of two colours in the `rgb(r, g, b)` form the browser reports.
+ * @param {string} first - One computed colour.
+ * @param {string} second - The other computed colour.
+ * @returns {number} The ratio of the lighter luminance to the darker one.
+ */
 function contrastOf(first: string, second: string): number {
-  const luminance = (rgb: string): number => {
-    const parts = /rgba?\((\d+),\s*(\d+),\s*(\d+)/u.exec(rgb);
-    if (!parts) throw new Error(`not an rgb colour: ${rgb}`);
-    const [red = 0, green = 0, blue = 0] = [parts[1], parts[2], parts[3]].map(
-      Number,
-    );
-    return (
-      0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
-    );
-  };
-  const [light, dark] = [luminance(first), luminance(second)].toSorted(
-    (a, b) => b - a,
-  ) as [number, number];
-  return (light + 0.05) / (dark + 0.05);
+  const firstLuminance = luminance(first);
+  const secondLuminance = luminance(second);
+  const light = Math.max(firstLuminance, secondLuminance);
+  const dark = Math.min(firstLuminance, secondLuminance);
+  return (light + CONTRAST_FLARE) / (dark + CONTRAST_FLARE);
 }
 
 function viewportOf(page: Page): { width: number; height: number } {
   const viewport = page.viewportSize();
-  if (viewport === null) throw new Error("the viewport is not set");
+  if (viewport === null) {
+    throw new Error("the viewport is not set");
+  }
   return viewport;
 }
 
-async function boxOf(locator: Locator, label: string) {
+async function boxOf(
+  locator: Locator,
+  label: string,
+): Promise<{ height: number; width: number; x: number; y: number }> {
   const box = await locator.boundingBox();
-  if (box === null) throw new Error(`${label} has no box`);
+  if (box === null) {
+    throw new Error(`${label} has no box`);
+  }
   return box;
 }
 
@@ -130,7 +179,7 @@ When(
 Then("the message composer is at least two lines tall", async ({ page }) => {
   const box = await boxOf(composerInput(page), "the message input");
   expect(box.height, "the composer height").toBeGreaterThanOrEqual(
-    2 * LINE_PX + COMPOSER_CHROME_PX - 1,
+    MIN_COMPOSER_LINES * LINE_PX + COMPOSER_CHROME_PX - 1,
   );
 });
 
@@ -139,12 +188,14 @@ Then(
   async ({ page }) => {
     // A short window keeps most of its height for the conversation, so the box stops at a share of the window.
     const viewport = page.viewportSize();
-    if (viewport === null) throw new Error("the viewport is not set");
+    if (viewport === null) {
+      throw new Error("the viewport is not set");
+    }
     const box = await boxOf(composerInput(page), "the message input");
     expect(
       box.height,
       `the composer is ${box.height} px of a ${viewport.height} px screen`,
-    ).toBeLessThanOrEqual(0.22 * viewport.height + 1);
+    ).toBeLessThanOrEqual(COMPOSER_WINDOW_SHARE * viewport.height + 1);
   },
 );
 
@@ -193,7 +244,7 @@ Then(
       .locator('[data-role="family-chat-send"]')
       .evaluate((element) => {
         const computed = getComputedStyle(element);
-        return { text: computed.color, background: computed.backgroundColor };
+        return { background: computed.backgroundColor, text: computed.color };
       });
     const ratio = contrastOf(style.text, style.background);
     expect(

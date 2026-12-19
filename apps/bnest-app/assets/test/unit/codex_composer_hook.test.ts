@@ -15,10 +15,10 @@ interface Mounted {
   kept: string | null;
   form: HTMLFormElement | null;
   onSubmit: (() => void) | null;
-  mounted(): void;
-  beforeUpdate(): void;
-  updated(): void;
-  destroyed(): void;
+  mounted: () => void;
+  beforeUpdate: () => void;
+  updated: () => void;
+  destroyed: () => void;
 }
 
 let form: HTMLFormElement;
@@ -29,7 +29,9 @@ let hook: Mounted;
 // server renders into the box; `null` means the patch leaves the box alone.
 function patch(serverValue: string | null): void {
   hook.beforeUpdate();
-  if (serverValue !== null) box.value = serverValue;
+  if (serverValue !== null) {
+    box.value = serverValue;
+  }
   hook.updated();
 }
 
@@ -117,6 +119,17 @@ describe("ChatComposer across a send: the box and teardown", () => {
     patch(null);
 
     expect(box.value).toBe("Next question");
+  });
+  it("refuses an element that is not a textarea", () => {
+    const misplaced = asDouble<Mounted>(
+      Object.assign(Object.create(ChatComposer), {
+        el: document.createElement("div"),
+      }),
+    );
+
+    expect(() => {
+      misplaced.beforeUpdate();
+    }).toThrow("the ChatComposer hook is mounted on a textarea only");
   });
   it("stops listening to the form when it is destroyed", () => {
     hook.destroyed();

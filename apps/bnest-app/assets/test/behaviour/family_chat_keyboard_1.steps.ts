@@ -26,6 +26,10 @@ import {
 } from "./family_chat_keyboard_support";
 import type { LastPress } from "./family_chat_keyboard_support";
 
+/** More presses than any focus walk in these scenarios takes. */
+const CONTROL_PRESSES_MAX = 8;
+const MESSAGE_PRESSES_MAX = 40;
+
 // --- Given: what the history holds ------------------------------------------------
 
 step("the history holds {int} messages, each with a link", (count) => {
@@ -60,9 +64,13 @@ step(
 
 step("{word} has sent a wide {string} message", (sender, kind) => {
   const body = WIDE_BODIES[kind];
-  if (body === undefined) throw new Error(`no wide message is named ${kind}`);
+  if (body === undefined) {
+    throw new Error(`no wide message is named ${kind}`);
+  }
   const selector = SCROLL_SELECTORS[kind];
-  if (selector === undefined) throw new Error(`${kind} is not a scroll region`);
+  if (selector === undefined) {
+    throw new Error(`${kind} is not a scroll region`);
+  }
   declareScrollRegion(selector, "wide");
   post({ body, sender: otherMember(sender) });
 });
@@ -72,14 +80,18 @@ step("{word} has sent a wide {string} message", (sender, kind) => {
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A diagram in an older message can be reached from the keyboard on a phone
 step("the {string} in the message is wider than its box", (kind) => {
   const selector = SCROLL_SELECTORS[kind];
-  if (selector === undefined) throw new Error(`${kind} is not a scroll region`);
+  if (selector === undefined) {
+    throw new Error(`${kind} is not a scroll region`);
+  }
   declareScrollRegion(selector, "wide");
 });
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A table or code block that fits is not a tab stop
 step("the {string} in the message fits its box", (kind) => {
   const selector = SCROLL_SELECTORS[kind];
-  if (selector === undefined) throw new Error(`${kind} is not a scroll region`);
+  if (selector === undefined) {
+    throw new Error(`${kind} is not a scroll region`);
+  }
   declareScrollRegion(selector, "fits");
 });
 
@@ -93,9 +105,11 @@ step(
   "the visitor presses {string} until keyboard focus is on {string}",
   async (key, name) => {
     const page = activePage();
-    for (let press = 0; press < 8; press += 1) {
+    for (let press = 0; press < CONTROL_PRESSES_MAX; press += 1) {
       const active = page.document.activeElement;
-      if (active !== null && isNamed(active, name)) return;
+      if (active !== null && isNamed(active, name)) {
+        return;
+      }
       // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
       await pressAndRemember(key);
     }
@@ -140,10 +154,11 @@ step("keyboard focus is outside the history", () => {
 step(
   "the visitor presses {string} until the message {string} is the keyboard stop",
   async (combo, text) => {
-    for (let press = 0; press < 40; press += 1) {
+    for (let press = 0; press < MESSAGE_PRESSES_MAX; press += 1) {
       const stops = stopsIn(activePage());
-      if (stops.length === 1 && (stops[0]?.textContent ?? "").includes(text))
+      if (stops.length === 1 && (stops[0]?.textContent ?? "").includes(text)) {
         return;
+      }
 
       // oxlint-disable-next-line eslint/no-await-in-loop -- each key press must land before the next one is read, because focus moves with every press
       await pressAndRemember(combo);

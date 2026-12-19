@@ -1,5 +1,8 @@
 import path from "node:path";
 
+// A username carries the first eight characters of the instance id.
+const SHORT_ID_LENGTH = 8;
+
 // Mirrors BnestApp.TestInstance.Paths.derive/4 in apps/bnest-app/test/support/test_instance_paths.ex.
 // The shared fixture apps/bnest-app/test/fixtures/test_instance_paths.json pins both sides, so a change
 // to either implementation must change the fixture as well. Checks run in the Elixir order: run id,
@@ -10,14 +13,14 @@ const runIdPattern = /^[a-z0-9][a-z0-9_-]{0,127}$/u;
 const markerName = ".bnest-test-instance.json";
 const databaseFile = "bnest.sqlite3";
 
-export type TestInstancePathInput = {
-  flatRunRoot: unknown;
-  sqliteRunRoot: unknown;
-  runId: unknown;
-  instanceId: unknown;
-};
+export interface TestInstancePathInput {
+  readonly flatRunRoot: unknown;
+  readonly sqliteRunRoot: unknown;
+  readonly runId: unknown;
+  readonly instanceId: unknown;
+}
 
-export type TestInstancePaths = {
+export interface TestInstancePaths {
   runId: string;
   instanceId: string;
   shortId: string;
@@ -34,32 +37,16 @@ export type TestInstancePaths = {
   storageConfigDirectory: string;
   storagePointerPath: string;
   backupConfigPath: string;
-};
+}
 
 export type TestInstancePathError =
-  "invalid_run_id" | "invalid_instance_id" | "invalid_root";
+  | "invalid_run_id"
+  | "invalid_instance_id"
+  | "invalid_root";
 
 export type DeriveTestInstancePathsResult =
   | { ok: true; paths: TestInstancePaths }
   | { ok: false; error: TestInstancePathError };
-
-export function deriveTestInstancePaths(
-  input: TestInstancePathInput,
-): DeriveTestInstancePathsResult {
-  const { flatRunRoot, sqliteRunRoot, runId, instanceId } = input;
-
-  if (!isRunId(runId)) return { ok: false, error: "invalid_run_id" };
-  if (!isInstanceId(instanceId))
-    return { ok: false, error: "invalid_instance_id" };
-  if (!isRoot(flatRunRoot, runId) || !isRoot(sqliteRunRoot, runId)) {
-    return { ok: false, error: "invalid_root" };
-  }
-
-  return {
-    ok: true,
-    paths: build(flatRunRoot, sqliteRunRoot, runId, instanceId),
-  };
-}
 
 function isRunId(value: unknown): value is string {
   return typeof value === "string" && runIdPattern.test(value);
@@ -103,24 +90,45 @@ function build(
   );
 
   return {
-    runId,
-    instanceId,
-    shortId: instanceId.slice(0, 8),
-    generation: `test-${instanceId}`,
-    flatRunRoot,
-    sqliteRunRoot,
-    flatInstanceRoot,
-    sqliteInstanceRoot,
-    flatMarkerPath: path.posix.join(flatInstanceRoot, markerName),
-    sqliteMarkerPath: path.posix.join(sqliteInstanceRoot, markerName),
-    dbDirectory,
-    dbFile: path.posix.join(dbDirectory, databaseFile),
+    backupConfigPath: path.posix.join(storageConfigDirectory, "backup.json"),
     backupRepositoryDirectory: path.posix.join(
       sqliteInstanceRoot,
       "backup-repository",
     ),
+    dbDirectory,
+    dbFile: path.posix.join(dbDirectory, databaseFile),
+    flatInstanceRoot,
+    flatMarkerPath: path.posix.join(flatInstanceRoot, markerName),
+    flatRunRoot,
+    generation: `test-${instanceId}`,
+    instanceId,
+    runId,
+    shortId: instanceId.slice(0, SHORT_ID_LENGTH),
+    sqliteInstanceRoot,
+    sqliteMarkerPath: path.posix.join(sqliteInstanceRoot, markerName),
+    sqliteRunRoot,
     storageConfigDirectory,
     storagePointerPath: path.posix.join(storageConfigDirectory, "storage.json"),
-    backupConfigPath: path.posix.join(storageConfigDirectory, "backup.json"),
+  };
+}
+
+export function deriveTestInstancePaths(
+  input: TestInstancePathInput,
+): DeriveTestInstancePathsResult {
+  const { flatRunRoot, sqliteRunRoot, runId, instanceId } = input;
+
+  if (!isRunId(runId)) {
+    return { error: "invalid_run_id", ok: false };
+  }
+  if (!isInstanceId(instanceId)) {
+    return { error: "invalid_instance_id", ok: false };
+  }
+  if (!isRoot(flatRunRoot, runId) || !isRoot(sqliteRunRoot, runId)) {
+    return { error: "invalid_root", ok: false };
+  }
+
+  return {
+    ok: true,
+    paths: build(flatRunRoot, sqliteRunRoot, runId, instanceId),
   };
 }

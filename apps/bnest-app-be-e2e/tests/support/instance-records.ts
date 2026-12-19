@@ -8,9 +8,9 @@ import {
   parseRecordState,
   quotedUserId,
   recordReadExpression,
-  type RecordKind,
-  type RecordState,
 } from "./instance-record-read.mts";
+import type { RecordKind, RecordState } from "./instance-record-read.mts";
+import { isRecord } from "./json-object.mts";
 
 // Reads one of the current instance's records through production code, in a secondary `mix run -e` process
 // (ADR 001, section 2: reads that tests still make through Elixir stay on `mix run -e`, now instance-aware). The
@@ -42,6 +42,14 @@ export function instanceRecord(
   return state.record;
 }
 
+function runMarked(expression: string): string {
+  const result = runLiveMix(expression);
+  if (result.status !== 0) {
+    throw new Error(`instance record read failed: ${result.stderr}`);
+  }
+  return markedPayload(result.stdout);
+}
+
 // How many browser import envelopes the server has preserved for one user. A flat-primary instance keeps them in
 // its flat root, so they are counted there; a SQLite-primary instance reads the record table the server owns,
 // through a bound parameter for the record type and the owner.
@@ -69,6 +77,14 @@ const countedTables = [
 
 export type CountedTable = (typeof countedTables)[number];
 
+function numberOf(parsed: unknown, table: CountedTable): number {
+  const value = isRecord(parsed) ? parsed[table] : undefined;
+  if (typeof value !== "number") {
+    throw new TypeError(`the ${table} count was not a number`);
+  }
+  return value;
+}
+
 export function instanceRowCounts(): Record<CountedTable, number> {
   const entries = countedTables.map(
     (table) =>
@@ -80,27 +96,9 @@ export function instanceRowCounts(): Record<CountedTable, number> {
     `IO.puts("${instanceReadMarker}" <> Jason.encode!(counts))`,
   ];
   const parsed: unknown = JSON.parse(runMarked(lines.join("\n")));
-  const counts = Object.fromEntries(
-    countedTables.map((table) => [table, numberOf(parsed, table)]),
-  );
-  return counts as Record<CountedTable, number>;
-}
-
-function numberOf(parsed: unknown, table: CountedTable): number {
-  const value =
-    typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)[table]
-      : undefined;
-  if (typeof value !== "number") {
-    throw new TypeError(`the ${table} count was not a number`);
-  }
-  return value;
-}
-
-function runMarked(expression: string): string {
-  const result = runLiveMix(expression);
-  if (result.status !== 0) {
-    throw new Error(`instance record read failed: ${result.stderr}`);
-  }
-  return markedPayload(result.stdout);
+  return {
+    bnest_records: numberOf(parsed, "bnest_records"),
+    family_chat_messages: numberOf(parsed, "family_chat_messages"),
+    web_push_subscriptions: numberOf(parsed, "web_push_subscriptions"),
+  };
 }

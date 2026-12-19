@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import {
   composerInput,
@@ -36,6 +37,13 @@ import type { InstanceIdentities } from "../support/instance-identities";
 
 const { Given, Then, When } = createBdd();
 
+// The room holds at least three messages before the scenario starts.
+const ROOM_MESSAGES_NEEDED = 3;
+// Messages beyond one full page, so a page boundary lies inside them.
+const MESSAGES_PAST_PAGE = 5;
+// The leading characters of a random UUID that make each body its own.
+const UNIQUE_SUFFIX_LENGTH = 8;
+
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A member with nothing unread lands on the newest message
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A returning member lands on the first unread message with an unread marker
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Earlier messages are shown above the unread marker and older history can be loaded
@@ -53,7 +61,9 @@ let knownReadId = "";
 let sentBody = "";
 
 function requireIdentity(): InstanceIdentities {
-  if (!identity) throw new Error("no family chat visitor has opened the room");
+  if (!identity) {
+    throw new Error("no family chat visitor has opened the room");
+  }
   return identity;
 }
 
@@ -67,7 +77,7 @@ async function ensureRoomOpen(page: Page): Promise<void> {
 
 async function readUpToNewest(page: Page): Promise<void> {
   await ensureRoomOpen(page);
-  await ensureAtLeast(page, 3);
+  await ensureAtLeast(page, ROOM_MESSAGES_NEEDED);
   knownReadId = await newestRenderedMessageId(page);
   await rememberReadPosition(page, knownReadId);
   await leaveRoom(page);
@@ -77,7 +87,7 @@ Given(
   "the family chat holds more earlier messages than one context page",
   async ({ page }) => {
     await ensureRoomOpen(page);
-    await ensureAtLeast(page, RESUME_CONTEXT_PAGE_SIZE + 5);
+    await ensureAtLeast(page, RESUME_CONTEXT_PAGE_SIZE + MESSAGES_PAST_PAGE);
   },
 );
 
@@ -99,7 +109,7 @@ Given(
   "the visitor has read every message in the family chat",
   async ({ page }) => {
     await ensureRoomOpen(page);
-    await ensureAtLeast(page, 3);
+    await ensureAtLeast(page, ROOM_MESSAGES_NEEDED);
     await readDownToNewest(page);
     await leaveRoom(page);
   },
@@ -109,7 +119,7 @@ Given(
   "the visitor has never opened the family chat on this device",
   async ({ page }) => {
     await ensureRoomOpen(page);
-    await ensureAtLeast(page, 3);
+    await ensureAtLeast(page, ROOM_MESSAGES_NEEDED);
     await forgetReadPosition(page);
     await leaveRoom(page);
   },
@@ -122,7 +132,7 @@ Given(
     await postAsAnotherMember(
       browser,
       requireIdentity(),
-      RESUME_MESSAGE_PAGE_SIZE + 5,
+      RESUME_MESSAGE_PAGE_SIZE + MESSAGES_PAST_PAGE,
       "Away",
     );
   },
@@ -178,7 +188,10 @@ Then("older history can still be loaded on request", async ({ page }) => {
   await expect(loadOlder).toBeEnabled();
   await loadOlder.click();
   await expect
-    .poll(async () => (await inspectResumeWindow(page)).contextIds.length)
+    .poll(async () => {
+      const { contextIds } = await inspectResumeWindow(page);
+      return contextIds.length;
+    })
     .toBeGreaterThan(RESUME_CONTEXT_PAGE_SIZE);
 });
 
@@ -215,11 +228,11 @@ When(
   "the visitor sends {string} through the composer",
   async ({ page }, body: string) => {
     await recordComposerBlurs(page);
-    sentBody = `${body} ${crypto.randomUUID().slice(0, 8)}`;
+    sentBody = `${body} ${crypto.randomUUID().slice(0, UNIQUE_SUFFIX_LENGTH)}`;
     await composerInput(page).fill(sentBody);
     await page.getByRole("button", { name: "Send" }).click();
     await expect
-      .poll(() =>
+      .poll(async () =>
         page
           .locator('[data-role="family-chat-message"]', { hasText: sentBody })
           .count(),

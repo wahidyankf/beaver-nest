@@ -1,8 +1,9 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { boxOf, screenOf } from "../support/sticky-room";
 
-// chat.feature's soft-keyboard scenarios: a smaller screen from the soft
+// Steps for chat.feature's soft-keyboard scenarios: a smaller screen from the soft
 // keyboard keeps the Codex composer on screen. Split out of
 // codex-sticky-layout.steps.ts to stay under the repository's 300-line
 // step-file budget. The scroll, header, composer, and message-box scenarios
@@ -18,16 +19,21 @@ const SEND = "#chat-composer-form .send-button";
 When(
   "the soft keyboard shrinks the screen to {string}",
   async ({ page }, spec: string) => {
-    const match = /^(\d+)x(\d+)$/u.exec(spec);
-    if (!match) throw new Error(`unknown screen size ${spec}`);
+    const match = /^(?<width>\d+)x(?<height>\d+)$/u.exec(spec);
+    if (!match) {
+      throw new Error(`unknown screen size ${spec}`);
+    }
+    const { height, width } = match.groups ?? {};
     await page.setViewportSize({
-      width: Number(match[1]),
-      height: Number(match[2]),
+      height: Number(height),
+      width: Number(width),
     });
     await page.evaluate(
-      () =>
+      async () =>
         new Promise<void>((resolve) => {
-          requestAnimationFrame(() => resolve());
+          requestAnimationFrame(() => {
+            resolve();
+          });
         }),
     );
   },
@@ -42,7 +48,7 @@ interface VvhState {
 }
 
 // The written --vvh, the visual viewport it should equal, and the room shell's rendered height, all read in one call.
-function vvhState(page: Page): Promise<VvhState> {
+async function vvhState(page: Page): Promise<VvhState> {
   return page.evaluate(() => {
     const visible = window.visualViewport?.height ?? window.innerHeight;
     const written = document.documentElement.style
@@ -52,12 +58,14 @@ function vvhState(page: Page): Promise<VvhState> {
     const rem = Number(
       getComputedStyle(document.documentElement).fontSize.replace("px", ""),
     );
+    // The Family shell may give up its 2.5rem margin.
+    const familyShellMarginRem = 2.5;
     return {
-      synced: written === `${visible}px`,
-      written,
-      visible,
+      marginPx: familyShellMarginRem * rem,
       shell: shell ? shell.getBoundingClientRect().height : -1,
-      marginPx: 2.5 * rem,
+      synced: written === `${visible}px`,
+      visible,
+      written,
     };
   });
 }
@@ -67,7 +75,9 @@ function vvhState(page: Page): Promise<VvhState> {
 Then(
   "the Codex room fills the visible area above the keyboard",
   async ({ page }) => {
-    await expect.poll(() => vvhState(page)).toMatchObject({ synced: true });
+    await expect
+      .poll(async () => vvhState(page))
+      .toMatchObject({ synced: true });
     const state = await vvhState(page);
     expect(state.shell, "the room shell is on the page").toBeGreaterThanOrEqual(
       0,

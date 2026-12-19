@@ -51,6 +51,8 @@ export const REPLY_FIELDS = `
  * The one message field list every document shares. Replies always ship,
  * so there is no state in which the browser asks for a field it will not
  * render, or renders a quote it did not ask for.
+ * @param {boolean} [includeAttachments] - false only for a rolled-back slot that predates photos
+ * @returns {string}
  */
 export function messageFields(includeAttachments = true) {
   const base = includeAttachments
@@ -70,6 +72,7 @@ export const FAMILY_CHAT_ROOM_QUERY = `
  * must stay in step. A subscription that omitted `replyTo` while the query
  * included it would produce a room where a reply's quote appears on reload
  * and not on arrival.
+ * @returns {string}
  */
 export function familyChatMessagesQuery() {
   return `
@@ -83,7 +86,10 @@ export function familyChatMessagesQuery() {
 `;
 }
 
-/** @param {boolean} [includeAttachments] false only for a rolled-back slot that predates photos */
+/**
+ * @param {boolean} [includeAttachments] - false only for a rolled-back slot that predates photos
+ * @returns {string}
+ */
 export function sendFamilyChatMessageMutation(includeAttachments = true) {
   if (!includeAttachments) {
     return `

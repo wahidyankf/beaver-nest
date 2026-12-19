@@ -23,10 +23,10 @@ interface Variables {
 type FetchMissed = (afterId: string | null) => Promise<{ id: string }[]>;
 
 /** The server's own cursor contract (`BnestApp.FamilyChat.Domain.Cursor`). */
-type ServerWithResult = {
+interface ServerWithResult {
   request: (
     _document: string,
-    variables: Variables,
+    variables: Readonly<Variables>,
   ) => Promise<
     | { data: null; errors: { extensions: { code: string } }[] }
     | {
@@ -41,13 +41,22 @@ type ServerWithResult = {
       }
   >;
   asked: Variables[];
-};
+}
 
-function serverWith(committedIds: number[]): ServerWithResult {
+// The server's largest page, and the most turns a test lets the room's work take.
+const SERVER_PAGE_LIMIT = 50;
+const MAX_TURNS = 50;
+// Message ids committed after the browser's last seen id, "10".
+const FIRST_MISSED_ID = 11;
+const SECOND_MISSED_ID = 12;
+// The newest id of a browser that missed nothing.
+const UP_TO_DATE_ID = 5;
+
+function serverWith(committedIds: readonly number[]): ServerWithResult {
   const asked: Variables[] = [];
   async function request(
     _document: string,
-    variables: Variables,
+    variables: Readonly<Variables>,
   ): Promise<
     | { data: null; errors: { extensions: { code: string } }[] }
     | {
@@ -63,7 +72,7 @@ function serverWith(committedIds: number[]): ServerWithResult {
   > {
     await Promise.resolve();
     asked.push(variables);
-    if (variables.limit < 1 || variables.limit > 50) {
+    if (variables.limit < 1 || variables.limit > SERVER_PAGE_LIMIT) {
       return {
         data: null,
         errors: [{ extensions: { code: "VALIDATION_FAILED" } }],
@@ -77,30 +86,29 @@ function serverWith(committedIds: number[]): ServerWithResult {
     return {
       data: {
         familyChatMessages: {
-          nodes,
-          hasOlder: true,
           hasNewer: newer.length > nodes.length,
+          hasOlder: true,
+          nodes,
         },
       },
     };
   }
-  return { request, asked };
+  return { asked, request };
 }
 
 function catchUp(request: unknown): FetchMissed {
-  let fetchMissed: FetchMissed | null = null;
+  const bound: { fetchMissed: FetchMissed | null } = { fetchMissed: null };
   const room = {
-    request,
-    roomSlug: "ruang-keluarga",
     reconnect: {
-      bindBrowserCallbacks(callbacks: { fetchMissed: FetchMissed }) {
-        fetchMissed = callbacks.fetchMissed;
+      bindBrowserCallbacks(callbacks: Readonly<{ fetchMissed: FetchMissed }>) {
+        bound.fetchMissed = callbacks.fetchMissed;
       },
     },
+    request,
+    roomSlug: "ruang-keluarga",
   };
   bindReconnectCallbacks(asDouble<never>(room), asDouble<never>({}));
-  if (!fetchMissed) throw new Error("no catch-up query was bound");
-  return fetchMissed;
+  return present(bound.fetchMissed, "no catch-up query was bound");
 }
 
 beforeEach(() => {
@@ -113,13 +121,13 @@ afterEach(() => {
 
 describe("the reconnect catch-up query", () => {
   it("asks for no more than the server's page size", async () => {
-    const { request, asked } = serverWith([11, 12]);
+    const { request, asked } = serverWith([FIRST_MISSED_ID, SECOND_MISSED_ID]);
 
     const missed = await catchUp(request)("10");
 
     expect(missed.map((message) => message.id)).toEqual(["11", "12"]);
     expect(asked).toEqual([
-      { roomSlug: "ruang-keluarga", afterId: "10", limit: MESSAGE_PAGE_SIZE },
+      { afterId: "10", limit: MESSAGE_PAGE_SIZE, roomSlug: "ruang-keluarga" },
     ]);
   });
 
@@ -138,7 +146,7 @@ describe("the reconnect catch-up query", () => {
   });
 
   it("returns nothing when nothing was missed", async () => {
-    const { request, asked } = serverWith([5]);
+    const { request, asked } = serverWith([UP_TO_DATE_ID]);
 
     expect(await catchUp(request)("5")).toEqual([]);
     expect(asked).toHaveLength(1);
@@ -158,50 +166,79 @@ type FlakyResult =
       errors?: never;
     };
 
-/** A request that fails with bad JSON for as many calls as `failures.left` says, then answers through `request`. */
+/**
+ * A request that fails with bad JSON for its first `failures` calls, then answers through `request`.
+ *
+ * @param {(document: string, variables: Variables) => Promise<FlakyResult>} request - The request that answers once the failures run out.
+ * @param {number} failures - How many calls fail first.
+ * @returns {{ flaky: (document: string, variables: Variables) => Promise<FlakyResult>, failuresLeft: () => number }}
+ * The flaky request, and how many of its failures are still to come.
+ */
 function failingFirst(
-  request: (document: string, variables: Variables) => Promise<FlakyResult>,
-  failures: { left: number },
-): (document: string, variables: Variables) => Promise<FlakyResult> {
-  return (document, variables) => {
-    if (failures.left > 0) {
-      failures.left -= 1;
-      return Promise.reject(new SyntaxError("Unexpected token 'I'"));
-    }
-    return request(document, variables);
+  request: (
+    document: string,
+    variables: Readonly<Variables>,
+  ) => Promise<FlakyResult>,
+  failures: number,
+): {
+  flaky: (
+    document: string,
+    variables: Readonly<Variables>,
+  ) => Promise<FlakyResult>;
+  failuresLeft: () => number;
+} {
+  let left = failures;
+  return {
+    failuresLeft: () => left,
+    flaky: async (document, variables) => {
+      if (left > 0) {
+        left -= 1;
+        throw new SyntaxError("Unexpected token 'I'");
+      }
+      return request(document, variables);
+    },
   };
 }
 
-/** Lets queued work run, turn by turn, until `isDone` holds or fifty turns pass; each turn moves the fake clock to its next due timer. */
+/**
+ * Lets queued work run, turn by turn, until `isDone` holds or fifty turns pass; each turn moves the fake clock to its next due timer.
+ *
+ * @param {ReturnType<typeof createFakeClock>} clock - The fake clock the room runs on.
+ * @param {() => boolean} isDone - Reports whether the awaited work has finished.
+ */
 async function runTurns(
-  clock: ReturnType<typeof createFakeClock>,
+  clock: Readonly<ReturnType<typeof createFakeClock>>,
   isDone: () => boolean,
 ): Promise<void> {
-  for (let turn = 0; turn < 50 && !isDone(); turn += 1) {
+  for (let turn = 0; turn < MAX_TURNS && !isDone(); turn += 1) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- each turn lets the queued work run before the next check, so the turns cannot overlap
     await vi.advanceTimersByTimeAsync(0);
     const due = clock.nextDueAt();
-    if (due !== null) clock.advance(due - clock.now());
+    if (due !== null) {
+      clock.advance(due - clock.now());
+    }
   }
 }
 
 describe("the reconnect catch-up query meeting a failing server", () => {
   it("asks again after a backoff, on the room's clock, and returns what the retry got", async () => {
     const clock = createFakeClock();
-    const { request, asked } = serverWith([11]);
-    const failures = { left: 2 };
-    const flaky = failingFirst(request, failures);
+    const { request, asked } = serverWith([FIRST_MISSED_ID]);
+    const failures = 2;
+    const { flaky, failuresLeft } = failingFirst(request, failures);
     let fetchMissed: FetchMissed | null = null;
     bindReconnectCallbacks(
       asDouble<never>({
-        request: flaky,
         clock,
-        roomSlug: "ruang-keluarga",
         reconnect: {
-          bindBrowserCallbacks(callbacks: { fetchMissed: FetchMissed }) {
-            fetchMissed = callbacks.fetchMissed;
+          bindBrowserCallbacks(
+            callbacks: Readonly<{ fetchMissed: FetchMissed }>,
+          ) {
+            ({ fetchMissed } = callbacks);
           },
         },
+        request: flaky,
+        roomSlug: "ruang-keluarga",
       }),
       asDouble<never>({}),
     );
@@ -211,12 +248,17 @@ describe("the reconnect catch-up query meeting a failing server", () => {
     )("10");
     let done = false;
     const isDone = (): boolean => done;
-    void missing.then(() => (done = true));
+    const arrival = (async (): Promise<Awaited<typeof missing>> => {
+      const messages = await missing;
+      done = true;
+      return messages;
+    })();
     await runTurns(clock, isDone);
 
-    expect((await missing).map((message) => message.id)).toEqual(["11"]);
+    const arrived = await arrival;
+    expect(arrived.map((message) => message.id)).toEqual(["11"]);
     expect(asked).toHaveLength(1);
-    expect(failures.left).toBe(0);
+    expect(failuresLeft()).toBe(0);
   });
 });
 
@@ -240,7 +282,11 @@ describe("attemptInitialSubscribe", () => {
     await attemptInitialSubscribe(
       asDouble<never>({ roomSlug: "ruang-keluarga" }),
       asDouble<never>(roomElement),
-      asDouble<never>({ subscribe: async () => {} }),
+      asDouble<never>({
+        subscribe: async () => {
+          // The subscription double delivers nothing.
+        },
+      }),
     );
     expect(roomElement.dataset["connectionState"]).toBeUndefined();
   });

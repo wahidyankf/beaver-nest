@@ -1,4 +1,4 @@
-import { type Page } from "./browser_room.part1";
+import type { Page } from "./browser_room.part1";
 import { DESKTOP_USER_AGENT, IPHONE_USER_AGENT } from "./browser_room.part6";
 
 // Everything production modules reach for on the ambient global rather than
@@ -40,16 +40,22 @@ function grantPermission(): string {
   return "granted";
 }
 
-function PushManager(): void {}
+function PushManager(): void {
+  // Only its presence matters: the page detects push support by this constructor.
+}
 
 /** The push subscription a page gets from its service worker registration. */
-type PushSubscriptionDouble = {
+interface PushSubscriptionDouble {
   endpoint: string;
   toJSON: () => { keys: { p256dh: string; auth: string } };
   unsubscribe: () => boolean;
-};
+}
 
-/** The registration whose push manager hands out the device's one subscription. */
+/**
+ * The registration whose push manager hands out the device's one subscription.
+ * @param {Page} page - The page whose service worker registration this is.
+ * @returns {{ pushManager: { subscribe: () => PushSubscriptionDouble; getSubscription: () => PushSubscriptionDouble } }} The registration double.
+ */
 function pushRegistration(page: Page): {
   pushManager: {
     subscribe: () => PushSubscriptionDouble;
@@ -59,7 +65,7 @@ function pushRegistration(page: Page): {
   const clientDevice = page.device;
   const subscription: PushSubscriptionDouble = {
     endpoint: `https://push.example.test/${page.member.id}`,
-    toJSON: () => ({ keys: { p256dh: "test-p256dh", auth: "test-auth" } }),
+    toJSON: () => ({ keys: { auth: "test-auth", p256dh: "test-p256dh" } }),
     unsubscribe: () => {
       clientDevice.pushUnsubscribes += 1;
       return true;
@@ -67,19 +73,19 @@ function pushRegistration(page: Page): {
   };
   return {
     pushManager: {
-      subscribe: () => subscription,
       getSubscription: () => subscription,
+      subscribe: () => subscription,
     },
   };
 }
 
-/** The navigator a page sees: its user agent, clipboard, and whether it is online. */
+/**
+ * The navigator a page sees: its user agent, clipboard, and whether it is online.
+ * @param {Page["device"]} clientDevice - The device the page runs on.
+ * @returns {Record<string, unknown>} The navigator double.
+ */
 function pushNavigator(clientDevice: Page["device"]): Record<string, unknown> {
   const navigator: Record<string, unknown> = {
-    userAgent:
-      clientDevice.push === "requires installation"
-        ? IPHONE_USER_AGENT
-        : DESKTOP_USER_AGENT,
     clipboard: {
       writeText: async (text: string): Promise<void> => {
         await Promise.resolve();
@@ -89,6 +95,10 @@ function pushNavigator(clientDevice: Page["device"]): Record<string, unknown> {
         clientDevice.clipboard.writes.push(text);
       },
     },
+    userAgent:
+      clientDevice.push === "requires installation"
+        ? IPHONE_USER_AGENT
+        : DESKTOP_USER_AGENT,
   };
   Object.defineProperty(navigator, "onLine", {
     enumerable: true,
@@ -103,12 +113,12 @@ export function pushGlobals(page: Page): Record<string, unknown> {
     clientDevice.push === "available, not yet decided" ||
     clientDevice.push === "permission denied" ||
     clientDevice.push === "subscription active";
-  const permission =
-    clientDevice.push === "permission denied"
-      ? "denied"
-      : clientDevice.push === "subscription active"
-        ? "granted"
-        : "default";
+  let permission: "default" | "denied" | "granted" = "default";
+  if (clientDevice.push === "permission denied") {
+    permission = "denied";
+  } else if (clientDevice.push === "subscription active") {
+    permission = "granted";
+  }
   const navigator = pushNavigator(clientDevice);
   if (supported) {
     navigator["serviceWorker"] = {

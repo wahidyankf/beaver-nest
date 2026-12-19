@@ -154,9 +154,10 @@ service worker's cache of the chunks.
     `DOMParser` in `assets/js/diagrams/`; e2e: injection canary stays 0
 - **STRIDE T/D**
   - Threat: Supply chain: about 115 transitive packages, a malicious or broken update.
-  - Choice that closes or limits it: Exact version pin and lockfile; `npm ci` in CI; `npm audit` clean for the pinned
-    version (0 found on 2026-11-10); no install scripts in the tree (checked); dependency choice recorded in Decision 5.
-  - Test that fails without it: `npm ci` and the existing dependency checks; release build
+  - Choice that closes or limits it: Exact version pin and lockfile; `pnpm install --frozen-lockfile` in CI;
+    `pnpm audit` clean for the pinned version (0 found on 2026-11-10); no install scripts in the tree (checked);
+    dependency choice recorded in Decision 5.
+  - Test that fails without it: `pnpm install --frozen-lockfile` and the existing dependency checks; release build
 
 Two choices matter most. First, the Mermaid output is shown as an image, not parsed into the page. This removes the
 whole class "sanitizer bypass leads to XSS", the CSS injection that leaks to sibling elements, and any need for a
@@ -497,11 +498,12 @@ Drawn:
 
 ```html
 <figure class="bnest-diagram" data-bnest-diagram-state="drawn" aria-live="off">
+  <!-- tabindex="0" is present only while the picture overflows its box. -->
   <div
     class="bnest-diagram-canvas"
     role="img"
     aria-label="Flowchart. The diagram source follows."
-    [tabindex="0"]
+    tabindex="0"
   >
     <img
       alt=""
@@ -595,8 +597,8 @@ come from the `viewBox`, clamped to 1 to 4000. Anything else throws and the call
   is the format models write by default); server-side rendering (Decision 1).
 - **Bundle.** A second esbuild profile in `config/config.exs`:
   `bnest_app_diagrams: [args: ~w(js/diagrams/engine.js --bundle --splitting --format=esm --target=es2022
---outdir=../priv/static/assets/js/diagrams --chunk-names=chunks/[name]-[hash]
---alias:elkjs/lib/elk.bundled.js=./js/diagrams/elk_disabled.js), cd: ..., env: ...]`
+  --outdir=../priv/static/assets/js/diagrams --chunk-names=chunks/[name]-[hash]
+  --alias:elkjs/lib/elk.bundled.js=./js/diagrams/elk_disabled.js), cd: ..., env: ...]`
   (same `cd` and `env` as `bnest_app`). `elk_disabled.js` is a 2-line stub that throws. `assets.build`, `assets.deploy`
   (with `--minify`) and the dev watcher in `config/dev.exs` run it too. The profile does not touch `bnest_app` (which
   stays `iife`), so the main bundle and the classic `<script>` do not change. The static folder needs no change:
@@ -621,11 +623,11 @@ come from the `viewBox`, clamped to 1 to 4000. Anything else throws and the call
   the browser refuse shape data (`@{`, which can name a picture), and the frame's own Content-Security-Policy refuses
   every request except its engine script from this origin and data pictures. The e2e scenarios fail on any non-test
   origin request, and a probe in the frame checks that a picture from another origin is refused.
-- **Lockfile and Nx.** Run `npm install --save-exact mermaid@12.3.0` at the repository root (a workspace root;
-  `apps/bnest-app` has no `package.json`), commit `package.json` and `package-lock.json`. No `project.json` change is
-  needed: the Nx targets already run `mix assets.build`, which now builds both profiles, and CI already runs `npm ci`
-  before it. The Vitest `coverage.include` in `assets/vitest.config.mts` gains `js/diagrams/**/*.js`. The `tsconfig`
-  (`checkJs`, strict) must pass for the new files.
+- **Lockfile and Nx.** Run `pnpm add --save-exact mermaid@12.3.0` at the repository root (a workspace root;
+  `apps/bnest-app` has no `package.json`), commit `package.json` and `pnpm-lock.yaml`. No `project.json` change is
+  needed: the Nx targets already run `mix assets.build`, which now builds both profiles, and CI already runs
+  `pnpm install --frozen-lockfile` before it. The Vitest `coverage.include` in `assets/vitest.config.mts` gains
+  `js/diagrams/**/*.js`. The `tsconfig` (`checkJs`, strict) must pass for the new files.
 - **Content-Security-Policy.** The page sends no CSP header, so its own `script-src`, `img-src` and `style-src` are not
   set. The frame has its own policy, set by a `meta` element in its first markup:
   `default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:` (`FRAME_POLICY` in
@@ -1075,7 +1077,7 @@ type) and draw one real diagram in each room. Commit and push are not deployment
 ### Negative
 
 - A new dependency with about 115 transitive packages and a real advisory history; it needs regular updates (a standing
-  task: update on each advisory, re-run `npm audit`).
+  task: update on each advisory, re-run `pnpm audit`).
 - The first diagram costs about 224 KB gzip (WP7). The frame shares the page's thread, so a draw of an allowed diagram
   can still block the tab for under a second (60 edges: 342 to 682 ms in the frame, 845 to 1,195 ms marker to picture).
   The 1,500 ms figure is a reported target, not a bound: the e2e scenario reports about 1,475 ms (Chromium) and about

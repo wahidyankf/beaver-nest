@@ -21,6 +21,9 @@ import {
   step,
 } from "./family_chat_reply.part1.steps";
 
+/** A moment: one second of the page's fake time. */
+const MOMENT_MS = 1000;
+
 step("keyboard focus is in the message input", () => {
   const page = activePage();
   expect(
@@ -50,7 +53,7 @@ step("the reply strip renders it", async () => {
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A long quoted message is shortened in the strip
 step("at most {int} graphemes are shown before the ellipsis", (budget) => {
-  const shown = activePage().elements.replyStripPreview.textContent ?? "";
+  const shown = activePage().elements.replyStripPreview.textContent;
   // The graphemes kept before the one ellipsis that marks the cut, as the
   // backend driver's `quote_preview_within_budget` counts them.
   const kept = shown.endsWith("…") ? shown.slice(0, -1) : shown;
@@ -62,7 +65,7 @@ step("at most {int} graphemes are shown before the ellipsis", (budget) => {
 
 step("the shown text ends with an ellipsis", () => {
   expect(
-    (activePage().elements.replyStripPreview.textContent ?? "").endsWith("…"),
+    activePage().elements.replyStripPreview.textContent.endsWith("…"),
     "the shortened preview does not end with an ellipsis",
   );
 });
@@ -130,7 +133,7 @@ step(
   async () => {
     // The fake clock advances the page's own timers; a real wait would make the scenario depend on host speed.
     const page = activePage();
-    page.clock.advance(1_000);
+    page.clock.advance(MOMENT_MS);
     await settle();
     expect(
       page.document.activeElement === page.elements.input,

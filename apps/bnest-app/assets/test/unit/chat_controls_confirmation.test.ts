@@ -55,9 +55,9 @@ describe("the Clear chat confirmation follows the options panel: closing", () =>
     // fallback for a confirmation that is still open while focus sits elsewhere.
     el("[data-role='clear-chat-confirm']").hidden = false;
     const escape = new KeyboardEvent("keydown", {
-      key: "Escape",
       bubbles: true,
       cancelable: true,
+      key: "Escape",
     });
     outside.dispatchEvent(escape);
 

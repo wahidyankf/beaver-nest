@@ -1,28 +1,29 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { currentInstance } from "./active-instance";
 import { runConfigPaths } from "./test-instance-lifecycle.mts";
 import { deriveTestInstancePaths } from "./test-instance-paths.mts";
 import { runId } from "./routed-rollout-env";
 
-export type InitialAccount = {
-  username: string;
-  password: string;
-  role: "Children" | "Parents";
-  admin: boolean;
-};
+export interface InitialAccount {
+  readonly username: string;
+  readonly password: string;
+  readonly role: "Children" | "Parents";
+  readonly admin: boolean;
+}
 
-export type SetupSafetyChecks = {
+export interface SetupSafetyChecks {
   sawIrreversibleWarning: boolean;
   passwordRequirementsEnforced: boolean;
   noPasswordLengthRule: boolean;
-};
+}
 
 export async function login(
   page: Page,
-  identity: { username: string; password: string },
-) {
+  identity: Readonly<{ username: string; password: string }>,
+): Promise<void> {
   await page.goto("/login");
   await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
   await page.getByLabel("Username").fill(identity.username);
@@ -38,15 +39,17 @@ export async function login(
 // digest covers exactly the database this scenario uses.
 export function instanceDatabaseDigest(): string {
   const runtimeRoot = process.env["BNEST_E2E_RUNTIME_ROOT"] ?? "";
-  if (runtimeRoot === "") throw new Error("Missing marked E2E runtime root");
+  if (runtimeRoot === "") {
+    throw new Error("Missing marked E2E runtime root");
+  }
   const derived = deriveTestInstancePaths({
     flatRunRoot: runtimeRoot,
-    sqliteRunRoot: runConfigPaths({
-      runId,
-      home: process.env["HOME"] ?? "",
-    }).sqliteRunRoot,
-    runId,
     instanceId: currentInstance().instanceId,
+    runId,
+    sqliteRunRoot: runConfigPaths({
+      home: process.env["HOME"] ?? "",
+      runId,
+    }).sqliteRunRoot,
   });
   if (!derived.ok) {
     throw new Error(`the instance paths are invalid: ${derived.error}`);
@@ -54,18 +57,22 @@ export function instanceDatabaseDigest(): string {
 
   const hash = createHash("sha256");
   for (const file of [derived.paths.dbFile, `${derived.paths.dbFile}-wal`]) {
-    if (existsSync(file)) hash.update(file).update(readFileSync(file));
+    if (existsSync(file)) {
+      hash.update(file).update(readFileSync(file));
+    }
   }
   return hash.digest("hex");
 }
 
 export async function fillInitialAccounts(
   page: Page,
-  accounts: InitialAccount[],
+  accounts: readonly InitialAccount[],
   index = 0,
 ): Promise<void> {
   const account = accounts[index];
-  if (!account) return;
+  if (!account) {
+    return;
+  }
 
   if (index > 0) {
     await page
@@ -82,7 +89,9 @@ export async function fillInitialAccounts(
     .nth(index)
     .fill(account.password);
   await page.getByLabel(account.role).nth(index).check();
-  if (account.admin) await page.getByLabel("Admin").nth(index).check();
+  if (account.admin) {
+    await page.getByLabel("Admin").nth(index).check();
+  }
 
   await fillInitialAccounts(page, accounts, index + 1);
 }
@@ -91,9 +100,13 @@ export async function fillInitialAccounts(
 // confirmation that setup closes for good; any other note does not count.
 async function sawIrreversibleSetupWarning(page: Page): Promise<boolean> {
   const note = page.getByRole("note");
+  if (!(await note.isVisible())) {
+    return false;
+  }
+  // oxlint-disable-next-line unicorn/prefer-dom-node-text-content -- Locator.innerText is Playwright's rendered-text read, not the DOM property.
+  const noteText = await note.innerText();
   return (
-    (await note.isVisible()) &&
-    (await note.innerText()).includes(
+    noteText.includes(
       "This is irreversible: losing a password makes that account unavailable.",
     ) &&
     (await page
@@ -104,9 +117,119 @@ async function sawIrreversibleSetupWarning(page: Page): Promise<boolean> {
   );
 }
 
+async function checkPasswordFormRules(page: Page): Promise<boolean> {
+  const passwordInputs = page.locator("#bootstrap-form input[type=password]");
+  const hasNoLengthRule = await passwordInputs.evaluateAll(
+    (inputs: readonly (HTMLElement | SVGElement)[]) =>
+      inputs.every(
+        (input) =>
+          !input.hasAttribute("minlength") && !input.hasAttribute("maxlength"),
+      ),
+  );
+
+  await expect(passwordInputs.first()).toHaveAccessibleDescription(
+    "Include a letter, number, and punctuation mark, such as _.",
+  );
+
+  return hasNoLengthRule;
+}
+
+async function checkInitialAccountCardControls(
+  page: Page,
+  accountCount: number,
+): Promise<void> {
+  const accountCards = page.locator("[data-account-card]");
+  await page
+    .getByRole("button", { name: "Add another initial account" })
+    .click();
+  await expect(accountCards).toHaveCount(accountCount + 1);
+  await accountCards
+    .last()
+    .getByRole("button", { name: "Remove this account" })
+    .click();
+  await expect(accountCards).toHaveCount(accountCount);
+}
+
+async function confirmAndSubmitSetup(page: Page): Promise<void> {
+  await page.getByLabel(/I understand setup closes permanently/u).check();
+  await page
+    .getByRole("button", { name: "Create accounts and close setup" })
+    .click();
+}
+
+export async function verifyAndRestorePasswords(
+  page: Page,
+  accounts: readonly InitialAccount[],
+  index = 0,
+): Promise<void> {
+  const account = accounts[index];
+  if (!account) {
+    return;
+  }
+
+  await expect(page.getByLabel("Username").nth(index)).toHaveValue(
+    account.username,
+  );
+  await expect(page.getByLabel(account.role).nth(index)).toBeChecked();
+  await expect(
+    page.getByLabel("Password", { exact: true }).nth(index),
+  ).toHaveValue("");
+  await expect(
+    page.getByLabel("Confirm password", { exact: true }).nth(index),
+  ).toHaveValue("");
+  await page
+    .getByLabel("Password", { exact: true })
+    .nth(index)
+    .fill(account.password);
+  await page
+    .getByLabel("Confirm password", { exact: true })
+    .nth(index)
+    .fill(account.password);
+
+  await verifyAndRestorePasswords(page, accounts, index + 1);
+}
+
+async function rejectPasswordMissingRequirement(
+  page: Page,
+  accounts: readonly InitialAccount[],
+): Promise<boolean> {
+  await page.getByLabel("Password", { exact: true }).first().fill("password1");
+  await page
+    .getByLabel("Confirm password", { exact: true })
+    .first()
+    .fill("password1");
+  await confirmAndSubmitSetup(page);
+  const setupError = page.locator("#setup-error");
+  await expect(setupError).toContainText(
+    "Each password needs a letter, number, and punctuation mark, such as _.",
+  );
+  const requirementsRejected = await setupError.isVisible();
+  await verifyAndRestorePasswords(page, accounts);
+
+  return requirementsRejected;
+}
+
+export async function setInitialAdmins(
+  page: Page,
+  accounts: readonly InitialAccount[],
+  checked: boolean,
+  index = 0,
+): Promise<void> {
+  const account = accounts[index];
+  if (!account) {
+    return;
+  }
+
+  if (account.admin) {
+    const admin = page.getByLabel("Admin").nth(index);
+    await (checked ? admin.check() : admin.uncheck());
+  }
+  await setInitialAdmins(page, accounts, checked, index + 1);
+}
+
 export async function submitInitialAccountsWithSafetyChecks(
   page: Page,
-  accounts: InitialAccount[],
+  accounts: readonly InitialAccount[],
 ): Promise<SetupSafetyChecks> {
   const sawIrreversibleWarning = await sawIrreversibleSetupWarning(page);
   const noPasswordLengthRule = await checkPasswordFormRules(page);
@@ -142,114 +265,8 @@ export async function submitInitialAccountsWithSafetyChecks(
   await confirmAndSubmitSetup(page);
 
   return {
-    sawIrreversibleWarning,
-    passwordRequirementsEnforced,
     noPasswordLengthRule,
+    passwordRequirementsEnforced,
+    sawIrreversibleWarning,
   };
-}
-
-async function checkInitialAccountCardControls(
-  page: Page,
-  accountCount: number,
-): Promise<void> {
-  const accountCards = page.locator("[data-account-card]");
-  await page
-    .getByRole("button", { name: "Add another initial account" })
-    .click();
-  await expect(accountCards).toHaveCount(accountCount + 1);
-  await accountCards
-    .last()
-    .getByRole("button", { name: "Remove this account" })
-    .click();
-  await expect(accountCards).toHaveCount(accountCount);
-}
-
-async function checkPasswordFormRules(page: Page): Promise<boolean> {
-  const passwordInputs = page.locator("#bootstrap-form input[type=password]");
-  const hasNoLengthRule = await passwordInputs.evaluateAll((inputs) =>
-    inputs.every(
-      (input) =>
-        !input.hasAttribute("minlength") && !input.hasAttribute("maxlength"),
-    ),
-  );
-
-  await expect(passwordInputs.first()).toHaveAccessibleDescription(
-    "Include a letter, number, and punctuation mark, such as _.",
-  );
-
-  return hasNoLengthRule;
-}
-
-async function rejectPasswordMissingRequirement(
-  page: Page,
-  accounts: InitialAccount[],
-): Promise<boolean> {
-  await page.getByLabel("Password", { exact: true }).first().fill("password1");
-  await page
-    .getByLabel("Confirm password", { exact: true })
-    .first()
-    .fill("password1");
-  await confirmAndSubmitSetup(page);
-  const setupError = page.locator("#setup-error");
-  await expect(setupError).toContainText(
-    "Each password needs a letter, number, and punctuation mark, such as _.",
-  );
-  const requirementsRejected = await setupError.isVisible();
-  await verifyAndRestorePasswords(page, accounts);
-
-  return requirementsRejected;
-}
-
-async function confirmAndSubmitSetup(page: Page): Promise<void> {
-  await page.getByLabel(/I understand setup closes permanently/u).check();
-  await page
-    .getByRole("button", { name: "Create accounts and close setup" })
-    .click();
-}
-
-export async function setInitialAdmins(
-  page: Page,
-  accounts: InitialAccount[],
-  checked: boolean,
-  index = 0,
-): Promise<void> {
-  const account = accounts[index];
-  if (!account) return;
-
-  if (account.admin) {
-    const admin = page.getByLabel("Admin").nth(index);
-    if (checked) await admin.check();
-    else await admin.uncheck();
-  }
-  await setInitialAdmins(page, accounts, checked, index + 1);
-}
-
-export async function verifyAndRestorePasswords(
-  page: Page,
-  accounts: InitialAccount[],
-  index = 0,
-): Promise<void> {
-  const account = accounts[index];
-  if (!account) return;
-
-  await expect(page.getByLabel("Username").nth(index)).toHaveValue(
-    account.username,
-  );
-  await expect(page.getByLabel(account.role).nth(index)).toBeChecked();
-  await expect(
-    page.getByLabel("Password", { exact: true }).nth(index),
-  ).toHaveValue("");
-  await expect(
-    page.getByLabel("Confirm password", { exact: true }).nth(index),
-  ).toHaveValue("");
-  await page
-    .getByLabel("Password", { exact: true })
-    .nth(index)
-    .fill(account.password);
-  await page
-    .getByLabel("Confirm password", { exact: true })
-    .nth(index)
-    .fill(account.password);
-
-  await verifyAndRestorePasswords(page, accounts, index + 1);
 }

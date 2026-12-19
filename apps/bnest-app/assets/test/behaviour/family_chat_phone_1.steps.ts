@@ -19,6 +19,16 @@ import {
   step,
 } from "./family_chat_phone_support";
 
+/** The shell's four rows, of which the history is the third (index 2); every other row is outside it. */
+const SHELL_ROWS = 4;
+const HISTORY_ROW_INDEX = 2;
+const OUTSIDE_HISTORY_ROWS = Array.from(
+  { length: SHELL_ROWS },
+  (_unused, index) => index,
+).filter((index) => index !== HISTORY_ROW_INDEX);
+/** The least touch target, in CSS pixels (WCAG 2.5.5). */
+const TOUCH_TARGET_MIN_PX = 44;
+
 // --- Pointer, viewport and the layout the page is laid out for --------------------------------
 
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Text typed straight after Send stays in the Codex message box
@@ -50,8 +60,8 @@ step("the visitor's pointer is a fine pointer", () => {
 step("the page is laid out", () => {
   // The layout the Thens read: the viewport the scenario set and the pointer it chose.
   remember("familyLaidOut", {
-    viewport: device().viewport,
     coarse: recallOr("familyCoarse", false),
+    viewport: device().viewport,
   });
 });
 
@@ -112,7 +122,7 @@ step(
   () => {
     const env = familyLaidOutEnv();
     const rows = familyShellRows(env);
-    for (const index of [0, 1, 3]) {
+    for (const index of OUTSIDE_HISTORY_ROWS) {
       expect(
         rows[index],
         `row ${index + 1} takes the room the history needs`,
@@ -168,11 +178,11 @@ step(
     const env = familyLaidOutEnv();
     const declared = declarationsFor(".family-chat-message-more", env);
     check(
-      lengthPx(declared["min-width"] ?? "0", env) >= 44,
+      lengthPx(declared["min-width"] ?? "0", env) >= TOUCH_TARGET_MIN_PX,
       `the actions control's min-width is ${declared["min-width"]}`,
     );
     check(
-      lengthPx(declared["min-height"] ?? "0", env) >= 44,
+      lengthPx(declared["min-height"] ?? "0", env) >= TOUCH_TARGET_MIN_PX,
       `the actions control's min-height is ${declared["min-height"]}`,
     );
   },

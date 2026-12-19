@@ -1,15 +1,18 @@
-import {
-  type Member,
-  type PostOptions,
-  type QueryRecord,
-  type SchemaSnapshot,
-  type SendAttempt,
-  type SendOutcome,
-  type ServerMessage,
-  type WireEvent,
-  serverPreview,
+import { serverPreview } from "./graphql_server_schema";
+import type {
+  Member,
+  PostOptions,
+  QueryRecord,
+  SchemaSnapshot,
+  SendAttempt,
+  SendOutcome,
+  ServerMessage,
+  WireEvent,
 } from "./graphql_server_schema";
-import { type SocketServer } from "./graphql_server_socket";
+import type { SocketServer } from "./graphql_server_socket";
+
+/** The year every fake message is committed in. */
+const FIXTURE_YEAR = 2026;
 
 // --- Server ----------------------------------------------------------------
 export interface GraphqlServer {
@@ -48,7 +51,7 @@ export interface GraphqlServer {
     /** `receive` is called with the document text as it reaches the server, before anything else happens to it. */
     request: (
       query: string,
-      variables: Record<string, unknown>,
+      variables: Readonly<Record<string, unknown>>,
       receive?: (document: string) => void,
     ) => Promise<unknown>;
     connectSocket: (path: string) => Promise<unknown>;
@@ -85,8 +88,9 @@ export type PageResult =
 
 function serverPreviewFor(message: ServerMessage): string {
   // A photo-only message has no text to preview; its quote reads "Photo".
-  if (message.body.trim() === "" && (message.attachmentIds?.length ?? 0) > 0)
+  if (message.body.trim() === "" && (message.attachmentIds?.length ?? 0) > 0) {
     return "Photo";
+  }
   return serverPreview(message.body);
 }
 
@@ -108,24 +112,24 @@ export function post(
       ? undefined
       : messages.find((message) => message.id === replyToMessageId);
   const message: ServerMessage = {
-    id: String(server.nextId),
-    roomSlug,
-    senderKind,
-    senderId: senderKind === "system" ? "system" : (sender?.id ?? "system"),
-    senderDisplayName:
-      senderKind === "system" ? "System" : (sender?.displayName ?? ""),
     body,
     bodyHtml: renderBodyHtml(body),
+    id: String(server.nextId),
+    roomSlug,
+    senderDisplayName:
+      senderKind === "system" ? "System" : (sender?.displayName ?? ""),
+    senderId: senderKind === "system" ? "system" : (sender?.id ?? "system"),
+    senderKind,
     ...(attachmentIds === undefined ? {} : { attachmentIds }),
     committedAt: new Date(
-      Date.UTC(2026, 0, 1, 0, 0, server.nextId),
+      Date.UTC(FIXTURE_YEAR, 0, 1, 0, 0, server.nextId),
     ).toISOString(),
     replyTo: quoted
       ? {
-          id: quoted.id,
-          senderKind: quoted.senderKind,
-          senderDisplayName: quoted.senderDisplayName,
           bodyPreview: serverPreviewFor(quoted),
+          id: quoted.id,
+          senderDisplayName: quoted.senderDisplayName,
+          senderKind: quoted.senderKind,
         }
       : null,
   };
@@ -134,22 +138,32 @@ export function post(
   return message;
 }
 
-/** The answer to a page request with both cursors, or a limit outside the allowed range. */
+/**
+ * The answer to a page request with both cursors, or a limit outside the allowed range.
+ * @returns {PageResult} The error result.
+ */
 export function invalidPageRequest(): PageResult {
   return {
     data: { familyChatMessages: null },
     errors: [
       {
-        message: "Invalid input.",
         extensions: { code: "VALIDATION_FAILED" },
+        message: "Invalid input.",
       },
     ],
   };
 }
 
-/** The page of ordered messages the cursors ask for, and whether older or newer messages exist beyond it. */
+/**
+ * The page of ordered messages the cursors ask for, and whether older or newer messages exist beyond it.
+ * @param {readonly ServerMessage[]} ordered - Every message, oldest first.
+ * @param {number} limit - The page size.
+ * @param {unknown} beforeId - The older-than cursor, if any.
+ * @param {unknown} afterId - The newer-than cursor, if any.
+ * @returns {{ nodes: ServerMessage[]; hasOlder: boolean; hasNewer: boolean }} The page and the more-flags.
+ */
 export function pageWindow(
-  ordered: ServerMessage[],
+  ordered: readonly ServerMessage[],
   limit: number,
   beforeId: unknown,
   afterId: unknown,
@@ -172,5 +186,5 @@ export function pageWindow(
     hasOlder = upTo.length > limit;
     hasNewer = beforeId !== undefined && beforeId !== null;
   }
-  return { nodes, hasOlder, hasNewer };
+  return { hasNewer, hasOlder, nodes };
 }

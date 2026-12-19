@@ -8,7 +8,10 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { asDouble } from "../../support/boundary";
+import {
+  NON_TEXT_CONTRAST_MIN,
+  hexContrast,
+} from "../../support/wcag_contrast";
 
 // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -18,16 +21,27 @@ const stylesheet = ["chat_shared.css", "diagrams.css", "app.css"]
   .join("\n")
   .replaceAll(/\/\*[\s\S]*?\*\//gu, "");
 
-/** The colour a token declares in the shared token layer. */
+/**
+ * The colour a token declares in the shared token layer.
+ * @param {string} name - The token name, without its leading dashes.
+ * @returns {string} The declared colour.
+ */
 function tokenValue(name: string): string {
   const match = new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`, "u").exec(
     stylesheet,
   );
-  if (!match) throw new Error(`the stylesheets declare no --${name}`);
+  if (!match) {
+    throw new Error(`the stylesheets declare no --${name}`);
+  }
   return match[1] ?? "";
 }
 
-/** The value a rule ending with `selectorSuffix` declares for `property`, or undefined when no such rule does. */
+/**
+ * The value a rule ending with `selectorSuffix` declares for `property`, or undefined when no such rule does.
+ * @param {string} selectorSuffix - The end of the selector to match.
+ * @param {string} property - The property to read.
+ * @returns {string | undefined} The declared value, or undefined.
+ */
 function declarationOf(
   selectorSuffix: string,
   property: string,
@@ -35,33 +49,23 @@ function declarationOf(
   // The property names used here (`outline`, `display`, `--chat-focus-ring`) hold no regex metacharacters, and under the
   // `u` flag a hyphen needs no escape outside a character class.
   const pattern = new RegExp(`(?:^|;|\\s)${property}\\s*:\\s*([^;]+)`, "u");
-  for (const match of stylesheet.matchAll(/([^{}]+)\{([^{}]*)\}/gu)) {
+  for (const match of stylesheet.matchAll(
+    /(?<selector>[^{}]+)\{(?<body>[^{}]*)\}/gu,
+  )) {
     const selectors = (match[1] ?? "").split(",").map((part) => part.trim());
-    if (!selectors.some((selector) => selector.endsWith(selectorSuffix)))
+    if (!selectors.some((selector) => selector.endsWith(selectorSuffix))) {
       continue;
+    }
     const value = pattern.exec(match[2] ?? "")?.[1];
-    if (value !== undefined) return value.trim();
+    if (value !== undefined) {
+      return value.trim();
+    }
   }
   return undefined;
 }
 
-function luminance(hex: string): number {
-  const channels = [1, 3, 5].map(
-    (offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255,
-  );
-  const [red, green, blue] = asDouble<[number, number, number]>(
-    channels.map((value) =>
-      value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
-    ),
-  );
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-}
-
 function contrast(first: string, second: string): number {
-  const [lighter, darker] = asDouble<[number, number]>(
-    [luminance(first), luminance(second)].toSorted((a, b) => b - a),
-  );
-  return (lighter + 0.05) / (darker + 0.05);
+  return hexContrast(first, second);
 }
 
 // Each stop kind a keyboard reader can reach inside a message (ADR 003, Decision 6, rule 2).
@@ -114,7 +118,9 @@ describe("the focus ring inside an own message bubble", () => {
 
     expect(
       contrast(tokenValue("bnest-sun-light"), bubble),
-    ).toBeGreaterThanOrEqual(3);
-    expect(contrast(tokenValue("bnest-coral"), bubble)).toBeLessThan(3);
+    ).toBeGreaterThanOrEqual(NON_TEXT_CONTRAST_MIN);
+    expect(contrast(tokenValue("bnest-coral"), bubble)).toBeLessThan(
+      NON_TEXT_CONTRAST_MIN,
+    );
   });
 });

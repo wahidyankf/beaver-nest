@@ -8,11 +8,8 @@ import {
   learningPayload,
   setSources,
 } from "../support/centralized-data";
-import {
-  instanceIdentities,
-  type InstanceIdentities,
-  userIdFor,
-} from "../support/instance-identities";
+import { instanceIdentities, userIdFor } from "../support/instance-identities";
+import type { InstanceIdentities } from "../support/instance-identities";
 import { instanceRecord } from "../support/instance-records";
 import { candidatePort } from "../support/routed-rollout-env";
 
@@ -30,9 +27,9 @@ Given(
   async ({ page }) => {
     activeIdentity = instanceIdentities();
     await setSources(page, { chat: chatPayload, learning: null, theme: null });
-    await page.evaluate(() =>
-      localStorage.setItem("unrelated.test-key", "keep-me"),
-    );
+    await page.evaluate(() => {
+      localStorage.setItem("unrelated.test-key", "keep-me");
+    });
   },
 );
 
@@ -58,21 +55,21 @@ Given(
 
     const unavailable = JSON.stringify({
       ...JSON.parse(chatPayload),
-      thread_id: "unavailable-thread",
       messages: [
         {
+          content: "Original question",
           id: 1,
           role: "visitor",
-          content: "Original question",
           update_count: 0,
         },
         {
+          content: "Original answer",
           id: 2,
           role: "assistant",
-          content: "Original answer",
           update_count: 1,
         },
       ],
+      thread_id: "unavailable-thread",
     });
     await setSources(page, { chat: unavailable, learning: null, theme: null });
     await confirmImports(page);
@@ -92,10 +89,11 @@ Then("Bnest reports a fresh Codex conversation", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText(
     "transcript is preserved in a fresh conversation",
   );
-  const chat = instanceRecord("chat", userIdFor(activeIdentity.child.username))[
-    "state"
-  ] as { thread_id: string | null };
-  expect(chat.thread_id).not.toBe("unavailable-thread");
+  const chatState = instanceRecord(
+    "chat",
+    userIdFor(activeIdentity.child.username),
+  )["state"];
+  expect(chatState).not.toMatchObject({ thread_id: "unavailable-thread" });
 });
 
 // @scenario specs/apps/bnest/app-fe/behaviours/centralized_data.feature: The migration page lists each recognized browser source
@@ -119,7 +117,9 @@ Given(
       learning: learningPayload,
       theme: null,
     });
-    await page.evaluate(() => localStorage.setItem("unknown.key", "keep"));
+    await page.evaluate(() => {
+      localStorage.setItem("unknown.key", "keep");
+    });
   },
 );
 

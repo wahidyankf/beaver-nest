@@ -1,8 +1,10 @@
-import { asDom, asDouble, fromJson } from "../support/boundary";
+import { asDom, fromJson } from "../support/boundary";
+import { hexContrast } from "../support/wcag_contrast";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { resolveVars, type Environment } from "../support/shipped_css";
+import { resolveVars } from "../support/shipped_css";
+import type { Environment } from "../support/shipped_css";
 import { recall, remember } from "./support/scenario_memory";
 import { CHAT_TEMPLATE, check, currentPage } from "./codex_composer_support";
 
@@ -19,7 +21,11 @@ export function requireMessage(): void {
 
 // --- Keys ----------------------------------------------------------------------------------
 
-/** "Shift+Enter" -> key "Enter" with Shift; any other name is the key itself. */
+/**
+ * "Shift+Enter" -> key "Enter" with Shift; any other name is the key itself.
+ * @param {string} name - The key name from the step.
+ * @returns {{ key: string; shiftKey: boolean }} The key and whether Shift is held.
+ */
 export function keyOf(name: string): { key: string; shiftKey: boolean } {
   const shiftKey = name.startsWith("Shift+");
   return { key: shiftKey ? name.slice("Shift+".length) : name, shiftKey };
@@ -79,7 +85,9 @@ export function ownMessageFixture(name: string): {
   markup: string;
 } {
   const fixture = OWN_MESSAGES[name];
-  if (!fixture) throw new Error(`no own-message fixture named ${name}`);
+  if (!fixture) {
+    throw new Error(`no own-message fixture named ${name}`);
+  }
   return fixture;
 }
 
@@ -88,7 +96,9 @@ export function ownMessage(name: string): void {
   const fixture = ownMessageFixture(name);
   const built = currentPage();
   const conversation = built.document.querySelector("#chat-conversation");
-  if (!conversation) throw new Error("no conversation");
+  if (!conversation) {
+    throw new Error("no conversation");
+  }
   conversation.innerHTML = `<article data-role="message">${fixture.markup}</article>`;
   // The Then compares the raw view with this recorded input, which comes from the server fixture.
   remember("typedText", fixture.input);
@@ -102,39 +112,35 @@ export function laidOut(): Environment {
     coarse: boolean;
   }>("codexLaidOut");
   return {
-    width: laid.viewport.width,
-    height: laid.viewport.height,
     coarse: laid.coarse,
+    height: laid.viewport.height,
+    width: laid.viewport.width,
   };
 }
 
-/** WCAG relative luminance of a `#rrggbb` colour. */
-function luminanceOf(hex: string): number {
-  const channels = [1, 3, 5].map((offset) => {
-    const value = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  const [red = 0, green = 0, blue = 0] = channels;
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-}
-
-/** The contrast ratio of two `#rrggbb` colours, from 1 to 21. */
+/**
+ * The contrast ratio of two `#rrggbb` colours, from 1 to 21.
+ * @param {string} first - One colour.
+ * @param {string} second - The other colour.
+ * @returns {number} The contrast ratio.
+ */
 export function contrastOf(first: string, second: string): number {
-  const [light, dark] = asDouble<[number, number]>(
-    [luminanceOf(first), luminanceOf(second)].toSorted((a, b) => b - a),
-  );
-  return (light + 0.05) / (dark + 0.05);
+  return hexContrast(first, second);
 }
 
 /**
  * A declared colour as a `#rrggbb` value. A `var()` is looked up first in the bubble's own declarations (its tokens), then
  * in the shared token layer that `resolveVars` reads.
+ * @param {string | undefined} value - The declared value.
+ * @param {Readonly<Record<string, string>>} scope - The bubble's own declarations.
+ * @returns {string} The colour as #rrggbb.
  */
 export function colourOf(
   value: string | undefined,
-  scope: Record<string, string>,
+  scope: Readonly<Record<string, string>>,
 ): string {
-  const named = /^var\((--[\w-]+)\)$/u.exec((value ?? "").trim());
-  const next = named?.[1] ? (scope[named[1]] ?? value ?? "") : (value ?? "");
+  const named = /^var\((?<token>--[\w-]+)\)$/u.exec((value ?? "").trim());
+  const next =
+    named?.[1] === undefined ? (value ?? "") : (scope[named[1]] ?? value ?? "");
   return resolveVars(next);
 }

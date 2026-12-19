@@ -11,7 +11,6 @@ import {
   namespaceKey,
   getOrCreateNamespace,
   buildQueuedMessage,
-  hydrateNamespace,
   pendingRows,
 } from "./outbox_namespace.js";
 import {
@@ -22,15 +21,59 @@ import {
   resumeOnOpen,
   retryFailed,
 } from "./outbox_send.js";
-export { STATUS, namespaceKey, hydrateNamespace };
+
+export { STATUS, namespaceKey, hydrateNamespace } from "./outbox_namespace.js";
 export const QUEUE_SCHEMA_VERSION = 2;
 export const MAX_QUEUED_PER_ROOM = 100;
 
 /** @typedef {import("./outbox_send.js").TransportResult} TransportResult */
 /** @typedef {import("./outbox_send.js").SendOptions} SendOptions */
 /** @typedef {import("./outbox_namespace.js").QueuedMessage} QueuedMessage */
+/** @typedef {import("./outbox_send.js").OutboxState} OutboxState */
+/** @typedef {(body: string, opts?: SendOptions) => Promise<string | null>} SendMethod */
 
-/** @param {import("./outbox_send.js").OutboxState} state */
+/**
+ * @typedef {object} ReadMethods
+ * @property {(clientMessageId: string) => object | null} committedMessage
+ * @property {(clientMessageId: string) => number} nextRetryEtaMs
+ * @property {() => ReturnType<typeof pendingRows>} pendingMessages
+ * @property {(clientMessageId: string) => number} retryCount
+ * @property {(clientMessageId: string) => string} status
+ */
+
+/**
+ * @typedef {object} WatchMethods
+ * @property {(clientMessageId: string, listener: (status: string) => void) => () => void} onChange
+ * @property {(clientMessageId: string, expected: string) => Promise<string>} waitForStatus
+ */
+
+/**
+ * @typedef {object} OnlineMethods
+ * @property {(name: string) => void} reportBrowserEvent
+ * @property {() => void} reportOnline
+ */
+
+/**
+ * @typedef {object} LifecycleMethods
+ * @property {() => void} pauseDrain
+ * @property {() => void} reportAuthExpired
+ * @property {() => void} resumeDrain
+ */
+
+/**
+ * @typedef {{send: SendMethod}
+ *   & ReadMethods
+ *   & {committedMessages: () => [string, object][]}
+ *   & WatchMethods
+ *   & OnlineMethods
+ *   & LifecycleMethods
+ *   & {discard: (clientMessageId: string) => boolean, retry: (clientMessageId: string) => boolean}} Outbox
+ */
+
+/**
+ * @param {OutboxState} state
+ * @returns {SendMethod}
+ */
 function createSendMethod(state) {
   /**
    * @param {string} body
@@ -65,7 +108,10 @@ function createSendMethod(state) {
   };
 }
 
-/** @param {import("./outbox_send.js").OutboxState} state */
+/**
+ * @param {OutboxState} state
+ * @returns {{committedMessages: () => [string, object][]}}
+ */
 function createCommittedMethods(state) {
   return {
     /**
@@ -76,17 +122,32 @@ function createCommittedMethods(state) {
      * @returns {[string, object][]}
      */
     committedMessages() {
-      return Array.from(state.committed.entries());
+      return [...state.committed.entries()];
     },
   };
 }
 
-/** @param {import("./outbox_send.js").OutboxState} state */
+/**
+ * @param {OutboxState} state
+ * @returns {ReadMethods}
+ */
 function createReadMethods(state) {
   return {
-    /** @param {string} clientMessageId @returns {object|null} the real committed message once `send()` succeeded, else null. */
+    /**
+     * @param {string} clientMessageId
+     * @returns {object|null} the real committed message once `send()` succeeded, else null.
+     */
     committedMessage(clientMessageId) {
       return state.committed.get(clientMessageId) ?? null;
+    },
+
+    /**
+     * @param {string} clientMessageId
+     * @returns {number}
+     */
+    nextRetryEtaMs(clientMessageId) {
+      const message = state.namespace.messages.get(clientMessageId);
+      return message ? message.nextRetryAt - state.clock.now() : 0;
     },
 
     /**
@@ -105,28 +166,48 @@ function createReadMethods(state) {
       return pendingRows(state.namespace.messages);
     },
 
-    /** @param {string} clientMessageId */
-    status(clientMessageId) {
-      const message = state.namespace.messages.get(clientMessageId);
-      return message ? message.status : "not-found";
-    },
-
-    /** @param {string} clientMessageId */
+    /**
+     * @param {string} clientMessageId
+     * @returns {number}
+     */
     retryCount(clientMessageId) {
       return state.namespace.messages.get(clientMessageId)?.retryCount ?? 0;
     },
 
-    /** @param {string} clientMessageId */
-    nextRetryEtaMs(clientMessageId) {
+    /**
+     * @param {string} clientMessageId
+     * @returns {string}
+     */
+    status(clientMessageId) {
       const message = state.namespace.messages.get(clientMessageId);
-      return message ? message.nextRetryAt - state.clock.now() : 0;
+      return message ? message.status : "not-found";
     },
   };
 }
 
-/** @param {import("./outbox_send.js").OutboxState} state */
+/**
+ * @param {OutboxState} state
+ * @returns {WatchMethods}
+ */
 function createWatchMethods(state) {
   return {
+    /**
+     * Registers a persistent listener called on every status transition
+     * (unlike `waitForStatus`, which fires once for one target status and
+     * then detaches) -- the DOM layer uses this to keep a pending row's
+     * status text current across "Sending" -> "Retrying" -> "Sent" without
+     * having to re-subscribe after each step.
+     * @param {string} clientMessageId
+     * @param {(status: string) => void} listener
+     * @returns {() => void} unsubscribe
+     */
+    onChange(clientMessageId, listener) {
+      const forId = state.listeners.get(clientMessageId) ?? new Set();
+      forId.add(listener);
+      state.listeners.set(clientMessageId, forId);
+      return () => forId.delete(listener);
+    },
+
     /**
      * @param {string} clientMessageId
      * @param {string} expected
@@ -134,11 +215,12 @@ function createWatchMethods(state) {
      */
     waitForStatus(clientMessageId, expected) {
       const current = state.namespace.messages.get(clientMessageId);
-      if (current && current.status === expected)
+      if (current?.status === expected) {
         return Promise.resolve(current.status);
+      }
 
       return new Promise((resolve) => {
-        const forId = state.listeners.get(clientMessageId) || new Set();
+        const forId = state.listeners.get(clientMessageId) ?? new Set();
         /** @param {string} status */
         const listener = (status) => {
           if (status === expected) {
@@ -150,27 +232,13 @@ function createWatchMethods(state) {
         state.listeners.set(clientMessageId, forId);
       });
     },
-
-    /**
-     * Registers a persistent listener called on every status transition
-     * (unlike `waitForStatus`, which fires once for one target status and
-     * then detaches) -- the DOM layer uses this to keep a pending row's
-     * status text current across "Sending" -> "Retrying" -> "Sent" without
-     * having to re-subscribe after each step.
-     * @param {string} clientMessageId
-     * @param {(status: string) => void} callback
-     * @returns {() => void} unsubscribe
-     */
-    onChange(clientMessageId, callback) {
-      const forId = state.listeners.get(clientMessageId) || new Set();
-      forId.add(callback);
-      state.listeners.set(clientMessageId, forId);
-      return () => forId.delete(callback);
-    },
   };
 }
 
-/** @param {import("./outbox_send.js").OutboxState} state */
+/**
+ * @param {OutboxState} state
+ * @returns {OnlineMethods}
+ */
 function createOnlineMethods(state) {
   function reportOnline() {
     state.online = true;
@@ -181,36 +249,40 @@ function createOnlineMethods(state) {
       if (
         message.status !== STATUS.RETRYING &&
         message.status !== STATUS.WAITING
-      )
+      ) {
         continue;
-      if (message.timerHandle !== undefined)
+      }
+      if (message.timerHandle !== undefined) {
         state.clock.clearTimer(message.timerHandle);
+      }
       message.nextRetryAt = state.clock.now();
-      attemptSend(state, message);
+      void attemptSend(state, message);
     }
   }
 
   return {
-    reportOnline,
-
     /** @param {string} name */
     reportBrowserEvent(name) {
-      if (name === "online") reportOnline();
+      if (name === "online") {
+        reportOnline();
+      }
       // Not the same as pausing the drain: reconnect owns that flag while it
       // fills a catch-up gap, and the two must be able to be true at once.
-      if (name === "offline") state.online = false;
+      if (name === "offline") {
+        state.online = false;
+      }
     },
+
+    reportOnline,
   };
 }
 
-/** @param {import("./outbox_send.js").OutboxState} state */
+/**
+ * @param {OutboxState} state
+ * @returns {LifecycleMethods}
+ */
 function createLifecycleMethods(state) {
   return {
-    reportAuthExpired() {
-      state.authExpired = true;
-      state.draining = false;
-    },
-
     /**
      * External pause/resume seam for `reconnect.js`'s ordered promotion
      * sequence (tech-doc 003: drain must stay paused until the catch-up
@@ -224,10 +296,17 @@ function createLifecycleMethods(state) {
       state.draining = false;
     },
 
+    reportAuthExpired() {
+      state.authExpired = true;
+      state.draining = false;
+    },
+
     resumeDrain() {
       // A session that ended stays paused on this page. A reconnect here, such as a promotion or a socket that
       // reopened under another member's sign-in in a second tab, must not send this queue again.
-      if (state.authExpired) return;
+      if (state.authExpired) {
+        return;
+      }
       state.draining = true;
       resumeOnOpen(state);
     },
@@ -250,6 +329,7 @@ function createLifecycleMethods(state) {
  * another. Omitting it keeps the outbox in memory only.
  *
  * @param {{userId: string, roomSlug: string, transport: (message: {clientMessageId: string, body: string, replyToMessageId?: string, attachmentIds?: string[]}) => Promise<TransportResult>, clock?: import("./clock.js").Clock, persistence?: import("./outbox_send.js").Persistence | undefined, onQueueFull?: () => void, onAuthExpired?: () => void}} options
+ * @returns {Outbox}
  */
 export function createOutbox({
   userId,
@@ -267,13 +347,13 @@ export function createOutbox({
   const key = namespaceKey(userId, roomSlug);
   const namespace = getOrCreateNamespace(key);
   const state = createOutboxState({
+    clock,
     namespace,
     namespaceKey: key,
-    persistence,
-    clock,
-    transport,
-    onQueueFull,
     onAuthExpired,
+    onQueueFull,
+    persistence,
+    transport,
   });
 
   resumeOnOpen(state);
@@ -285,9 +365,7 @@ export function createOutbox({
     ...createWatchMethods(state),
     ...createOnlineMethods(state),
     ...createLifecycleMethods(state),
-    /** @param {string} clientMessageId */
-    retry: (clientMessageId) => retryFailed(state, clientMessageId),
-    /** @param {string} clientMessageId */
     discard: (clientMessageId) => discardFailed(state, clientMessageId),
+    retry: (clientMessageId) => retryFailed(state, clientMessageId),
   };
 }

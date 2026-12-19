@@ -54,6 +54,19 @@ import {
 const CANONICAL_ROOM_SLUG = "ruang-keluarga";
 
 /**
+ * @param {unknown} value
+ * @returns {value is {id: string}}
+ */
+function isUploadedAttachment(value) {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "string"
+  );
+}
+
+/**
  * The real photo endpoints (`FamilyChatAttachmentController`): a multipart
  * upload and a DELETE, each behind the session CSRF header the GraphQL
  * transport already sends.
@@ -65,33 +78,43 @@ export async function uploadFamilyChatAttachment(file) {
   form.set("photo", file);
   const meta = document.querySelector("meta[name='csrf-token']");
   const response = await fetch("/family-chat/attachments", {
-    method: "POST",
+    body: form,
     credentials: "same-origin",
     headers: {
       "x-csrf-token": meta instanceof HTMLMetaElement ? meta.content : "",
     },
-    body: form,
+    method: "POST",
   });
-  if (!response.ok) throw new Error("photo upload failed");
-  return response.json();
+  if (!response.ok) {
+    throw new Error("photo upload failed");
+  }
+  /** @type {unknown} */
+  const uploaded = await response.json();
+  if (!isUploadedAttachment(uploaded)) {
+    throw new Error("photo upload failed");
+  }
+  return uploaded;
 }
 
 /** @param {string} id */
 export async function discardFamilyChatAttachment(id) {
   const meta = document.querySelector("meta[name='csrf-token']");
   await fetch(`/family-chat/attachments/${id}`, {
-    method: "DELETE",
     credentials: "same-origin",
     headers: {
       "x-csrf-token": meta instanceof HTMLMetaElement ? meta.content : "",
     },
+    method: "DELETE",
   });
 }
 
-/** @param {string} path @returns {string} */
+/**
+ * @param {string} path
+ * @returns {string}
+ */
 function parseRoomSlug(path) {
-  const match = /\/family-chat\/([^/?#]+)/u.exec(path);
-  return match?.[1] ?? CANONICAL_ROOM_SLUG;
+  const match = /\/family-chat\/(?<slug>[^/?#]+)/u.exec(path);
+  return match?.groups?.["slug"] ?? CANONICAL_ROOM_SLUG;
 }
 
 /**
@@ -127,20 +150,27 @@ function createAnnouncer(elements) {
  *   announce: (message: string) => void,
  * }} context
  * @param {RoomOptions} options
+ * @returns {{
+ *   composer: ReturnType<typeof createComposer>,
+ *   history: ReturnType<typeof createHistory>,
+ *   pageSource: ReturnType<typeof createRealPageSource>,
+ *   readMarker: ReturnType<typeof createReadMarker>,
+ *   replyTarget: ReturnType<typeof createReplyTarget>,
+ * }}
  */
 function createRoomResume(context, options) {
   const { roomSlug, userId, request, store, outbox, composerState, announce } =
     context;
   const readMarker = createReadMarker({
-    userId,
     roomSlug,
     storage: options.readStorage,
+    userId,
   });
   const pageSource = createRealPageSource(roomSlug, { request });
   const history = createHistory({
     fetchPage: pageSource.fetchPage,
-    store,
     readMarker,
+    store,
   });
   // One reply target per room, shared by the composer that sends it and the
   // action menu that sets it. Deliberately not part of the composer's own
@@ -148,26 +178,45 @@ function createRoomResume(context, options) {
   // different things.
   const replyTarget = createReplyTarget({ announce });
   const composer = createComposer({
-    outbox,
-    state: composerState,
-    replyTarget,
     onQueued: (message) =>
       store.renderPending({
         ...message,
         status: outbox.status(message.clientMessageId),
       }),
+    outbox,
+    replyTarget,
+    state: composerState,
   });
-  return { readMarker, pageSource, history, composer, replyTarget };
+  return { composer, history, pageSource, readMarker, replyTarget };
 }
 
 /**
- * @param {string} path e.g. "/family-chat/ruang-keluarga"
+ * A built room: its collaborators and what it resumes from.
+ * @typedef {{
+ *   clock: import("./family_chat/clock.js").Clock,
+ *   discardAttachment: (id: string) => Promise<void>,
+ *   outbox: Awaited<ReturnType<typeof createRoomPushAndOutbox>>["outbox"],
+ *   push: Awaited<ReturnType<typeof createRoomPushAndOutbox>>["push"],
+ *   reconnect: ReturnType<typeof createRoomStoreAndReconnect>["reconnect"],
+ *   request: GraphqlRequest,
+ *   roomSlug: string,
+ *   store: ReturnType<typeof createRoomStoreAndReconnect>["store"],
+ *   uploadAttachment: (file: File) => Promise<{id: string}>,
+ *   userId: string,
+ * } & ReturnType<typeof createRoomResume>} Room
+ */
+
+/**
+ * @param {string} path - e.g. "/family-chat/ruang-keluarga"
  * @param {RoomOptions} options
+ * @returns {Promise<Room | null>}
  */
 export async function initRoom(path, options = {}) {
   const elements = findElements();
   // Not the family chat route; nothing to build.
-  if (!elements.room) return null;
+  if (!elements.room) {
+    return null;
+  }
 
   const roomSlug = parseRoomSlug(path);
   const clock = options.clock ?? createSystemClock();
@@ -192,20 +241,20 @@ export async function initRoom(path, options = {}) {
 
   const announce = createAnnouncer(elements);
   const resume = createRoomResume(
-    { roomSlug, userId, request, store, outbox, composerState, announce },
+    { announce, composerState, outbox, request, roomSlug, store, userId },
     options,
   );
   const room = {
-    roomSlug,
-    userId,
     clock,
-    request,
-    uploadAttachment: options.uploadAttachment ?? uploadFamilyChatAttachment,
     discardAttachment: options.discardAttachment ?? discardFamilyChatAttachment,
     outbox,
-    store,
     push,
     reconnect,
+    request,
+    roomSlug,
+    store,
+    uploadAttachment: options.uploadAttachment ?? uploadFamilyChatAttachment,
+    userId,
     ...resume,
   };
 
@@ -219,16 +268,19 @@ export async function initRoom(path, options = {}) {
  * authenticated visitor's own ID read from that same shell -- the only way
  * the browser ever learns which sender is "own" for `real_store.js`'s
  * left/right message split.
- * @param {RoomCollaborators} [collaborators] the real browser's by default.
+ * @param {RoomCollaborators} [collaborators] - the real browser's by default.
+ * @returns {Promise<Room | null>}
  */
 export function initRoomFromDocument(collaborators = {}) {
-  const familyChatRoom =
-    /** @type {HTMLElement | null} */
-    (document.querySelector('[data-role="family-chat-room"]'));
-  if (!familyChatRoom) return Promise.resolve(null);
+  const familyChatRoom = document.querySelector(
+    '[data-role="family-chat-room"]',
+  );
+  if (!(familyChatRoom instanceof HTMLElement)) {
+    return Promise.resolve(null);
+  }
 
-  const currentUserId = familyChatRoom.dataset["currentUserId"];
-  return initRoom(window.location.pathname, {
+  const { currentUserId } = familyChatRoom.dataset;
+  return initRoom(globalThis.window.location.pathname, {
     ...collaborators,
     ...(currentUserId ? { user: { id: currentUserId } } : {}),
   });

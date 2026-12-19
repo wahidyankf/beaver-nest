@@ -15,15 +15,15 @@ describe("the row the outbox stores", () => {
   it("never carries bodyHtml, even when the message it is built from has one", () => {
     // Not annotated as a QueuedMessage: the server HTML is an extra field the queue must never persist.
     const queued = {
-      clientMessageId: "c-1",
+      attempt: 1,
       body: "**not yet**",
       bodyHtml:
         '<div class="markdown-body"><p><strong>not yet</strong></p></div>',
-      status: "Sending",
-      attempt: 1,
-      retryCount: 0,
+      clientMessageId: "c-1",
       createdAt: CREATED_AT,
       nextRetryAt: 0,
+      retryCount: 0,
+      status: "Sending",
       timerHandle: null,
     };
     const row = toRow(NAMESPACE, queued);
@@ -34,13 +34,13 @@ describe("the row the outbox stores", () => {
 
   it("holds exactly the outbox fields for an ordinary queued message", () => {
     const row = toRow(NAMESPACE, {
-      clientMessageId: "c-2",
-      body: "Dinner is ready",
-      status: "Sending",
       attempt: 1,
-      retryCount: 0,
+      body: "Dinner is ready",
+      clientMessageId: "c-2",
       createdAt: CREATED_AT,
       nextRetryAt: 0,
+      retryCount: 0,
+      status: "Sending",
       timerHandle: null,
     });
 

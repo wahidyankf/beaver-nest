@@ -9,11 +9,20 @@ import {
   screenOf,
 } from "../support/sticky-room";
 
-// chat.feature, Rule "Codex header and composer stay in place while the messages scroll". Every box is read from the
+// Steps for chat.feature, Rule "Codex header and composer stay in place while the messages scroll". Every box is read from the
 // rendered page in Chromium at the served origin. The page itself never scrolls; only the conversation does. The
 // soft-keyboard scenarios live in codex-sticky-keyboard.steps.ts.
 
 const { Given, Then, When } = createBdd();
+
+const HALF = 0.5;
+// Layout rounds edges to fractions of a pixel, so edge checks allow half a pixel.
+const SUBPIXEL_TOLERANCE_PX = 0.5;
+// One wheel turn over the header, far enough to scroll a page that could scroll.
+const WHEEL_SCROLL_PX = 300;
+// The message box shows at least two lines of text.
+const MIN_BOX_LINES = 2;
+const MIN_HEADER_HEIGHT_PX = 40;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex header and composer stay in place while the messages scroll
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The last Codex message is not hidden behind the composer
@@ -30,7 +39,7 @@ const NEWEST = [
 
 Given(
   "a Codex conversation holds {int} messages",
-  async ({ page: _page }, count) => {
+  async ({ page: _page }, count: number) => {
     await saveChatWithMessages(instanceIdentities().admin.username, count);
   },
 );
@@ -42,20 +51,22 @@ When(
     const overflows = await conversation.evaluate(
       (element) => element.scrollHeight > element.clientHeight,
     );
-    if (!overflows)
+    if (!overflows) {
       throw new Error("the conversation does not overflow its box");
+    }
     await conversation.evaluate((element) => {
+      const halfWay = 0.5;
       element.scrollTop = Math.floor(
-        (element.scrollHeight - element.clientHeight) / 2,
+        (element.scrollHeight - element.clientHeight) * halfWay,
       );
     });
     await expect
-      .poll(() => conversation.evaluate((element) => element.scrollTop))
+      .poll(async () => conversation.evaluate((element) => element.scrollTop))
       .toBeGreaterThan(0);
     await saveScrolledRoom(page, $testInfo, "codex", {
-      scroller: CONVERSATION,
-      header: HEADER,
       composer: COMPOSER,
+      header: HEADER,
+      scroller: CONVERSATION,
     });
   },
 );
@@ -94,9 +105,9 @@ Then("the page does not scroll", async ({ page }) => {
   const scroll = await page.evaluate(() => {
     const root = document.scrollingElement ?? document.documentElement;
     return {
-      vertical: root.scrollHeight - root.clientHeight,
       horizontal: root.scrollWidth - root.clientWidth,
       offset: window.scrollY,
+      vertical: root.scrollHeight - root.clientHeight,
     };
   });
   expect(scroll.vertical, "vertical page overflow").toBeLessThanOrEqual(1);
@@ -109,17 +120,19 @@ Then("the page does not scroll", async ({ page }) => {
       : HEADER;
   const header = await boxOf(page, headerSelector);
   await page.mouse.move(
-    header.x + header.width / 2,
-    header.y + header.height / 2,
+    header.x + header.width * HALF,
+    header.y + header.height * HALF,
   );
-  await page.mouse.wheel(0, 300);
+  await page.mouse.wheel(0, WHEEL_SCROLL_PX);
   // Two frames let a scroll the wheel started land before the offset is read.
   const offsetAfterWheel = await page.evaluate(
-    () =>
+    async () =>
       new Promise<number>((resolve) => {
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => resolve(window.scrollY)),
-        );
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve(window.scrollY);
+          });
+        });
       }),
   );
   expect(offsetAfterWheel, "the page offset after a scroll attempt").toBe(0);
@@ -137,7 +150,7 @@ Then(
         Number(style.paddingBottom.replace("px", "")) +
         Number(style.borderTopWidth.replace("px", "")) +
         Number(style.borderBottomWidth.replace("px", ""));
-      return { lineHeight, chrome };
+      return { chrome, lineHeight };
     });
     const box = await boxOf(page, TEXTAREA);
     const cap = lines * limit.lineHeight + limit.chrome;
@@ -152,17 +165,17 @@ Then("the Codex message box is at least two lines tall", async ({ page }) => {
   const metrics = await page.locator(TEXTAREA).evaluate((element) => {
     const style = getComputedStyle(element);
     return {
-      lineHeight: Number(style.lineHeight.replace("px", "")),
       chrome:
         Number(style.paddingTop.replace("px", "")) +
         Number(style.paddingBottom.replace("px", "")) +
         Number(style.borderTopWidth.replace("px", "")) +
         Number(style.borderBottomWidth.replace("px", "")),
+      lineHeight: Number(style.lineHeight.replace("px", "")),
     };
   });
   const box = await boxOf(page, TEXTAREA);
   expect(box.height, "the message box height").toBeGreaterThanOrEqual(
-    2 * metrics.lineHeight + metrics.chrome - 1,
+    MIN_BOX_LINES * metrics.lineHeight + metrics.chrome - 1,
   );
 });
 
@@ -172,12 +185,14 @@ Then(
   "the Codex header keeps its full height and its controls stay inside it",
   async ({ page }) => {
     const header = await boxOf(page, HEADER);
-    expect(header.height, "the header height").toBeGreaterThanOrEqual(40);
+    expect(header.height, "the header height").toBeGreaterThanOrEqual(
+      MIN_HEADER_HEIGHT_PX,
+    );
     const conversation = await boxOf(page, CONVERSATION);
     expect(
       conversation.y,
       "the conversation starts below the header",
-    ).toBeGreaterThanOrEqual(header.y + header.height - 0.5);
+    ).toBeGreaterThanOrEqual(header.y + header.height - SUBPIXEL_TOLERANCE_PX);
     const controls = await page
       .locator(
         `${HEADER} button, ${HEADER} select, ${HEADER} a, ${HEADER} input`,
@@ -188,10 +203,10 @@ Then(
           .map((node) => {
             const rect = node.getBoundingClientRect();
             return {
-              top: rect.top,
               bottom: rect.bottom,
               left: rect.left,
               right: rect.right,
+              top: rect.top,
             };
           }),
       );
@@ -200,16 +215,16 @@ Then(
     );
     for (const control of controls) {
       expect(control.top, "a control's top edge").toBeGreaterThanOrEqual(
-        header.y - 0.5,
+        header.y - SUBPIXEL_TOLERANCE_PX,
       );
       expect(control.bottom, "a control's bottom edge").toBeLessThanOrEqual(
-        header.y + header.height + 0.5,
+        header.y + header.height + SUBPIXEL_TOLERANCE_PX,
       );
       expect(control.left, "a control's left edge").toBeGreaterThanOrEqual(
-        header.x - 0.5,
+        header.x - SUBPIXEL_TOLERANCE_PX,
       );
       expect(control.right, "a control's right edge").toBeLessThanOrEqual(
-        header.x + header.width + 0.5,
+        header.x + header.width + SUBPIXEL_TOLERANCE_PX,
       );
     }
   },

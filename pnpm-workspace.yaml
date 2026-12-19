@@ -1,0 +1,30 @@
+# pnpm workspace settings for beaver-nest. pnpm 12.29.0 reads these keys; `minimumReleaseAge` is in minutes.
+# A version published less than seven days ago is never resolved, so every dependency is at least a week old.
+minimumReleaseAge: 10080
+# Transitive dependencies may not come from git, a tarball URL, or a directory.
+blockExoticSubdeps: true
+# A package may not resolve to an older trust level than the one an earlier release of it had.
+trustPolicy: no-downgrade
+# A dependency's install or build script runs only when allowBuilds names it.
+strictDepBuilds: true
+# `pnpm run` refuses to start on a stale node_modules.
+verifyDepsBeforeRun: error
+allowBuilds:
+  # The Nx postinstall step, which the earlier installs also ran; Nx runs every task target in this repository.
+  nx: true
+  # Builds the file watcher from source only when no prebuilt binary matches; the Tailwind CLI uses it.
+  "@parcel/watcher": true
+overrides:
+  # Transitive security fixes. Each entry lifts only the vulnerable range to the lowest release that closes every
+  # advisory `pnpm audit` reports for it. Each release is at least 14 days old, the floor the owner's dependency rule
+  # sets in docs/reference/security-waivers.md, which also lists the ages.
+  "dompurify@<3.5.0": 3.5.0
+  "fast-uri@>=3.0.0 <3.1.9": 3.1.9
+  "js-yaml@>=4.0.0 <4.3.2": 4.3.2
+  "katex@>=0.11.0 <0.18.2": 0.18.2
+  "minimatch@>=7.0.0 <11.0.10": 11.0.10
+  "semver@>=7.0.0 <7.8.6": 7.8.6
+  "source-map-js@>=1.0.0 <1.2.2": 1.2.2
+  "undici@>=7.0.0 <7.30.1": 7.30.1
+  "vite@>=8.3.0 <8.3.7": 8.3.7
+  "ws@>=8.0.0 <8.23.0": 8.23.0

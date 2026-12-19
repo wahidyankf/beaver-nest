@@ -1,12 +1,19 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { messageById } from "../support/family-chat-gestures";
 import { scenario } from "../support/family-chat-reply";
 
-// family_chat.feature's "The actions control is visible and large enough to press" and the press that clears a native
+// Steps for family_chat.feature's "The actions control is visible and large enough to press" and the press that clears a native
 // selection. Boxes and computed styles are read in Chromium at the served origin, at every viewport the Outline names.
 
 const { Then, When } = createBdd();
+
+// The smallest touch target a visitor can press reliably.
+const MIN_TOUCH_TARGET_PX = 44;
+const HALF = 0.5;
+// The press is held this much longer than the long-press time.
+const HOLD_MARGIN_MS = 100;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The actions control is visible, large enough to press, beside its bubble and inside the history
 
@@ -30,17 +37,21 @@ async function boxOf(page: Page, selector: string): Promise<Box> {
   // A selector that matches nothing fails here with its name, not at the test timeout.
   await element.waitFor({ state: "attached", timeout: 5000 });
   const box = await element.boundingBox();
-  if (!box) throw new Error(`no box for ${selector}`);
+  if (!box) {
+    throw new Error(`no box for ${selector}`);
+  }
   return box;
 }
 
 async function historyBox(page: Page): Promise<Box> {
   const box = await page.locator(HISTORY).boundingBox();
-  if (!box) throw new Error("no box for the history");
+  if (!box) {
+    throw new Error("no box for the history");
+  }
   return box;
 }
 
-function overlaps(a: Box, b: Box): boolean {
+function overlaps(a: Readonly<Box>, b: Readonly<Box>): boolean {
   return (
     a.x < b.x + b.width &&
     a.x + a.width > b.x &&
@@ -66,8 +77,12 @@ Then(
   "the actions control of that message is at least 44 by 44 CSS pixels",
   async ({ page }) => {
     const box = await boxOf(page, MORE);
-    expect(box.width, "actions control width").toBeGreaterThanOrEqual(44);
-    expect(box.height, "actions control height").toBeGreaterThanOrEqual(44);
+    expect(box.width, "actions control width").toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
+    );
+    expect(box.height, "actions control height").toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
+    );
   },
 );
 
@@ -115,8 +130,10 @@ When(
     const message = messageById(page, scenario.targetId);
     await message.scrollIntoViewIfNeeded();
     const box = await message.boundingBox();
-    if (!box) throw new Error("the message has no box to press");
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    if (!box) {
+      throw new Error("the message has no box to press");
+    }
+    await page.mouse.move(box.x + box.width * HALF, box.y + box.height * HALF);
     await page.mouse.down();
     await message.locator(BODY).evaluate((body) => {
       const range = document.createRange();
@@ -126,11 +143,11 @@ When(
       selection?.addRange(range);
     });
     await page.evaluate(
-      (ms) =>
+      async (ms) =>
         new Promise<void>((resolve) => {
           setTimeout(resolve, ms);
         }),
-      holdMs + 100,
+      holdMs + HOLD_MARGIN_MS,
     );
     await page.mouse.up();
   },
@@ -138,7 +155,7 @@ When(
 
 Then("no text is selected in the room", async ({ page }) => {
   await expect
-    .poll(() =>
+    .poll(async () =>
       page.evaluate(() => globalThis.getSelection()?.toString() ?? ""),
     )
     .toBe("");

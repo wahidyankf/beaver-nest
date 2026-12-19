@@ -4,7 +4,7 @@ import type {
 } from "./family_chat_steps_base.steps";
 import { assertThat } from "./family_chat_steps_base.steps";
 import { activePage, device } from "./support/browser_room";
-import { asDouble } from "../support/boundary";
+import { asDom, asDouble } from "../support/boundary";
 import { declarationsFor } from "../support/shipped_css";
 import { familyLaidOutEnv } from "./family_chat_phone_support";
 
@@ -23,7 +23,7 @@ const registry: StepDefinition[] = [];
 
 export function step(
   expression: string,
-  handler: (...args: string[]) => void | Promise<void>,
+  handler: (...args: readonly string[]) => void | Promise<void>,
 ): void {
   const wrapped: StepHandler = async (context, ...args) => {
     await handler(...args);
@@ -48,7 +48,9 @@ function headerElement(): HTMLElement {
   const header = activePage().document.querySelector<HTMLElement>(
     ".family-chat-header",
   );
-  if (!header) throw new Error("the room shows no header");
+  if (!header) {
+    throw new Error("the room shows no header");
+  }
   return header;
 }
 
@@ -56,19 +58,29 @@ function titleElement(): HTMLElement {
   const title = activePage().document.querySelector<HTMLElement>(
     "#family-chat-room-title",
   );
-  if (!title) throw new Error("the room shows no title");
+  if (!title) {
+    throw new Error("the room shows no title");
+  }
   return title;
 }
 
 function pushControl(): HTMLButtonElement {
-  const control = activePage().elements.pushControl;
-  if (!control) throw new Error("the room shows no push control");
+  const control = asDom<HTMLButtonElement | null>(
+    activePage().elements.pushControl,
+  );
+  if (!control) {
+    throw new Error("the room shows no push control");
+  }
   return control;
 }
 
 function pushDisable(): HTMLButtonElement {
-  const disable = activePage().elements.pushDisable;
-  if (!disable) throw new Error("the room shows no push disable control");
+  const disable = asDom<HTMLButtonElement | null>(
+    activePage().elements.pushDisable,
+  );
+  if (!disable) {
+    throw new Error("the room shows no push disable control");
+  }
   return disable;
 }
 
@@ -101,8 +113,8 @@ step("the header fits its own content", () => {
 step("the room title shows {string} without truncation", (name) => {
   const title = titleElement();
   assertThat(
-    (title.textContent ?? "").trim() === name,
-    `the room title reads ${JSON.stringify(title.textContent?.trim())}`,
+    title.textContent.trim() === name,
+    `the room title reads ${JSON.stringify(title.textContent.trim())}`,
   );
   // The fallback when the title truly runs out of room: one line, cut with
   // an ellipsis, never wrapped onto a second row or clipped by the header.
@@ -129,8 +141,8 @@ step("the room title shows {string} without truncation", (name) => {
 step("the notifications control visibly reads {string}", (text) => {
   const control = pushControl();
   assertThat(
-    (control.textContent ?? "").trim() === text,
-    `the push control visibly reads ${JSON.stringify(control.textContent?.trim())}`,
+    control.textContent.trim() === text,
+    `the push control visibly reads ${JSON.stringify(control.textContent.trim())}`,
   );
 });
 
@@ -145,8 +157,8 @@ step("the notifications control is named {string}", (name) => {
 step("the turn-off control visibly reads {string}", (text) => {
   const disable = pushDisable();
   assertThat(
-    (disable.textContent ?? "").trim() === text,
-    `the turn-off control visibly reads ${JSON.stringify(disable.textContent?.trim())}`,
+    disable.textContent.trim() === text,
+    `the turn-off control visibly reads ${JSON.stringify(disable.textContent.trim())}`,
   );
 });
 
@@ -159,7 +171,7 @@ step("the turn-off control is named {string}", (name) => {
 });
 
 step("the first message starts below the header", () => {
-  // happy-dom lays nothing out, so the unit layer proves the structural
+  // Happy-dom lays nothing out, so the unit layer proves the structural
   // cause instead of the boxes: the header stays in the normal flow (never
   // fixed or absolute, so it cannot paint over the history) and sizes to
   // its own content (no fixed clamp the content can overflow). Chromium

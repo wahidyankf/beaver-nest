@@ -20,7 +20,7 @@ dispatch nested agents.
 ## Generate Your Agent Adapters
 
 Agent adapters are generated on each machine and ignored by Git; instruction and skill adapters stay committed.
-`npm install`, a merge, a branch checkout, and a harness session start generate them for you. Each of these only warns
+`pnpm install`, a merge, a branch checkout, and a harness session start generate them for you. Each of these only warns
 when it cannot, and a plain clone runs none of them. To generate by hand:
 
 ```sh
@@ -29,7 +29,7 @@ rtk ./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rh
 
 The first pull past the change that untracked them deletes the old adapters from your checkout, so generate again. A
 new linked worktree gets them from the `post-checkout` hook when the checkout that adds it has hooks installed, and
-otherwise at its first `npm install`. After `git pull --rebase` with local commits, generate by hand: the hook runs
+otherwise at its first `pnpm install`. After `git pull --rebase` with local commits, generate by hand: the hook runs
 before those commits are replayed.
 
 Codex, Claude Code, Command Code, and Muse register the generator in their session-start hook settings; Pi and OpenCode
@@ -52,7 +52,7 @@ exercised in the earlier documentation pass. Adapter generation and static parit
 v0.12.0, before machine-local adapters. The pinned release is v0.20.0, so check static parity with `./rhino harness
 adapters validate`; native runtime discovery and enforcement remain unverified.
 
-1. Install repository prerequisites and run `npm install` from the repository root.
+1. Install repository prerequisites and run `pnpm install` from the repository root.
 2. Install and authenticate only the harness you intend to use. Keep credentials and user-global configuration outside
    the repository.
 3. Trust the cloned project when the harness asks. Review committed project configuration before accepting MCP startup.
@@ -72,7 +72,7 @@ From the repository root, use the harness's native discovery or context view to 
   `.claude/skills/` for each;
 - in Claude Code and OpenCode, every canonical agent under `agents/`, such as `web-researcher` and `swe-developer`, is
   available as a project subagent;
-- `nx-mcp` resolves to the local executable vector `npx nx mcp` in the existing root `.mcp.json`; and
+- `nx-mcp` resolves to the local executable vector `pnpm exec nx mcp` in the existing root `.mcp.json`; and
 - `web-researcher` can read repository context and use web search/fetch, but cannot edit files or run shell commands,
   and its definition forbids spawning another agent.
 

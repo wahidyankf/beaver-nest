@@ -26,7 +26,7 @@ const registry: StepDefinition[] = [];
 
 function step(
   expression: string,
-  handler: (...args: string[]) => void | Promise<void>,
+  handler: (...args: readonly string[]) => void | Promise<void>,
 ): void {
   const wrapped: StepHandler = async (context, ...args) => {
     await handler(...args);
@@ -44,7 +44,10 @@ export function resetFamilyChatFollow(): void {
   closeRegion();
 }
 
-/** Whether the reader is at the newest message: their position is the largest the history allows. */
+/**
+ * Whether the reader is at the newest message: their position is the largest the history allows.
+ * @returns {boolean} Whether the reader is at the newest message.
+ */
 function atNewest(): boolean {
   const { metrics } = currentRegion();
   return metrics.top === metrics.content - metrics.box;
@@ -63,7 +66,9 @@ step("a visitor is at the bottom of the family chat conversation", () => {
 step(
   "Ayah has sent a family chat message with a mermaid flowchart that is not yet drawn",
   () => {
-    if (!hasRegion()) openRegion(HISTORY_CONTENT_PX, HISTORY_BOX_PX);
+    if (!hasRegion()) {
+      openRegion(HISTORY_CONTENT_PX, HISTORY_BOX_PX);
+    }
     const current = currentRegion();
     const marker = document.createElement("pre");
     marker.dataset["bnestDiagram"] = "mermaid";

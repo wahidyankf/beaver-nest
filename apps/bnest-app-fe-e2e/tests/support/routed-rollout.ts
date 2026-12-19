@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { ensureCandidate, stopAllCandidates } from "./candidate-pool";
 import {
   adminPort,
@@ -12,9 +13,71 @@ import {
   routedEnvironment,
 } from "./routed-rollout-env";
 
+const HTTP_OK = 200;
+
 // The storage of a scenario is its test instance (`active-instance.ts`), spawned before the scenario and
 // deleted after it. Nothing here captures, restores or migrates storage.
 let routedPort = primaryPort;
+
+function caddyfile(
+  listenerPort: number,
+  upstreamPort: number,
+  controlPort: number,
+): string {
+  return `{
+  admin 127.0.0.1:${controlPort}
+  auto_https off
+}
+
+http://127.0.0.1:${listenerPort}, http://localhost:${listenerPort} {
+  reverse_proxy 127.0.0.1:${upstreamPort}
+}
+`;
+}
+
+async function reloadRoute(
+  page: Page,
+  targetPort: number,
+  verifyLiveView: boolean,
+): Promise<void> {
+  const revision = requiredRevision(targetPort);
+  const result = spawnSync(
+    caddyBinary,
+    [
+      "reload",
+      "--config",
+      "-",
+      "--adapter",
+      "caddyfile",
+      "--address",
+      `127.0.0.1:${adminPort}`,
+    ],
+    {
+      encoding: "utf8",
+      input: caddyfile(publicPort, targetPort, adminPort),
+    },
+  );
+
+  if (result.error) {
+    throw result.error;
+  }
+  if (result.status !== 0) {
+    throw new Error(`Caddy route reload failed: ${result.stderr}`);
+  }
+
+  routedPort = targetPort;
+  await expect
+    .poll(async () => {
+      const response = await page.request.get("/health/ready");
+      return response.status() === HTTP_OK
+        ? response.headers()["x-bnest-revision"]
+        : undefined;
+    })
+    .toBe(revision);
+  if (verifyLiveView) {
+    await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
+  }
+}
 
 export async function promoteCompatibleCandidate(
   page: Page,
@@ -23,7 +86,7 @@ export async function promoteCompatibleCandidate(
   // controller, never a LiveView (tech-doc 005), so its own caller passes
   // `false` and proves reconnect through its own real readiness signal
   // instead (see `family-chat.steps.ts`'s "the prior-slot socket closes").
-  options: { verifyLiveView?: boolean } = {},
+  options: Readonly<{ verifyLiveView?: boolean }> = {},
 ): Promise<{
   previousPort: number;
   previousRevision: string;
@@ -54,48 +117,6 @@ export async function stopRoutedCandidates(): Promise<void> {
   await stopAllCandidates();
 }
 
-async function reloadRoute(
-  page: Page,
-  targetPort: number,
-  verifyLiveView: boolean,
-): Promise<void> {
-  const revision = requiredRevision(targetPort);
-  const result = spawnSync(
-    caddyBinary,
-    [
-      "reload",
-      "--config",
-      "-",
-      "--adapter",
-      "caddyfile",
-      "--address",
-      `127.0.0.1:${adminPort}`,
-    ],
-    {
-      input: caddyfile(publicPort, targetPort, adminPort),
-      encoding: "utf8",
-    },
-  );
-
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`Caddy route reload failed: ${result.stderr}`);
-  }
-
-  routedPort = targetPort;
-  await expect
-    .poll(async () => {
-      const response = await page.request.get("/health/ready");
-      return response.status() === 200
-        ? response.headers()["x-bnest-revision"]
-        : undefined;
-    })
-    .toBe(revision);
-  if (verifyLiveView) {
-    await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
-  }
-}
-
 export function runLiveMix(expression: string): {
   status: number;
   stderr: string;
@@ -103,29 +124,15 @@ export function runLiveMix(expression: string): {
 } {
   const result = spawnSync("mix", ["run", "-e", expression], {
     cwd: appDirectory,
-    env: routedEnvironment(),
     encoding: "utf8",
+    env: routedEnvironment(),
   });
-  if (result.error) throw result.error;
+  if (result.error) {
+    throw result.error;
+  }
   return {
     status: result.status ?? 1,
-    stderr: result.stderr ?? "",
-    stdout: result.stdout ?? "",
+    stderr: result.stderr,
+    stdout: result.stdout,
   };
-}
-
-function caddyfile(
-  listenerPort: number,
-  upstreamPort: number,
-  controlPort: number,
-): string {
-  return `{
-  admin 127.0.0.1:${controlPort}
-  auto_https off
-}
-
-http://127.0.0.1:${listenerPort}, http://localhost:${listenerPort} {
-  reverse_proxy 127.0.0.1:${upstreamPort}
-}
-`;
 }

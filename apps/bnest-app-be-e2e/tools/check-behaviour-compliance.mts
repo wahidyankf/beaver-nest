@@ -13,8 +13,8 @@ const testsRoot = path.join(workspaceRoot, "apps/bnest-app-be-e2e/tests");
 const playwrightConfig = "apps/bnest-app-be-e2e/playwright.config.mts";
 const directSpecPattern = /\.spec\.(?:[cm]?[jt]s)$/u;
 
-function runBddgen(args: string[]): string {
-  const result = spawnSync("npm", ["exec", "--", "bddgen", ...args], {
+function runBddgen(args: readonly string[]): string {
+  const result = spawnSync("pnpm", ["exec", "bddgen", ...args], {
     cwd: workspaceRoot,
     encoding: "utf8",
     env: { ...process.env, FORCE_COLOR: "0" },
@@ -60,7 +60,8 @@ async function main(): Promise<void> {
     playwrightConfig,
     "--unused-steps",
   ]);
-  const unusedCount = /Unused steps \((\d+)\):/u.exec(unusedOutput)?.[1];
+  const unusedCount = /Unused steps \((?<count>\d+)\):/u.exec(unusedOutput)
+    ?.groups?.["count"];
 
   if (unusedCount === undefined) {
     throw new Error(

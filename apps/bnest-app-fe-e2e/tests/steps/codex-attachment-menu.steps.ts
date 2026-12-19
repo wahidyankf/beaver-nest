@@ -21,12 +21,12 @@ When(
 
 Then("the focus is on the {string} choice", async ({ page }, name: string) => {
   await expect(
-    page.locator(ATTACH_MENU).getByRole("menuitem", { name, exact: true }),
+    page.locator(ATTACH_MENU).getByRole("menuitem", { exact: true, name }),
   ).toBeFocused();
 });
 
 Then("the focus is on the {string} button", async ({ page }, name: string) => {
-  await expect(page.getByRole("button", { name, exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { exact: true, name })).toBeFocused();
 });
 
 Then("the attach menu is closed", async ({ page }) => {

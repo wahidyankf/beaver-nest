@@ -121,7 +121,7 @@ Capture the routed slot and revision so the cutover can be shown to have changed
 
 ```sh
 . <machine-local>/deploy-env.sh
-npm exec -- nx run -p bnest-app -t proxy:status
+pnpm exec nx run -p bnest-app -t proxy:status
 curl -fsS http://127.0.0.1:4100/health/ready
 curl -fsS "$BNEST_PRODUCTION_ORIGIN/health/ready"
 ```
@@ -131,10 +131,10 @@ curl -fsS "$BNEST_PRODUCTION_ORIGIN/health/ready"
 ```sh
 . <machine-local>/deploy-env.sh
 rtk ./hippo run --class transactional --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p bnest-app -t release:run -- --revision <sha>
+  pnpm exec nx run -p bnest-app -t release:run -- --revision <sha>
 ```
 
-The repository's shell guard refuses `npm exec` without an outer `./hippo run`, so the target is wrapped even though it
+The repository's shell guard refuses `pnpm exec` without an outer `./hippo run`, so the target is wrapped even though it
 is self-guarded; the nested admission works and does not stall.
 
 The run takes tens of minutes because it executes the full gate manifest before building. Expect it to be long-running
@@ -164,7 +164,7 @@ Rollout and rollback floor, per [ADR 008](../explanation/decisions/008-single-st
 The routed backend, not only the candidate, must serve the intended revision:
 
 ```sh
-npm exec -- nx run -p bnest-app -t proxy:status
+pnpm exec nx run -p bnest-app -t proxy:status
 curl -fsS http://127.0.0.1:4100/health/ready
 curl -fsS "$BNEST_PRODUCTION_ORIGIN/health/ready"
 lsof -nP -iTCP:4000 -iTCP:4001 -sTCP:LISTEN   # exactly one slot listens
@@ -204,18 +204,21 @@ BNEST_DEPLOY_ROOT=$(dirname "$(dirname "$release")")
 
 Check these before the first `release:run` on a Linux host:
 
+- mise must be installed, and `mise install` must have run in the release checkout, so `node` and `pnpm` resolve to the
+  versions `.mise.toml` pins. Put mise's shims on `PATH` in the deploy environment file. The release tool writes the
+  directory of the Node.js it runs under into each unit's `PATH`, so run `release:run` under mise's Node.js.
 - `lsof` must be installed, from the `lsof` package. The release tool reads the listening ports with it during
   preflight. Without it, preflight stops with `The active production port has no listener`, before any gate or cutover.
   On a host that lacks both tools, the run stops on `flock` first, because the capacity check, which calls the HIPPO
   wrapper, runs before the port check.
 - `flock` must be installed, from the `util-linux` package. Every `./hippo run` takes HIPPO's install guard with `flock`
   on Linux, so without it each run stops with exit `125` before it starts anything. Check with `command -v flock`.
-- The release's end-to-end gates and its routed proof launch Chromium through `@playwright/test`. `npm ci` does not
-  download that browser, so install the pinned Chromium once per host, from the repository root:
+- The release's end-to-end gates and its routed proof launch Chromium through `@playwright/test`. `pnpm install` does
+  not download that browser, so install the pinned Chromium once per host, from the repository root:
 
   ```sh
   ./hippo run --class transactional --resource-tier standard --disk-path . -- \
-    npm exec -- playwright install --with-deps chromium
+    pnpm exec playwright install --with-deps chromium
   ```
 
   This is the command CI runs, under the same HIPPO wrapper. `--with-deps` also installs the browser's system libraries
@@ -230,7 +233,7 @@ Check these before the first `release:run` on a Linux host:
   worktree, never the checkout the release tool runs from. Keep that checkout clean: `release:run` refuses any source
   that is not clean `origin/main`.
 - Tailscale Serve must already route `BNEST_PRODUCTION_ORIGIN` to Caddy on port `4100` before `release:run`. Run
-  `npm exec -- nx run -p bnest-app -t tailnet:up` once, and confirm it with `tailnet:status`. The routed proof opens a
+  `pnpm exec nx run -p bnest-app -t tailnet:up` once, and confirm it with `tailnet:status`. The routed proof opens a
   browser against `BNEST_PRODUCTION_ORIGIN` after promotion. Without the route, that proof fails, and the release rolls
   the route back.
 

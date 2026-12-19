@@ -29,21 +29,21 @@ function stopWithSource(): {
   const stop = messageWith("3", `${BODY_OPEN}<p>plain</p></div>`);
   const list = listOf(stop);
   const figure = drawnFigure({
+    focusable: false,
     image: {
+      height: 200,
       src: "data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C%2Fsvg%3E",
       width: 500,
-      height: 200,
     },
     kind: "Flowchart",
     source: "flowchart TD\n  A[Pick up] --> B[Dinner]",
-    focusable: false,
   });
   within(stop, '[data-role="family-chat-message-body"]').append(figure);
   const pre = must(
     figure.querySelector<HTMLElement>(".bnest-diagram-source pre"),
     'figure.querySelector<HTMLElement>(".bnest-diagram-source pre")',
   );
-  return { stop, list, pre };
+  return { list, pre, stop };
 }
 
 describe("syncContentStops: moving the stop: lowering and naming", () => {
@@ -109,14 +109,14 @@ describe("syncContentStops: moving the stop: overflow", () => {
     const stop = messageWith("3", `${BODY_OPEN}<p>plain</p></div>`);
     const list = listOf(stop);
     const figure = drawnFigure({
+      focusable: false,
       image: {
+        height: 200,
         src: "data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C%2Fsvg%3E",
         width: 500,
-        height: 200,
       },
       kind: "Flowchart",
       source: "flowchart TD",
-      focusable: false,
     });
     within(stop, '[data-role="family-chat-message-body"]').append(figure);
     syncContentStops(itemsOf(list), stop);

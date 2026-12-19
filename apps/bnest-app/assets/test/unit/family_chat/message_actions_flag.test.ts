@@ -9,19 +9,19 @@ import { messageNode } from "../../../js/family_chat/message_render.js";
 const MORE = '[data-role="family-chat-message-more"]';
 
 const message = {
-  id: "1",
   body: "Dinner is ready",
   bodyHtml: "<p>Dinner is ready</p>",
-  senderId: "u-ayah",
-  senderDisplayName: "Ayah",
+  id: "1",
   replyTo: null,
+  senderDisplayName: "Ayah",
+  senderId: "u-ayah",
 };
 
 describe("messageNode: the actions control", () => {
   it("draws the actions control on a committed message by default", () => {
     const row = messageNode(message, {
-      pending: false,
       currentUserId: "u-me",
+      pending: false,
     });
 
     expect(row.querySelector(MORE)).not.toBeNull();

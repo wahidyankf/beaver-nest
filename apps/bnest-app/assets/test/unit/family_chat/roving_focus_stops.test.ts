@@ -21,6 +21,10 @@ import {
   settle,
 } from "./roving_focus_support";
 
+// List sizes: a pair of messages, and a handful.
+const PAIR = 2;
+const HANDFUL = 5;
+
 beforeEach(() => {
   vi.useFakeTimers();
 });
@@ -31,7 +35,7 @@ afterEach(() => {
 
 describe("createRovingFocus raises only the stop's content: moving", () => {
   it("moves the raised content with moveTo, which a quote jump uses", () => {
-    const list = linkedList(5);
+    const list = linkedList(HANDFUL);
     const roving = createRovingFocus(list);
     roving.refresh();
 
@@ -51,7 +55,7 @@ describe("createRovingFocus raises only the stop's content: moving", () => {
     ).toBe(-1);
   });
   it("re-measures a wide table when focus lands in the list, so a resize is picked up", () => {
-    const list = linkedList(2);
+    const list = linkedList(PAIR);
     const roving = createRovingFocus(list);
     roving.refresh();
     const stop = messageById(list, "1001");
@@ -75,7 +79,7 @@ describe("createRovingFocus raises only the stop's content: moving", () => {
 
 describe("createRovingFocus raises only the stop's content: measuring", () => {
   it("re-measures a code block when its diagram source opens, since an opened source can overflow", () => {
-    const list = linkedList(2);
+    const list = linkedList(PAIR);
     const roving = createRovingFocus(list);
     roving.refresh();
     const stop = messageById(list, "1001");
@@ -107,19 +111,19 @@ describe("createRovingFocus raises only the stop's content: measuring", () => {
 
 describe("createRovingFocus raises only the stop's content: drawn diagrams", () => {
   it("picks up a diagram drawn into the stop after the list was rendered", async () => {
-    const list = linkedList(2);
+    const list = linkedList(PAIR);
     const roving = createRovingFocus(list);
     roving.refresh();
     const stop = messageById(list, "1001");
     const figure = drawnFigure({
+      focusable: false,
       image: {
+        height: 200,
         src: "data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C%2Fsvg%3E",
         width: 500,
-        height: 200,
       },
       kind: "Flowchart",
       source: "flowchart TD",
-      focusable: false,
     });
     const canvas = must(
       figure.querySelector<HTMLElement>(".bnest-diagram-canvas"),
@@ -139,20 +143,20 @@ describe("createRovingFocus raises only the stop's content: drawn diagrams", () 
 
 describe("createRovingFocus raises only the stop's content: observing", () => {
   it("stops observing the list after disconnect, so a later drawing is not picked up", async () => {
-    const list = linkedList(2);
+    const list = linkedList(PAIR);
     const roving = createRovingFocus(list);
     roving.refresh();
     roving.disconnect();
     const stop = messageById(list, "1001");
     const figure = drawnFigure({
+      focusable: false,
       image: {
+        height: 200,
         src: "data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C%2Fsvg%3E",
         width: 500,
-        height: 200,
       },
       kind: "Flowchart",
       source: "flowchart TD",
-      focusable: false,
     });
     const canvas = must(
       figure.querySelector<HTMLElement>(".bnest-diagram-canvas"),

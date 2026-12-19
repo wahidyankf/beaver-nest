@@ -3,8 +3,8 @@ import {
   declarationsFor,
   imageSizingRules,
   resolveVars,
-  type Environment,
 } from "../support/shipped_css";
+import type { Environment } from "../support/shipped_css";
 import { recall } from "./support/scenario_memory";
 import {
   CODE_BLOCK_MAX_PX,
@@ -17,6 +17,9 @@ import {
   scrolls,
   step,
 } from "./codex_layout.part1.steps";
+
+/** The composer text size that keeps iOS Safari from zooming in on focus. */
+const NO_ZOOM_FONT_PX = 16;
 
 step("the header controls are at least 44 pixels tall", () => {
   const env = laidOut();
@@ -41,7 +44,7 @@ step("the message composer text is 16 pixels", () => {
     "the composer text size",
     env,
   );
-  expect(size, "the composer text size").toBe(16);
+  expect(size, "the composer text size").toBe(NO_ZOOM_FONT_PX);
 });
 
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex diagram source is at least 44 pixels tall on a touch screen
@@ -90,7 +93,9 @@ step("the page does not overflow horizontally at 390 pixels", () => {
     "the reply picture can be wider than its bubble",
   ).toBe("100%");
   for (const rule of imageSizingRules(env)) {
-    if (rule.selector.includes(".bnest-diagram")) continue;
+    if (rule.selector.includes(".bnest-diagram")) {
+      continue;
+    }
     if (rule.property === "max-width") {
       expect(rule.value, `${rule.selector} lifts the picture cap`).toBe("100%");
     }
@@ -139,9 +144,15 @@ step("the logo is no taller than 70 percent of the screen height", () => {
 });
 
 // --- Then: the composer and the header on a phone ----------------------------------------
-/** The top and bottom padding of a box in pixels, from its `padding` shorthand or its longhands. */
+/**
+ * The top and bottom padding of a box in pixels, from its `padding` shorthand or its longhands.
+ * @param {Readonly<Record<string, string>>} declared - The box's declarations.
+ * @param {Environment} env - The viewport the page is laid out for.
+ * @param {string} label - The box's name for failure messages.
+ * @returns {[number, number]} The top and bottom padding.
+ */
 export function paddingBlockPx(
-  declared: Record<string, string>,
+  declared: Readonly<Record<string, string>>,
   env: Environment,
   label: string,
 ): [number, number] {

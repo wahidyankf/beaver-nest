@@ -6,63 +6,12 @@ import { recoverFailure } from "./release-recovery.mjs";
 import { complete, recorded } from "./release-result.mjs";
 
 /** @typedef {import("./release-result.mjs").ReleaseRunState} ReleaseRunState */
-
-/**
- * @param {import("./release-host.mjs").MachineHost} host
- * @param {{ revision?: string | undefined, drainMs?: number }} [options]
- */
-export async function executeRelease(host, options = {}) {
-  /** @type {ReleaseRunState} */
-  const state = {
-    startedAt: Date.now(),
-    evidenceIds: [],
-    releaseRevision: null,
-    fromState: "preflight",
-    priorSlot: null,
-    candidateSlot: null,
-    activationAttempted: false,
-    activated: false,
-    routed: false,
-    migrationState: "not-required",
-  };
-
-  try {
-    return await runStages(host, options, state);
-  } catch (error) {
-    const releaseError =
-      error instanceof ReleaseError
-        ? error
-        : new ReleaseError("preflight", "Unexpected release failure");
-    return await recoverFailure(host, state, releaseError);
-  } finally {
-    await host.releaseLock();
-  }
-}
-
-// The happy path: preflight, then either the coalesced proof of an active revision or the full
-// sequence of gates, build, candidate, promotion, cutover, cleanup, and convergence.
-/**
- * @param {import("./release-host.mjs").MachineHost} host
- * @param {{ revision?: string | undefined, drainMs?: number }} options
- * @param {ReleaseRunState} state
- */
-async function runStages(host, options, state) {
-  const preflight = await host.preflight(options.revision);
-  state.releaseRevision = preflight.revision;
-  state.priorSlot = preflight.activeSlot;
-  state.evidenceIds.push("preflight");
-
-  if (preflight.alreadyActive) return proveCoalesced(host, state);
-
-  await runGatesAndBuild(host, state);
-  await proveMigrationAndCandidate(host, state);
-  await promoteAndCutOver(host, options, state);
-  return complete(state);
-}
+/** @typedef {import("./release-result.mjs").ReleaseResult} ReleaseResult */
 
 /**
  * @param {import("./release-host.mjs").MachineHost} host
  * @param {ReleaseRunState} state
+ * @returns {Promise<ReleaseResult>}
  */
 async function proveCoalesced(host, state) {
   state.fromState = "routed-proof";
@@ -143,4 +92,61 @@ async function promoteAndCutOver(host, options, state) {
     recorded(state.releaseRevision, "release revision"),
   );
   state.evidenceIds.push("convergence");
+}
+
+// The happy path: preflight, then either the coalesced proof of an active revision or the full
+// sequence of gates, build, candidate, promotion, cutover, cleanup, and convergence.
+/**
+ * @param {import("./release-host.mjs").MachineHost} host
+ * @param {{ revision?: string | undefined, drainMs?: number }} options
+ * @param {ReleaseRunState} state
+ * @returns {Promise<ReleaseResult>}
+ */
+async function runStages(host, options, state) {
+  const preflight = await host.preflight(options.revision);
+  state.releaseRevision = preflight.revision;
+  state.priorSlot = preflight.activeSlot;
+  state.evidenceIds.push("preflight");
+
+  if (preflight.alreadyActive) {
+    return proveCoalesced(host, state);
+  }
+
+  await runGatesAndBuild(host, state);
+  await proveMigrationAndCandidate(host, state);
+  await promoteAndCutOver(host, options, state);
+  return complete(state);
+}
+
+/**
+ * @param {import("./release-host.mjs").MachineHost} host
+ * @param {{ revision?: string | undefined, drainMs?: number }} [options]
+ * @returns {Promise<ReleaseResult>}
+ */
+export async function executeRelease(host, options = {}) {
+  /** @type {ReleaseRunState} */
+  const state = {
+    activated: false,
+    activationAttempted: false,
+    candidateSlot: null,
+    evidenceIds: [],
+    fromState: "preflight",
+    migrationState: "not-required",
+    priorSlot: null,
+    releaseRevision: null,
+    routed: false,
+    startedAt: Date.now(),
+  };
+
+  try {
+    return await runStages(host, options, state);
+  } catch (error) {
+    const releaseError =
+      error instanceof ReleaseError
+        ? error
+        : new ReleaseError("preflight", "Unexpected release failure");
+    return await recoverFailure(host, state, releaseError);
+  } finally {
+    await host.releaseLock();
+  }
 }

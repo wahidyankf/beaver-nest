@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { messageById } from "../support/family-chat-gestures";
 import {
@@ -24,7 +25,7 @@ import {
   typedBodyOf,
 } from "../support/family-chat-diagrams";
 
-// family_chat.feature's "Diagrams in messages" rule, in Chromium at the served origin. The unit adapter
+// Steps for family_chat.feature's "Diagrams in messages" rule, in Chromium at the served origin. The unit adapter
 // (`family_chat_diagrams.steps.ts`) reads the same steps against a stand-in engine; here the engine is the one the
 // root layout names, and the layout, the picture, the requests and the injection canary are measured in the page.
 //
@@ -52,7 +53,11 @@ const { Given, When, Then } = createBdd();
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Hostile diagram text in a message is inert
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Replying to a message with a diagram quotes the typed Markdown as plain text
 
-/** Names the message a later step is about, for both the page-keyed lookup and the reply and menu steps. */
+/**
+ * Names the message a later step is about, for both the page-keyed lookup and the reply and menu steps.
+ * @param {Page} page - The Family Chat page.
+ * @param {string} messageId - The id of the message.
+ */
 function pointTo(page: Page, messageId: string): void {
   setTargetMessage(page, messageId);
   scenario.targetId = messageId;
@@ -67,8 +72,10 @@ Given(
       .context()
       .grantPermissions(["clipboard-read", "clipboard-write"]);
     setTypedBody(page, body);
-    const id = await asAnotherMember(browser, instanceIdentities(), (other) =>
-      postMessage(other, body),
+    const id = await asAnotherMember(
+      browser,
+      instanceIdentities(),
+      async (other) => postMessage(other, body),
     );
     pointTo(page, id);
   },
@@ -80,8 +87,10 @@ Given(
     recordRequests(page);
     const body = diagramBody(kind);
     setTypedBody(page, body);
-    const id = await asAnotherMember(browser, instanceIdentities(), (other) =>
-      postMessage(other, body),
+    const id = await asAnotherMember(
+      browser,
+      instanceIdentities(),
+      async (other) => postMessage(other, body),
     );
     pointTo(page, id);
   },
@@ -93,8 +102,10 @@ When(
     recordRequests(page);
     setTypedBody(page, body);
     await waitForRoomSubscribed(page);
-    const id = await asAnotherMember(browser, instanceIdentities(), (other) =>
-      postMessage(other, body),
+    const id = await asAnotherMember(
+      browser,
+      instanceIdentities(),
+      async (other) => postMessage(other, body),
     );
     pointTo(page, id);
     await expect(messageById(page, id)).toHaveCount(1, { timeout: 15_000 });
@@ -131,11 +142,10 @@ Then("the message keeps its diagram source as text", async ({ page }) => {
   await committedTarget(page);
   const expected = fenceSourcesOf(typedBodyOf(page));
   await expect
-    .poll(async () =>
-      (await targetBody(page).locator("pre").allTextContents()).map((text) =>
-        text.replace(/\s+$/u, ""),
-      ),
-    )
+    .poll(async () => {
+      const sources = await targetBody(page).locator("pre").allTextContents();
+      return sources.map((text) => text.replace(/\s+$/u, ""));
+    })
     .toEqual(expect.arrayContaining(expected));
 });
 
@@ -148,7 +158,7 @@ Then(
     });
     await expect(body.locator("figure, pre")).toHaveCount(0);
     await expect
-      .poll(() => body.evaluate((element) => element.textContent))
+      .poll(async () => body.evaluate((element) => element.textContent))
       .toBe(typedBodyOf(page));
   },
 );
@@ -157,7 +167,7 @@ Then(
   "the message shows {int} drawn diagrams",
   async ({ page }, count: number) => {
     await settledTarget(page);
-    await expect(targetBody(page).locator(DRAWN)).toHaveCount(Number(count), {
+    await expect(targetBody(page).locator(DRAWN)).toHaveCount(count, {
       timeout: 20_000,
     });
   },
@@ -174,7 +184,7 @@ Then("no script from the message runs", async ({ page }) => {
 
 Then("the clipboard holds the message as typed", async ({ page }) => {
   await expect
-    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .poll(async () => page.evaluate(async () => navigator.clipboard.readText()))
     .toBe(typedBodyOf(page));
 });
 
@@ -215,13 +225,15 @@ Then("the diagram fits the message bubble", async ({ page }) => {
   await expect(figure).toHaveCount(1);
   const fit = await figure.evaluate((element) => {
     const bubble = element.closest<HTMLElement>(".family-chat-message-bubble");
-    if (!bubble) return null;
+    if (!bubble) {
+      return null;
+    }
     const picture = element.querySelector<HTMLElement>(
       ".bnest-diagram-canvas img",
     );
     return {
-      bubbleScroll: bubble.scrollWidth,
       bubbleClient: bubble.clientWidth,
+      bubbleScroll: bubble.scrollWidth,
       figureWidth: element.getBoundingClientRect().width,
       pictureWidth: picture?.getBoundingClientRect().width ?? 0,
     };

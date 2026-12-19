@@ -11,44 +11,49 @@ import { createComposer } from "../../../js/family_chat/composer.js";
 import { createReplyTarget } from "../../../js/family_chat/reply_target.js";
 import { asDouble } from "../../support/boundary";
 
-type SentMessage = {
-  body: string;
-  replyToMessageId?: string;
-  attachmentIds?: string[];
-  attachmentBlobs?: unknown[];
-};
+// A server attachment id is 32 characters long.
+const ID_LENGTH = 32;
 
-type ComposerWithResult = {
+interface SentMessage {
+  readonly body: string;
+  readonly replyToMessageId?: string;
+  readonly attachmentIds?: readonly string[];
+  readonly attachmentBlobs?: readonly unknown[];
+}
+
+interface ComposerWithResult {
   composer: ReturnType<typeof createComposer>;
   sent: SentMessage[];
-};
+}
 
 function composerWith(sendResult: string | null): ComposerWithResult {
   const sent: SentMessage[] = [];
   const composer = createComposer({
     outbox: {
-      send: (body: string, opts: Omit<SentMessage, "body"> = {}) => {
+      send: async (body: string, opts: Omit<SentMessage, "body"> = {}) => {
         sent.push({ body, ...opts });
-        return Promise.resolve(sendResult);
+        return sendResult;
       },
     },
-    state: { remediationMessage: asDouble<string | null>(null) },
     replyTarget: createReplyTarget(),
+    state: { remediationMessage: asDouble<string | null>(null) },
   });
   return { composer, sent };
 }
 
 const readyAttachment = {
-  attachmentId: "a".repeat(32),
+  attachmentId: "a".repeat(ID_LENGTH),
   blob: { kind: "photo-blob" },
   ready: true,
-};
+} as const;
 
 describe("createComposer: photo attachments", () => {
   it("queues a photo-only draft with its attachment ids and blobs", async () => {
     const { composer, sent } = composerWith("client-id");
     const withPhotos = asDouble<{
-      setAttachments(attachments: (typeof readyAttachment)[]): void;
+      setAttachments: (
+        attachments: readonly (typeof readyAttachment)[],
+      ) => void;
     }>(composer);
     withPhotos.setAttachments([readyAttachment]);
     composer.type("   ");
@@ -58,9 +63,9 @@ describe("createComposer: photo attachments", () => {
     expect(result.queued).toBe(true);
     expect(sent).toEqual([
       {
-        body: "",
-        attachmentIds: ["a".repeat(32)],
         attachmentBlobs: [{ kind: "photo-blob" }],
+        attachmentIds: ["a".repeat(ID_LENGTH)],
+        body: "",
       },
     ]);
   });
@@ -70,8 +75,8 @@ describe("createComposer: photo refusals", () => {
   it("refuses a draft whose photo is not ready, keeping text and photo", async () => {
     const { composer, sent } = composerWith("client-id");
     const withPhotos = asDouble<{
-      setAttachments(attachments: unknown[]): void;
-      draftAttachments(): unknown[];
+      setAttachments: (attachments: readonly unknown[]) => void;
+      draftAttachments: () => unknown[];
     }>(composer);
     withPhotos.setAttachments([{ ...readyAttachment, ready: false }]);
     composer.type("Look");
@@ -90,8 +95,10 @@ describe("createComposer: photo refusals", () => {
   it("restores the photos when the outbox refuses the queue", async () => {
     const { composer } = composerWith(null);
     const withPhotos = asDouble<{
-      setAttachments(attachments: (typeof readyAttachment)[]): void;
-      draftAttachments(): unknown[];
+      setAttachments: (
+        attachments: readonly (typeof readyAttachment)[],
+      ) => void;
+      draftAttachments: () => unknown[];
     }>(composer);
     withPhotos.setAttachments([readyAttachment]);
 

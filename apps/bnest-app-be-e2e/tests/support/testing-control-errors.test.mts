@@ -5,35 +5,42 @@ import {
   TestingControlError,
   backendOrigin,
   createTestingControlClient,
-  type TestingControlClient,
 } from "./testing-control.mts";
+import type { TestingControlClient } from "./testing-control.mts";
 import {
   errorOf,
   instanceId,
   rotated,
   secret,
   withStandIn,
-  type Reply,
 } from "./testing-control-stand-in.mts";
+import type { Reply } from "./testing-control-stand-in.mts";
+
+// The HTTP statuses these tests script and then expect back on the error.
+const HTTP_OK = 200;
+const HTTP_NOT_FOUND = 404;
+const HTTP_TEAPOT = 418;
+// A port given as a number rather than as text.
+const NUMERIC_PORT = 4031;
 
 const typedCases = [
   {
-    status: 409,
     code: "instance_active",
     detail: "An instance is already current.",
     path: null,
+    status: 409,
   },
   {
-    status: 422,
     code: "seed_invalid",
     detail: "invalid_username",
     path: "accounts.0.username",
+    status: 422,
   },
   {
-    status: 500,
     code: "spawn_failed",
     detail: "migration failed",
     path: null,
+    status: 500,
   },
 ] as const;
 
@@ -47,8 +54,8 @@ async function failureOf(
     () => reply,
     async (origin) => {
       const client = createTestingControlClient({
-        origin,
         env: { BNEST_TEST_CONTROL_SECRET: secret },
+        origin,
       });
       failure = await errorOf(action(client));
     },
@@ -68,12 +75,11 @@ function assertNoSecret(error: unknown): void {
   assert.equal(text.includes(rotated), false);
 }
 
-test("maps each testing error body to a typed error", async () => {
+await test("maps each testing error body to a typed error", async () => {
   const failures = await Promise.all(
-    typedCases.map((expected) =>
+    typedCases.map(async (expected) =>
       failureOf(
         {
-          status: expected.status,
           body: {
             error: {
               code: expected.code,
@@ -81,8 +87,9 @@ test("maps each testing error body to a typed error", async () => {
               path: expected.path,
             },
           },
+          status: expected.status,
         },
-        (client) => client.deleteInstance(instanceId),
+        async (client) => client.deleteInstance(instanceId),
       ),
     ),
   );
@@ -97,39 +104,38 @@ test("maps each testing error body to a typed error", async () => {
   }
 });
 
-test("maps an error code the client does not know to unexpected_response", async () => {
+await test("maps an error code the client does not know to unexpected_response", async () => {
   const failure = await failureOf(
     {
-      status: 418,
       body: {
         error: { code: "teapot", detail: "short and stout", path: null },
       },
+      status: HTTP_TEAPOT,
     },
-    (client) => client.state(),
+    async (client) => client.state(),
   );
 
   assert.ok(failure instanceof TestingControlError);
   assert.equal(failure.code, "unexpected_response");
-  assert.equal(failure.status, 418);
+  assert.equal(failure.status, HTTP_TEAPOT);
 });
 
-test("maps the stock not-found body to not_found", async () => {
+await test("maps the stock not-found body to not_found", async () => {
   const failure = await failureOf(
-    { status: 404, body: { errors: { detail: "Not Found" } } },
-    (client) => client.state(),
+    { body: { errors: { detail: "Not Found" } }, status: HTTP_NOT_FOUND },
+    async (client) => client.state(),
   );
 
   assert.ok(failure instanceof TestingControlError);
   assert.equal(failure.code, "not_found");
-  assert.equal(failure.status, 404);
+  assert.equal(failure.status, HTTP_NOT_FOUND);
   assert.equal(failure.detail, "Not Found");
   assert.equal(failure.path, null);
 });
 
-test("never puts the secret into a thrown error, even when the server echoes it", async () => {
+await test("never puts the secret into a thrown error, even when the server echoes it", async () => {
   const failure = await failureOf(
     {
-      status: 500,
       body: {
         error: {
           code: "spawn_failed",
@@ -137,8 +143,9 @@ test("never puts the secret into a thrown error, even when the server echoes it"
           path: null,
         },
       },
+      status: 500,
     },
-    (client) => client.state(),
+    async (client) => client.state(),
   );
 
   assert.ok(failure instanceof TestingControlError);
@@ -147,9 +154,10 @@ test("never puts the secret into a thrown error, even when the server echoes it"
   assertNoSecret(failure);
 });
 
-test("maps a dropped connection to unreachable without the secret", async () => {
-  const failure = await failureOf({ status: 200, destroy: true }, (client) =>
-    client.state(),
+await test("maps a dropped connection to unreachable without the secret", async () => {
+  const failure = await failureOf(
+    { destroy: true, status: 200 },
+    async (client) => client.state(),
   );
 
   assert.ok(failure instanceof TestingControlError);
@@ -157,30 +165,30 @@ test("maps a dropped connection to unreachable without the secret", async () => 
   assertNoSecret(failure);
 });
 
-test("maps a success body that does not match the record to unexpected_response", async () => {
+await test("maps a success body that does not match the record to unexpected_response", async () => {
   const failure = await failureOf(
-    { status: 200, body: { schemaVersion: 2 } },
-    (client) => client.state(),
+    { body: { schemaVersion: 2 }, status: HTTP_OK },
+    async (client) => client.state(),
   );
 
   assert.ok(failure instanceof TestingControlError);
   assert.equal(failure.code, "unexpected_response");
-  assert.equal(failure.status, 200);
+  assert.equal(failure.status, HTTP_OK);
 });
 
-test("accepts only 204 from the delete route", async () => {
+await test("accepts only 204 from the delete route", async () => {
   const failure = await failureOf(
-    { status: 200, body: { deleted: true } },
-    (client) => client.deleteInstance(instanceId),
+    { body: { deleted: true }, status: 200 },
+    async (client) => client.deleteInstance(instanceId),
   );
 
   assert.ok(failure instanceof TestingControlError);
   assert.equal(failure.code, "unexpected_response");
 });
 
-test("builds only loopback origins", () => {
+await test("builds only loopback origins", () => {
   assert.equal(backendOrigin("4030"), "http://127.0.0.1:4030");
-  assert.equal(backendOrigin(4031), "http://127.0.0.1:4031");
+  assert.equal(backendOrigin(NUMERIC_PORT), `http://127.0.0.1:${NUMERIC_PORT}`);
 
   for (const port of ["0", "65536", "abc", "4030.5"]) {
     assert.throws(() => backendOrigin(port), TestingControlError);
@@ -189,17 +197,17 @@ test("builds only loopback origins", () => {
   assert.throws(
     () =>
       createTestingControlClient({
-        origin: "http://192.0.2.5:4030",
         env: { BNEST_TEST_CONTROL_SECRET: secret },
+        origin: "http://192.0.2.5:4030",
       }),
     (error: unknown) =>
       error instanceof TestingControlError && error.code === "invalid_origin",
   );
 });
 
-test("the client module has no Playwright request context and never logs", () => {
+await test("the client module has no Playwright request context and never logs", () => {
   const source = readFileSync(
-    new URL("./testing-control.mts", import.meta.url),
+    new URL("testing-control.mts", import.meta.url),
     "utf8",
   );
 

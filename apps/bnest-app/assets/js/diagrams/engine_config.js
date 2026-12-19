@@ -9,8 +9,8 @@ import { LIMITS as SHARED_LIMITS } from "./diagram_limits.js";
  * length before Mermaid runs (the source is at most `maxSourceBytes` bytes, so this is never the looser check).
  */
 export const LIMITS = Object.freeze({
-  maxTextSize: SHARED_LIMITS.maxSourceBytes,
   maxEdges: SHARED_LIMITS.maxEdges,
+  maxTextSize: SHARED_LIMITS.maxSourceBytes,
 });
 
 // Keys a `%%{init}%%` directive inside a diagram can never change. Mermaid's own list is these six
@@ -39,7 +39,9 @@ function stringValuesOnly(themeVariables) {
   /** @type {Record<string, string>} */
   const values = {};
   for (const [key, value] of Object.entries(themeVariables)) {
-    if (typeof value === "string") values[key] = value;
+    if (typeof value === "string") {
+      values[key] = value;
+    }
   }
   return values;
 }
@@ -47,7 +49,7 @@ function stringValuesOnly(themeVariables) {
 /**
  * Builds a new strict Mermaid config for one draw.
  *
- * @param {Record<string, unknown>} themeVariables colours and font from the page tokens
+ * @param {Record<string, unknown>} themeVariables - colours and font from the page tokens
  * @returns {import("mermaid").MermaidConfig}
  */
 export function mermaidConfig(themeVariables) {
@@ -55,21 +57,21 @@ export function mermaidConfig(themeVariables) {
 
   /** @type {import("mermaid").MermaidConfig} */
   const config = {
-    startOnLoad: false,
-    securityLevel: "strict",
-    logLevel: "fatal",
-    suppressErrorRendering: true,
-    maxTextSize: LIMITS.maxTextSize,
-    maxEdges: LIMITS.maxEdges,
-    htmlLabels: false,
     // Mermaid reads the global htmlLabels first; the flowchart key is kept for the diagram that still reads it.
     flowchart: { htmlLabels: false },
-    secure: [...SECURE_KEYS],
+    fontFamily: variables["fontFamily"] ?? FALLBACK_FONT,
+    htmlLabels: false,
     // Every diagram reads this key. Mermaid's default is `elk`, whose loader is a stub here.
     layout: "dagre",
+    logLevel: "fatal",
+    maxEdges: LIMITS.maxEdges,
+    maxTextSize: LIMITS.maxTextSize,
+    secure: [...SECURE_KEYS],
+    securityLevel: "strict",
+    startOnLoad: false,
+    suppressErrorRendering: true,
     theme: "base",
     themeVariables: variables,
-    fontFamily: variables["fontFamily"] ?? FALLBACK_FONT,
   };
   return config;
 }

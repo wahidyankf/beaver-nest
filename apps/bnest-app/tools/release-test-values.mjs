@@ -6,8 +6,9 @@
  * @returns {string}
  */
 export function asText(value) {
-  if (typeof value !== "string")
+  if (typeof value !== "string") {
     throw new TypeError(`expected text, got ${typeof value}`);
+  }
   return value;
 }
 
@@ -16,7 +17,9 @@ export function asText(value) {
  * @returns {Error}
  */
 export function failure(value) {
-  if (!(value instanceof Error)) throw new TypeError("expected an Error");
+  if (!(value instanceof Error)) {
+    throw new TypeError("expected an Error");
+  }
   return value;
 }
 
@@ -37,8 +40,9 @@ export function violationsOf(value) {
  * @returns {"blue" | "green"}
  */
 export function slotOf(value) {
-  if (value !== "blue" && value !== "green")
+  if (value !== "blue" && value !== "green") {
     throw new TypeError(`expected a slot, got ${String(value)}`);
+  }
   return value;
 }
 
@@ -50,11 +54,11 @@ export function slotOf(value) {
  */
 export function deploymentStateFor(activeSlot, revision) {
   return {
-    activeSlot,
     activeRevision: revision,
-    previousSlot: null,
-    previousRevision: null,
+    activeSlot,
     healthChecked: false,
+    previousRevision: null,
+    previousSlot: null,
   };
 }
 
@@ -65,9 +69,46 @@ export function deploymentStateFor(activeSlot, revision) {
  * @returns {unknown}
  */
 export function fieldOf(value, key) {
-  if (typeof value !== "object" || value === null)
+  if (typeof value !== "object" || value === null) {
     throw new TypeError(`expected an object, got ${typeof value}`);
+  }
   return Reflect.get(value, key);
+}
+
+/**
+ * Reads the text at a path of keys through nested objects, such as a script in package.json.
+ * @param {unknown} value
+ * @param {...string} keys
+ * @returns {string}
+ */
+export function textAt(value, ...keys) {
+  let current = value;
+  for (const key of keys) {
+    current = fieldOf(current, key);
+  }
+  return asText(current);
+}
+
+/**
+ * Parses JSON a test reads, as a value whose shape the test still has to check.
+ * @param {string} text
+ * @returns {unknown}
+ */
+export function parsedJson(text) {
+  /** @type {unknown} */
+  const parsed = JSON.parse(text);
+  return parsed;
+}
+
+// The permission bits of a file mode: the low nine bits, rwx for owner, group and others.
+const permissionModulus = 0o1000;
+
+/**
+ * @param {number} mode
+ * @returns {number}
+ */
+export function permissionBits(mode) {
+  return mode % permissionModulus;
 }
 
 /**
@@ -75,18 +116,40 @@ export function fieldOf(value, key) {
  * @returns {Buffer}
  */
 export function bufferOf(value) {
-  if (!Buffer.isBuffer(value)) throw new TypeError("expected a Buffer");
+  if (!Buffer.isBuffer(value)) {
+    throw new TypeError("expected a Buffer");
+  }
   return value;
 }
 
 /**
  * Passes a value a test has already established as present.
- * @template T
+ * @template T The type of the present value.
  * @param {T | null | undefined} value
  * @returns {T}
  */
 export function present(value) {
-  if (value === null || value === undefined)
+  if (value === null || value === undefined) {
     throw new TypeError("expected a value");
+  }
   return value;
+}
+
+/**
+ * Reads back the deployment state a file-backed double wrote, field by field.
+ * @param {unknown} value
+ * @returns {import("./deployment-context.mjs").DeploymentState}
+ */
+export function deploymentStateOf(value) {
+  const activeRevision = fieldOf(value, "activeRevision") ?? null;
+  const previousRevision = fieldOf(value, "previousRevision") ?? null;
+  const previousSlot = fieldOf(value, "previousSlot") ?? null;
+  return {
+    activeRevision: activeRevision === null ? null : asText(activeRevision),
+    activeSlot: slotOf(fieldOf(value, "activeSlot")),
+    healthChecked: fieldOf(value, "healthChecked") === true,
+    previousRevision:
+      previousRevision === null ? null : asText(previousRevision),
+    previousSlot: previousSlot === null ? null : slotOf(previousSlot),
+  };
 }

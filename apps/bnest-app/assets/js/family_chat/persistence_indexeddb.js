@@ -15,7 +15,11 @@ const DB_VERSION = 1;
 const STORE_NAME = "queuedMessages";
 const NAMESPACE_INDEX = "namespace";
 
-/** @param {string} namespace @param {string} clientMessageId */
+/**
+ * @param {string} namespace
+ * @param {string} clientMessageId
+ * @returns {string}
+ */
 function rowKey(namespace, clientMessageId) {
   return `${namespace}::${clientMessageId}`;
 }
@@ -38,13 +42,14 @@ function rowKey(namespace, clientMessageId) {
 /**
  * @param {string} namespace
  * @param {import("./outbox_namespace.js").QueuedMessage} message
+ * @returns {PersistedRow & {key: string, namespace: string}}
  */
 export function toRow(namespace, message) {
   return {
+    body: message.body,
+    clientMessageId: message.clientMessageId,
     key: rowKey(namespace, message.clientMessageId),
     namespace,
-    clientMessageId: message.clientMessageId,
-    body: message.body,
     // Written only when there is a target, so a stored row for an ordinary
     // message is byte-for-byte what it was before replies existed -- which
     // is why `DB_VERSION` stays at 1 and no migration is needed in either
@@ -59,28 +64,36 @@ export function toRow(namespace, message) {
     ...(message.attachmentIds === undefined
       ? {}
       : {
-          attachmentIds: message.attachmentIds,
           attachmentBlobs: message.attachmentBlobs ?? [],
+          attachmentIds: message.attachmentIds,
         }),
-    status: message.status,
     attempt: message.attempt,
-    retryCount: message.retryCount,
     createdAt: message.createdAt,
     nextRetryAt: message.nextRetryAt,
+    retryCount: message.retryCount,
+    status: message.status,
   };
 }
 
-/** @param {IDBRequest} request */
+/**
+ * @template T - what the request yields
+ * @param {IDBRequest<T>} request
+ * @returns {Promise<T>}
+ */
 function requestPromise(request) {
   return new Promise((resolve, reject) => {
     request.addEventListener("success", () => resolve(request.result));
-    request.addEventListener("error", () => reject(request.error));
+    request.addEventListener("error", () =>
+      reject(request.error ?? new Error("the IndexedDB request failed")),
+    );
   });
 }
 
 /** @param {IDBDatabase} db */
 function ensureStore(db) {
-  if (db.objectStoreNames.contains(STORE_NAME)) return;
+  if (db.objectStoreNames.contains(STORE_NAME)) {
+    return;
+  }
   const store = db.createObjectStore(STORE_NAME, { keyPath: "key" });
   store.createIndex(NAMESPACE_INDEX, "namespace", { unique: false });
 }
@@ -103,7 +116,25 @@ function withStore(database, mode, run) {
     const tx = database.transaction(STORE_NAME, mode);
     run(tx.objectStore(STORE_NAME));
     tx.addEventListener("complete", () => resolve());
-    tx.addEventListener("error", () => reject(tx.error));
+    tx.addEventListener("error", () =>
+      reject(tx.error ?? new Error("the IndexedDB transaction failed")),
+    );
+  });
+}
+
+/**
+ * @param {IDBObjectStore} store
+ * @param {IDBKeyRange} range
+ */
+function deleteAllInRange(store, range) {
+  const request = store.index(NAMESPACE_INDEX).openKeyCursor(range);
+  request.addEventListener("success", () => {
+    const cursor = request.result;
+    if (!cursor) {
+      return;
+    }
+    store.delete(cursor.primaryKey);
+    cursor.continue();
   });
 }
 
@@ -130,17 +161,22 @@ function deleteAllForUser(store, userId) {
 }
 
 /**
- * @param {IDBObjectStore} store
- * @param {IDBKeyRange} range
+ * Whether a stored value is a queued-message row this module wrote: the rows
+ * come from this store alone, so only the fields every row has are checked.
+ * @param {unknown} value
+ * @returns {value is PersistedRow}
  */
-function deleteAllInRange(store, range) {
-  const request = store.index(NAMESPACE_INDEX).openKeyCursor(range);
-  request.addEventListener("success", () => {
-    const cursor = request.result;
-    if (!cursor) return;
-    store.delete(cursor.primaryKey);
-    cursor.continue();
-  });
+function isPersistedRow(value) {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "clientMessageId" in value &&
+    typeof value.clientMessageId === "string" &&
+    "body" in value &&
+    typeof value.body === "string" &&
+    "status" in value &&
+    typeof value.status === "string"
+  );
 }
 
 /**
@@ -159,15 +195,18 @@ function toQueuedMessage(row) {
  * `sessionStorage`/`localStorage`.
  * @param {() => Promise<IDBDatabase>} db
  * @param {string} namespace
+ * @returns {Promise<import("./outbox_namespace.js").QueuedMessage[]>}
  */
 async function loadAllRows(db, namespace) {
   try {
     const database = await db();
     const tx = database.transaction(STORE_NAME, "readonly");
     const index = tx.objectStore(STORE_NAME).index(NAMESPACE_INDEX);
-    /** @type {PersistedRow[]} */
+    /** @type {unknown[]} */
     const rows = await requestPromise(index.getAll(namespace));
-    return rows.map((row) => toQueuedMessage(row));
+    return rows
+      .filter((row) => isPersistedRow(row))
+      .map((row) => toQueuedMessage(row));
   } catch {
     return [];
   }
@@ -176,13 +215,23 @@ async function loadAllRows(db, namespace) {
 /**
  * @param {() => Promise<IDBDatabase>} db
  * @param {(store: IDBObjectStore) => void} run
+ * @returns {Promise<void>}
+ */
+async function writeThroughNow(db, run) {
+  try {
+    const database = await db();
+    await withStore(database, "readwrite", run);
+  } catch {
+    // Best-effort; see `loadAllRows`'s own header comment.
+  }
+}
+
+/**
+ * @param {() => Promise<IDBDatabase>} db
+ * @param {(store: IDBObjectStore) => void} run
  */
 function writeThrough(db, run) {
-  void db()
-    .then((database) => withStore(database, "readwrite", run))
-    .catch(() => {
-      // Best-effort; see `loadAllRows`'s own header comment.
-    });
+  void writeThroughNow(db, run);
 }
 
 /**
@@ -196,22 +245,22 @@ export function createIndexedDbPersistence() {
   const db = () => (dbPromise ??= openDb());
 
   return {
-    loadAll: (namespace) => loadAllRows(db, namespace),
-    save: (namespace, message) =>
-      writeThrough(db, (store) => store.put(toRow(namespace, message))),
-    remove: (namespace, clientMessageId) =>
-      writeThrough(db, (store) =>
-        store.delete(rowKey(namespace, clientMessageId)),
-      ),
     clear: (namespace) =>
       writeThrough(db, (store) => deleteAllForNamespace(store, namespace)),
-    // Awaited, unlike the write-throughs above: log-out waits for it.
+    // Awaited, unlike the write-throughs: log-out waits for it.
     clearUser: async (userId) => {
       const database = await db();
       await withStore(database, "readwrite", (store) =>
         deleteAllForUser(store, userId),
       );
     },
+    loadAll: (namespace) => loadAllRows(db, namespace),
+    remove: (namespace, clientMessageId) =>
+      writeThrough(db, (store) =>
+        store.delete(rowKey(namespace, clientMessageId)),
+      ),
+    save: (namespace, message) =>
+      writeThrough(db, (store) => store.put(toRow(namespace, message))),
   };
 }
 
@@ -224,7 +273,8 @@ export function createIndexedDbPersistence() {
  * special-casing on its part.
  * @param {string} userId
  * @param {string} roomSlug
- * @param {import("./outbox_send.js").Persistence | undefined} [injected]
+ * @param {import("./outbox_send.js").Persistence} [injected]
+ * @returns {Promise<import("./outbox_send.js").Persistence>}
  */
 export async function resolvePersistence(userId, roomSlug, injected) {
   const persistence = injected ?? createIndexedDbPersistence();

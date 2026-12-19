@@ -14,7 +14,7 @@ interface Hook {
   pushEvent: (event: string, payload: unknown) => void;
   onHistoryEntry?: () => void;
   onHistoryBack?: () => void;
-  onPopState?: (event: PopStateEvent) => void;
+  onPopState?: (event: Event) => void;
 }
 
 function mounted(): { hook: Hook; pushed: string[] } {
@@ -27,7 +27,9 @@ function mounted(): { hook: Hook; pushed: string[] } {
   const onMount = asDouble<((this: Hook) => void) | undefined>(
     SifatHistory.mounted,
   );
-  if (!onMount) throw new Error("no mounted hook");
+  if (!onMount) {
+    throw new Error("no mounted hook");
+  }
   onMount.call(hook);
   return { hook, pushed };
 }
@@ -38,14 +40,14 @@ afterEach(() => {
 
 describe("SifatHistory: history entries", () => {
   it("seeds a mission entry when none is present", () => {
-    const replace = vi.fn<(...args: unknown[]) => unknown>();
-    const state = asDouble<unknown>(window.history.state);
-    Object.defineProperty(window.history, "state", {
+    const replace = vi.fn<(...args: readonly unknown[]) => unknown>();
+    const state = asDouble<unknown>(globalThis.history.state);
+    Object.defineProperty(globalThis.history, "state", {
       configurable: true,
       value: null,
     });
-    window.history.replaceState =
-      asDouble<typeof window.history.replaceState>(replace);
+    globalThis.history.replaceState =
+      asDouble<typeof globalThis.history.replaceState>(replace);
     try {
       mounted();
       expect(replace).toHaveBeenCalledOnce();
@@ -53,30 +55,31 @@ describe("SifatHistory: history entries", () => {
         bnestSifatMode: "mission",
       });
     } finally {
-      Object.defineProperty(window.history, "state", {
+      Object.defineProperty(globalThis.history, "state", {
         configurable: true,
         value: state,
       });
     }
   });
   it("pushes an active entry and goes back from it, else to the dashboard", () => {
-    const push = vi.fn<(...args: unknown[]) => unknown>();
-    const back = vi.fn<(...args: unknown[]) => unknown>();
-    window.history.pushState = asDouble<typeof window.history.pushState>(push);
-    window.history.back = asDouble<typeof window.history.back>(back);
+    const push = vi.fn<(...args: readonly unknown[]) => unknown>();
+    const back = vi.fn<(...args: readonly unknown[]) => unknown>();
+    globalThis.history.pushState =
+      asDouble<typeof globalThis.history.pushState>(push);
+    globalThis.history.back = asDouble<typeof globalThis.history.back>(back);
     const { hook, pushed } = mounted();
 
     hook.onHistoryEntry?.();
     expect(push).toHaveBeenCalledOnce();
 
-    Object.defineProperty(window.history, "state", {
+    Object.defineProperty(globalThis.history, "state", {
       configurable: true,
       value: { bnestSifatMode: "active" },
     });
     hook.onHistoryBack?.();
     expect(back).toHaveBeenCalledOnce();
 
-    Object.defineProperty(window.history, "state", {
+    Object.defineProperty(globalThis.history, "state", {
       configurable: true,
       value: null,
     });
@@ -99,7 +102,7 @@ describe("SifatHistory: popped entries and teardown", () => {
     expect(pushed).toEqual(["dashboard"]);
   });
   it("removes its listeners when destroyed", () => {
-    const remove = vi.spyOn(window, "removeEventListener");
+    const remove = vi.spyOn(globalThis, "removeEventListener");
     const { hook } = mounted();
     const onDestroy = present(
       asDouble<((this: Hook) => void) | undefined>(SifatHistory.destroyed),

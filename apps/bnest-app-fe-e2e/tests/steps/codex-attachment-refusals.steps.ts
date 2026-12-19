@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
 import { corruptPhotoBytes, PNG_SIGNATURE } from "../support/codex-photo-bytes";
@@ -16,7 +17,8 @@ const { When } = createBdd();
 
 const PHOTO_INPUT = "input[type=file][data-role=attach-input]";
 
-const FIVE_MIB = 5 * 1024 * 1024;
+// 5 MiB, 5 * 1024 * 1024 bytes.
+const FIVE_MIB = 5_242_880;
 
 function oversizedBytes(): Buffer {
   return Buffer.concat([
@@ -29,6 +31,13 @@ function notAPhotoBytes(): Buffer {
   return Buffer.from("<html><script>alert(1)</script></html>");
 }
 
+// The LiveView replaces the markup it rendered before it joined, so a file
+// chosen earlier can be lost. An acting step waits for the connected state
+// first (end-to-end-testing.md, LiveView waits).
+async function waitForLiveView(page: Page): Promise<void> {
+  await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
+}
+
 async function attachBuffer(
   page: Page,
   name: string,
@@ -37,14 +46,7 @@ async function attachBuffer(
   await waitForLiveView(page);
   await page
     .locator(PHOTO_INPUT)
-    .setInputFiles({ name, mimeType: "image/png", buffer });
-}
-
-// The LiveView replaces the markup it rendered before it joined, so a file
-// chosen earlier can be lost. An acting step waits for the connected state
-// first (end-to-end-testing.md, LiveView waits).
-async function waitForLiveView(page: Page): Promise<void> {
-  await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
+    .setInputFiles({ buffer, mimeType: "image/png", name });
 }
 
 When(

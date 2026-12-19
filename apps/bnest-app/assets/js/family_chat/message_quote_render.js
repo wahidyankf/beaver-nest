@@ -5,13 +5,15 @@
 // second place that decides whether to render one.
 
 /**
- * @typedef {object} MessageQuote
+ * @typedef {object} MessageQuoteFields
  * @property {string} id
  * @property {string} [senderKind]
  * @property {string} [senderDisplayName]
  * @property {string} bodyPreview already bounded by the server; the renderer
  *   never truncates, so the card and the composer strip cannot disagree.
  */
+
+/** @typedef {Readonly<MessageQuoteFields>} MessageQuote */
 
 /**
  * The quote card a reply carries.

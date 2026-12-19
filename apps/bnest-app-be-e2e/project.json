@@ -10,11 +10,7 @@
       "options": {
         "commands": [
           {
-            "command": "npm exec -- tsc --project apps/bnest-app-be-e2e/tsconfig.json --noEmit",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "npm exec -- oxlint --deny typescript/no-explicit-any --deny-warnings apps/bnest-app-be-e2e",
+            "command": "pnpm exec tsc --project apps/bnest-app-be-e2e/tsconfig.json --noEmit",
             "forwardAllArgs": false
           }
         ],
@@ -23,7 +19,7 @@
       }
     },
     "lint": {
-      "command": "npm exec -- oxlint --deny correctness --deny suspicious --deny pedantic --deny perf --deny typescript/no-explicit-any --deny-warnings --report-unused-disable-directives apps/bnest-app-be-e2e"
+      "command": "pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware --report-unused-disable-directives apps/bnest-app-be-e2e"
     },
     "test:behaviour:verify": {
       "executor": "nx:run-commands",
@@ -32,7 +28,7 @@
         "{projectRoot}/**/*",
         "{workspaceRoot}/specs/apps/bnest/app-be/behaviours/**/*.feature",
         "{workspaceRoot}/package.json",
-        "{workspaceRoot}/package-lock.json"
+        "{workspaceRoot}/pnpm-lock.yaml"
       ],
       "outputs": ["{projectRoot}/.features-gen"],
       "options": {
@@ -83,7 +79,7 @@
       "cache": false
     },
     "test:unit": {
-      "command": "node --test apps/bnest-app-be-e2e/tests/support/test-instance-paths.test.mts apps/bnest-app-be-e2e/tests/support/testing-control.test.mts apps/bnest-app-be-e2e/tests/support/testing-control-errors.test.mts apps/bnest-app-be-e2e/tests/support/test-runtime.test.mts apps/bnest-app-be-e2e/tests/support/browser-environment.test.mts apps/bnest-app-be-e2e/tests/support/run-base-leaks.test.mts apps/bnest-app-be-e2e/tests/support/shared-support-parity.test.mts apps/bnest-app-be-e2e/tests/support/test-instance-lifecycle.test.mts apps/bnest-app-be-e2e/tests/support/test-instance-lifecycle-state.test.mts apps/bnest-app-be-e2e/tests/support/instance-record-read.test.mts apps/bnest-app-be-e2e/tests/support/secondary-environment.test.mts apps/bnest-app-be-e2e/tests/support/flat-account-files.test.mts apps/bnest-app-be-e2e/tests/support/flat-import-count.test.mts apps/bnest-app-be-e2e/tests/support/subscriptions.test.mts apps/bnest-app-be-e2e/tests/support/backup-repository.test.mts apps/bnest-app-be-e2e/tests/support/delete-when-idle.test.mts apps/bnest-app-be-e2e/tests/support/instance-host-files.test.mts apps/bnest-app-be-e2e/tests/support/interrupted-import-check.test.mts",
+      "command": "node --test apps/bnest-app-be-e2e/tests/support/test-instance-paths.test.mts apps/bnest-app-be-e2e/tests/support/testing-control.test.mts apps/bnest-app-be-e2e/tests/support/testing-control-errors.test.mts apps/bnest-app-be-e2e/tests/support/test-runtime.test.mts apps/bnest-app-be-e2e/tests/support/browser-environment.test.mts apps/bnest-app-be-e2e/tests/support/run-base-leaks.test.mts apps/bnest-app-be-e2e/tests/support/shared-support-parity.test.mts apps/bnest-app-be-e2e/tests/support/test-instance-lifecycle.test.mts apps/bnest-app-be-e2e/tests/support/test-instance-lifecycle-state.test.mts apps/bnest-app-be-e2e/tests/support/instance-record-read.test.mts apps/bnest-app-be-e2e/tests/support/secondary-environment.test.mts apps/bnest-app-be-e2e/tests/support/flat-account-files.test.mts apps/bnest-app-be-e2e/tests/support/flat-import-count.test.mts apps/bnest-app-be-e2e/tests/support/subscriptions.test.mts apps/bnest-app-be-e2e/tests/support/backup-repository.test.mts apps/bnest-app-be-e2e/tests/support/delete-when-idle.test.mts apps/bnest-app-be-e2e/tests/support/instance-host-files.test.mts apps/bnest-app-be-e2e/tests/support/interrupted-import-check.test.mts apps/bnest-app-be-e2e/tests/support/graphql-decode.test.mts",
       "cache": false
     },
     "test:quick": {
@@ -91,23 +87,23 @@
       "options": {
         "commands": [
           {
-            "command": "npm exec -- nx run -p bnest-app-be-e2e -t typecheck",
+            "command": "pnpm exec nx run -p bnest-app-be-e2e -t typecheck",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app-be-e2e -t lint",
+            "command": "pnpm exec nx run -p bnest-app-be-e2e -t lint",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app-be-e2e -t test:unit",
+            "command": "pnpm exec nx run -p bnest-app-be-e2e -t test:unit",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app-be-e2e -t test:behaviour:verify",
+            "command": "pnpm exec nx run -p bnest-app-be-e2e -t test:behaviour:verify",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app-be-e2e -t test:behaviour:coverage",
+            "command": "pnpm exec nx run -p bnest-app-be-e2e -t test:behaviour:coverage",
             "forwardAllArgs": false
           }
         ],
@@ -121,11 +117,11 @@
       "options": {
         "commands": [
           {
-            "command": "npm exec -- nx run -p bnest-app-be-e2e -t typecheck",
+            "command": "pnpm exec nx run -p bnest-app-be-e2e -t typecheck",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app-be-e2e -t lint",
+            "command": "pnpm exec nx run -p bnest-app-be-e2e -t lint",
             "forwardAllArgs": false
           }
         ],

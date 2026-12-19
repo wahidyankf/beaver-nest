@@ -21,6 +21,9 @@ import {
 import { forgetScenario } from "./support/scenario_memory";
 import type { StepDefinition, StepHandler } from "./family_chat.steps";
 
+/** Where the reader scrolls to, away from the newest message. */
+const READER_TOP_PX = 100;
+
 const CONVERSATION_CONTENT_PX = 1000;
 const CONVERSATION_BOX_PX = 300;
 const REPLY_PX = 200;
@@ -30,7 +33,7 @@ const registry: StepDefinition[] = [];
 
 function step(
   expression: string,
-  handler: (...args: string[]) => void | Promise<void>,
+  handler: (...args: readonly string[]) => void | Promise<void>,
 ): void {
   const wrapped: StepHandler = async (context, ...args) => {
     await handler(...args);
@@ -49,7 +52,10 @@ export function resetCodexFollow(): void {
   forgetScenario();
 }
 
-/** Whether the reader is at the newest content: its position is the largest one the content allows. */
+/**
+ * Whether the reader is at the newest content: its position is the largest one the content allows.
+ * @returns {boolean} Whether the reader is at the newest content.
+ */
 function atNewest(): boolean {
   const { metrics } = currentRegion();
   return metrics.top === metrics.content - metrics.box;
@@ -61,7 +67,10 @@ function openConversation(): void {
   followRegion();
 }
 
-/** Codex sends a reply part: the content grows by the reply's height under the reader. */
+/**
+ * Codex sends a reply part: the content grows by the reply's height under the reader.
+ * @param {number} pixels - The height of the reply part.
+ */
 async function codexStreams(pixels: number): Promise<void> {
   const current = currentRegion();
   current.metrics.content += pixels;
@@ -93,13 +102,17 @@ step(
 );
 
 step("the visitor has scrolled up in the Codex conversation", () => {
-  if (!hasRegion()) openConversation();
-  readerScrollsTo(100);
+  if (!hasRegion()) {
+    openConversation();
+  }
+  readerScrollsTo(READER_TOP_PX);
 });
 
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex conversation keeps its newest reply in view when a diagram draws
 step("a Codex reply holds a diagram that is not yet drawn", () => {
-  if (!hasRegion()) openConversation();
+  if (!hasRegion()) {
+    openConversation();
+  }
   const current = currentRegion();
   const marker = document.createElement("pre");
   marker.dataset["bnestDiagram"] = "mermaid";
@@ -110,7 +123,9 @@ step("a Codex reply holds a diagram that is not yet drawn", () => {
 
 // The page starts its follower, which moves the reader to the newest reply.
 step("the visitor opens the Codex chat page", () => {
-  if (!hasRegion()) openRegion(CONVERSATION_CONTENT_PX, CONVERSATION_BOX_PX);
+  if (!hasRegion()) {
+    openRegion(CONVERSATION_CONTENT_PX, CONVERSATION_BOX_PX);
+  }
   followRegion({ startAtBottom: true });
 });
 
@@ -156,14 +171,21 @@ step("the newest reply is in view above the composer", () => {
 
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex conversation keeps a reader who scrolled up in place
 step("the visitor's position in the conversation does not change", () => {
-  expect(currentRegion().metrics.top, "the reader was moved").toBe(100);
+  expect(currentRegion().metrics.top, "the reader was moved").toBe(
+    READER_TOP_PX,
+  );
 });
 
 // --- Then: accessible names of scrollable regions ------------------------------------
 
-/** Lays out a wide table and a wide code block in the conversation, as a Codex reply renders them, and names them. */
+/**
+ * Lays out a wide table and a wide code block in the conversation, as a Codex reply renders them, and names them.
+ * @returns {{ table: HTMLElement; code: HTMLElement }} The table and the code block.
+ */
 function nameRegionsOfReply(): { table: HTMLElement; code: HTMLElement } {
-  if (!hasRegion()) openConversation();
+  if (!hasRegion()) {
+    openConversation();
+  }
   const current = currentRegion();
   const body = document.createElement("div");
   body.className = "markdown-body";
@@ -183,7 +205,7 @@ function nameRegionsOfReply(): { table: HTMLElement; code: HTMLElement } {
     });
   }
   syncScrollRegionNames(body);
-  return { table, code };
+  return { code, table };
 }
 
 step("the wide table is named {string}", (name) => {

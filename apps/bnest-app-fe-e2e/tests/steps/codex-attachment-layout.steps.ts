@@ -9,7 +9,8 @@
 // # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Every control in the message composer is a full-size touch target
 // # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
 // # @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The page and the message composer never scroll sideways with photos and a refusal
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { COMPOSER_FORM, TEXTAREA } from "../support/chat-ui-steps";
 import { photoBytes } from "../support/codex-photo-bytes";
@@ -30,6 +31,10 @@ import {
 
 const { Then, When } = createBdd();
 
+// The scenarios attach four photos.
+const ATTACHED_PHOTOS = 4;
+const PERCENT_SCALE = 100;
+
 const PHOTO_INPUT = "input[type=file][data-role=attach-input]";
 const PREVIEW = "[data-role=attachment-preview]";
 const REFUSAL = "[data-role=attachment-error]";
@@ -49,14 +54,14 @@ When("the visitor attaches two text files at once", async ({ page }) => {
   await waitForLiveView(page);
   await page.locator(PHOTO_INPUT).setInputFiles([
     {
-      name: "notes-1.txt",
-      mimeType: "text/plain",
       buffer: Buffer.from("notes"),
+      mimeType: "text/plain",
+      name: "notes-1.txt",
     },
     {
-      name: "notes-2.txt",
-      mimeType: "text/plain",
       buffer: Buffer.from("notes"),
+      mimeType: "text/plain",
+      name: "notes-2.txt",
     },
   ]);
 });
@@ -68,16 +73,16 @@ When(
     await waitForLiveView(page);
     await page.locator(PHOTO_INPUT).setInputFiles([
       {
-        name: "notes-1.txt",
-        mimeType: "text/plain",
         buffer: Buffer.from("notes"),
+        mimeType: "text/plain",
+        name: "notes-1.txt",
       },
       {
-        name: "notes-2.txt",
-        mimeType: "text/plain",
         buffer: Buffer.from("notes"),
+        mimeType: "text/plain",
+        name: "notes-2.txt",
       },
-      { name: "photo-5.png", mimeType: "image/png", buffer: photoBytes() },
+      { buffer: photoBytes(), mimeType: "image/png", name: "photo-5.png" },
     ]);
   },
 );
@@ -98,7 +103,7 @@ Then(
   "the pending photos sit in one row of about {int} pixels",
   async ({ page }, width: number) => {
     // The scenarios attach four photos; their uploads finish after the step that attaches them.
-    await expect(page.locator(PREVIEW)).toHaveCount(4);
+    await expect(page.locator(PREVIEW)).toHaveCount(ATTACHED_PHOTOS);
     const thumbnails = await page.locator(PREVIEW).evaluateAll((elements) =>
       elements.map((element) => {
         const box = element.getBoundingClientRect();
@@ -115,7 +120,7 @@ Then(
 Then(
   "the conversation is at least {int} percent of the screen height with the pending photos",
   async ({ page }, percent: number) => {
-    await expectConversationBudget(page, percent / 100, 0);
+    await expectConversationBudget(page, percent / PERCENT_SCALE, 0);
   },
 );
 
@@ -129,7 +134,7 @@ Then(
 Then(
   "the message composer takes at most {int} percent of the screen height",
   async ({ page }, percent: number) => {
-    await expectComposerShare(page, COMPOSER, percent / 100);
+    await expectComposerShare(page, COMPOSER, percent / PERCENT_SCALE);
   },
 );
 

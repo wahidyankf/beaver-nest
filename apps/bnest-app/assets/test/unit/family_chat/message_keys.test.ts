@@ -10,14 +10,19 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { must } from "../../support/boundary";
 import {
   build,
-  type Harness,
   keyDown,
   menuIsOpen,
 } from "../../support/message_actions_harness";
+import type { Harness } from "../../support/message_actions_harness";
 
 import { present } from "../../support/guards";
 
-/** The Retry control of the failed message, which must be on the page. */
+/**
+ * The Retry control of the failed message, which must be on the page.
+ *
+ * @param {Harness} harness - The page harness that shows the failed message.
+ * @returns {HTMLElement} The Retry control.
+ */
 function retryControlOf(harness: Harness): HTMLElement {
   return present(
     harness

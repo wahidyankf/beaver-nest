@@ -2,10 +2,10 @@
 // cleanup or when the lock is released.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { basename, join } from "node:path";
+import path from "node:path";
 
 import { ReleaseError } from "./release-errors.mjs";
-import { readPrivateJson } from "./release-json.mjs";
+import { isRecord, readPrivateJson } from "./release-json.mjs";
 import { recorded } from "./release-result.mjs";
 
 /**
@@ -13,10 +13,13 @@ import { recorded } from "./release-result.mjs";
  * @param {string} revision
  */
 export function startResourceMonitor(host, revision) {
-  const metricsPath = join(host.deploymentRoot, "metrics");
+  const metricsPath = path.join(host.deploymentRoot, "metrics");
   const identifier = `${revision}-${Date.now()}-${process.pid}`;
-  const outputPath = join(metricsPath, `${identifier}.jsonl`);
-  host.resourceSummaryPath = join(metricsPath, `${identifier}.summary.json`);
+  const outputPath = path.join(metricsPath, `${identifier}.jsonl`);
+  host.resourceSummaryPath = path.join(
+    metricsPath,
+    `${identifier}.summary.json`,
+  );
   host.resourceMonitor = spawn(
     host.hippoBinary,
     [
@@ -40,8 +43,8 @@ export function startResourceMonitor(host, revision) {
       "4100",
     ],
     {
-      stdio: "ignore",
       env: host.environment,
+      stdio: "ignore",
     },
   );
 }
@@ -58,34 +61,52 @@ export function startResourceMonitor(host, revision) {
  */
 function readSummary(host, summaryPath, required) {
   try {
-    /** @type {{ healthFailures: number }} */
     const summary = readPrivateJson(summaryPath);
-    return { summary };
+    if (!isRecord(summary) || typeof summary["healthFailures"] !== "number") {
+      throw new TypeError("resource summary has no health failure count");
+    }
+    return { summary: { healthFailures: summary["healthFailures"] } };
   } catch {
-    if (required)
+    if (required) {
       throw new ReleaseError(
         "continuity",
         "Resource evidence summary is unreadable",
       );
+    }
     host.log("resource evidence summary unreadable");
     return null;
   }
 }
 
+// The monitor gets two seconds to write its summary, polled every 50 ms.
+const summaryWaitMs = 2000;
+const summaryPollMs = 50;
+// The exit status hippo gives when the machine lacks capacity for now (EX_TEMPFAIL).
+const capacityExitStatus = 75;
+
 /**
  * @param {import("./release-host.mjs").MachineHost} host
  * @param {boolean} [required]
+ * @returns {{ healthFailures: number } | null}
  */
 export function stopResourceMonitor(host, required = false) {
-  if (!host.resourceMonitor) return null;
+  if (!host.resourceMonitor) {
+    return null;
+  }
   const summaryPath = recorded(
     host.resourceSummaryPath,
     "resource summary path",
   );
   host.resourceMonitor.kill("SIGTERM");
-  const deadline = Date.now() + 2_000;
-  while (!existsSync(summaryPath) && Date.now() < deadline)
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+  const deadline = Date.now() + summaryWaitMs;
+  while (!existsSync(summaryPath) && Date.now() < deadline) {
+    Atomics.wait(
+      new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)),
+      0,
+      0,
+      summaryPollMs,
+    );
+  }
   host.resourceMonitor = null;
   if (!existsSync(summaryPath)) {
     if (!required) {
@@ -99,22 +120,25 @@ export function stopResourceMonitor(host, required = false) {
   }
 
   const read = readSummary(host, summaryPath, required);
-  if (read === null) return null;
-  const summary = read.summary;
+  if (read === null) {
+    return null;
+  }
+  const { summary } = read;
   const assessment = spawnSync(
     host.hippoBinary,
     ["release", "assess", "--summary", summaryPath],
     { encoding: "utf8" },
   );
   if (assessment.status !== 0) {
-    if (required)
+    if (required) {
       throw new ReleaseError(
-        assessment.status === 75 ? "capacity" : "continuity",
+        assessment.status === capacityExitStatus ? "capacity" : "continuity",
         assessment.stderr.trim() || "Resource evidence summary is invalid",
       );
+    }
     host.log("resource evidence summary rejected");
     return null;
   }
-  host.log(`resource evidence ${basename(summaryPath)}`);
+  host.log(`resource evidence ${path.basename(summaryPath)}`);
   return summary;
 }

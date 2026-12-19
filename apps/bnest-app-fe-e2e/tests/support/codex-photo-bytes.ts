@@ -1,9 +1,8 @@
 // Photo bytes for the Codex attachment scenarios: a real one-by-one PNG, so
 // the server's structural check accepts them as a photo a decoder can open.
 
-export const PNG_SIGNATURE = Buffer.from([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-]);
+// The eight PNG signature bytes: 0x89, "PNG", CR LF, SUB, LF.
+export const PNG_SIGNATURE = Buffer.from("\u0089PNG\r\n\u001A\n", "latin1");
 
 export function photoBytes(): Buffer {
   return Buffer.from(

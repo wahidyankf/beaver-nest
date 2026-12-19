@@ -7,10 +7,15 @@ import {
   makeThemeReader,
 } from "../../../js/diagrams/diagram_browser.js";
 
-/** The first import fails: the engine could not be fetched. Later imports succeed. */
+/**
+ * The first import fails: the engine could not be fetched. Later imports succeed.
+ *
+ * @param {readonly string[]} requested - The engine addresses requested so far.
+ */
 function failFirstImport(requested: readonly string[]): void {
-  if (requested.length === 1)
+  if (requested.length === 1) {
     throw new Error("the engine could not be fetched");
+  }
 }
 
 const ENGINE_URL = "/assets/js/diagrams/engine.js";
@@ -21,7 +26,6 @@ function engineModule(): {
 } {
   return {
     ENGINE_API: 1,
-    // eslint-disable-next-line @typescript-eslint/require-await -- the engine contract returns Promises
     loadEngine: async () => ({ renderDiagram: async () => ({ svg: "" }) }),
   };
 }
@@ -30,12 +34,11 @@ describe("createEngineImporter: importing", () => {
   it("imports the engine from its address and hands over its API", async () => {
     const requested: string[] = [];
     const importer = createEngineImporter({
-      readUrl: () => ENGINE_URL,
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       importModule: async (address) => {
         requested.push(address);
         return engineModule();
       },
+      readUrl: () => ENGINE_URL,
     });
 
     const api = await importer();
@@ -54,13 +57,12 @@ describe("createEngineImporter: failures and a missing address", () => {
   it("asks for a new address after a failed import, so the failure is not kept", async () => {
     const requested: string[] = [];
     const importer = createEngineImporter({
-      readUrl: () => ENGINE_URL,
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       importModule: async (address) => {
         requested.push(address);
         failFirstImport(requested);
         return engineModule();
       },
+      readUrl: () => ENGINE_URL,
     });
 
     await expect(importer()).rejects.toThrow("the engine could not be fetched");
@@ -71,10 +73,11 @@ describe("createEngineImporter: failures and a missing address", () => {
   });
   it("refuses to draw when the engine address is missing", async () => {
     const importer = createEngineImporter({
-      readUrl: () => {},
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
       importModule: async () => {
         throw new Error("no import is expected without an address");
+      },
+      readUrl: () => {
+        // Returns no engine address.
       },
     });
 
@@ -91,7 +94,7 @@ describe("makeThemeReader", () => {
     let reads = 0;
     const readTheme = makeThemeReader(() => {
       reads += 1;
-      return { themeVariables: {}, themeSignature: `read-${reads}` };
+      return { themeSignature: `read-${reads}`, themeVariables: {} };
     });
 
     const first = readTheme();
@@ -105,14 +108,15 @@ describe("makeThemeReader", () => {
     let reads = 0;
     const readTheme = makeThemeReader(() => {
       reads += 1;
-      return { themeVariables: {}, themeSignature: `read-${reads}` };
+      return { themeSignature: `read-${reads}`, themeVariables: {} };
     });
 
     readTheme();
     await Promise.resolve();
     const later = readTheme();
 
-    expect(reads).toBe(2);
+    const bothReads = 2;
+    expect(reads).toBe(bothReads);
     expect(later.themeSignature).toBe("read-2");
   });
 });

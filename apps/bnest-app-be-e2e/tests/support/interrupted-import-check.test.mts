@@ -7,37 +7,42 @@ import {
   envelopeDigest,
   interruptedImportId,
   overwriteViolations,
-  type OverwriteEvidence,
 } from "./interrupted-import-check.mts";
+import type { OverwriteEvidence } from "./interrupted-import-check.mts";
+
+const SHA256_HEX_LENGTH = 64;
 
 // The evidence of a retry that changed nothing that was accepted. Each test changes one field of it.
 const kept: OverwriteEvidence = {
-  expectedImportId: "import-abc",
-  envelopeDigestBefore: "a".repeat(64),
-  envelopeDigestAfter: "a".repeat(64),
-  importCountBefore: 1,
-  importCountAfter: 1,
   chatRecord: { revision: 0, sourceImportId: "import-abc" },
+  envelopeDigestAfter: "a".repeat(SHA256_HEX_LENGTH),
+  envelopeDigestBefore: "a".repeat(SHA256_HEX_LENGTH),
+  expectedImportId: "import-abc",
+  importCountAfter: 1,
+  importCountBefore: 1,
 };
 
-test("accepts a retry that keeps the envelope, the count, the revision, and the import", () => {
+await test("accepts a retry that keeps the envelope, the count, the revision, and the import", () => {
   assert.deepEqual(overwriteViolations(kept), []);
 });
 
-test("refuses a retry that changed the preserved envelope", () => {
+await test("refuses a retry that changed the preserved envelope", () => {
   assert.deepEqual(
-    overwriteViolations({ ...kept, envelopeDigestAfter: "b".repeat(64) }),
+    overwriteViolations({
+      ...kept,
+      envelopeDigestAfter: "b".repeat(SHA256_HEX_LENGTH),
+    }),
     ["the preserved envelope changed"],
   );
 });
 
-test("refuses a retry that added an envelope", () => {
+await test("refuses a retry that added an envelope", () => {
   assert.deepEqual(overwriteViolations({ ...kept, importCountAfter: 2 }), [
     "the retry changed the number of envelopes",
   ]);
 });
 
-test("refuses a chat record that is not at its first revision", () => {
+await test("refuses a chat record that is not at its first revision", () => {
   assert.deepEqual(
     overwriteViolations({
       ...kept,
@@ -47,7 +52,7 @@ test("refuses a chat record that is not at its first revision", () => {
   );
 });
 
-test("refuses a chat record that names another import", () => {
+await test("refuses a chat record that names another import", () => {
   assert.deepEqual(
     overwriteViolations({
       ...kept,
@@ -57,24 +62,24 @@ test("refuses a chat record that names another import", () => {
   );
 });
 
-test("refuses a retry that wrote no chat record", () => {
+await test("refuses a retry that wrote no chat record", () => {
   assert.deepEqual(overwriteViolations({ ...kept, chatRecord: null }), [
     "the retry wrote no chat record",
   ]);
 });
 
-test("refuses a seed whose envelope was never written", () => {
+await test("refuses a seed whose envelope was never written", () => {
   assert.deepEqual(
     overwriteViolations({
       ...kept,
-      envelopeDigestBefore: "missing",
       envelopeDigestAfter: "missing",
+      envelopeDigestBefore: "missing",
     }),
     ["the seeded envelope was never written"],
   );
 });
 
-test("derives a stable import identity that depends on every input", () => {
+await test("derives a stable import identity that depends on every input", () => {
   const base = interruptedImportId("user-a", "sessionStorage", "k", "{}");
   assert.match(base, /^import-[A-Za-z0-9_-]{24}$/u);
   assert.equal(
@@ -95,7 +100,7 @@ test("derives a stable import identity that depends on every input", () => {
   );
 });
 
-test("digests a preserved envelope and reports a missing one", () => {
+await test("digests a preserved envelope and reports a missing one", () => {
   const base = mkdtempSync(path.join(os.tmpdir(), "bnest-envelope-digest-"));
   try {
     const imports = path.join(base, "users", "user-a", "imports");
@@ -108,6 +113,6 @@ test("digests a preserved envelope and reports a missing one", () => {
     assert.equal(envelopeDigest(base, "user-a", "import-none"), "missing");
     assert.throws(() => envelopeDigest(base, "../user-a", "import-abc"));
   } finally {
-    rmSync(base, { recursive: true, force: true });
+    rmSync(base, { force: true, recursive: true });
   }
 });

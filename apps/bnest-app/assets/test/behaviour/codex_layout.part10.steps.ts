@@ -1,5 +1,6 @@
 import { expect } from "vitest";
-import { declarationsFor, type Environment } from "../support/shipped_css";
+import { declarationsFor } from "../support/shipped_css";
+import type { Environment } from "../support/shipped_css";
 import {
   ATTACH_ROW,
   ATTACH_TOGGLE,
@@ -28,9 +29,19 @@ import {
 } from "./codex_layout.part9.steps";
 import { laidOut, scrolls, step } from "./codex_layout.part1.steps";
 
+/** The least gap between the composer's controls. */
+const CONTROL_GAP_MIN_PX = 4;
+/** The most padding below the composer: 0.4rem at a 16 px root. */
+const COMPOSER_BOTTOM_PADDING_MAX_PX = 6.4;
+/** A percentage of a whole. */
+const PERCENT = 100;
+
 /**
  * The composer's height in this window: the photo line and the refusal rows, each on a line of its own, then the message
  * line. Attach sits on the message line, left of the box and Send, because the attach row has no box of its own.
+ * @param {Environment} env - The viewport the page is laid out for.
+ * @param {number} refusals - The refusal rows shown.
+ * @returns {number} The composer height in pixels.
  */
 function composerPixels(env: Environment, refusals: number): number {
   const model = composerModel();
@@ -71,7 +82,12 @@ function composerPixels(env: Environment, refusals: number): number {
   );
 }
 
-/** The parts of the conversation's box: the panel less its border, the header (with its padding and border), and the composer. */
+/**
+ * The parts of the conversation's box: the panel less its border, the header (with its padding and border), and the composer.
+ * @param {Environment} env - The viewport the page is laid out for.
+ * @param {number} refusals - The refusal rows shown.
+ * @returns {{ panel: number; header: number; composer: number; room: number }} The heights of the parts.
+ */
 export function conversationParts(
   env: Environment,
   refusals: number,
@@ -91,17 +107,20 @@ export function conversationParts(
     paddingPx(".chat-header", "end", env) +
     borderPx(".chat-header", "bottom", env);
   const composer = composerPixels(env, refusals);
-  return { panel, header, composer, room: panel - header - composer };
+  return { composer, header, panel, room: panel - header - composer };
 }
 
-/** The packing the short window declares: no gap, no top padding on the message field, and a trimmed bottom. */
+/**
+ * The packing the short window declares: no gap, no top padding on the message field, and a trimmed bottom.
+ * @param {Environment} env - The viewport the page is laid out for.
+ */
 export function declaredComposerPacking(env: Environment): void {
   expect(gapPx(".composer", env), "the composer row gap").toBe(0);
   expect(
     declaredLength(".composer", "column-gap", env) ??
       declaredLength(".composer", "gap", env),
     "the composer column gap",
-  ).toBeGreaterThanOrEqual(4);
+  ).toBeGreaterThanOrEqual(CONTROL_GAP_MIN_PX);
   expect(
     declaredLength(".composer .fieldset", "padding-block-start", env),
     "the message field top padding",
@@ -113,7 +132,7 @@ export function declaredComposerPacking(env: Environment): void {
   expect(
     declaredLength(".composer", "padding-block-end", env),
     "the composer bottom padding",
-  ).toBeLessThanOrEqual(6.4);
+  ).toBeLessThanOrEqual(COMPOSER_BOTTOM_PADDING_MAX_PX);
 }
 
 step("the visitor attaches the photo {string} from the photo library", () => {
@@ -150,8 +169,9 @@ step(
   "every control in the message composer is at least {int} pixels square",
   (minimum) => {
     const env = laidOut();
-    for (const selector of COMPOSER_CONTROLS)
+    for (const selector of COMPOSER_CONTROLS) {
       sizedAtLeast(selector, Number(minimum), env);
+    }
   },
 );
 
@@ -185,6 +205,6 @@ step(
     expect(
       height,
       `the composer is ${height} px of a ${env.height} px window`,
-    ).toBeLessThanOrEqual((env.height * Number(percent)) / 100);
+    ).toBeLessThanOrEqual((env.height * Number(percent)) / PERCENT);
   },
 );

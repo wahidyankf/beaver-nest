@@ -4,24 +4,32 @@ import { fileURLToPath } from "node:url";
 // written, and they cover each file the directory holds, so a new module is checked as well.
 
 import { readFileSync, readdirSync } from "node:fs";
-import path, { resolve } from "node:path";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-/** Whether a module other than the engine statically imports it. */
-function staticallyImportsEngine(name: string): boolean {
-  return (
-    name !== "engine.js" &&
-    /^\s*(import|export)\s[^;]*\bfrom\s*["']\.\/engine\.js["']/mu.test(
-      sourceOf(name),
-    )
-  );
-}
-
-const DIAGRAMS_DIR = resolve(
+const DIAGRAMS_DIR = path.resolve(
   // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
   path.dirname(fileURLToPath(import.meta.url)),
   "../../../js/diagrams",
 );
+
+function sourceOf(name: string): string {
+  return readFileSync(path.resolve(DIAGRAMS_DIR, name), "utf8");
+}
+
+/**
+ * Whether a module other than the engine statically imports it.
+ * @param {string} name - The engine module's file name.
+ * @returns {boolean} Whether another module imports it statically.
+ */
+function staticallyImportsEngine(name: string): boolean {
+  return (
+    name !== "engine.js" &&
+    /^\s*(?:import|export)\s[^;]*\bfrom\s*["']\.\/engine\.js["']/mu.test(
+      sourceOf(name),
+    )
+  );
+}
 
 const moduleFiles = readdirSync(DIAGRAMS_DIR).filter((name) =>
   name.endsWith(".js"),
@@ -30,10 +38,6 @@ const moduleFiles = readdirSync(DIAGRAMS_DIR).filter((name) =>
 /** Writes that turn a string into markup, or run a string as code. */
 const FORBIDDEN =
   /\.innerHTML\b|\.outerHTML\b|insertAdjacentHTML|DOMParser|document\.write|\beval\s*\(|new Function\b/u;
-
-function sourceOf(name: string): string {
-  return readFileSync(resolve(DIAGRAMS_DIR, name), "utf8");
-}
 
 describe("diagram modules write no markup from a string", () => {
   it("covers every module in the directory", () => {
@@ -68,7 +72,7 @@ describe("the engine stays out of the app bundle", () => {
 
   it("engine.js reaches Mermaid only through a dynamic import, so the page loads none of it", () => {
     const staticCoreImporters = moduleFiles.filter((name) =>
-      /^\s*(import|export)\s[^;]*\bfrom\s*["']\.\/engine_core\.js["']/mu.test(
+      /^\s*(?:import|export)\s[^;]*\bfrom\s*["']\.\/engine_core\.js["']/mu.test(
         sourceOf(name),
       ),
     );

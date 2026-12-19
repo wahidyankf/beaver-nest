@@ -8,159 +8,117 @@ export type TestingPhase = "sqlite_primary" | "flat_primary";
 // before an administrator chooses the database location. The server refuses it for any other phase.
 export type TestingStorage = "configured" | "unconfigured";
 
-export type TestingInstanceSummary = {
-  instanceId: string;
-  label: string;
-  phase: TestingPhase;
-  generation: string;
-  createdAt: string;
-};
+export interface TestingInstanceSummary {
+  readonly instanceId: string;
+  readonly label: string;
+  readonly phase: TestingPhase;
+  readonly generation: string;
+  readonly createdAt: string;
+}
 
-export type TestingState = {
-  schemaVersion: 1;
-  runId: string;
-  instance: TestingInstanceSummary | null;
-};
+export interface TestingState {
+  readonly schemaVersion: 1;
+  readonly runId: string;
+  readonly instance: TestingInstanceSummary | null;
+}
 
-export type SpawnedTestAccount = {
-  username: string;
-  userId: string;
-  roles: string[];
-};
+export interface SpawnedTestAccount {
+  readonly username: string;
+  readonly userId: string;
+  readonly roles: readonly string[];
+}
 
-export type TestingEnvironment = {
-  BNEST_TEST_INSTANCE_ID: string;
-  BNEST_RUNTIME_ROOT: string;
-  BNEST_STORAGE_CONFIG: string;
-};
+export interface TestingEnvironment {
+  readonly BNEST_TEST_INSTANCE_ID: string;
+  readonly BNEST_RUNTIME_ROOT: string;
+  readonly BNEST_STORAGE_CONFIG: string;
+}
 
-export type SpawnedInstance = {
-  instanceId: string;
-  label: string;
-  phase: TestingPhase;
-  generation: string;
-  accounts: SpawnedTestAccount[];
-  environment: TestingEnvironment;
-};
+export interface SpawnedInstance {
+  readonly instanceId: string;
+  readonly label: string;
+  readonly phase: TestingPhase;
+  readonly generation: string;
+  readonly accounts: readonly SpawnedTestAccount[];
+  readonly environment: TestingEnvironment;
+}
 
-export type SeedAccount = {
-  username: string;
-  password: string;
-  roles: string[];
-};
+export interface SeedAccount {
+  readonly username: string;
+  readonly password: string;
+  readonly roles: readonly string[];
+}
 
-export type SeedMessage = {
-  sender: string;
-  body: string;
-  idempotencyKey: string;
-};
+export interface SeedMessage {
+  readonly sender: string;
+  readonly body: string;
+  readonly idempotencyKey: string;
+}
 
-export type SeedPushSubscription = {
-  owner: string;
-  endpoint: string;
-  p256dh: string;
-  auth: string;
-};
+export interface SeedPushSubscription {
+  readonly owner: string;
+  readonly endpoint: string;
+  readonly p256dh: string;
+  readonly auth: string;
+}
 
-export type SeedRecord = {
-  owner: string;
-  kind:
+export interface SeedRecord {
+  readonly owner: string;
+  readonly kind:
     | "sifatAllahProgress"
     | "codexChatTranscript"
     | "themePreference"
     | "browserImportInterrupted";
-  value: Record<string, unknown>;
-};
+  readonly value: Readonly<Record<string, unknown>>;
+}
 
-export type TestingSeed = {
-  accounts?: SeedAccount[];
-  familyChat?: { messages: SeedMessage[] };
-  pushSubscriptions?: SeedPushSubscription[];
-  records?: SeedRecord[];
-};
+export interface TestingSeed {
+  readonly accounts?: readonly SeedAccount[];
+  readonly familyChat?: { readonly messages: readonly SeedMessage[] };
+  readonly pushSubscriptions?: readonly SeedPushSubscription[];
+  readonly records?: readonly SeedRecord[];
+}
 
 // `instanceId` is optional. When a caller chooses it, it must be 16 lowercase letters or digits, and the
 // client checks that before sending. Without it the server generates the id.
-export type SpawnRequest = {
-  runId: string;
-  label: string;
-  instanceId?: string;
-  phase?: TestingPhase;
-  storage?: TestingStorage;
-  seed?: TestingSeed;
-};
-
-export type SeedRequest = {
-  seedKey: string;
-  seed: TestingSeed;
-};
-
-export type SeedResult = {
-  seedKey: string;
-  applied: boolean;
-};
-
-export function parseState(value: unknown): TestingState | undefined {
-  if (!isRecord(value)) return undefined;
-  const schemaVersion = value["schemaVersion"];
-  const runId = value["runId"];
-  const instance = value["instance"];
-
-  if (schemaVersion !== 1 || typeof runId !== "string") return undefined;
-  if (instance === null) return { schemaVersion: 1, runId, instance: null };
-
-  const summary = parseInstanceSummary(instance);
-  return summary === undefined
-    ? undefined
-    : { schemaVersion: 1, runId, instance: summary };
+export interface SpawnRequest {
+  readonly runId: string;
+  readonly label: string;
+  readonly instanceId?: string;
+  readonly phase?: TestingPhase;
+  readonly storage?: TestingStorage;
+  readonly seed?: TestingSeed;
 }
 
-export function parseSpawned(value: unknown): SpawnedInstance | undefined {
-  if (!isRecord(value)) return undefined;
-  const instanceId = value["instanceId"];
-  const label = value["label"];
-  const phase = value["phase"];
-  const generation = value["generation"];
-  const accounts = value["accounts"];
-  const environment = value["environment"];
-
-  if (
-    typeof instanceId !== "string" ||
-    typeof label !== "string" ||
-    !isPhase(phase) ||
-    typeof generation !== "string" ||
-    !Array.isArray(accounts) ||
-    !accounts.every((account) => isSpawnedAccount(account)) ||
-    !isEnvironment(environment)
-  ) {
-    return undefined;
-  }
-  return { instanceId, label, phase, generation, accounts, environment };
+export interface SeedRequest {
+  readonly seedKey: string;
+  readonly seed: TestingSeed;
 }
 
-export function parseSeedResult(value: unknown): SeedResult | undefined {
-  if (!isRecord(value)) return undefined;
-  const seedKey = value["seedKey"];
-  const applied = value["applied"];
-  if (typeof seedKey !== "string" || typeof applied !== "boolean") {
-    return undefined;
-  }
-  return { seedKey, applied };
+export interface SeedResult {
+  readonly seedKey: string;
+  readonly applied: boolean;
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isPhase(value: unknown): value is TestingPhase {
+  return value === "sqlite_primary" || value === "flat_primary";
+}
+
 function parseInstanceSummary(
   value: unknown,
 ): TestingInstanceSummary | undefined {
-  if (!isRecord(value)) return undefined;
-  const instanceId = value["instanceId"];
-  const label = value["label"];
-  const phase = value["phase"];
-  const generation = value["generation"];
-  const createdAt = value["createdAt"];
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const { instanceId } = value;
+  const { label } = value;
+  const { phase } = value;
+  const { generation } = value;
+  const { createdAt } = value;
 
   if (
     typeof instanceId !== "string" ||
@@ -171,12 +129,35 @@ function parseInstanceSummary(
   ) {
     return undefined;
   }
-  return { instanceId, label, phase, generation, createdAt };
+  return { createdAt, generation, instanceId, label, phase };
+}
+
+export function parseState(value: unknown): TestingState | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const { schemaVersion } = value;
+  const { runId } = value;
+  const { instance } = value;
+
+  if (schemaVersion !== 1 || typeof runId !== "string") {
+    return undefined;
+  }
+  if (instance === null) {
+    return { instance: null, runId, schemaVersion: 1 };
+  }
+
+  const summary = parseInstanceSummary(instance);
+  return summary === undefined
+    ? undefined
+    : { instance: summary, runId, schemaVersion: 1 };
 }
 
 function isSpawnedAccount(value: unknown): value is SpawnedTestAccount {
-  if (!isRecord(value)) return false;
-  const roles = value["roles"];
+  if (!isRecord(value)) {
+    return false;
+  }
+  const { roles } = value;
   return (
     typeof value["username"] === "string" &&
     typeof value["userId"] === "string" &&
@@ -194,6 +175,39 @@ function isEnvironment(value: unknown): value is TestingEnvironment {
   );
 }
 
-function isPhase(value: unknown): value is TestingPhase {
-  return value === "sqlite_primary" || value === "flat_primary";
+export function parseSpawned(value: unknown): SpawnedInstance | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const { instanceId } = value;
+  const { label } = value;
+  const { phase } = value;
+  const { generation } = value;
+  const { accounts } = value;
+  const { environment } = value;
+
+  if (
+    typeof instanceId !== "string" ||
+    typeof label !== "string" ||
+    !isPhase(phase) ||
+    typeof generation !== "string" ||
+    !Array.isArray(accounts) ||
+    !accounts.every((account) => isSpawnedAccount(account)) ||
+    !isEnvironment(environment)
+  ) {
+    return undefined;
+  }
+  return { accounts, environment, generation, instanceId, label, phase };
+}
+
+export function parseSeedResult(value: unknown): SeedResult | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const { seedKey } = value;
+  const { applied } = value;
+  if (typeof seedKey !== "string" || typeof applied !== "boolean") {
+    return undefined;
+  }
+  return { applied, seedKey };
 }

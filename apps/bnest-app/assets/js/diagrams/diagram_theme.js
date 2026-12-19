@@ -9,36 +9,36 @@
  * @type {Readonly<Record<string, string>>}
  */
 export const THEME_TOKENS = Object.freeze({
-  background: "--bnest-paper",
-  edgeLabelBackground: "--bnest-paper",
-  tertiaryColor: "--bnest-paper",
-  primaryColor: "--bnest-canvas",
-  mainBkg: "--bnest-canvas",
-  clusterBkg: "--bnest-canvas",
   actorBkg: "--bnest-canvas",
-  secondaryColor: "--bnest-sun-light",
-  noteBkgColor: "--bnest-sun-light",
-  primaryTextColor: "--bnest-ink",
-  secondaryTextColor: "--bnest-ink",
-  tertiaryTextColor: "--bnest-ink",
-  textColor: "--bnest-ink",
-  noteTextColor: "--bnest-ink",
-  actorTextColor: "--bnest-ink",
-  titleColor: "--bnest-ink",
-  primaryBorderColor: "--bnest-ink-soft",
-  lineColor: "--bnest-ink-soft",
-  nodeBorder: "--bnest-ink-soft",
-  clusterBorder: "--bnest-ink-soft",
   actorBorder: "--bnest-ink-soft",
   actorLineColor: "--bnest-ink-soft",
-  signalColor: "--bnest-ink-soft",
+  actorTextColor: "--bnest-ink",
+  background: "--bnest-paper",
+  clusterBkg: "--bnest-canvas",
+  clusterBorder: "--bnest-ink-soft",
+  edgeLabelBackground: "--bnest-paper",
+  fontFamily: "--bnest-body",
+  lineColor: "--bnest-ink-soft",
+  mainBkg: "--bnest-canvas",
+  nodeBorder: "--bnest-ink-soft",
+  noteBkgColor: "--bnest-sun-light",
+  noteTextColor: "--bnest-ink",
   pie1: "--bnest-lagoon",
   pie2: "--bnest-sun-light",
   pie3: "--sifat-mustahil",
   pie4: "--sifat-wajib",
   pie5: "--bnest-canvas",
   pie6: "--bnest-paper",
-  fontFamily: "--bnest-body",
+  primaryBorderColor: "--bnest-ink-soft",
+  primaryColor: "--bnest-canvas",
+  primaryTextColor: "--bnest-ink",
+  secondaryColor: "--bnest-sun-light",
+  secondaryTextColor: "--bnest-ink",
+  signalColor: "--bnest-ink-soft",
+  tertiaryColor: "--bnest-paper",
+  tertiaryTextColor: "--bnest-ink",
+  textColor: "--bnest-ink",
+  titleColor: "--bnest-ink",
 });
 
 /**
@@ -74,21 +74,25 @@ export function pageResolver(doc, win) {
  * The Mermaid theme for one draw. A token that resolves to nothing is left out (Mermaid then uses its
  * own default for that key) rather than sent as an empty colour.
  *
- * @param {TokenResolver} [resolve] reads a token; the default reads the live page
+ * @param {TokenResolver} [resolve] - reads a token; the default reads the live page
  * @returns {{ themeVariables: Record<string, string>, themeSignature: string }}
  */
-export function readThemeVariables(resolve = pageResolver(document, window)) {
+export function readThemeVariables(
+  resolve = pageResolver(document, globalThis.window),
+) {
   /** @type {Record<string, string>} */
   const themeVariables = {};
   for (const [key, token] of Object.entries(THEME_TOKENS)) {
     const property = key === "fontFamily" ? "font-family" : "color";
     const value = resolve(token, property).trim();
-    if (value !== "") themeVariables[key] = value;
+    if (value !== "") {
+      themeVariables[key] = value;
+    }
   }
 
   const themeSignature = Object.entries(themeVariables)
     .map(([key, value]) => `${key}=${value}`)
     .join(";");
 
-  return { themeVariables, themeSignature };
+  return { themeSignature, themeVariables };
 }

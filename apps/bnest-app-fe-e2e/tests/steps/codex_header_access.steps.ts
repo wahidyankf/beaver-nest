@@ -1,4 +1,5 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
 // The Codex header's repository access state, its end fade, the message box height cap and the hidden Message label
@@ -8,14 +9,28 @@ import { createBdd } from "playwright-bdd";
 
 const { Given, Then } = createBdd();
 
+// Layout rounds edges to fractions of a pixel, so edge checks allow half a pixel.
+const SUBPIXEL_TOLERANCE_PX = 0.5;
+// The message box height cap: 9.25 rem or 22 percent of the window, whichever is smaller.
+const BOX_CAP_REM = 9.25;
+const ROOT_FONT_PX = 16;
+const BOX_CAP_WINDOW_SHARE = 0.22;
+
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex repository access state is visible without scrolling the header
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex message box keeps its name when the window is short
 
-type Box = { x: number; y: number; width: number; height: number };
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 async function boxOf(locator: Locator, label: string): Promise<Box> {
   const box = await locator.boundingBox();
-  if (box === null) throw new Error(`${label} has no box`);
+  if (box === null) {
+    throw new Error(`${label} has no box`);
+  }
   return box;
 }
 
@@ -36,17 +51,23 @@ Given("repository writes are {string}", async ({ page }, state: string) => {
     await expect(access).toContainText("Repo write enabled");
     return;
   }
-  if (state !== "read-only") throw new Error(`unknown write state ${state}`);
+  if (state !== "read-only") {
+    throw new Error(`unknown write state ${state}`);
+  }
   await expect(access).toContainText("Repo read-only");
 });
 
-/** True when some box around the element scrolls sideways, so the element can sit out of view. */
-function insideSidewaysScroller(locator: Locator): Promise<boolean> {
+/**
+ * True when some box around the element scrolls sideways, so the element can sit out of view.
+ * @param {Locator} locator - The element to check.
+ * @returns {Promise<boolean>} Whether an ancestor scrolls sideways.
+ */
+async function insideSidewaysScroller(locator: Locator): Promise<boolean> {
   return locator.evaluate((node) => {
     for (let box = node.parentElement; box; box = box.parentElement) {
       const style = getComputedStyle(box);
       if (
-        /(auto|scroll|hidden)/u.test(style.overflowX) &&
+        /(?:auto|scroll|hidden)/u.test(style.overflowX) &&
         box.scrollWidth > box.clientWidth
       ) {
         return true;
@@ -67,7 +88,9 @@ Then(
       "the access state is inside a scrolling box",
     ).toBe(false);
     const viewport = page.viewportSize();
-    if (viewport === null) throw new Error("the viewport is not set");
+    if (viewport === null) {
+      throw new Error("the viewport is not set");
+    }
     const box = await boxOf(access, "the repository access state");
     const header = await boxOf(
       page.locator(".chat-header"),
@@ -76,19 +99,19 @@ Then(
     expect(
       box.x,
       "the access state starts left of the screen",
-    ).toBeGreaterThanOrEqual(-0.5);
+    ).toBeGreaterThanOrEqual(-SUBPIXEL_TOLERANCE_PX);
     expect(
       box.x + box.width,
       "the access state ends right of the screen",
-    ).toBeLessThanOrEqual(viewport.width + 0.5);
+    ).toBeLessThanOrEqual(viewport.width + SUBPIXEL_TOLERANCE_PX);
     expect(
       box.y,
       "the access state is above the header",
-    ).toBeGreaterThanOrEqual(header.y - 0.5);
+    ).toBeGreaterThanOrEqual(header.y - SUBPIXEL_TOLERANCE_PX);
     expect(
       box.y + box.height,
       "the access state is below the header",
-    ).toBeLessThanOrEqual(header.y + header.height + 0.5);
+    ).toBeLessThanOrEqual(header.y + header.height + SUBPIXEL_TOLERANCE_PX);
   },
 );
 
@@ -112,7 +135,9 @@ Then(
     // is smaller. A six-line draft is taller than that cap, so the box stops at the cap and scrolls. Without the cap the
     // box would grow to the draft's height.
     const viewport = page.viewportSize();
-    if (viewport === null) throw new Error("the viewport is not set");
+    if (viewport === null) {
+      throw new Error("the viewport is not set");
+    }
     const box = page.locator(COMPOSER_BOX);
     const measure = await box.evaluate((node) => ({
       height: node.getBoundingClientRect().height,
@@ -121,7 +146,10 @@ Then(
     }));
     // Five lines of the 16 px body text at a 1.5 line height (7.5rem), plus the box's padding and border (1.75rem), or
     // 22 percent of the window, whichever is less.
-    const capPx = Math.min(9.25 * 16, 0.22 * viewport.height);
+    const capPx = Math.min(
+      BOX_CAP_REM * ROOT_FONT_PX,
+      BOX_CAP_WINDOW_SHARE * viewport.height,
+    );
     expect(measure.height, "the message box height").toBeLessThanOrEqual(
       capPx + 1,
     );
@@ -146,7 +174,7 @@ Then(
 
 Then("the message box is named {string}", async ({ page }, name: string) => {
   // The accessible name is what a screen reader announces for the box, even though the label is out of sight.
-  const box = page.getByRole("textbox", { name, exact: true });
+  const box = page.getByRole("textbox", { exact: true, name });
   await expect(box).toHaveAttribute("data-role", "chat-composer");
   await expect(box).toBeVisible();
 });

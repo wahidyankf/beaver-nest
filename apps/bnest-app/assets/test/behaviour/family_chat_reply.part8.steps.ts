@@ -47,8 +47,8 @@ step("a reply quoting a message from {string} is rendered", async (sender) => {
   remember("targetBody", ORIGINAL);
   const reply = post({
     body: "Oke, aku siap",
-    sender: visitor(),
     replyToMessageId: original.id,
+    sender: visitor(),
   });
   remember("replyId", reply.id);
   await openRoomPage();
@@ -96,7 +96,9 @@ function storedRow(id: string): Record<string, unknown> | undefined {
 async function queueOfflineReply(): Promise<void> {
   const page = activePage();
   const id = await replyThroughMenu(requireTarget(), "Oke, aku siap");
-  if (!id) throw new Error("the reply was not queued");
+  if (id === null || id === "") {
+    throw new Error("the reply was not queued");
+  }
   remember("clientMessageId", id);
   await waitFor(
     () => storedRow(id) !== undefined,
@@ -186,7 +188,9 @@ step("the reply reaches status {string} exactly once", async (expected) => {
 
 step("the committed message renders its quote", async () => {
   const committed = committedFor(recall<string>("clientMessageId"));
-  if (!committed) throw new Error("nothing was committed");
+  if (!committed) {
+    throw new Error("nothing was committed");
+  }
   await waitFor(
     () => rowFor(committed.id) !== null,
     "the committed reply to render",

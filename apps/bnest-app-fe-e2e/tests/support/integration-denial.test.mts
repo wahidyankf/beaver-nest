@@ -1,18 +1,21 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  accessSync,
+  constants,
   existsSync,
   mkdtempSync,
   readFileSync,
   rmSync,
-  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { createServer, type Server } from "node:net";
+import { createServer } from "node:net";
+import type { Server } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 // The integration suite must never leave the machine. These tests prove that test:integration runs its
 // suite through the denial wrapper, and that the wrapper denies the network while loopback still works.
@@ -52,7 +55,9 @@ function hostAddress(): string {
   for (const addresses of Object.values(networkInterfaces())) {
     for (const address of addresses ?? []) {
       const { family, internal } = address;
-      if (family === "IPv4" && !internal) return address.address;
+      if (family === "IPv4" && !internal) {
+        return address.address;
+      }
     }
   }
   throw new Error("no non-loopback IPv4 address to probe");
@@ -62,18 +67,20 @@ function hostAddress(): string {
 async function openListener(): Promise<{ server: Server; port: number }> {
   const server = createServer();
   await new Promise<void>((resolve) => {
-    server.listen(0, "0.0.0.0", () => resolve());
+    server.listen(0, "0.0.0.0", () => {
+      resolve();
+    });
   });
   const address = server.address();
   if (address === null || typeof address === "string") {
     throw new Error("the probe listener has no port");
   }
-  return { server, port: address.port };
+  return { port: address.port, server };
 }
 
 function runProbe(
   command: string,
-  args: string[],
+  args: readonly string[],
 ): { loopback: string; external: string } {
   const result = spawnSync(command, args, {
     cwd: repositoryRoot,
@@ -90,15 +97,42 @@ function runProbe(
     0,
     `probe exited ${result.status}: ${result.stderr}${result.stdout}`,
   );
-  return JSON.parse(result.stdout.trim().split("\n").at(-1) ?? "{}");
+  const outcome: unknown = JSON.parse(
+    result.stdout.trim().split("\n").at(-1) ?? "{}",
+  );
+  const loopback: unknown =
+    typeof outcome === "object" && outcome !== null
+      ? Reflect.get(outcome, "loopback")
+      : undefined;
+  const external: unknown =
+    typeof outcome === "object" && outcome !== null
+      ? Reflect.get(outcome, "external")
+      : undefined;
+  assert.ok(
+    typeof loopback === "string" && typeof external === "string",
+    `the probe printed no outcome: ${result.stdout}`,
+  );
+  return { external, loopback };
 }
 
-test("test:integration runs the integration suite through the denial wrapper", () => {
-  const project = JSON.parse(readFileSync(projectFile, "utf8")) as {
-    targets: Record<string, { command: string; dependsOn?: unknown[] }>;
-  };
-  const target = project.targets["test:integration"];
-  assert.ok(target, "project.json has no test:integration target");
+await test("test:integration runs the integration suite through the denial wrapper", () => {
+  const project: unknown = JSON.parse(readFileSync(projectFile, "utf8"));
+  const targets: unknown =
+    typeof project === "object" && project !== null
+      ? Reflect.get(project, "targets")
+      : undefined;
+  const found: unknown =
+    typeof targets === "object" && targets !== null
+      ? Reflect.get(targets, "test:integration")
+      : undefined;
+  assert.ok(
+    typeof found === "object" && found !== null,
+    "project.json has no test:integration target",
+  );
+  const command: unknown = Reflect.get(found, "command");
+  assert.ok(typeof command === "string", "test:integration has no command");
+  const dependsOn: unknown = Reflect.get(found, "dependsOn");
+  const target = { command, dependsOn };
 
   assert.match(
     target.command,
@@ -115,14 +149,24 @@ test("test:integration runs the integration suite through the denial wrapper", (
   ]);
 });
 
-test("the denial wrapper is an executable script beside run-integration.mts", () => {
+// Whether this user may execute the file, as the shell that runs the wrapper checks it.
+function isExecutable(file: string): boolean {
+  try {
+    accessSync(file, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+await test("the denial wrapper is an executable script beside run-integration.mts", () => {
   assert.ok(
-    (statSync(wrapperFile).mode & 0o111) !== 0,
+    isExecutable(fileURLToPath(wrapperFile)),
     "the wrapper is not executable",
   );
 });
 
-test("under the wrapper a non-loopback connection fails while loopback still works", async () => {
+await test("under the wrapper a non-loopback connection fails while loopback still works", async () => {
   const { server, port } = await openListener();
   try {
     const address = hostAddress();
@@ -153,29 +197,37 @@ test("under the wrapper a non-loopback connection fails while loopback still wor
     );
   } finally {
     await new Promise<void>((resolve) => {
-      server.close(() => resolve());
+      server.close(() => {
+        resolve();
+      });
     });
   }
 });
 
 // Without a working bwrap the wrapper must refuse the run: it prints DENIAL-UNAVAILABLE and never runs the command.
-function directoryWithTools(names: string[], fakeBwrap?: string): string {
-  const directory = mkdtempSync(join(tmpdir(), "bnest-denial-path-"));
+function directoryWithTools(
+  names: readonly string[],
+  fakeBwrap?: string,
+): string {
+  const directory = mkdtempSync(path.join(tmpdir(), "bnest-denial-path-"));
   for (const name of names) {
     const target = ["/usr/bin", "/bin"]
-      .map((dir) => join(dir, name))
-      .find((path) => existsSync(path));
-    assert.ok(target, `${name} is needed to run the denial wrapper`);
-    symlinkSync(target, join(directory, name));
+      .map((dir) => path.join(dir, name))
+      .find((candidate) => existsSync(candidate));
+    assert.ok(
+      target !== undefined,
+      `${name} is needed to run the denial wrapper`,
+    );
+    symlinkSync(target, path.join(directory, name));
   }
   if (fakeBwrap !== undefined) {
-    writeFileSync(join(directory, "bwrap"), fakeBwrap, { mode: 0o755 });
+    writeFileSync(path.join(directory, "bwrap"), fakeBwrap, { mode: 0o755 });
   }
   return directory;
 }
 
 function assertRefusedWithoutDenial(directory: string): void {
-  const marker = join(directory, "command-ran");
+  const marker = path.join(directory, "command-ran");
   const result = spawnSync(
     "/bin/bash",
     [new URL(wrapperFile).pathname, "/bin/sh", "-c", ': > "$0"', marker],
@@ -191,20 +243,20 @@ function assertRefusedWithoutDenial(directory: string): void {
   );
 }
 
-test("the denial wrapper refuses to run when bwrap is not on PATH", () => {
+await test("the denial wrapper refuses to run when bwrap is not on PATH", () => {
   const directory = directoryWithTools(["dirname"]);
   try {
     assertRefusedWithoutDenial(directory);
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    rmSync(directory, { force: true, recursive: true });
   }
 });
 
-test("the denial wrapper refuses to run when the bwrap probe is refused", () => {
+await test("the denial wrapper refuses to run when the bwrap probe is refused", () => {
   const directory = directoryWithTools(["dirname"], "#!/bin/sh\nexit 1\n");
   try {
     assertRefusedWithoutDenial(directory);
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    rmSync(directory, { force: true, recursive: true });
   }
 });

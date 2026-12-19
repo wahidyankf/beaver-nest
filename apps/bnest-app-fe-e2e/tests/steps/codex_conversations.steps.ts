@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
 // Step bindings for the Multiple chat conversations rule of
@@ -18,35 +19,41 @@ import { createBdd } from "playwright-bdd";
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A phone visitor reaches the newest message and the composer from the drawer
 const { Then, When } = createBdd();
 
+// The smallest touch target a phone visitor can press reliably.
+const MIN_TOUCH_TARGET_PX = 44;
+
 const DRAWER_TOGGLE = "[data-role=conversations-toggle]";
 const DRAWER = "[data-role=conversation-rail]";
 const DRAWER_CLOSE = "[data-role=conversation-close]";
-
-/**
- * Opens the conversation drawer on a phone, where the rail hides behind the Chats toggle. A drawer that is already
- * open stays open. A phone must show the toggle, so a missing toggle fails here instead of skipping the open. A
- * desktop page has the sidebar instead, so there is nothing to open.
- */
-async function openDrawerIfCollapsed(page: Page): Promise<void> {
-  if (!(await isPhoneViewport(page))) return;
-  const toggle = page.locator(DRAWER_TOGGLE);
-  await expect(toggle).toBeVisible();
-  if ((await toggle.getAttribute("aria-expanded")) === "false") {
-    await toggle.click();
-  }
-  await expect(page.locator(DRAWER)).toHaveClass(/is-open/u);
-}
 
 // The stylesheet shows the Chats toggle, and hides the desktop chrome, only where this query matches (app.css). The
 // drawer steps read the viewport through the same query and assert the outcome that viewport requires, so a phone
 // that hid its toggle fails here instead of passing.
 const PHONE_QUERY = "(max-width: 42rem)";
 
-function isPhoneViewport(page: Page): Promise<boolean> {
+async function isPhoneViewport(page: Page): Promise<boolean> {
   return page.evaluate(
-    (query) => window.matchMedia(query).matches,
+    (query) => globalThis.matchMedia(query).matches,
     PHONE_QUERY,
   );
+}
+
+/**
+ * Opens the conversation drawer on a phone, where the rail hides behind the Chats toggle. A drawer that is already
+ * open stays open. A phone must show the toggle, so a missing toggle fails here instead of skipping the open. A
+ * desktop page has the sidebar instead, so there is nothing to open.
+ * @param {Page} page - The page that shows the conversation rail.
+ */
+async function openDrawerIfCollapsed(page: Page): Promise<void> {
+  if (!(await isPhoneViewport(page))) {
+    return;
+  }
+  const toggle = page.locator(DRAWER_TOGGLE);
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute("aria-expanded")) === "false") {
+    await toggle.click();
+  }
+  await expect(page.locator(DRAWER)).toHaveClass(/is-open/u);
 }
 
 // On a wide screen the Chats toggle is absent and the rail is the desktop sidebar, always shown.
@@ -58,7 +65,9 @@ async function expectDesktopSidebar(page: Page): Promise<void> {
 // A drawer render for the delivery record, saved only when the run asks for screenshots.
 async function saveDrawerShot(page: Page, name: string): Promise<void> {
   const shots = process.env["BNEST_SCREENSHOT_DIR"];
-  if (!shots) return;
+  if (shots === undefined || shots === "") {
+    return;
+  }
   mkdirSync(shots, { recursive: true });
   const viewport = page.viewportSize();
   await page.screenshot({
@@ -209,9 +218,11 @@ Then(
     if (await isPhoneViewport(page)) {
       await expect(page.locator(DRAWER_TOGGLE)).toBeVisible();
       const box = await page.locator(DRAWER_TOGGLE).boundingBox();
-      if (box === null) throw new Error("the Chats toggle has no box");
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(box.height).toBeGreaterThanOrEqual(44);
+      if (box === null) {
+        throw new Error("the Chats toggle has no box");
+      }
+      expect(box.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     } else {
       await expect(page.locator(DRAWER_TOGGLE)).toBeHidden();
     }
@@ -227,7 +238,7 @@ When(
     });
     // The scroll lands before the newest message is read.
     await expect
-      .poll(() =>
+      .poll(async () =>
         scroller.evaluate(
           (element) => element.scrollTop + element.clientHeight,
         ),
@@ -237,7 +248,7 @@ When(
       );
     // A scrolled-to-bottom render for the delivery record, saved only when the run asks for screenshots.
     const shots = process.env["BNEST_SCREENSHOT_DIR"];
-    if (shots) {
+    if (shots !== undefined && shots !== "") {
       mkdirSync(shots, { recursive: true });
       const viewport = page.viewportSize();
       await page.screenshot({

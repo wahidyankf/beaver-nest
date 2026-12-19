@@ -1,4 +1,4 @@
-import { type Browser, type Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { login } from "./authentication";
 import { ROOM_ROUTE } from "./family-chat";
 import { waitForRoomReady } from "./family-chat-resume";
@@ -16,14 +16,19 @@ import type { InstanceIdentities } from "./instance-identities";
  * this page's own session, without waiting on the DOM -- the caller is
  * usually another member's page (or a room the visitor has already left),
  * where nothing is rendered to wait for.
+ *
+ * @param {Page} page - The page of the posting member.
+ * @param {number} count - How many messages to post.
+ * @param {string} bodyPrefix - The start of each body.
+ * @returns {Promise<void>} Nothing; resolves once every message is posted.
  */
-function postMessages(
+async function postMessages(
   page: Page,
   count: number,
   bodyPrefix: string,
 ): Promise<void> {
   return page.evaluate(
-    async (batch) => {
+    async (batch: Readonly<{ bodyPrefix: string; count: number }>) => {
       const csrfToken =
         document.querySelector<HTMLMetaElement>("meta[name='csrf-token']")
           ?.content ?? "";
@@ -33,26 +38,26 @@ function postMessages(
       }
     `;
       for (let index = 0; index < batch.count; index += 1) {
-        // eslint-disable-next-line no-await-in-loop -- sequential posting is what makes the resulting message order deterministic.
+        // oxlint-disable-next-line eslint/no-await-in-loop -- sequential posting is what makes the resulting message order deterministic.
         await fetch("/api/graphql", {
-          method: "POST",
+          body: JSON.stringify({
+            query: mutation,
+            variables: {
+              body: `${batch.bodyPrefix} ${index}`,
+              clientMessageId: crypto.randomUUID(),
+              roomSlug: "ruang-keluarga",
+            },
+          }),
           credentials: "same-origin",
           headers: {
             "content-type": "application/json",
             "x-csrf-token": csrfToken,
           },
-          body: JSON.stringify({
-            query: mutation,
-            variables: {
-              roomSlug: "ruang-keluarga",
-              clientMessageId: crypto.randomUUID(),
-              body: `${batch.bodyPrefix} ${index}`,
-            },
-          }),
+          method: "POST",
         });
       }
     },
-    { count, bodyPrefix },
+    { bodyPrefix, count },
   );
 }
 
@@ -61,6 +66,9 @@ function postMessages(
  * suite runs sequentially, so how much history it already holds depends on
  * run order; this tops it up to `minimum` rendered messages and reloads so
  * the server's own `hasOlder` reaches the page.
+ *
+ * @param {Page} page - The page showing the room.
+ * @param {number} minimum - How many messages the room must render.
  */
 export async function ensureAtLeast(
   page: Page,
@@ -69,14 +77,20 @@ export async function ensureAtLeast(
   const rendered = await page
     .locator("[data-role=family-chat-message]")
     .count();
-  if (rendered >= minimum) return;
+  if (rendered >= minimum) {
+    return;
+  }
   await postMessages(page, minimum - rendered, "Earlier message");
   await page.reload();
   await waitForRoomReady(page);
   await waitForRoomSubscribed(page);
 }
 
-/** Genuinely away: nothing arriving can move a closed room's read position. */
+/**
+ * Genuinely away: nothing arriving can move a closed room's read position.
+ *
+ * @param {Page} page - The page showing the room.
+ */
 export async function leaveRoom(page: Page): Promise<void> {
   await page.goto("/");
 }

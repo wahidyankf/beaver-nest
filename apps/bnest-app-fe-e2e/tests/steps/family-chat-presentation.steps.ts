@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { openFamilyChatRoom, ROOM_ROUTE } from "../support/family-chat";
 import {
@@ -8,12 +9,14 @@ import {
 import { expectServiceWorkerControl } from "../support/family-chat-outbox-store";
 import { uniqueBody } from "../support/family-chat-reply";
 
-// family_chat.feature's "offline opening" and "Responsive and accessible
+// Steps for family_chat.feature's "offline opening" and "Responsive and accessible
 // presentation" scenarios: what the service worker answers when the room is
 // opened offline, and the room's real focus order and focus indicators at
 // each viewport.
 
 const { Given, Then, When } = createBdd();
+
+const PERCENT_SCALE = 100;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A table or code block that fits is not a tab stop
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A wide table, code block or diagram can be scrolled from the keyboard
@@ -68,6 +71,24 @@ Then(
   },
 );
 
+function parseViewport(spec: string): { width: number; height: number } {
+  const match = /^\w+ (?<width>\d+)x(?<height>\d+)(?: (?<zoom>\d+)%)?$/u.exec(
+    spec,
+  );
+  if (!match) {
+    throw new Error(`unrecognized viewport spec: ${spec}`);
+  }
+  const {
+    height: heightText,
+    width: widthText,
+    zoom: zoomText,
+  } = match.groups ?? {};
+  const width = Number(widthText);
+  const height = Number(heightText);
+  const zoom = zoomText === undefined ? 1 : Number(zoomText) / PERCENT_SCALE;
+  return { height: Math.round(height / zoom), width: Math.round(width / zoom) };
+}
+
 Given("the viewport is set to {string}", async ({ page }, viewport: string) => {
   const size = parseViewport(viewport);
   await page.setViewportSize(size);
@@ -84,23 +105,32 @@ interface TabStop {
   indicated: boolean;
 }
 
-/** What the browser says about the element keyboard focus is on now. */
-function currentStop(page: Page): Promise<TabStop | null> {
+/**
+ * What the browser says about the element keyboard focus is on now.
+ * @param {Page} page - The page to read.
+ * @returns {Promise<TabStop | null>} The focused element's stop, or null when nothing but the body has focus.
+ */
+async function currentStop(page: Page): Promise<TabStop | null> {
   return page.evaluate(() => {
-    const active = document.activeElement as HTMLElement | null;
-    if (!active || active === document.body) return null;
+    const active = document.activeElement;
+    if (
+      !(active instanceof HTMLElement || active instanceof SVGElement) ||
+      active === document.body
+    ) {
+      return null;
+    }
     const style = getComputedStyle(active);
     const box = active.getBoundingClientRect();
     const outlined =
       style.outlineStyle !== "none" && style.outlineWidth !== "0px";
     return {
+      inRoom: active.closest('[data-role="family-chat-room"]') !== null,
+      indicated: outlined || style.boxShadow !== "none",
       // Where the element sits in the document: two icon buttons share a
       // tag and an empty text, but never a position.
       key: `${active.tagName}#${[...document.querySelectorAll("*")].indexOf(active)}`,
-      inRoom: active.closest('[data-role="family-chat-room"]') !== null,
       role: active.dataset["role"] ?? active.tagName.toLowerCase(),
       visible: box.width > 0 && box.height > 0 && style.visibility !== "hidden",
-      indicated: outlined || style.boxShadow !== "none",
     };
   });
 }
@@ -109,11 +139,15 @@ function currentStop(page: Page): Promise<TabStop | null> {
  * Every control in the room that is in the tab order: visible, enabled, and
  * not taken out of it with a negative tabindex (the history's messages share
  * one roving stop, and their per-message controls open from the menu).
+ * @param {Page} page - The Family Chat page.
+ * @returns {Promise<string[]>} Each control's tag and document position, in tab order.
  */
-function roomTabOrder(page: Page): Promise<string[]> {
+async function roomTabOrder(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const room = document.querySelector('[data-role="family-chat-room"]');
-    if (!room) throw new Error("the room is not rendered");
+    if (!room) {
+      throw new Error("the room is not rendered");
+    }
     const all = [...document.querySelectorAll("*")];
     return [
       ...room.querySelectorAll<HTMLElement>(
@@ -124,7 +158,7 @@ function roomTabOrder(page: Page): Promise<string[]> {
         const box = element.getBoundingClientRect();
         return (
           element.tabIndex >= 0 &&
-          !(element as HTMLButtonElement).disabled &&
+          !("disabled" in element && element.disabled === true) &&
           box.width > 0 &&
           box.height > 0 &&
           getComputedStyle(element).visibility !== "hidden"
@@ -134,15 +168,21 @@ function roomTabOrder(page: Page): Promise<string[]> {
   });
 }
 
-/** Tabs from the top of the page until focus comes round again. */
+/**
+ * Tabs from the top of the page until focus comes round again.
+ * @param {Page} page - The page to tab through.
+ * @returns {Promise<TabStop[]>} Every stop, in the order Tab reached it.
+ */
 async function tabThroughPage(page: Page): Promise<TabStop[]> {
   const stops: TabStop[] = [];
   for (let presses = 0; presses < MAX_TAB_STOPS; presses += 1) {
-    // eslint-disable-next-line no-await-in-loop -- each stop is read where the previous press left focus.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each stop is read where the previous press left focus.
     await page.keyboard.press("Tab");
-    // eslint-disable-next-line no-await-in-loop -- same.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- same.
     const stop = await currentStop(page);
-    if (stop === null || stops.some((seen) => seen.key === stop.key)) break;
+    if (stop === null || stops.some((seen) => seen.key === stop.key)) {
+      break;
+    }
     stops.push(stop);
   }
   return stops;
@@ -191,13 +231,3 @@ Then("no horizontal page scroll is present", async ({ page }) => {
   ]);
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 });
-
-function parseViewport(spec: string): { width: number; height: number } {
-  const match = /^(\w+) (\d+)x(\d+)(?: (\d+)%)?$/u.exec(spec);
-  if (!match) throw new Error(`unrecognized viewport spec: ${spec}`);
-  const [, , widthText, heightText, zoomText] = match;
-  const width = Number(widthText);
-  const height = Number(heightText);
-  const zoom = zoomText ? Number(zoomText) / 100 : 1;
-  return { width: Math.round(width / zoom), height: Math.round(height / zoom) };
-}

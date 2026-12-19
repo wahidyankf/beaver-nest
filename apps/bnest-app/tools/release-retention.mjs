@@ -1,6 +1,6 @@
 // Prunes the build, release, and manifest directories down to the active and previous revisions.
 import { existsSync, readdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import path from "node:path";
 
 import { parseLastJson } from "./release-json.mjs";
 
@@ -17,12 +17,17 @@ export function retainArtifacts(host, activeRevision) {
     [activeRevision, state.previousRevision].filter(Boolean),
   );
   for (const root of ["build", "releases"]) {
-    const directory = join(host.deploymentRoot, root);
-    if (!existsSync(directory)) continue;
+    const directory = path.join(host.deploymentRoot, root);
+    if (!existsSync(directory)) {
+      continue;
+    }
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      if (!entry.isDirectory() || !/^[0-9a-f]{40}$/u.test(entry.name)) continue;
-      if (!retained.has(entry.name))
-        rmSync(join(directory, entry.name), { recursive: true });
+      if (!entry.isDirectory() || !/^[0-9a-f]{40}$/u.test(entry.name)) {
+        continue;
+      }
+      if (!retained.has(entry.name)) {
+        rmSync(path.join(directory, entry.name), { recursive: true });
+      }
     }
   }
   if (existsSync(host.manifestsPath)) {
@@ -34,8 +39,9 @@ export function retainArtifacts(host, activeRevision) {
         entry.isFile() &&
         /^[0-9a-f]{40}\.json$/u.test(entry.name) &&
         !retained.has(revision)
-      )
-        rmSync(join(host.manifestsPath, entry.name));
+      ) {
+        rmSync(path.join(host.manifestsPath, entry.name));
+      }
     }
   }
 }

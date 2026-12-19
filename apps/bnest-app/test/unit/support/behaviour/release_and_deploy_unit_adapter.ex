@@ -191,7 +191,7 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
            "Release #{revision} already exists; refuse to overwrite an immutable artifact."}
 
         {"release:build", "missing", "isolated"} ->
-          {:ran, "npm ci, mix release steps, copy artifact", revision}
+          {:ran, "pnpm install, mix release steps, copy artifact", revision}
 
         {"release:migrate", "present", _} ->
           {:ran, "migration eval with the production environment", "(none)"}

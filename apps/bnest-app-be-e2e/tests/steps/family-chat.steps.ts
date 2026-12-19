@@ -1,4 +1,4 @@
-// family_chat_graphql.feature's plain subscription and afterId catch-up scenarios: one event per committed message,
+// `family_chat_graphql.feature`'s plain subscription and afterId catch-up scenarios: one event per committed message,
 // and a message committed before the subscription started caught up through afterId.
 //
 // @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A subscriber receives exactly one event per committed message
@@ -15,16 +15,23 @@ import {
 } from "../support/family-chat-state";
 import { currentIdentities } from "../support/instance-identities";
 import {
+  committedMessageId,
+  committedMessageOf,
   pageNodes,
   postGraphQl,
   queryFamilyChatMessagesAfter,
+  selectedPageNodes,
   sendFamilyChatMessage,
 } from "../support/graphql";
+import { stringAt } from "../support/json-object.mts";
 import {
   closeFamilyChatSubscription,
   connectFamilyChatSubscription,
   familyChatSubscriptionEvents,
 } from "../support/subscriptions.mts";
+
+// The fixed window a second event would have to arrive in.
+const SETTLE_WINDOW_MS = 2000;
 
 // The family_chat_graphql.feature scenarios a live Absinthe subscription push
 // requires -- the original pair here, and the reply plan's pair proving a
@@ -64,20 +71,23 @@ const SUBSCRIPTION_QUERY = `subscription($roomSlug: String!) {
 
 Given(
   "the user holds an authorized {string} subscription for {string}",
-  async ({ page, browser }, _subscriptionName: string, roomSlug: string) => {
+  async (
+    { page, browser: _browser },
+    _subscriptionName: string,
+    roomSlug: string,
+  ) => {
     scenario.identity = currentIdentities();
     await page.context().clearCookies();
     await login(page, requireIdentity().admin);
     // Establishing the connection here, before the "another member" step
     // below sends, is what lets the assertion later prove "exactly one".
-    void browser;
     await connectFamilyChatSubscription(page, SUBSCRIPTION_QUERY, { roomSlug });
   },
 );
 
 When(
   "another member sends the family chat message {string} with a fresh client message ID",
-  async ({ browser, request }, body: string) => {
+  async ({ browser, request: _request }, body: string) => {
     scenario.clientMessageId = randomUUID();
     const otherContext = await browser.newContext();
     try {
@@ -90,12 +100,10 @@ When(
         scenario.clientMessageId,
       );
       expect(result.errors, JSON.stringify(result.errors)).toBeUndefined();
-      scenario.serverMessageId = result.data?.sendFamilyChatMessage
-        ?.id as string;
+      scenario.serverMessageId = committedMessageId(result);
     } finally {
       await otherContext.close();
     }
-    void request;
   },
 );
 
@@ -103,15 +111,19 @@ Then(
   "the subscriber receives exactly one committed-message event matching that message",
   async ({ page }) => {
     await expect
-      .poll(async () => (await familyChatSubscriptionEvents(page)).length, {
-        timeout: 10_000,
-      })
+      .poll(
+        async () => {
+          const events = await familyChatSubscriptionEvents(page);
+          return events.length;
+        },
+        {
+          timeout: 10_000,
+        },
+      )
       .toBe(1);
-    const [event] = (await familyChatSubscriptionEvents(page)) as {
-      result: { data: { familyChatMessageCommitted: { id: string } } };
-    }[];
+    const [event] = await familyChatSubscriptionEvents(page);
     expect(event, "expected exactly one subscription event").toBeDefined();
-    expect(event?.result.data.familyChatMessageCommitted.id).toBe(
+    expect(event === undefined ? undefined : committedMessageOf(event).id).toBe(
       scenario.serverMessageId,
     );
   },
@@ -145,20 +157,18 @@ Then(
     // count stays at 1, so polling for "!= 1" would also pass on a event
     // that never arrives, which proves nothing.
     await new Promise((resolve) => {
-      setTimeout(resolve, 2_000);
+      setTimeout(resolve, SETTLE_WINDOW_MS);
     });
-    const events = (await familyChatSubscriptionEvents(page)) as {
-      result: { data: { familyChatMessageCommitted: { id: string } } };
-    }[];
-    expect(
-      events.map((event) => event.result.data.familyChatMessageCommitted.id),
-    ).toEqual([scenario.serverMessageId]);
+    const events = await familyChatSubscriptionEvents(page);
+    expect(events.map((event) => committedMessageOf(event).id)).toEqual([
+      scenario.serverMessageId,
+    ]);
   },
 );
 
 Given(
   "a message committed before the user's subscription started",
-  async ({ page, browser }) => {
+  async ({ page, browser: _browser }) => {
     scenario.identity = currentIdentities();
     await page.context().clearCookies();
     await login(page, requireIdentity().admin);
@@ -169,17 +179,15 @@ Given(
     // message (afterId is exclusive-after), or the very message this
     // scenario expects to "catch up" on would never appear in its own
     // results.
-    const before = await postGraphQl<{
-      familyChatMessages: { nodes: { id: string }[] };
-    }>(
+    const before = await postGraphQl(
       page,
       page.context().request,
       `query($roomSlug: String!) { familyChatMessages(roomSlug: $roomSlug) { nodes { id } } }`,
       { roomSlug: "ruang-keluarga" },
     );
     expect(before.errors, JSON.stringify(before.errors)).toBeUndefined();
-    const knownIds = (before.data?.familyChatMessages.nodes ?? []).map((node) =>
-      Number(node.id),
+    const knownIds = selectedPageNodes(before).map((node) =>
+      Number(stringAt(node, "id", "a family chat message node")),
     );
     scenario.afterId = String(knownIds.length > 0 ? Math.max(...knownIds) : 0);
 
@@ -191,8 +199,7 @@ Given(
       scenario.clientMessageId,
     );
     expect(result.errors, JSON.stringify(result.errors)).toBeUndefined();
-    scenario.serverMessageId = result.data?.sendFamilyChatMessage?.id as string;
-    void browser;
+    scenario.serverMessageId = committedMessageId(result);
   },
 );
 

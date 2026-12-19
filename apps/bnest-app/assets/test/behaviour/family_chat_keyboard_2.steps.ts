@@ -26,7 +26,7 @@ step("the {string} is scrolled to the right", (name) => {
       isNamed(press.target, name),
     `the last key was ${press.key} on ${describeFocus(press.target)}, not ArrowRight on the ${name}`,
   );
-  // happy-dom does not scroll. What the page can do is decline to cancel the key, which leaves the browser to
+  // Happy-dom does not scroll. What the page can do is decline to cancel the key, which leaves the browser to
   // scroll the focused region; the Playwright adapter measures the scroll itself.
   assertThat(
     !press.defaultPrevented,
@@ -163,8 +163,12 @@ step(
     const host = page.document.querySelector<HTMLElement>(
       '[data-role="family-chat-message-actions"]',
     );
-    if (!message) throw new Error("the history has no tab stop");
-    if (!host) throw new Error("no action menu is open");
+    if (!message) {
+      throw new Error("the history has no tab stop");
+    }
+    if (!host) {
+      throw new Error("no action menu is open");
+    }
     // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat reads the number in a CSS length such as "12px"; Number would reject the unit
     const top = Number.parseFloat(host.style.getPropertyValue("--fc-menu-top"));
     const box = message.getBoundingClientRect();

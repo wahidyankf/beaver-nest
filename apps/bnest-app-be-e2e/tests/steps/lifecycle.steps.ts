@@ -20,7 +20,7 @@ Before(async ({ $testInfo }) => {
 // database being removed. Both steps run even when the first one fails, and a failed delete fails the scenario.
 After(async ({ browser }) => {
   await settleAll([
-    () => closeBrowserContexts(browser),
-    () => instanceLifecycle().end(),
+    async () => closeBrowserContexts(browser),
+    async () => instanceLifecycle().end(),
   ]);
 });

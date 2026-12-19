@@ -37,10 +37,13 @@ describe("service worker diagram chunk trim", () => {
   it("holds the cache at 120 chunks across several releases of new chunks", async () => {
     const worker = await installed();
 
-    await fetchChunks(worker, 0, 250);
+    const fetched = 250;
+    await fetchChunks(worker, 0, fetched);
     await settle();
 
-    expect(diagramChunks(worker)).toEqual(chunkPaths(130, 250));
+    expect(diagramChunks(worker)).toEqual(
+      chunkPaths(fetched - DIAGRAM_LIMIT, fetched),
+    );
   });
 
   it("renews a chunk that is fetched again, so an older chunk is evicted first", async () => {

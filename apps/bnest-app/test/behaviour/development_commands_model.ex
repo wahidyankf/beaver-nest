@@ -47,7 +47,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsModel do
   def loopback?(_), do: false
 
   @doc """
-  Renders the start command the way `npm start` builds it: PORT defaults to
+  Renders the start command the way `pnpm start` builds it: PORT defaults to
   4020 and the HIPPO lease requests the same port for the development owner
   inside 4020 to 4029.
   """
@@ -87,7 +87,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsModel do
   @doc """
   Splits a test chain on `then` and runs it with one target failing: the
   targets up to and including the failure execute, the targets after it never
-  run. Mirrors the shell `&&` chaining of `npm run test:e2e`.
+  run. Mirrors the shell `&&` chaining of `pnpm run test:e2e`.
   """
   @spec run_chain(term(), term()) :: term()
   def run_chain(chain, failing) do

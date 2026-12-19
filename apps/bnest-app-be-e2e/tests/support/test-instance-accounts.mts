@@ -4,43 +4,56 @@
 
 export type TestRole = "admin" | "child" | "child-admin" | "parent";
 
-export type AccountPlan = {
-  role: TestRole;
-  username: string;
-  password: string;
-  roles: string[];
-};
+export interface AccountPlan {
+  readonly role: TestRole;
+  readonly username: string;
+  readonly password: string;
+  readonly roles: readonly string[];
+}
 
-export type PlannedIdentity = { username: string; password: string };
+export interface PlannedIdentity {
+  readonly username: string;
+  readonly password: string;
+}
 
-export type InstanceIdentities = {
-  admin: PlannedIdentity;
-  child: PlannedIdentity;
-  childAdmin: PlannedIdentity;
-  parent: PlannedIdentity;
-};
+export interface InstanceIdentities {
+  readonly admin: PlannedIdentity;
+  readonly child: PlannedIdentity;
+  readonly childAdmin: PlannedIdentity;
+  readonly parent: PlannedIdentity;
+}
 
 export const instanceIdPattern = /^[a-z0-9]{16}$/u;
 const roleSegmentPattern = /^[a-z]+(?:-[a-z]+)*$/u;
 // ADR 001, section 2: `^test-user-[a-z0-9-]{1,22}$`, which is the production username rule and the login field's
 // `maxlength` of 32 characters in all.
 const maxUsernameLength = 32;
+// The leading characters of an instance id that a username carries.
+const SHORT_ID_LENGTH = 8;
 
 const roleSettings: Record<TestRole, { roles: string[]; password: string }> = {
-  admin: { roles: ["admin", "parents"], password: "Synthetic E2E Admin!" },
-  child: { roles: ["children"], password: "Synthetic E2E Child!" },
+  admin: { password: "Synthetic E2E Admin!", roles: ["admin", "parents"] },
+  child: { password: "Synthetic E2E Child!", roles: ["children"] },
   "child-admin": {
-    roles: ["children", "admin"],
     password: "Synthetic E2E Child Admin!",
+    roles: ["children", "admin"],
   },
-  parent: { roles: ["parents"], password: "Synthetic E2E Parent!" },
+  parent: { password: "Synthetic E2E Parent!", roles: ["parents"] },
 };
+
+// The roles of the role table, in its order.
+const testRoles: readonly TestRole[] = [
+  "admin",
+  "child",
+  "child-admin",
+  "parent",
+];
 
 export function shortIdOf(instanceId: string): string {
   if (!instanceIdPattern.test(instanceId)) {
     throw new Error("the instance id must be 16 lowercase letters or digits");
   }
-  return instanceId.slice(0, 8);
+  return instanceId.slice(0, SHORT_ID_LENGTH);
 }
 
 // `test-user-<role>-<first eight characters of the instance id>`, within the server's username rule.
@@ -60,11 +73,11 @@ export function testUsername(role: string, instanceId: string): string {
 
 // The four accounts every scenario starts with, in the same order as the role table.
 export function accountPlan(instanceId: string): AccountPlan[] {
-  return (Object.keys(roleSettings) as TestRole[]).map((role) => ({
-    role,
-    username: testUsername(role, instanceId),
+  return testRoles.map((role) => ({
     password: roleSettings[role].password,
+    role,
     roles: [...roleSettings[role].roles],
+    username: testUsername(role, instanceId),
   }));
 }
 
@@ -82,16 +95,6 @@ export function plannedAccount(
   return account;
 }
 
-// The planned identities by role, so a step names the account it means rather than an index.
-export function identitiesOf(plan: readonly AccountPlan[]): InstanceIdentities {
-  return {
-    admin: identityFor(plan, "admin"),
-    child: identityFor(plan, "child"),
-    childAdmin: identityFor(plan, "child-admin"),
-    parent: identityFor(plan, "parent"),
-  };
-}
-
 function identityFor(
   plan: readonly AccountPlan[],
   role: TestRole,
@@ -100,5 +103,15 @@ function identityFor(
   if (account === undefined) {
     throw new Error(`the account plan has no ${role} account`);
   }
-  return { username: account.username, password: account.password };
+  return { password: account.password, username: account.username };
+}
+
+// The planned identities by role, so a step names the account it means rather than an index.
+export function identitiesOf(plan: readonly AccountPlan[]): InstanceIdentities {
+  return {
+    admin: identityFor(plan, "admin"),
+    child: identityFor(plan, "child"),
+    childAdmin: identityFor(plan, "child-admin"),
+    parent: identityFor(plan, "parent"),
+  };
 }

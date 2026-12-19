@@ -40,8 +40,10 @@ step("the diagram message shows a diagram labelled {string}", async (label) => {
 
 step("the diagram message adds no tab stop", () => {
   const row = diagramRow();
-  const figure = drawnFiguresIn(row)[0];
-  if (!figure) throw new Error("no diagram is drawn");
+  const [figure] = drawnFiguresIn(row);
+  if (!figure) {
+    throw new Error("no diagram is drawn");
+  }
   const canvas = figure.querySelector<HTMLElement>(".bnest-diagram-canvas");
   const summary = figure.querySelector<HTMLElement>(
     ".bnest-diagram-source > summary",
@@ -136,7 +138,9 @@ step("the diagram fits the message bubble", async () => {
   const bubble = targetRow()?.querySelector<HTMLElement>(
     ".family-chat-message-bubble",
   );
-  if (!bubble) throw new Error("the message has no bubble");
+  if (!bubble) {
+    throw new Error("the message has no bubble");
+  }
   assertThat(
     computedStyleOf(bubble).getPropertyValue("min-width") === "0",
     "the bubble does not allow shrinking",

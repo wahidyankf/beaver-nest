@@ -8,6 +8,9 @@ import { describe, expect, it, vi } from "vitest";
 import { closeWorld, startWorld } from "../behaviour/support/browser_room";
 import { holdDiagramEngine, loadEngine } from "../support/fake_diagram_engine";
 
+/** The fake time the engine gets to start. */
+const ENGINE_START_MS = 200;
+
 const NOT_STARTED = Symbol("not started");
 
 describe("a diagram engine hold left open by an earlier scenario", () => {
@@ -18,7 +21,7 @@ describe("a diagram engine hold left open by an earlier scenario", () => {
     try {
       const engine = loadEngine();
       // The engine gets 200 ms of fake time to start. A held engine never starts, so it is still pending.
-      await vi.advanceTimersByTimeAsync(200);
+      await vi.advanceTimersByTimeAsync(ENGINE_START_MS);
       const started = await Promise.race([
         engine,
         Promise.resolve(NOT_STARTED),

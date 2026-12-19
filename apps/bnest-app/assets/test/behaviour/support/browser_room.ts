@@ -1,10 +1,155 @@
-import {
-  type Member,
-  type PostOptions,
-  type ServerMessage,
+export type {
+  Member,
+  PostOptions,
+  ServerMessage,
 } from "../../support/graphql_server";
-
-export type { Member, PostOptions, ServerMessage };
-
-export * from "./browser_room.barrel1";
-export * from "./browser_room.barrel2";
+export {
+  here,
+  ASSETS,
+  ROOM_SLUG,
+  declaredRowHeights,
+  declaredScrollRegions,
+  RENDERED_BODY_HTML,
+  createDevicePersistence,
+  uploadControl,
+  resetUploadControl,
+} from "./browser_room.part1";
+export type {
+  FamilyChatElements,
+  ScrollRegionState,
+  PersistedRow,
+  DevicePersistence,
+  DevicePushState,
+  Viewport,
+  Device,
+  Bundle,
+  SentDocument,
+  Page,
+  World,
+} from "./browser_room.part1";
+export {
+  FAKE_DIAGRAM_ENGINE,
+  MISSING_DIAGRAM_ENGINE,
+  ORIGIN,
+  APP_CSS_TEXT,
+  renderedBodyHtml,
+  createDevice,
+  createWindow,
+  pointerMediaQueries,
+  bindPageState,
+} from "./browser_room.part2";
+export {
+  ROOM_TEMPLATE,
+  HOME_TEMPLATE,
+  ROOM_MODULE,
+  LOGOUT_MODULE,
+  ROOM_PATH,
+  ROOM_NAME,
+  HISTORY_TOP_PX,
+  HISTORY_HEIGHT_PX,
+  ROW_HEIGHT_PX,
+  LOAD_OLDER_HEIGHT_PX,
+  declareTallRow,
+  currentWorld,
+  setDiagramEngineAvailable,
+  startWorld,
+  requireWorld,
+  whenActive,
+  newPage,
+  drainEventLoop,
+  closeWorld,
+} from "./browser_room.part3";
+export {
+  heightOfText,
+  heightOfRow,
+  layouts,
+  rowOf,
+  scrollHeightOf,
+  setScrollTop,
+  patchLayoutPrototype,
+  patchedScrollPrototypes,
+  declareScrollRegion,
+  declaredSizeOf,
+} from "./browser_room.part4";
+export type { Layout } from "./browser_room.part4";
+export {
+  installLayout,
+  offsetInHistory,
+  isInView,
+  scrollHistoryTo,
+  escapeAttribute,
+  renderHeex,
+  FAMILY_COMPOSER_HTML,
+} from "./browser_room.part5";
+export {
+  renderRoom,
+  renderLogoutForm,
+  PREVIOUS_REVISION,
+  DESKTOP_USER_AGENT,
+  IPHONE_USER_AGENT,
+  storageOf,
+  fakeUploadFor,
+  releaseHeldUploads,
+  attachFilesToDraft,
+  useVisitor,
+  otherMember,
+  activePage,
+  hasActivePage,
+  untilActive,
+  settle,
+} from "./browser_room.part6";
+export { WINDOW_GLOBALS, pushGlobals } from "./browser_room.part7";
+export {
+  activate,
+  requestFor,
+  wantsConnection,
+  sentSubscription,
+} from "./browser_room.part8";
+export type { RawChannel } from "./browser_room.part8";
+export {
+  waitFor,
+  openRoomPage,
+  closePage,
+  reloadPage,
+  openHomePage,
+} from "./browser_room.part9";
+export {
+  setDeviceOnline,
+  dropSockets,
+  reconnectSockets,
+  setVisibility,
+  isDisabled,
+  computedStyleOf,
+  isRendered,
+  focusableAncestor,
+  tabOrder,
+  moveFocusByTab,
+  keyboardEvent,
+} from "./browser_room.part10";
+export {
+  pressKey,
+  typeText,
+  pointerDown,
+  pointerMove,
+  pointerUp,
+  clickOn,
+  messageRows,
+} from "./browser_room.part11";
+export {
+  rowFor,
+  requireRow,
+  shownStatus,
+  announcement,
+  visibleRemediation,
+  hidden,
+  previousBundleMismatches,
+  rollBackServer,
+  server,
+  visitor,
+  device,
+  namespaceOf,
+  watchPendingRows,
+  sendThroughComposer,
+  committedFor,
+  post,
+} from "./browser_room.part12";

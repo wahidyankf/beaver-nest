@@ -30,11 +30,11 @@ export function createMemoryReadStorage() {
   const entries = new Map();
   return {
     getItem: (key) => entries.get(key) ?? null,
-    setItem: (key, value) => {
-      entries.set(key, value);
-    },
     removeItem: (key) => {
       entries.delete(key);
+    },
+    setItem: (key, value) => {
+      entries.set(key, value);
     },
   };
 }
@@ -51,10 +51,12 @@ export function createMemoryReadStorage() {
  * @returns {ReadMarkerStorage}
  */
 export function resolveReadStorage(provided) {
-  if (provided) return provided;
+  if (provided) {
+    return provided;
+  }
   try {
+    // A realm with no `localStorage` at all (a Node test) throws on this read too, and lands in the fallback below.
     const storage = globalThis.localStorage;
-    if (!storage) return createMemoryReadStorage();
     storage.getItem(`${KEY_PREFIX}.probe`);
     return storage;
   } catch {
@@ -70,9 +72,12 @@ export function resolveReadStorage(provided) {
  * marker backwards past messages the visitor already read.
  * @param {string | null} current
  * @param {string} candidate
+ * @returns {string}
  */
 function furthest(current, candidate) {
-  if (current === null) return candidate;
+  if (current === null) {
+    return candidate;
+  }
   const currentValue = Number(current);
   const candidateValue = Number(candidate);
   if (!Number.isFinite(currentValue) || !Number.isFinite(candidateValue)) {
@@ -87,6 +92,7 @@ function furthest(current, candidate) {
  *   roomSlug: string,
  *   storage?: ReadMarkerStorage | undefined,
  * }} options
+ * @returns {{forget: () => void, lastReadId: () => string | null, remember: (messageId: string | null) => void}}
  */
 export function createReadMarker({ userId, roomSlug, storage }) {
   const store = resolveReadStorage(storage);
@@ -103,25 +109,27 @@ export function createReadMarker({ userId, roomSlug, storage }) {
   }
 
   return {
+    forget() {
+      try {
+        store.removeItem(key);
+      } catch {
+        // Same reasoning as `remember`.
+      }
+    },
+
     lastReadId,
 
     /** @param {string | null} messageId */
     remember(messageId) {
-      if (messageId === null || messageId === "") return;
+      if (messageId === null || messageId === "") {
+        return;
+      }
       const next = furthest(lastReadId(), messageId);
       try {
         store.setItem(key, next);
       } catch {
         // A full or read-only quota is not a reason to fail the room; the
         // visitor just resumes at the newest message next time.
-      }
-    },
-
-    forget() {
-      try {
-        store.removeItem(key);
-      } catch {
-        // Same reasoning as `remember`.
       }
     },
   };

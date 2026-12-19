@@ -9,7 +9,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 // oxlint-disable-next-line no-restricted-imports -- reads shipped CSS: the scenario asserts on shipped stylesheet text, and the spec corpus names unit as its proof
-import { declarationsFor, type Environment } from "../support/shipped_css";
+import { declarationsFor } from "../support/shipped_css";
+import type { Environment } from "../support/shipped_css";
 
 import { valueOrEmpty } from "../support/guards";
 
@@ -20,22 +21,29 @@ const SETTINGS_LIVE = path.resolve(
   "../../../lib/bnest_app_web/live/admin_schedule_settings_live.ex",
 );
 
-// The outline's viewport examples, width by height.
-const VIEWPORTS: Array<[number, number]> = [
-  [320, 568],
-  [393, 851],
-  [768, 1024],
-  [1440, 900],
-];
+// The outline's viewport examples.
+const SMALL_PHONE = { height: 568, width: 320 } as const;
+const PHONE = { height: 851, width: 393 } as const;
+const TABLET = { height: 1024, width: 768 } as const;
+const DESKTOP = { height: 900, width: 1440 } as const;
+// Width by height, for the scenario names.
+const VIEWPORTS: [number, number][] = [SMALL_PHONE, PHONE, TABLET, DESKTOP].map(
+  ({ width, height }) => [width, height],
+);
 
 function environment(width: number, height: number): Environment {
-  return { width, height, coarse: false };
+  return { coarse: false, height, width };
 }
 
-/** Every track of a `grid-template-columns` value shrinks to zero or is a fixed length. */
+/**
+ * Every track of a `grid-template-columns` value shrinks to zero or is a fixed length.
+ *
+ * @param {string} columns - A `grid-template-columns` value.
+ * @returns {boolean} Whether every track can shrink.
+ */
 function tracksShrink(columns: string): boolean {
   const expanded = columns.replace(
-    /repeat\((\d+),\s*(.*)\)/u,
+    /repeat\((?<count>\d+),\s*(?<inner>.*)\)/u,
     (_match, count: string, inner: string) =>
       Array.from({ length: Number(count) }, () => inner).join(" "),
   );

@@ -1,4 +1,7 @@
 import { asDouble } from "./boundary";
+
+/** The seed a clock's random source starts from when a test names none. */
+const DEFAULT_SEED = 42;
 // A deterministic stand-in for `family_chat/clock.js`'s `Clock` shape,
 // shared by both frontend proof layers: the plain Vitest specs under
 // `test/unit/`, and the Gherkin-driven browser room
@@ -33,29 +36,35 @@ interface TimerEntry {
   fn: () => void;
 }
 
-// A small deterministic PRNG (mulberry32), not a constant: production code
-// like `generateClientMessageId` calls `random()` many times per value and
-// relies on successive calls differing (a constant `random()` collapses
-// every generated ID to the same string, which silently caps a Map keyed
-// by that ID at one entry -- turning any "add N distinct items" loop into
-// an infinite one). Deterministic-but-varying keeps assertions reproducible
-// without that trap.
+// A small deterministic PRNG (the Park-Miller minimal standard generator), not a
+// constant: production code like `generateClientMessageId` calls `random()`
+// many times per value and relies on successive calls differing (a constant
+// `random()` collapses every generated ID to the same string, which silently
+// caps a Map keyed by that ID at one entry -- turning any "add N distinct
+// items" loop into an infinite one). Deterministic-but-varying keeps
+// assertions reproducible without that trap. It needs only integer
+// arithmetic, which a double holds exactly here: the largest product is
+// below 2^47.
+// The generator's modulus, the prime 2^31 - 1.
+const LEHMER_MODULUS = 2_147_483_647;
+// The generator's multiplier, a primitive root of the modulus.
+const LEHMER_MULTIPLIER = 48_271;
+
 function createRandom(seed: number): () => number {
-  let randomState = seed >>> 0 || 1;
+  // The state is an integer from 1 to modulus - 1; any seed is folded into that range.
+  let randomState = (Math.abs(Math.trunc(seed)) % (LEHMER_MODULUS - 1)) + 1;
   return function random(): number {
-    // oxlint-disable-next-line unicorn/prefer-math-trunc -- the | 0 wraps to a signed 32-bit integer, which Math.trunc does not do; the sequence depends on it
-    randomState = (randomState + 0x6d2b79f5) | 0;
-    let t = randomState;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    randomState = (randomState * LEHMER_MULTIPLIER) % LEHMER_MODULUS;
+    return (randomState - 1) / (LEHMER_MODULUS - 1);
   };
 }
 
 function earliestTimerDue(timers: Map<number, TimerEntry>): number | null {
   let earliest: number | null = null;
   for (const timer of timers.values()) {
-    if (earliest === null || timer.fireAt < earliest) earliest = timer.fireAt;
+    if (earliest === null || timer.fireAt < earliest) {
+      earliest = timer.fireAt;
+    }
   }
   return earliest;
 }
@@ -75,7 +84,9 @@ function fireDueTimers(
         dueHandle = handle;
       }
     }
-    if (dueHandle === null) break;
+    if (dueHandle === null) {
+      break;
+    }
     const timer = timers.get(dueHandle);
     timers.delete(dueHandle);
     clock.currentTime = dueAt;
@@ -84,29 +95,25 @@ function fireDueTimers(
   clock.currentTime = target;
 }
 
-export function createFakeClock(seed = 42, startAt = 0): FakeClock {
+export function createFakeClock(seed = DEFAULT_SEED, startAt = 0): FakeClock {
   const clock: ClockState = { currentTime: startAt, nextHandle: 1 };
   const timers = new Map<number, TimerEntry>();
 
   return {
+    advance(ms) {
+      fireDueTimers(clock, timers, ms);
+    },
+    clearTimer(handle) {
+      timers.delete(asDouble<number>(handle));
+    },
+    nextDueAt: () => earliestTimerDue(timers),
     now: () => clock.currentTime,
     random: createRandom(seed),
-
     setTimer(fn, delayMs) {
       const handle = clock.nextHandle;
       clock.nextHandle += 1;
       timers.set(handle, { fireAt: clock.currentTime + delayMs, fn });
       return handle;
     },
-
-    clearTimer(handle) {
-      timers.delete(asDouble<number>(handle));
-    },
-
-    advance(ms) {
-      fireDueTimers(clock, timers, ms);
-    },
-
-    nextDueAt: () => earliestTimerDue(timers),
   };
 }

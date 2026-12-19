@@ -11,34 +11,33 @@ const doubles = vi.hoisted(() => {
   const constructed: unknown[] = [];
   const connected: unknown[] = [];
   return {
-    constructed,
-    connected,
-    Socket: function Socket(...args: unknown[]) {
-      constructed.push(args);
-    },
-    LiveSocket: function LiveSocket(
-      this: { args: unknown[]; connect(): void },
-      ...args: unknown[]
-    ) {
-      this.args = args;
-      constructed.push(args);
-      this.connect = () => {
+    LiveSocket: class LiveSocket {
+      public readonly args: readonly unknown[];
+      public constructor(...args: readonly unknown[]) {
+        this.args = args;
+        constructed.push(args);
+      }
+      public connect(): void {
         connected.push(this);
-      };
+      }
+    },
+    Socket: function Socket(...args: readonly unknown[]) {
+      constructed.push(args);
     },
     colocatedHooks: {},
+    connected,
+    constructed,
     topbar: {
-      config: vi.fn<(...args: unknown[]) => void>(),
-      show: vi.fn<(...args: unknown[]) => void>(),
-      hide: vi.fn<(...args: unknown[]) => void>(),
+      config: vi.fn<(...args: readonly unknown[]) => void>(),
+      hide: vi.fn<(...args: readonly unknown[]) => void>(),
+      show: vi.fn<(...args: readonly unknown[]) => void>(),
     },
   };
 });
 
-// eslint-disable-next-line @typescript-eslint/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
+// oxlint-disable-next-line typescript/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
 vi.mock("phoenix", () => ({ Socket: doubles.Socket }));
 vi.mock("phoenix_html", () => ({}));
-// eslint-disable-next-line @typescript-eslint/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
 vi.mock("phoenix_live_view", () => ({ LiveSocket: doubles.LiveSocket }));
 vi.mock("phoenix-colocated/bnest_app", () => ({
   hooks: doubles.colocatedHooks,
@@ -46,11 +45,13 @@ vi.mock("phoenix-colocated/bnest_app", () => ({
 vi.mock("../../vendor/topbar", () => ({ default: doubles.topbar }));
 
 function liveParams(): () => Record<string, unknown> {
-  const last = asDouble<unknown[]>(doubles.constructed.at(-1));
-  const options = asDouble<{ params?: () => Record<string, unknown> }>(
-    last?.[2],
-  );
-  if (typeof options?.params !== "function") throw new Error("no live params");
+  const last = asDouble<unknown[] | undefined>(doubles.constructed.at(-1));
+  const options = asDouble<
+    { params?: () => Record<string, unknown> } | undefined
+  >(last?.[2]);
+  if (typeof options?.params !== "function") {
+    throw new TypeError("no live params");
+  }
   return options.params;
 }
 
@@ -59,24 +60,40 @@ const throwing = (): never => {
 };
 
 function withRefusingStorage(check: () => void): void {
-  const realSession = window.sessionStorage;
-  const realLocal = window.localStorage;
-  Object.defineProperty(window, "sessionStorage", {
+  const realSession = globalThis.sessionStorage;
+  const realLocal = globalThis.localStorage;
+  Object.defineProperty(globalThis, "sessionStorage", {
     configurable: true,
-    value: { getItem: throwing, setItem: () => {}, removeItem: () => {} },
+    value: {
+      getItem: throwing,
+      removeItem: () => {
+        // The double records nothing.
+      },
+      setItem: () => {
+        // The double records nothing.
+      },
+    },
   });
-  Object.defineProperty(window, "localStorage", {
+  Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
-    value: { getItem: throwing, setItem: () => {}, removeItem: () => {} },
+    value: {
+      getItem: throwing,
+      removeItem: () => {
+        // The double records nothing.
+      },
+      setItem: () => {
+        // The double records nothing.
+      },
+    },
   });
   try {
     check();
   } finally {
-    Object.defineProperty(window, "sessionStorage", {
+    Object.defineProperty(globalThis, "sessionStorage", {
       configurable: true,
       value: realSession,
     });
-    Object.defineProperty(window, "localStorage", {
+    Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
       value: realLocal,
     });
@@ -86,44 +103,44 @@ function withRefusingStorage(check: () => void): void {
 function exerciseLiveReloader(): void {
   const reloader = {
     enableServerLogs: vi.fn<() => void>(),
-    openEditorAtCaller: vi.fn<(...args: unknown[]) => void>(),
-    openEditorAtDef: vi.fn<(...args: unknown[]) => void>(),
+    openEditorAtCaller: vi.fn<(...args: readonly unknown[]) => void>(),
+    openEditorAtDef: vi.fn<(...args: readonly unknown[]) => void>(),
   };
-  window.dispatchEvent(
+  globalThis.dispatchEvent(
     new CustomEvent("phx:live_reload:attached", { detail: reloader }),
   );
   expect(reloader.enableServerLogs).toHaveBeenCalledOnce();
-  window.dispatchEvent(new KeyboardEvent("keydown", { key: "c" }));
-  window.dispatchEvent(
+  globalThis.dispatchEvent(new KeyboardEvent("keydown", { key: "c" }));
+  globalThis.dispatchEvent(
     new MouseEvent("click", { bubbles: true, cancelable: true }),
   );
-  window.dispatchEvent(new KeyboardEvent("keyup", { key: "c" }));
-  window.dispatchEvent(new KeyboardEvent("keydown", { key: "d" }));
-  window.dispatchEvent(
+  globalThis.dispatchEvent(new KeyboardEvent("keyup", { key: "c" }));
+  globalThis.dispatchEvent(new KeyboardEvent("keydown", { key: "d" }));
+  globalThis.dispatchEvent(
     new MouseEvent("click", { bubbles: true, cancelable: true }),
   );
   expect(reloader.openEditorAtCaller).toHaveBeenCalled();
   expect(reloader.openEditorAtDef).toHaveBeenCalled();
-  expect(asDouble<{ liveReloader: unknown }>(window).liveReloader).toBe(
+  expect(asDouble<{ liveReloader: unknown }>(globalThis).liveReloader).toBe(
     reloader,
   );
 }
 
 function dispatchPersistEvents(): void {
-  window.dispatchEvent(
+  globalThis.dispatchEvent(
     new CustomEvent("phx:persist-chat", { detail: { hello: 1 } }),
   );
-  window.dispatchEvent(new Event("phx:persist-chat"));
-  window.dispatchEvent(new CustomEvent("phx:clear-chat-storage"));
-  window.dispatchEvent(
+  globalThis.dispatchEvent(new Event("phx:persist-chat"));
+  globalThis.dispatchEvent(new CustomEvent("phx:clear-chat-storage"));
+  globalThis.dispatchEvent(
     new CustomEvent("phx:persist-sifat-allah", { detail: {} }),
   );
-  window.dispatchEvent(new Event("phx:persist-sifat-allah"));
-  window.dispatchEvent(new CustomEvent("phx:sifat-celebrate"));
-  window.dispatchEvent(
+  globalThis.dispatchEvent(new Event("phx:persist-sifat-allah"));
+  globalThis.dispatchEvent(new CustomEvent("phx:sifat-celebrate"));
+  globalThis.dispatchEvent(
     new CustomEvent("phx:page-loading-start", { detail: {} }),
   );
-  window.dispatchEvent(
+  globalThis.dispatchEvent(
     new CustomEvent("phx:page-loading-stop", { detail: {} }),
   );
 }
@@ -136,16 +153,22 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-type PatchHooks = {
-  onBeforeElUpdated(from: unknown, to: unknown): boolean | void;
-};
+interface PatchHooks {
+  onBeforeElUpdated: (from: unknown, to: unknown) => boolean | undefined;
+}
 
-/** The DOM hooks app.js hands LiveView; the entry must have wired them. */
-function patchHooks(last: unknown[] | undefined): PatchHooks {
-  const options = asDouble<{ dom?: PatchHooks }>(last?.[2]);
+/**
+ * The DOM hooks app.js hands LiveView; the entry must have wired them.
+ *
+ * @param {readonly unknown[] | undefined} last - The arguments the last LiveSocket was built with.
+ * @returns {PatchHooks} The DOM hooks.
+ */
+function patchHooks(last: readonly unknown[] | undefined): PatchHooks {
+  const options = asDouble<{ dom?: PatchHooks } | undefined>(last?.[2]);
   const dom = options?.dom;
-  if (typeof dom?.onBeforeElUpdated !== "function")
-    throw new Error("no dom hook");
+  if (typeof dom?.onBeforeElUpdated !== "function") {
+    throw new TypeError("no dom hook");
+  }
   return dom;
 }
 
@@ -153,15 +176,19 @@ describe("app bundle entry: wiring the bundle", () => {
   it("wires hooks, persistence, and the live socket", async () => {
     document.head.innerHTML = `<meta name="csrf-token" content="test-token">`;
     document.documentElement.dataset["browserPersistence"] = "true";
-    Object.defineProperty(window.navigator, "serviceWorker", {
+    Object.defineProperty(globalThis.navigator, "serviceWorker", {
       configurable: true,
-      value: { register: vi.fn<() => Promise<void>>(async () => {}) },
+      value: {
+        register: vi.fn<() => Promise<void>>(async () => {
+          // Registration succeeds with nothing to return.
+        }),
+      },
     });
     vi.stubEnv("NODE_ENV", "development");
     try {
       await import("../../js/app.js");
 
-      const liveSocket = asDouble<{ liveSocket: object }>(window).liveSocket;
+      const { liveSocket } = asDouble<{ liveSocket: object }>(globalThis);
       expect(liveSocket).toBeDefined();
       expect(doubles.connected).toHaveLength(1);
 
@@ -177,8 +204,9 @@ describe("app bundle entry: wiring the bundle", () => {
       expect(doubles.topbar.show).toHaveBeenCalled();
       expect(doubles.topbar.hide).toHaveBeenCalled();
 
-      window.dispatchEvent(new Event("load"));
-      await vi.advanceTimersByTimeAsync(10);
+      const loadSettleMs = 10;
+      globalThis.dispatchEvent(new Event("load"));
+      await vi.advanceTimersByTimeAsync(loadSettleMs);
 
       exerciseLiveReloader();
     } finally {
@@ -204,6 +232,13 @@ describe("app bundle entry: refusing to boot and persistence", () => {
 
     expect(liveParams()()["chat"]).toBe("");
     expect(liveParams()()["sifat_allah"]).toBe("");
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    const removeItem = vi.spyOn(Storage.prototype, "removeItem");
+    dispatchPersistEvents();
+    expect(setItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
+    removeItem.mockRestore();
   });
 });
 

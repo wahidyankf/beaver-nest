@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import {
   openChatAsAdmin,
@@ -17,6 +18,10 @@ import { emulateTouchPointer } from "../support/touch-pointer";
 // codex-touch-focus.steps.ts.
 
 const { Given, Then, When } = createBdd();
+
+// The header budget: at most 30 percent of the window and at most 110 pixels.
+const MAX_HEADER_WINDOW_SHARE = 0.3;
+const MAX_HEADER_HEIGHT_PX = 110;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex composer and most of the conversation fit a small phone
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex header controls are at least 44 pixels tall on a touch screen
@@ -37,11 +42,13 @@ function latestReply(page: Page): Locator {
 
 async function heightOf(locator: Locator, label: string): Promise<number> {
   const box = await locator.boundingBox();
-  if (box === null) throw new Error(`${label} has no box`);
+  if (box === null) {
+    throw new Error(`${label} has no box`);
+  }
   return box.height;
 }
 
-function computedOf(locator: Locator, property: string): Promise<string> {
+async function computedOf(locator: Locator, property: string): Promise<string> {
   return locator.evaluate(
     (element, name) => getComputedStyle(element).getPropertyValue(name),
     property,
@@ -66,11 +73,13 @@ Given("a Codex reply answers {string}", async ({ page }, prompt: string) => {
 
 When("the page is laid out", async ({ page }) => {
   // Fonts and the first layout settle before any box is read.
-  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(async () => document.fonts.ready);
   await page.evaluate(
-    () =>
+    async () =>
       new Promise((resolve) => {
-        requestAnimationFrame(() => resolve(null));
+        requestAnimationFrame(() => {
+          resolve(null);
+        });
       }),
   );
 });
@@ -114,11 +123,11 @@ Then(
         const element = reply.locator(selector).first();
         await expect(element).toBeVisible();
         const measure = await element.evaluate((node) => ({
-          scrolls: node.scrollWidth > node.clientWidth,
-          overflowX: getComputedStyle(node).overflowX,
           background: getComputedStyle(node).backgroundImage,
+          overflowX: getComputedStyle(node).overflowX,
+          scrolls: node.scrollWidth > node.clientWidth,
         }));
-        return { selector, measure };
+        return { measure, selector };
       }),
     );
     for (const { selector, measure } of measures) {
@@ -142,8 +151,8 @@ Then(
       CODE_BLOCK_MAX_PX + 1,
     );
     const measure = await code.evaluate((node) => ({
-      scrollsDown: node.scrollHeight > node.clientHeight,
       overflowY: getComputedStyle(node).overflowY,
+      scrollsDown: node.scrollHeight > node.clientHeight,
     }));
     expect(measure.overflowY, "the code block vertical overflow").toBe("auto");
     expect(
@@ -158,12 +167,14 @@ Then(
   async ({ page }) => {
     const image = latestReply(page).locator("img").first();
     await expect
-      .poll(() =>
-        image.evaluate((node) => (node as HTMLImageElement).naturalWidth),
+      .poll(async () =>
+        image.evaluate((node: HTMLImageElement) => node.naturalWidth),
       )
       .toBeGreaterThan(0);
     const viewport = page.viewportSize();
-    if (viewport === null) throw new Error("the viewport is not set");
+    if (viewport === null) {
+      throw new Error("the viewport is not set");
+    }
     const height = await heightOf(image, "the reply image");
     expect(height, "the image height").toBeLessThanOrEqual(
       SCREEN_IMAGE_SHARE * viewport.height + 1,
@@ -215,8 +226,10 @@ Then(
     const height = await heightOf(header, "the Codex header");
     const screenHeight = await page.evaluate(() => window.innerHeight);
     expect(height, "the Codex header's height").toBeLessThanOrEqual(
-      0.3 * screenHeight,
+      MAX_HEADER_WINDOW_SHARE * screenHeight,
     );
-    expect(height, "the Codex header row's height").toBeLessThanOrEqual(110);
+    expect(height, "the Codex header row's height").toBeLessThanOrEqual(
+      MAX_HEADER_HEIGHT_PX,
+    );
   },
 );

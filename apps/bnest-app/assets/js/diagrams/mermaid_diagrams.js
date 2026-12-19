@@ -59,7 +59,7 @@ const SELECTOR = 'pre[data-bnest-diagram="mermaid"]';
  */
 function sourceOf(pre) {
   const code = pre.querySelector("code");
-  return code ? (code.textContent ?? "") : (pre.textContent ?? "");
+  return code ? code.textContent : pre.textContent;
 }
 
 /**
@@ -80,7 +80,9 @@ function cacheKey(theme, source) {
  * @param {Element} pre
  */
 function admit(renderer, session, pre) {
-  if (!session.connected || !pre.isConnected) return;
+  if (!session.connected || !pre.isConnected) {
+    return;
+  }
   const source = sourceOf(pre);
   const theme = renderer.deps.readTheme();
   if (!checkSource(source)) {
@@ -97,7 +99,7 @@ function admit(renderer, session, pre) {
 
   const waiting = renderer.queue.jobs.get(key);
   if (waiting !== undefined) {
-    waiting.waiters.push({ session, pre });
+    waiting.waiters.push({ pre, session });
     return;
   }
 
@@ -105,7 +107,7 @@ function admit(renderer, session, pre) {
     key,
     source,
     themeVariables: theme.themeVariables,
-    waiters: [{ session, pre }],
+    waiters: [{ pre, session }],
   });
 }
 
@@ -119,7 +121,9 @@ function admit(renderer, session, pre) {
  * @param {Element} pre
  */
 function consider(renderer, session, pre) {
-  if (renderer.claimed.has(pre)) return;
+  if (renderer.claimed.has(pre)) {
+    return;
+  }
   renderer.claimed.add(pre);
 
   const source = sourceOf(pre);
@@ -150,7 +154,9 @@ function consider(renderer, session, pre) {
  * @param {Element} node
  */
 function considerTree(renderer, session, node) {
-  if (node.matches(SELECTOR)) consider(renderer, session, node);
+  if (node.matches(SELECTOR)) {
+    consider(renderer, session, node);
+  }
   for (const pre of node.querySelectorAll(SELECTOR)) {
     consider(renderer, session, pre);
   }
@@ -164,9 +170,13 @@ function considerTree(renderer, session, node) {
  */
 function onEntries(session, entries) {
   for (const entry of entries) {
-    if (!entry.isIntersecting) continue;
+    if (!entry.isIntersecting) {
+      continue;
+    }
     const admitLater = session.watched.get(entry.target);
-    if (admitLater === undefined) continue;
+    if (admitLater === undefined) {
+      continue;
+    }
     session.watched.delete(entry.target);
     session.intersection?.unobserve(entry.target);
     admitLater();
@@ -183,11 +193,11 @@ function openSession(renderer, options) {
   const session = {
     connected: true,
     focusable: options?.focusable === true,
-    watched: new Map(),
     intersection: renderer.deps.createIntersectionObserver(
       (entries) => onEntries(session, entries),
       { rootMargin: `${LIMITS.prefetchMarginPx}px 0px` },
     ),
+    watched: new Map(),
   };
   return session;
 }
@@ -198,13 +208,17 @@ function openSession(renderer, options) {
  * @param {MutationRecord[]} records
  */
 function onRecords(renderer, session, records) {
-  if (!session.connected) return;
+  if (!session.connected) {
+    return;
+  }
   for (const record of records) {
     if (record.type === "attributes" && record.target instanceof Element) {
       considerTree(renderer, session, record.target);
     }
     for (const node of record.addedNodes) {
-      if (node instanceof Element) considerTree(renderer, session, node);
+      if (node instanceof Element) {
+        considerTree(renderer, session, node);
+      }
     }
   }
 }
@@ -224,10 +238,10 @@ function watchRoot(renderer, root, options) {
     onRecords(renderer, session, records),
   );
   observer.observe(root, {
+    attributeFilter: ["data-bnest-diagram"],
+    attributes: true,
     childList: true,
     subtree: true,
-    attributes: true,
-    attributeFilter: ["data-bnest-diagram"],
   });
   considerTree(renderer, session, root);
 
@@ -250,12 +264,12 @@ function watchRoot(renderer, root, options) {
 export function createDiagramRenderer(deps) {
   /** @type {Renderer} */
   const renderer = {
+    claimed: new WeakSet(),
     deps,
     queue: createQueue({
       drawer: createDrawer(deps),
       yieldTurn: deps.yieldTurn,
     }),
-    claimed: new WeakSet(),
   };
   return {
     observeDiagrams: (root, options) => watchRoot(renderer, root, options),
@@ -268,4 +282,4 @@ const defaultRenderer = createDiagramRenderer(browserDeps());
  * Watches `root` for marked diagrams for as long as the returned object is not disconnected.
  * `focusable` makes the canvas a keyboard stop (the Codex chat); the default keeps the history's single tab stop.
  */
-export const observeDiagrams = defaultRenderer.observeDiagrams;
+export const { observeDiagrams } = defaultRenderer;

@@ -9,75 +9,100 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { expect, type Page, type TestInfo } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page, TestInfo } from "@playwright/test";
 import { login } from "./authentication";
 import { backupConfigPath, runLiveMix } from "./live-sqlite";
-import { currentIdentities, type TestIdentity } from "./instance-identities";
+import { currentIdentities } from "./instance-identities";
+import type { TestIdentity } from "./instance-identities";
+import { parseJsonRecord } from "./json-object.mts";
+
+// A scalar JSON value as text, and "" for a missing or structured one.
+function scalarText(value: unknown): string {
+  return typeof value === "string" || typeof value === "number"
+    ? String(value)
+    : "";
+}
+
+// The permission bits are the mode's low nine bits, so the mode modulo 0o1000 is its permission part.
+const PERMISSION_BITS_LIMIT = 0o1000;
+const OWNER_READ_WRITE = 0o600;
+// The hex characters of a digest kept in a run label.
+const DIGEST_LABEL_LENGTH = 12;
 
 // Trimmed from bnest-app-e2e's scheduled-backups.ts to this project's
 // "Saving a backup folder confirms the save ..." scenario; "A daily backup with
-// no saved folder ..." lives in default-backup-destination.ts, and the
+// no saved folder ..." lives in default-backup-destination.ts and
+// default-backup-results.ts, and the
 // contextual schedule/deny/discover scenarios moved to bnest-app-fe-e2e.
-export type ScheduledBackupWorld = {
-  backupConfigPath?: string;
-  backupDirectory?: string;
-  backupMarker?: Record<string, unknown>;
-  identity?: TestIdentity;
-  setupClaimCount?: number;
-};
+export interface ScheduledBackupWorld {
+  readonly backupConfigPath?: string;
+  readonly backupDirectory?: string;
+  readonly backupMarker?: Readonly<Record<string, unknown>>;
+  readonly identity?: TestIdentity;
+  readonly setupClaimCount?: number;
+}
 
-export async function prepareScheduledBackup(
-  page: Page,
-  world: ScheduledBackupWorld,
-  state: string,
-  testInfo: TestInfo,
-): Promise<void> {
-  world.identity = currentIdentities();
-  await page.context().clearCookies();
-  await login(page, world.identity.admin);
-
-  if (state === "admin_opened_schedules")
-    return prepareBackupOverride(page, world, testInfo);
-  throw new Error(`unknown scheduled backup preparation: ${state}`);
+async function connected(page: Page): Promise<void> {
+  return expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
 }
 
 async function prepareBackupOverride(
   page: Page,
-  world: ScheduledBackupWorld,
   testInfo: TestInfo,
-): Promise<void> {
+): Promise<ScheduledBackupWorld> {
   const digest = createHash("sha256")
     .update(`${testInfo.project.name}:${testInfo.title}`)
     .digest("hex")
-    .slice(0, 12);
+    .slice(0, DIGEST_LABEL_LENGTH);
   const directory = path.join(
     realpathSync(os.tmpdir()),
     `bnest-be-e2e-backup-${digest}`,
   );
-  rmSync(directory, { recursive: true, force: true });
+  rmSync(directory, { force: true, recursive: true });
   mkdirSync(path.dirname(directory), { recursive: true });
-  process.once("exit", () =>
-    rmSync(directory, { recursive: true, force: true }),
-  );
-  world.backupDirectory = directory;
-  world.backupConfigPath = backupConfigPath();
+  process.once("exit", () => {
+    rmSync(directory, { force: true, recursive: true });
+  });
+  const prepared = {
+    backupConfigPath: backupConfigPath(),
+    backupDirectory: directory,
+  };
   await page.goto("/admin/settings/schedules");
   await connected(page);
+  return prepared;
 }
 
-export function performScheduledBackup(
+export async function prepareScheduledBackup(
   page: Page,
-  world: ScheduledBackupWorld,
-  action: string,
-): Promise<void> {
-  if (action === "save_backup_override") return saveBackupOverride(page, world);
-  throw new Error(`unknown scheduled backup action: ${action}`);
+  state: string,
+  testInfo: TestInfo,
+): Promise<ScheduledBackupWorld> {
+  const identity = currentIdentities();
+  await page.context().clearCookies();
+  await login(page, identity.admin);
+
+  if (state === "admin_opened_schedules") {
+    return { identity, ...(await prepareBackupOverride(page, testInfo)) };
+  }
+  throw new Error(`unknown scheduled backup preparation: ${state}`);
+}
+
+function required<T>(value: T | undefined, name: string): T {
+  if (value === undefined) {
+    throw new Error(`missing ${name}`);
+  }
+  return value;
+}
+
+function readJson(file: string): Record<string, unknown> {
+  return parseJsonRecord(readFileSync(file, "utf8"), file);
 }
 
 async function saveBackupOverride(
   page: Page,
   world: ScheduledBackupWorld,
-): Promise<void> {
+): Promise<ScheduledBackupWorld> {
   const directory = required(world.backupDirectory, "backup directory");
   await page.getByLabel("Private destination override").fill(directory);
   const save = page.getByRole("button", {
@@ -88,17 +113,30 @@ async function saveBackupOverride(
   await save.click();
   await expect(page.getByText(/first verification was queued/u)).toBeVisible();
 
-  world.backupMarker = readJson(
+  const backupMarker = readJson(
     path.join(directory, ".bnest-backup-root.json"),
   );
-  const destinationId = String(world.backupMarker["destinationId"] ?? "");
+  const destinationId = scalarText(backupMarker["destinationId"]);
   const result = runLiveMix(
     `count = BnestApp.SqliteRepo.query!("SELECT COUNT(*) FROM bnest_schedule_runs WHERE claim_key = ?", ["setup:${destinationId}"]).rows |> hd() |> hd(); IO.puts("claim-count=#{count}")`,
   );
   expect(result.status, result.stderr).toBe(0);
-  world.setupClaimCount = Number(
-    /claim-count=(\d+)/u.exec(result.stdout)?.[1] ?? "NaN",
+  const setupClaimCount = Number(
+    /claim-count=(?<count>\d+)/u.exec(result.stdout)?.groups?.["count"] ??
+      "NaN",
   );
+  return { backupMarker, setupClaimCount };
+}
+
+export async function performScheduledBackup(
+  page: Page,
+  world: ScheduledBackupWorld,
+  action: string,
+): Promise<ScheduledBackupWorld> {
+  if (action === "save_backup_override") {
+    return saveBackupOverride(page, world);
+  }
+  throw new Error(`unknown scheduled backup action: ${action}`);
 }
 
 export function expectOneSetupClaim(world: ScheduledBackupWorld): void {
@@ -113,7 +151,9 @@ export function expectAtomicBackupConfig(world: ScheduledBackupWorld): void {
     destinationDirectory: world.backupDirectory,
     schemaVersion: 1,
   });
-  expect(statSync(configPath).mode & 0o777).toBe(0o600);
+  expect(statSync(configPath).mode % PERMISSION_BITS_LIMIT).toBe(
+    OWNER_READ_WRITE,
+  );
   expect(
     readdirSync(path.dirname(configPath)).filter((entry) =>
       entry.startsWith(`${path.basename(configPath)}.partial-`),
@@ -133,17 +173,4 @@ export async function expectSavedFolderAndOneCheck(
   await expect(page.getByLabel("Private destination override")).toHaveValue(
     required(world.backupDirectory, "backup directory"),
   );
-}
-
-function connected(page: Page): Promise<void> {
-  return expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
-}
-
-function readJson(file: string): Record<string, unknown> {
-  return JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
-}
-
-function required<T>(value: T | undefined, name: string): T {
-  if (value === undefined) throw new Error(`missing ${name}`);
-  return value;
 }

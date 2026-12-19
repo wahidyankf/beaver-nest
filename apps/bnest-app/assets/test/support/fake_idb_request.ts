@@ -3,33 +3,39 @@
 import type { Listener } from "./fake_idb_types";
 
 export class FakeRequest {
-  result: unknown = undefined;
-  error: unknown = undefined;
+  public result: unknown = undefined;
+  public error: unknown = undefined;
   private readonly listeners = new Map<string, Listener[]>();
 
-  addEventListener(type: string, callback: Listener): void {
+  public addEventListener(type: string, listener: Listener): void {
     const list = this.listeners.get(type) ?? [];
-    list.push(callback);
+    list.push(listener);
     this.listeners.set(type, list);
   }
 
-  succeed(result?: unknown): void {
+  public succeed(result?: unknown): void {
     this.result = result;
     queueMicrotask(() => {
-      for (const callback of this.listeners.get("success") ?? []) callback();
+      for (const listener of this.listeners.get("success") ?? []) {
+        listener();
+      }
     });
   }
 
-  fire(type: string): void {
+  public fire(type: string): void {
     queueMicrotask(() => {
-      for (const callback of this.listeners.get(type) ?? []) callback();
+      for (const listener of this.listeners.get(type) ?? []) {
+        listener();
+      }
     });
   }
 
-  fail(error: unknown): void {
+  public fail(error: unknown): void {
     this.error = error;
     queueMicrotask(() => {
-      for (const callback of this.listeners.get("error") ?? []) callback();
+      for (const listener of this.listeners.get("error") ?? []) {
+        listener();
+      }
     });
   }
 }

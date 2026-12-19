@@ -18,6 +18,18 @@ import {
 
 const { Given, Then, When } = createBdd();
 
+const PERCENT_SCALE = 100;
+const HALF = 0.5;
+// Layout rounds edges to fractions of a pixel, so edge checks allow half a pixel.
+const SUBPIXEL_TOLERANCE_PX = 0.5;
+// Header controls whose centres differ by more than this sit on different rows.
+const ROW_BREAK_PX = 16;
+const MAX_HEADER_ROWS = 2;
+// A point just inside the brand link's left edge.
+const BRAND_EDGE_INSET_PX = 4;
+// The options panel keeps this gap to the right edge of the screen.
+const OPTIONS_EDGE_GAP_PX = 12;
+
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex options panel closes on Escape and on a tap outside it
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex conversation has most of the screen with an empty draft
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A typical Codex phone view shows the newest message above the composer
@@ -33,7 +45,7 @@ const { Given, Then, When } = createBdd();
 Given("a Codex conversation holds three short messages", async ({ page }) => {
   await openChatAsAdmin(page);
   for (const text of ["Short one", "Short two", "Short three"]) {
-    // eslint-disable-next-line no-await-in-loop -- each reply must finish before the next message is sent.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each reply must finish before the next message is sent.
     await sendAndWaitForReply(page, text);
   }
 });
@@ -45,7 +57,7 @@ Then(
     expect(
       measure.conversation,
       `the conversation is ${measure.conversation} px of ${measure.height} px`,
-    ).toBeGreaterThanOrEqual((percent / 100) * measure.height);
+    ).toBeGreaterThanOrEqual((percent / PERCENT_SCALE) * measure.height);
   },
 );
 
@@ -76,7 +88,7 @@ Then("the newest message is fully above the composer", async ({ page }) => {
   expect(
     message.y + message.height,
     "the newest message runs under the composer",
-  ).toBeLessThanOrEqual(composer.y + 0.5);
+  ).toBeLessThanOrEqual(composer.y + SUBPIXEL_TOLERANCE_PX);
 });
 
 // The header's controls as they are drawn. Two controls on one line share a centre (within a few pixels), and a second line
@@ -93,19 +105,25 @@ Then("the Codex header has at most two rows", async ({ page }) => {
   const count = await controls.count();
   const centres: number[] = [];
   for (let index = 0; index < count; index += 1) {
-    // eslint-disable-next-line no-await-in-loop -- each control is measured in turn, in the page's layout order.
-    if (!(await controls.nth(index).isVisible())) continue;
-    // eslint-disable-next-line no-await-in-loop -- see above.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each control is measured in turn, in the page's layout order.
+    if (!(await controls.nth(index).isVisible())) {
+      continue;
+    }
+    // oxlint-disable-next-line eslint/no-await-in-loop -- see above.
     const box = await boxOf(controls.nth(index), `header control ${index}`);
-    centres.push(box.y + box.height / 2);
+    centres.push(box.y + box.height * HALF);
   }
   expect(centres.length, "no visible header controls").toBeGreaterThan(0);
   centres.sort((first, second) => first - second);
   let rows = 1;
   for (let index = 1; index < centres.length; index += 1) {
-    if ((centres[index] ?? 0) - (centres[index - 1] ?? 0) > 16) rows += 1;
+    if ((centres[index] ?? 0) - (centres[index - 1] ?? 0) > ROW_BREAK_PX) {
+      rows += 1;
+    }
   }
-  expect(rows, `the Codex header has ${rows} rows`).toBeLessThanOrEqual(2);
+  expect(rows, `the Codex header has ${rows} rows`).toBeLessThanOrEqual(
+    MAX_HEADER_ROWS,
+  );
   const overflows = await page
     .locator(HEADER)
     .evaluate((element) => element.scrollWidth > element.clientWidth + 1);
@@ -120,9 +138,12 @@ Then(
       page.locator(".brand-identity"),
       "the brand link",
     );
-    const middle = brand.y + brand.height / 2;
-    for (const x of [brand.x + brand.width / 2, brand.x + 4]) {
-      // eslint-disable-next-line no-await-in-loop -- two points, checked in turn.
+    const middle = brand.y + brand.height * HALF;
+    for (const x of [
+      brand.x + brand.width * HALF,
+      brand.x + BRAND_EDGE_INSET_PX,
+    ]) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- two points, checked in turn.
       const covered = await page.evaluate(
         ({ pointX, pointY }) =>
           !document
@@ -158,11 +179,11 @@ Then(
     expect(
       gap,
       "the gap from the options panel to the right edge",
-    ).toBeGreaterThanOrEqual(11.5);
+    ).toBeGreaterThanOrEqual(OPTIONS_EDGE_GAP_PX - SUBPIXEL_TOLERANCE_PX);
     expect(
       gap,
       "the gap from the options panel to the right edge",
-    ).toBeLessThanOrEqual(12.5);
+    ).toBeLessThanOrEqual(OPTIONS_EDGE_GAP_PX + SUBPIXEL_TOLERANCE_PX);
   },
 );
 
@@ -187,7 +208,7 @@ Then(
     expect(
       panel.y,
       "the options panel starts over the repository access state",
-    ).toBeGreaterThanOrEqual(access.y + access.height - 0.5);
+    ).toBeGreaterThanOrEqual(access.y + access.height - SUBPIXEL_TOLERANCE_PX);
   },
 );
 
@@ -223,18 +244,18 @@ Then(
     // The tab order is the DOM order. The screen order is read from the boxes: rows from top to bottom, then left to
     // right within a row. The two must match, or Tab would jump across the header.
     const parts = await page.evaluate(() =>
-      Array.from(
-        document.querySelectorAll(
+      [
+        ...document.querySelectorAll(
           ".chat-header .brand-identity, .chat-header [data-role='chat-options-toggle'], .chat-header [data-role='repository-access'], .chat-header .model-badge",
         ),
-      ).map((element) => {
+      ].map((element) => {
         const box = element.getBoundingClientRect();
+        const role =
+          element instanceof HTMLElement ? element.dataset["role"] : undefined;
         return {
-          name:
-            (element instanceof HTMLElement && element.dataset["role"]) ||
-            element.className,
-          top: box.top,
           left: box.left,
+          name: role === undefined || role === "" ? element.className : role,
+          top: box.top,
         };
       }),
     );

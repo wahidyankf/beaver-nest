@@ -5,6 +5,12 @@
 // POST shape, and the socket the client opens when none is injected.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  createSubscriptionClient,
+  request,
+} from "../../../js/family_chat/graphql.js";
+import { asDouble } from "../../support/boundary";
+import { nthReply } from "../../support/nth_reply";
 
 // Types for the channel double; they are erased, so they may sit outside vi.hoisted.
 type PushReply =
@@ -19,12 +25,12 @@ type PushReply =
 interface ChannelDouble {
   readonly topic: string;
   readonly listeners: Set<string>;
-  join(): {
+  join: () => {
     receive: (status: string, callback: () => void) => { receive: () => void };
   };
-  push(event: string): PushReply;
-  on(event: string): void;
-  off(event: string): void;
+  push: (event: string) => PushReply;
+  on: (event: string) => void;
+  off: (event: string) => void;
 }
 
 const { createChannel } = vi.hoisted(() => {
@@ -33,35 +39,51 @@ const { createChannel } = vi.hoisted(() => {
   function buildChannel(topic: string): ChannelDouble {
     const listeners = new Set<string>();
     return {
-      topic,
-      listeners,
       join() {
         return {
-          receive: (status: string, callback: () => void) => {
-            if (status === "ok") callback();
-            return { receive: () => {} };
+          receive: (status: string, onReply: () => void) => {
+            if (status === "ok") {
+              onReply();
+            }
+            return {
+              receive: () => {
+                // The channel double never replies.
+              },
+            };
           },
         };
+      },
+      listeners,
+      off(event: string): void {
+        listeners.delete(event);
+      },
+      on(event: string): void {
+        listeners.add(event);
       },
       push(event: string): PushReply {
         if (event === "doc") {
           subscriptions += 1;
           const subscriptionId = `subscription-${subscriptions}`;
           return {
-            receive: (status: string, callback: (payload: unknown) => void) => {
-              if (status === "ok") callback({ subscriptionId });
-              return { receive: () => {} };
+            receive: (status: string, onReply: (payload: unknown) => void) => {
+              if (status === "ok") {
+                onReply({ subscriptionId });
+              }
+              return {
+                receive: () => {
+                  // The channel double never replies.
+                },
+              };
             },
           };
         }
-        return { receive: () => {} };
+        return {
+          receive: () => {
+            // The channel double never replies.
+          },
+        };
       },
-      on(event: string): void {
-        listeners.add(event);
-      },
-      off(event: string): void {
-        listeners.delete(event);
-      },
+      topic,
     };
   }
   return { createChannel: buildChannel };
@@ -69,22 +91,30 @@ const { createChannel } = vi.hoisted(() => {
 
 const { MockSocket } = vi.hoisted(() => {
   class MockSocketDouble {
-    static instances: MockSocketDouble[] = [];
-    readonly channels: ChannelDouble[] = [];
+    public static instances: MockSocketDouble[] = [];
+    public readonly channels: ChannelDouble[] = [];
+    public connected = false;
+    public openListeners = 0;
 
-    readonly path: string;
-    constructor(path: string) {
+    public readonly path: string;
+    public constructor(path: string) {
       this.path = path;
       MockSocketDouble.instances.push(this);
     }
 
-    onOpen(): void {}
+    public onOpen(): void {
+      this.openListeners += 1;
+    }
 
-    connect(): void {}
+    public connect(): void {
+      this.connected = true;
+    }
 
-    disconnect(): void {}
+    public disconnect(): void {
+      this.connected = false;
+    }
 
-    channel(topic: string): ChannelDouble {
+    public channel(topic: string): ChannelDouble {
       const channel = createChannel(topic);
       this.channels.push(channel);
       return channel;
@@ -96,13 +126,6 @@ const { MockSocket } = vi.hoisted(() => {
 
 vi.mock("phoenix", () => ({ Socket: MockSocket }));
 
-import {
-  createSubscriptionClient,
-  request,
-} from "../../../js/family_chat/graphql.js";
-import { asDouble } from "../../support/boundary";
-import { nthReply } from "../../support/nth_reply";
-
 afterEach(() => {
   vi.unstubAllGlobals();
   MockSocket.instances.length = 0;
@@ -112,9 +135,9 @@ afterEach(() => {
 describe("request", () => {
   it("posts the query with the CSRF token from the page", async () => {
     document.head.innerHTML = `<meta name="csrf-token" content="token-123">`;
-    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const calls: { url: string; init: RequestInit }[] = [];
     vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
-      calls.push({ url, init });
+      calls.push({ init, url });
       return { json: () => ({ data: { ok: true } }) };
     });
 
@@ -167,11 +190,12 @@ describe("request: rolled-back slot fallback", () => {
 
     const query = "query {\n  attachmentIds\n}";
     const result = asDouble<unknown>(
-      await request(query, { room: "x", attachmentIds: ["a"] }),
+      await request(query, { attachmentIds: ["a"], room: "x" }),
     );
 
     expect(result).toEqual({ data: { ok: true } });
-    expect(calls).toBe(2);
+    const attempts = 2;
+    expect(calls).toBe(attempts);
     expect(bodies[1]).not.toContain("attachmentIds");
   });
 });
@@ -195,54 +219,78 @@ describe("createSubscriptionClient with its default socket", () => {
   });
 });
 
-function rolledBackSocket(pushedQueries: string[]): unknown {
+function rolledBackSocket(): { socket: unknown; pushedQueries: string[] } {
+  const pushedQueries: string[] = [];
   let docPushes = 0;
   const handleReceive = (
     status: string,
-    callback: (payload?: unknown) => void,
+    onReply: (payload?: unknown) => void,
   ): unknown => {
     if (status === "error" && pushedQueries.length === 1) {
       docPushes += 1;
-      callback({
+      onReply({
         errors: ["FamilyChatMessage has no field attachmentIds"],
       });
     }
-    if (status === "ok" && docPushes > 0) callback({ subscriptionId: "sub-1" });
+    if (status === "ok" && docPushes > 0) {
+      onReply({ subscriptionId: "sub-1" });
+    }
     return { receive: handleReceive };
   };
   const receiver = { receive: handleReceive };
   const controlChannel = {
     join: () => ({
-      receive: (status: string, callback: () => void) => {
-        if (status === "ok") callback();
-        return { receive: () => {} };
+      receive: (status: string, onReply: () => void) => {
+        if (status === "ok") {
+          onReply();
+        }
+        return {
+          receive: () => {
+            // The channel double never replies.
+          },
+        };
       },
     }),
-    push: (event: string, payload: { query: string }) => {
-      if (event === "doc") pushedQueries.push(payload.query);
+    off: () => {
+      // The double never delivers an event.
+    },
+    on: () => {
+      // The double never delivers an event.
+    },
+    push: (event: string, payload: Readonly<{ query: string }>) => {
+      if (event === "doc") {
+        pushedQueries.push(payload.query);
+      }
       return receiver;
     },
-    on: () => {},
-    off: () => {},
   };
   return {
-    onOpen: () => {},
-    connect: () => {},
-    channel: () => controlChannel,
+    pushedQueries,
+    socket: {
+      channel: () => controlChannel,
+      connect: () => {
+        // The double records nothing.
+      },
+      onOpen: () => {
+        // The double records nothing.
+      },
+    },
   };
 }
 
 describe("createSubscriptionClient against a rolled-back slot", () => {
   it("resubscribes without attachmentIds after the slot refuses them", async () => {
-    const pushedQueries: string[] = [];
+    const { socket, pushedQueries } = rolledBackSocket();
     const client = createSubscriptionClient({
-      connectSocket: () =>
-        Promise.resolve(asDouble<never>(rolledBackSocket(pushedQueries))),
+      connectSocket: async () => asDouble<never>(socket),
     });
     const query = "subscription {\n  attachmentIds\n}";
-    const { unsubscribe } = await client.subscribe(query, {}, () => {});
+    const { unsubscribe } = await client.subscribe(query, {}, () => {
+      // The test reads no subscription data.
+    });
 
-    expect(pushedQueries).toHaveLength(2);
+    const attempts = 2;
+    expect(pushedQueries).toHaveLength(attempts);
     expect(pushedQueries[1]).not.toContain("attachmentIds");
     unsubscribe();
   });

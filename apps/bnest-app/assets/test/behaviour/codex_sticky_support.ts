@@ -1,14 +1,14 @@
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { expect } from "vitest";
-import {
-  declarationsFor,
-  lengthPx,
-  type Environment,
-} from "../support/shipped_css";
+import { declarationsFor, lengthPx } from "../support/shipped_css";
+import type { Environment } from "../support/shipped_css";
 import type { StepDefinition, StepHandler } from "./family_chat.steps";
 import { device } from "./support/browser_room";
 import { recallOr } from "./support/scenario_memory";
+
+/** A box has two vertical paddings and two vertical borders. */
+const BOTH_SIDES = 2;
 
 // oxlint-disable-next-line unicorn/prefer-import-meta-properties -- vitest leaves import.meta.dirname undefined, so the module URL is read here
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -21,16 +21,15 @@ const codexRegistry: StepDefinition[] = [];
 
 const familyRegistry: StepDefinition[] = [];
 
-function register(
-  target: StepDefinition[],
+function bound(
   expression: string,
-  handler: (...args: string[]) => void | Promise<void>,
-): void {
+  handler: (...args: readonly string[]) => void | Promise<void>,
+): StepDefinition {
   const wrapped: StepHandler = async (context, ...args) => {
     await handler(...args);
     return context;
   };
-  target.push({ expression, handler: wrapped });
+  return { expression, handler: wrapped };
 }
 
 const SHARED = new Set([
@@ -40,18 +39,18 @@ const SHARED = new Set([
 
 export function step(
   expression: string,
-  handler: (...args: string[]) => void | Promise<void>,
+  handler: (...args: readonly string[]) => void | Promise<void>,
 ): void {
   if (SHARED.has(expression)) {
-    register(codexRegistry, expression, handler);
-    register(familyRegistry, expression, handler);
+    codexRegistry.push(bound(expression, handler));
+    familyRegistry.push(bound(expression, handler));
     return;
   }
   if (/family|Family/u.test(expression)) {
-    register(familyRegistry, expression, handler);
+    familyRegistry.push(bound(expression, handler));
     return;
   }
-  register(codexRegistry, expression, handler);
+  codexRegistry.push(bound(expression, handler));
 }
 
 export function codexStickySteps(): readonly StepDefinition[] {
@@ -62,7 +61,10 @@ export function familyStickySteps(): readonly StepDefinition[] {
   return familyRegistry;
 }
 
-/** The screen a scenario is on: the Codex page's viewport when it set one, otherwise the room's device viewport. */
+/**
+ * The screen a scenario is on: the Codex page's viewport when it set one, otherwise the room's device viewport.
+ * @returns {Environment} The environment.
+ */
 export function envOf(): Environment {
   const codex = recallOr<{ width: number; height: number } | null>(
     "codexViewport",
@@ -70,13 +72,17 @@ export function envOf(): Environment {
   );
   const viewport = codex ?? device().viewport;
   return {
-    width: viewport.width,
-    height: viewport.height,
     coarse: recallOr("codexCoarse", false),
+    height: viewport.height,
+    width: viewport.width,
   };
 }
 
-/** The declared rules of a selector. A selector with no declared rule fails here, so a renamed class cannot pass. */
+/**
+ * The declared rules of a selector. A selector with no declared rule fails here, so a renamed class cannot pass.
+ * @param {string} selector - The selector to read.
+ * @returns {Record<string, string>} The declarations.
+ */
 export function expectDeclared(selector: string): Record<string, string> {
   const declared = declarationsFor(selector, envOf());
   expect(
@@ -87,14 +93,17 @@ export function expectDeclared(selector: string): Record<string, string> {
 }
 
 export function expectNotTakenOutOfFlow(selector: string): void {
-  const position = expectDeclared(selector)["position"];
+  const { position } = expectDeclared(selector);
   expect(
     position === "absolute" || position === "fixed",
     `${selector} is taken out of the column`,
   ).toBe(false);
 }
 
-/** The room a scenario is on, from the steps it ran: the Codex steps record a Codex page; the Family steps do not. */
+/**
+ * The room a scenario is on, from the steps it ran: the Codex steps record a Codex page; the Family steps do not.
+ * @returns {"codex" | "family"} The room.
+ */
 export function roomUnderTest(): "codex" | "family" {
   const codexPage =
     recallOr<unknown>("codexViewport", null) !== null ||
@@ -144,22 +153,31 @@ export function expectFamilyHistoryIsTheOnlyScroller(): void {
 /** Both rooms' shells: each is the page's full height, so each must follow the visible area. */
 export const ROOM_SHELLS = [".chat-shell", ".family-chat-shell"] as const;
 
-/** A screen size from a scenario's "WxH" text. */
+/**
+ * A screen size from a scenario's "WxH" text.
+ * @param {string} spec - The "WxH" text.
+ * @returns {{ width: number; height: number }} The screen size.
+ */
 export function screenOf(spec: string): { width: number; height: number } {
-  const match = /^(\d+)x(\d+)$/u.exec(spec);
-  if (!match) throw new Error(`unknown screen size ${spec}`);
-  return { width: Number(match[1]), height: Number(match[2]) };
+  const match = /^(?<width>\d+)x(?<height>\d+)$/u.exec(spec);
+  if (!match) {
+    throw new Error(`unknown screen size ${spec}`);
+  }
+  return { height: Number(match[2]), width: Number(match[1]) };
 }
 
 /**
  * The height a room shell gets when the visible area is `visibleHeight` pixels: the page writes that height to --vvh,
  * and the shell's declared height reads it (with its 100dvh fallback in the same declaration, not needed here).
+ * @param {string} selector - The shell's selector.
+ * @param {Readonly<{ width: number; height: number }>} screen - The visible area in pixels.
+ * @returns {number} The shell height in pixels.
  */
 export function shellHeightWhenVisible(
   selector: string,
-  screen: { width: number; height: number },
+  screen: Readonly<{ width: number; height: number }>,
 ): number {
-  const env = { ...envOf(), width: screen.width, height: screen.height };
+  const env = { ...envOf(), height: screen.height, width: screen.width };
   const declared = expectDeclared(selector)["height"] ?? "";
   const resolved = declared.replaceAll(
     /var\(--vvh,\s*100dvh\)/gu,
@@ -182,8 +200,9 @@ export function codexComposerBox(): {
   const [edge = ""] = (box["border"] ?? "").split(/\s+/u);
   const fontPx = lengthPx(box["font-size"] ?? "", env);
   return {
+    chromePx:
+      BOTH_SIDES * lengthPx(vertical, env) + BOTH_SIDES * lengthPx(edge, env),
     fontPx,
     linePx: fontPx * BODY_LINE_HEIGHT,
-    chromePx: 2 * lengthPx(vertical, env) + 2 * lengthPx(edge, env),
   };
 }

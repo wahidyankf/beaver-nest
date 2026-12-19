@@ -20,7 +20,7 @@ import { waitForRoomReady } from "../support/family-chat-resume";
 import { uniqueBody } from "../support/family-chat-reply";
 import { ensureRoomOpen } from "../support/family-chat-reply-room";
 
-// family_chat.feature's delivery rules in a real browser: a send's status,
+// Steps for family_chat.feature's delivery rules in a real browser: a send's status,
 // a rejected send, the per-room queue bound, resuming a closed session's
 // queue, the online event, the backoff sequence, and the seven-day expiry (in
 // `family-chat-expiry.steps.ts`). Each
@@ -34,16 +34,49 @@ const { Given, Then, When } = createBdd();
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Each failed automatic retry waits longer than the last, up to one minute
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Reopening the app resumes queued sends
 
-const BACKOFF_BASES_MS = [1_000, 2_000, 4_000, 8_000, 16_000];
+// The backoff starts at 1 s and doubles for each of the first five waits.
+const FIRST_BACKOFF_MS = 1000;
+const BACKOFF_FACTOR = 2;
+const BACKOFF_WAITS = 5;
+const BACKOFF_BASES_MS = Array.from(
+  { length: BACKOFF_WAITS },
+  (_unused, index) => FIRST_BACKOFF_MS * BACKOFF_FACTOR ** index,
+);
+// The longest any backoff wait may grow.
+const MAX_BACKOFF_MS = 60_000;
+// Each wait is jittered to between 0.8 and 1.2 of its base.
+const JITTER_FLOOR = 0.8;
+const JITTER_CEILING = 1.2;
+// After four failures the next automatic try is 8 s (at least 6.4 s) away.
+const FAILURES_BEFORE_LONG_WAIT = 4;
+const LONG_WAIT_BASE_MS = 8000;
+// Five failures and the attempt that follows them.
+const ATTEMPTS_AFTER_FIVE_FAILURES = 6;
+// A retry this soon after coming online is the online reaction, not the timer.
+const ONLINE_RETRY_WITHIN_MS = 1500;
+// A slow network, so "Sending" is on screen long enough to be read.
+const SLOW_SEND_MS = 2000;
+// The outbox of one room holds at most 100 messages.
+const OUTBOX_CAPACITY = 100;
+// How long each wait for send attempts may take.
+const LONG_WAIT_TIMEOUT_MS = 20_000;
+const ONLINE_RETRY_TIMEOUT_MS = 2000;
+const FIVE_FAILURES_TIMEOUT_MS = 60_000;
 // Time between the browser's request and this process seeing it, either
 // side of a wait.
 const OBSERVATION_SLACK_MS = 400;
-const QUIET_WINDOW_MS = 3_500;
+const QUIET_WINDOW_MS = 3500;
 
 let onlineAt = 0;
 let attemptsBeforeOnline = 0;
 
-/** Holds the scenario until `count` sends of `body` have been attempted. */
+/**
+ * Holds the scenario until `count` sends of `body` have been attempted.
+ * @param {Page} page - The Family Chat page whose sends are counted.
+ * @param {string} body - The message body.
+ * @param {number} count - The number of attempts to wait for.
+ * @param {number} timeout - How long to wait, in milliseconds.
+ */
 async function awaitAttempts(
   page: Parameters<typeof attemptsFor>[0],
   body: string,
@@ -61,8 +94,7 @@ When(
   "the visitor sends the family chat message {string}",
   async ({ page }, body: string) => {
     await waitForRoomReady(page);
-    // A slow network, so "Sending" is on screen long enough to be read.
-    await interfereWithSends(page, 2_000);
+    await interfereWithSends(page, SLOW_SEND_MS);
     await sendThroughComposer(page, body);
   },
 );
@@ -96,16 +128,16 @@ Given(
     await interfereWithSends(page, "abort");
     const prefix = uniqueBody("Queued");
     for (let index = 0; index < count; index += 1) {
-      // eslint-disable-next-line no-await-in-loop -- each message is composed and sent before the next, as a member would.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each message is composed and sent before the next, as a member would.
       await sendThroughComposer(page, `${prefix} ${index}`);
     }
     const namespace = roomNamespace(await currentUserId(page));
     await expect
       .poll(
-        async () =>
-          (await storedOutboxRows(page)).filter(
-            (row) => row.namespace === namespace,
-          ).length,
+        async () => {
+          const rows = await storedOutboxRows(page);
+          return rows.filter((row) => row.namespace === namespace).length;
+        },
         { timeout: 30_000 },
       )
       .toBe(count);
@@ -119,10 +151,9 @@ When("the visitor attempts to queue one more message", async ({ page }) => {
 Then("the new message is not queued", async ({ page }) => {
   await expect(pendingRow(page, delivery.body)).toHaveCount(0);
   const namespace = roomNamespace(await currentUserId(page));
-  const rows = (await storedOutboxRows(page)).filter(
-    (row) => row.namespace === namespace,
-  );
-  expect(rows).toHaveLength(100);
+  const storedRows = await storedOutboxRows(page);
+  const rows = storedRows.filter((row) => row.namespace === namespace);
+  expect(rows).toHaveLength(OUTBOX_CAPACITY);
   expect(rows.some((row) => row.body === delivery.body)).toBe(false);
   expect(attemptsFor(page, delivery.body)).toHaveLength(0);
 });
@@ -166,8 +197,12 @@ Given(
     await waitForRoomReady(page);
     await interfereWithSends(page, "abort");
     await sendThroughComposer(page, uniqueBody("Backing off"));
-    // Four failures: the next automatic try is 8 s (at least 6.4 s) away.
-    await awaitAttempts(page, delivery.body, 4, 20_000);
+    await awaitAttempts(
+      page,
+      delivery.body,
+      FAILURES_BEFORE_LONG_WAIT,
+      LONG_WAIT_TIMEOUT_MS,
+    );
     await stopInterfering(page);
     await expectRowStatus(page, delivery.body, status);
   },
@@ -188,13 +223,22 @@ Then(
   async ({ page }, status: string) => {
     expect(status).toBe("Sent");
     const before = attemptsBeforeOnline;
-    await awaitAttempts(page, delivery.body, before + 1, 2_000);
+    await awaitAttempts(
+      page,
+      delivery.body,
+      before + 1,
+      ONLINE_RETRY_TIMEOUT_MS,
+    );
     const retry = attemptsFor(page, delivery.body)[before];
     const lastFailure = attemptsFor(page, delivery.body)[before - 1];
-    if (!retry || !lastFailure) throw new Error("no retry was attempted");
-    expect(retry.at - onlineAt).toBeLessThan(1_500);
+    if (!retry || !lastFailure) {
+      throw new Error("no retry was attempted");
+    }
+    expect(retry.at - onlineAt).toBeLessThan(ONLINE_RETRY_WITHIN_MS);
     // Well before the earliest moment the backoff timer could have fired.
-    expect(retry.at - lastFailure.at).toBeLessThan(0.8 * 8_000);
+    expect(retry.at - lastFailure.at).toBeLessThan(
+      JITTER_FLOOR * LONG_WAIT_BASE_MS,
+    );
     await expectCommitted(page, delivery.body);
   },
 );
@@ -205,7 +249,12 @@ When(
     await waitForRoomReady(page);
     await interfereWithSends(page, "abort");
     await sendThroughComposer(page, uniqueBody("Five failures"));
-    await awaitAttempts(page, delivery.body, 6, 60_000);
+    await awaitAttempts(
+      page,
+      delivery.body,
+      ATTEMPTS_AFTER_FIVE_FAILURES,
+      FIVE_FAILURES_TIMEOUT_MS,
+    );
   },
 );
 
@@ -221,12 +270,12 @@ Then(
       expect(
         wait,
         `wait ${index + 1} of ${JSON.stringify(waits)}`,
-      ).toBeGreaterThanOrEqual(0.8 * base - OBSERVATION_SLACK_MS);
+      ).toBeGreaterThanOrEqual(JITTER_FLOOR * base - OBSERVATION_SLACK_MS);
       expect(
         wait,
         `wait ${index + 1} of ${JSON.stringify(waits)}`,
       ).toBeLessThanOrEqual(
-        Math.min(1.2 * base, 60_000) + OBSERVATION_SLACK_MS,
+        Math.min(JITTER_CEILING * base, MAX_BACKOFF_MS) + OBSERVATION_SLACK_MS,
       );
     }
   },

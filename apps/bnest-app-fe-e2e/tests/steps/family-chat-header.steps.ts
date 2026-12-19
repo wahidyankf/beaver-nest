@@ -1,10 +1,11 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { openFamilyChatRoom, ROOM_ROUTE } from "../support/family-chat";
 import { waitForRoomReady } from "../support/family-chat-resume";
 import { bindPushSubscription } from "../support/family-chat-session";
 
-// family_chat.feature's "Compact single-row Family Chat header" rule, in a
+// Steps for family_chat.feature's "Compact single-row Family Chat header" rule, in a
 // real browser against the served origin: the header keeps the back link,
 // the room title and the notifications control on one row at every width,
 // sizes to its own content, and names its push controls fully while showing
@@ -29,9 +30,15 @@ const MESSAGE = '[data-role="family-chat-message"]';
 // is tens of pixels, never one.
 const EPSILON_PX = 1;
 
-async function boxOf(page: Page, selector: string, label: string) {
+async function boxOf(
+  page: Page,
+  selector: string,
+  label: string,
+): Promise<{ height: number; width: number; x: number; y: number }> {
   const box = await page.locator(selector).first().boundingBox();
-  if (box === null) throw new Error(`${label} has no box`);
+  if (box === null) {
+    throw new Error(`${label} has no box`);
+  }
   return box;
 }
 
@@ -42,7 +49,7 @@ Given("the visitor allows notifications", async ({ page }) => {
   // as granted before any room script reads it. The proof is the room
   // itself, which offers enabling notifications once it opens below.
   await page.addInitScript(() => {
-    Object.defineProperty(window.Notification, "permission", {
+    Object.defineProperty(globalThis.Notification, "permission", {
       configurable: true,
       get: () => "granted",
     });
@@ -96,8 +103,8 @@ Then(
 Then("the header fits its own content", async ({ page }) => {
   await waitForRoomReady(page);
   const overflow = await page.locator(HEADER).evaluate((element) => ({
-    scrollHeight: element.scrollHeight,
     clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
   }));
   expect(
     overflow.scrollHeight,
@@ -111,8 +118,8 @@ Then(
     const title = page.locator(TITLE);
     await expect(title).toHaveText(name);
     const truncation = await title.evaluate((element) => ({
-      scrollWidth: element.scrollWidth,
       clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
     }));
     expect(
       truncation.scrollWidth,
@@ -131,7 +138,7 @@ Then(
 Then(
   "the notifications control is named {string}",
   async ({ page }, name: string) => {
-    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { exact: true, name })).toBeVisible();
   },
 );
 
@@ -145,7 +152,7 @@ Then(
 Then(
   "the turn-off control is named {string}",
   async ({ page }, name: string) => {
-    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { exact: true, name })).toBeVisible();
   },
 );
 

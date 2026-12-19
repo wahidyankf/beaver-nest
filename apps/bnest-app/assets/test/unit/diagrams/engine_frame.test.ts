@@ -9,19 +9,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { asDouble } from "../../support/boundary";
 
 import { callArgs } from "../../support/guards";
+import type { ENGINE_API, loadEngine } from "../../../js/diagrams/engine.js";
 
 const frame = vi.hoisted(() => ({
-  loadEngineInFrame: vi.fn<(...args: unknown[]) => unknown>(),
+  loadEngineInFrame: vi.fn<(...args: readonly unknown[]) => unknown>(),
 }));
 const core = vi.hoisted(() => ({
-  renderDiagram: vi.fn<(...args: unknown[]) => unknown>(),
-  DiagramError: class DiagramError extends Error {},
+  DiagramError: class DiagramError extends Error {
+    public constructor(message?: string) {
+      super(message);
+      this.name = "DiagramError";
+    }
+  },
+  renderDiagram: vi.fn<(...args: readonly unknown[]) => unknown>(),
 }));
 
 vi.mock("../../../js/diagrams/diagram_frame.js", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("../../../js/diagrams/diagram_frame.js")
-  >()),
+  ...(await importOriginal<Record<string, unknown>>()),
   loadEngineInFrame: frame.loadEngineInFrame,
 }));
 vi.mock("../../../js/diagrams/engine_core.js", () => core);
@@ -31,29 +35,38 @@ const frameElementBefore = Object.getOwnPropertyDescriptor(
   "frameElement",
 );
 
-/** Imports a fresh engine.js while the global `frameElement` is the given value, as a script in that realm sees it. */
-async function importEngine( // oxlint-disable-line eslint/require-await -- callers await the import, which is itself a Promise
+/**
+ * Imports a fresh engine.js while the global `frameElement` is the given value, as a script in that realm sees it.
+ *
+ * @param {unknown} owner - The value of the global `frameElement` while engine.js loads.
+ * @returns {Promise<object>} The freshly imported engine module.
+ */
+async function importEngine(
   owner: unknown,
-): Promise<typeof import("../../../js/diagrams/engine.js")> {
+): Promise<{ ENGINE_API: typeof ENGINE_API; loadEngine: typeof loadEngine }> {
   Object.defineProperty(globalThis, "frameElement", {
-    value: owner,
     configurable: true,
+    value: owner,
   });
   vi.resetModules();
   return import("../../../js/diagrams/engine.js");
 }
 
 /** The API a frame hands over: an object with the engine's `renderDiagram`. */
-type FrameApiResult = { renderDiagram: Mock };
+interface FrameApiResult {
+  renderDiagram: Mock;
+}
 
 function frameApi(
-  renderDiagram = vi.fn<(...args: unknown[]) => unknown>(),
+  renderDiagram = vi.fn<(...args: readonly unknown[]) => unknown>(),
 ): FrameApiResult {
   return { renderDiagram };
 }
 
 /** A placeholder resolver, replaced when the test starts an attempt. */
-function ignoreCall(): void {}
+function ignoreCall(): void {
+  // Accepts the call and does nothing.
+}
 
 describe("engine.js in the page: the module and the frame", () => {
   beforeEach(() => {
@@ -61,9 +74,11 @@ describe("engine.js in the page: the module and the frame", () => {
     core.renderDiagram.mockReset();
   });
   afterEach(() => {
-    if (frameElementBefore)
+    if (frameElementBefore) {
       Object.defineProperty(globalThis, "frameElement", frameElementBefore);
-    else Reflect.deleteProperty(globalThis, "frameElement");
+    } else {
+      Reflect.deleteProperty(globalThis, "frameElement");
+    }
   });
   it("exports ENGINE_API 1, which the browser module checks before use", async () => {
     const engine = await importEngine(null);
@@ -91,19 +106,42 @@ describe("engine.js in the page: the module and the frame", () => {
   });
 });
 
+describe("engine.js in the page: a hand-over that is not an engine", () => {
+  beforeEach(() => {
+    frame.loadEngineInFrame.mockReset();
+  });
+  afterEach(() => {
+    if (frameElementBefore) {
+      Object.defineProperty(globalThis, "frameElement", frameElementBefore);
+    } else {
+      Reflect.deleteProperty(globalThis, "frameElement");
+    }
+  });
+  it("refuses a frame that resolves with something other than an engine", async () => {
+    frame.loadEngineInFrame.mockResolvedValue({});
+    const engine = await importEngine(null);
+
+    await expect(engine.loadEngine()).rejects.toThrow(
+      "the diagram frame gave no engine",
+    );
+  });
+});
+
 describe("engine.js in the page: drawing through the frame", () => {
   beforeEach(() => {
     frame.loadEngineInFrame.mockReset();
     core.renderDiagram.mockReset();
   });
   afterEach(() => {
-    if (frameElementBefore)
+    if (frameElementBefore) {
       Object.defineProperty(globalThis, "frameElement", frameElementBefore);
-    else Reflect.deleteProperty(globalThis, "frameElement");
+    } else {
+      Reflect.deleteProperty(globalThis, "frameElement");
+    }
   });
   it("forwards each draw to the frame's engine and returns its result", async () => {
     const framed = vi
-      .fn<(...args: unknown[]) => unknown>()
+      .fn<(...args: readonly unknown[]) => unknown>()
       .mockResolvedValue({ svg: "<svg></svg>" });
     frame.loadEngineInFrame.mockResolvedValue(frameApi(framed));
     const engine = await importEngine(null);
@@ -128,7 +166,8 @@ describe("engine.js in the page: drawing through the frame", () => {
     await expect(engine.loadEngine()).rejects.toThrow("chunk failed");
     await expect(engine.loadEngine()).resolves.toBe(api);
 
-    expect(frame.loadEngineInFrame).toHaveBeenCalledTimes(2);
+    const loads = 2;
+    expect(frame.loadEngineInFrame).toHaveBeenCalledTimes(loads);
   });
 });
 
@@ -138,9 +177,11 @@ describe("engine.js in the page: retries and sharing", () => {
     core.renderDiagram.mockReset();
   });
   afterEach(() => {
-    if (frameElementBefore)
+    if (frameElementBefore) {
       Object.defineProperty(globalThis, "frameElement", frameElementBefore);
-    else Reflect.deleteProperty(globalThis, "frameElement");
+    } else {
+      Reflect.deleteProperty(globalThis, "frameElement");
+    }
   });
   it("keeps a successful engine, so a later call starts no frame", async () => {
     frame.loadEngineInFrame.mockResolvedValue(frameApi());
@@ -164,7 +205,8 @@ describe("engine.js in the page: retries and sharing", () => {
     const second = engine.loadEngine();
     finish(frameApi());
 
-    await expect(Promise.all([first, second])).resolves.toHaveLength(2);
+    const callers = 2;
+    await expect(Promise.all([first, second])).resolves.toHaveLength(callers);
     expect(frame.loadEngineInFrame).toHaveBeenCalledTimes(1);
   });
 });
@@ -175,9 +217,11 @@ describe("engine.js in the page: the check and the host", () => {
     core.renderDiagram.mockReset();
   });
   afterEach(() => {
-    if (frameElementBefore)
+    if (frameElementBefore) {
       Object.defineProperty(globalThis, "frameElement", frameElementBefore);
-    else Reflect.deleteProperty(globalThis, "frameElement");
+    } else {
+      Reflect.deleteProperty(globalThis, "frameElement");
+    }
   });
   it("hands the frame a check that accepts only an object with renderDiagram", async () => {
     frame.loadEngineInFrame.mockResolvedValue(frameApi());
@@ -201,14 +245,18 @@ describe("engine.js in the page: the check and the host", () => {
   });
 });
 
-/** A host double: resolve and reject are the two replies the frame's host can receive. */
+/**
+ * A host double: resolve and reject are the two replies the frame's host can receive.
+ *
+ * @returns {object} The host double with its two reply mocks.
+ */
 function newHost(): {
-  resolve: Mock<(...args: unknown[]) => unknown>;
-  reject: Mock<(...args: unknown[]) => unknown>;
+  resolve: Mock<(...args: readonly unknown[]) => unknown>;
+  reject: Mock<(...args: readonly unknown[]) => unknown>;
 } {
   return {
-    resolve: vi.fn<(...args: unknown[]) => unknown>(),
-    reject: vi.fn<(...args: unknown[]) => unknown>(),
+    reject: vi.fn<(...args: readonly unknown[]) => unknown>(),
+    resolve: vi.fn<(...args: readonly unknown[]) => unknown>(),
   };
 }
 
@@ -218,9 +266,11 @@ describe("engine.js in the frame", () => {
   });
 
   afterEach(() => {
-    if (frameElementBefore)
+    if (frameElementBefore) {
       Object.defineProperty(globalThis, "frameElement", frameElementBefore);
-    else Reflect.deleteProperty(globalThis, "frameElement");
+    } else {
+      Reflect.deleteProperty(globalThis, "frameElement");
+    }
   });
 
   it("gives the core to the frame's host and loads no further frame", async () => {
@@ -229,7 +279,9 @@ describe("engine.js in the frame", () => {
     await importEngine({ bnestEngineHost: host });
 
     // The core is handed over once its import settles, which is after the module has evaluated.
-    await vi.waitFor(() => expect(host.resolve).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => {
+      expect(host.resolve).toHaveBeenCalledTimes(1);
+    });
     expect(host.resolve).toHaveBeenCalledWith(
       expect.objectContaining({ renderDiagram: core.renderDiagram }),
     );
@@ -252,7 +304,9 @@ describe("engine.js in the frame", () => {
       vi.doMock("../../../js/diagrams/engine_core.js", () => core);
     }
 
-    await vi.waitFor(() => expect(host.reject).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => {
+      expect(host.reject).toHaveBeenCalledTimes(1);
+    });
     expect(host.reject.mock.calls[0]?.[0]).toBeInstanceOf(Error);
     expect(host.resolve).not.toHaveBeenCalled();
   });

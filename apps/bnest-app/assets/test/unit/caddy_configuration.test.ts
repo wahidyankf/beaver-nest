@@ -3,7 +3,8 @@
 // real configuration it produces; no Caddy binary runs and no service is touched.
 
 import { describe, expect, it } from "vitest";
-import { caddyfile, slots, type Slot } from "../../../tools/caddy-config.mjs";
+import { caddyfile, slots } from "../../../tools/caddy-config.mjs";
+import type { Slot } from "../../../tools/caddy-config.mjs";
 import { asDouble } from "../support/boundary";
 
 import { present } from "../support/guards";
@@ -32,7 +33,9 @@ describe("generated reverse-proxy configuration", () => {
       );
 
       const upstreams = [
-        ...caddyfile(promoted, true).matchAll(/reverse_proxy\s+(\S+)/gu),
+        ...caddyfile(promoted, true).matchAll(
+          /reverse_proxy\s+(?<upstream>\S+)/gu,
+        ),
       ].map((match) => match[1]);
 
       expect(upstreams).toEqual([`127.0.0.1:${slots[promoted]}`]);

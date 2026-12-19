@@ -6,16 +6,21 @@
 // budget, and because these three are the only helpers here that depend on
 // a live layout settling rather than on the room's markup.
 
-import { type Locator, type Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 export const MESSAGE = "[data-role=family-chat-message]";
 
 const MENU = "[data-role=family-chat-message-actions]";
 
 /** How long past the hold threshold the pointer may wait for the menu. */
-const HOLD_SETTLE_MS = 2_000;
+const HOLD_SETTLE_MS = 2000;
+// A message's box is read up to this many times, this far apart, until two reads agree.
+const BOX_READS = 40;
+const BOX_READ_INTERVAL_MS = 50;
+// The press lands at the middle of the message's box.
+const MIDDLE = 2;
 
-export function messageById(page: Page, messageId: string) {
+export function messageById(page: Page, messageId: string): Locator {
   return page.locator(`${MESSAGE}[data-message-id="${messageId}"]`);
 }
 
@@ -27,15 +32,18 @@ export function messageById(page: Page, messageId: string) {
 /**
  * The element's box once two consecutive reads agree, so a press is aimed at
  * where the message is rather than where it was.
+ *
+ * @param {Locator} locator - The element to measure.
+ * @returns {Promise<{ height: number; width: number; x: number; y: number }>} The element's settled box.
  */
 async function settledBoundingBox(
   locator: Locator,
 ): Promise<{ height: number; width: number; x: number; y: number }> {
   let previous = await locator.boundingBox();
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    // eslint-disable-next-line no-await-in-loop -- each read must follow the one it is compared against.
-    await locator.page().waitForTimeout(50);
-    // eslint-disable-next-line no-await-in-loop -- same.
+  for (let attempt = 0; attempt < BOX_READS; attempt += 1) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each read must follow the one it is compared against.
+    await locator.page().waitForTimeout(BOX_READ_INTERVAL_MS);
+    // oxlint-disable-next-line eslint/no-await-in-loop -- same.
     const current = await locator.boundingBox();
     if (
       previous &&
@@ -65,8 +73,8 @@ export async function pressAndHold(
   // and reports as "the menu never opened". Two agreeing reads mean the
   // layout has stopped moving.
   const box = await settledBoundingBox(message);
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
+  const x = box.x + box.width / MIDDLE;
+  const y = box.y + box.height / MIDDLE;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.waitForTimeout(holdMs);

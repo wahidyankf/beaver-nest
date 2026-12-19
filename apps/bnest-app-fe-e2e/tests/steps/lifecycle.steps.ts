@@ -27,11 +27,11 @@ const { After, Before } = createBdd();
 Before(async ({ $testInfo }) => {
   const phase = phaseForTags($testInfo.tags);
   const instance = await instanceLifecycle().begin({
-    label: scenarioLabel($testInfo.title),
-    phase,
     // An `@open-setup` scenario seeds no account: its own setup submits them, and seeding one would close setup
     // (ADR 001, section 2).
     accounts: seedsAccountsForTags($testInfo.tags) ? accountPlan : () => [],
+    label: scenarioLabel($testInfo.title),
+    phase,
   });
   // A spawn leaves `backup-repository/` empty; a scenario that backs up needs it to be a git repository.
   if (needsBackupRepository($testInfo.tags)) {
@@ -49,9 +49,9 @@ Before(async ({ $testInfo }) => {
 // delete it. Every step runs even when an earlier one fails, and a failed delete fails the scenario.
 After(async ({ page, browser }) => {
   await settleAll([
-    () => restorePrimaryRoute(page),
-    () => closeBrowserContexts(browser),
+    async () => restorePrimaryRoute(page),
+    async () => closeBrowserContexts(browser),
     stopRoutedCandidates,
-    () => instanceLifecycle().end(),
+    async () => instanceLifecycle().end(),
   ]);
 });

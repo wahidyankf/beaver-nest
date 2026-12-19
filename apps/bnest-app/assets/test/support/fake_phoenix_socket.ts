@@ -3,27 +3,37 @@
 import { FakeChannel } from "./fake_phoenix_channel";
 
 export class FakeSocket {
-  readonly joins: string[] = [];
-  readonly channels: FakeChannel[] = [];
-  subscriptions = 0;
-  private readonly openListeners: Array<() => void> = [];
+  public readonly joins: string[] = [];
+  public readonly channels: FakeChannel[] = [];
+  public subscriptions = 0;
+  /** How often the client asked the socket to connect. */
+  public connects = 0;
+  /** How often the client asked the socket to disconnect. */
+  public disconnects = 0;
+  private readonly openListeners: (() => void)[] = [];
 
-  onOpen(callback: () => void): void {
-    this.openListeners.push(callback);
+  public onOpen(listener: () => void): void {
+    this.openListeners.push(listener);
   }
 
-  connect(): void {}
+  public connect(): void {
+    this.connects += 1;
+  }
 
-  disconnect(): void {}
+  public disconnect(): void {
+    this.disconnects += 1;
+  }
 
-  channel(topic: string): FakeChannel {
+  public channel(topic: string): FakeChannel {
     const channel = new FakeChannel(topic, this);
     this.channels.push(channel);
     return channel;
   }
 
   /** The transport opens, as phoenix does on the first connect and after every drop. */
-  open(): void {
-    for (const listener of this.openListeners) listener();
+  public open(): void {
+    for (const listener of this.openListeners) {
+      listener();
+    }
   }
 }

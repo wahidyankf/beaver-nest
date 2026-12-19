@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { BODY, HISTORY, MESSAGE } from "../support/family-chat-keyboard";
 import { MENU } from "../support/family-chat-reply";
@@ -14,6 +15,9 @@ import {
 // layout model.
 
 const { Given, Then, When } = createBdd();
+
+// Layout rounds edges to fractions of a pixel, so edge checks allow half a pixel.
+const SUBPIXEL_TOLERANCE_PX = 0.5;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A member opens the message action menu
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A message already in view does not move the history
@@ -49,27 +53,49 @@ async function historyScrollTop(page: Page): Promise<number> {
       document.querySelector<HTMLElement>(selector)?.scrollTop ?? null,
     HISTORY,
   );
-  if (value === null) throw new Error("the history is not rendered");
+  if (value === null) {
+    throw new Error("the history is not rendered");
+  }
   return value;
 }
 
 Given("the history is laid out on the screen", async ({ page }) => {
   // The rows render after the page opens, and the room scrolls to its newest message once they do, so both are polled.
-  const read = () =>
+  const read = async (): Promise<{
+    atNewest: boolean;
+    overflows: boolean;
+  } | null> =>
     page.evaluate((selector) => {
       const history = document.querySelector<HTMLElement>(selector);
-      if (!history) return null;
+      if (!history) {
+        return null;
+      }
+      // A history this close to its bottom edge is at its newest message.
+      const bottomSlackPx = 2;
       return {
         atNewest:
-          history.scrollTop + history.clientHeight >= history.scrollHeight - 2,
+          history.scrollTop + history.clientHeight >=
+          history.scrollHeight - bottomSlackPx,
         overflows: history.scrollHeight > history.clientHeight,
       };
     }, HISTORY);
   await expect
-    .poll(async () => (await read())?.overflows ?? false, { timeout: 15_000 })
+    .poll(
+      async () => {
+        const state = await read();
+        return state?.overflows ?? false;
+      },
+      { timeout: 15_000 },
+    )
     .toBe(true);
   await expect
-    .poll(async () => (await read())?.atNewest ?? false, { timeout: 15_000 })
+    .poll(
+      async () => {
+        const state = await read();
+        return state?.atNewest ?? false;
+      },
+      { timeout: 15_000 },
+    )
     .toBe(true);
 });
 
@@ -77,7 +103,7 @@ When(
   "the visitor presses {string} {int} times",
   async ({ page }, key: string, count: number) => {
     for (let press = 0; press < count; press += 1) {
-      // eslint-disable-next-line no-await-in-loop -- each press moves focus before the next one is judged.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each press moves focus before the next one is judged.
       await page.keyboard.press(key);
     }
   },
@@ -97,7 +123,7 @@ Given(
     const sizes = await page.evaluate(
       ({ history, message }) => {
         const frame = document.querySelector(history);
-        const rows = Array.from(document.querySelectorAll(message));
+        const rows = [...document.querySelectorAll(message)];
         const newest = rows.at(-1);
         return {
           history: frame?.getBoundingClientRect().height ?? null,
@@ -122,7 +148,9 @@ Then(
   "the history has not moved since its position was noted",
   async ({ page }) => {
     const noted = notedPosition.get(page);
-    if (noted === undefined) throw new Error("no position was noted");
+    if (noted === undefined) {
+      throw new Error("no position was noted");
+    }
     const now = await historyScrollTop(page);
     expect(now, `the history moved from ${noted} to ${now}`).toBe(noted);
   },
@@ -135,7 +163,9 @@ Then(
     const boxes = await page.evaluate((selector) => {
       const active = document.activeElement;
       const history = document.querySelector<HTMLElement>(selector);
-      if (!(active instanceof HTMLElement) || !history) return null;
+      if (!(active instanceof HTMLElement) || !history) {
+        return null;
+      }
       const row = active.getBoundingClientRect();
       const frame = history.getBoundingClientRect();
       return {
@@ -144,9 +174,12 @@ Then(
         rowTop: row.top,
       };
     }, HISTORY);
-    if (boxes === null) throw new Error("no message holds keyboard focus");
+    if (boxes === null) {
+      throw new Error("no message holds keyboard focus");
+    }
     expect(
-      boxes.rowTop >= boxes.frameTop - 0.5 && boxes.rowTop < boxes.frameBottom,
+      boxes.rowTop >= boxes.frameTop - SUBPIXEL_TOLERANCE_PX &&
+        boxes.rowTop < boxes.frameBottom,
       `the focused message's top is ${boxes.rowTop}, outside a history from ${boxes.frameTop} to ${boxes.frameBottom}`,
     ).toBe(true);
   },
@@ -159,11 +192,14 @@ Then(
       ({ body, message }) => {
         const active = document.activeElement;
         // The focused element must itself be a message: <body>, or a control inside a message, does not count.
-        if (!(active instanceof HTMLElement) || !active.matches(message))
+        if (!(active instanceof HTMLElement) || !active.matches(message)) {
           return null;
+        }
         const text = active.querySelector(body)?.textContent ?? "";
-        const match = /(\d+)\s*$/u.exec(text.trim());
-        return match?.[1] === undefined ? null : Number(match[1]);
+        const digits = /(?<digits>\d+)\s*$/u.exec(text.trim())?.groups?.[
+          "digits"
+        ];
+        return digits === undefined ? null : Number(digits);
       },
       { body: BODY, message: MESSAGE },
     );
@@ -181,7 +217,7 @@ Then("the focused message is not the newest message", async ({ page }) => {
     const active = document.activeElement;
     return {
       count: rows.length,
-      focusIsMessage: active !== null && rows.includes(active as HTMLElement),
+      focusIsMessage: active !== null && rows.includes(active),
       focusedIsNewest:
         active !== null && rows.length > 0 && active === rows.at(-1),
     };
@@ -208,7 +244,9 @@ Then("the focused message is inside the visible history", async ({ page }) => {
   const boxes = await page.evaluate((selector) => {
     const active = document.activeElement;
     const history = document.querySelector<HTMLElement>(selector);
-    if (!(active instanceof HTMLElement) || !history) return null;
+    if (!(active instanceof HTMLElement) || !history) {
+      return null;
+    }
     const row = active.getBoundingClientRect();
     const frame = history.getBoundingClientRect();
     return {
@@ -218,10 +256,12 @@ Then("the focused message is inside the visible history", async ({ page }) => {
       rowTop: row.top,
     };
   }, HISTORY);
-  if (boxes === null) throw new Error("no message holds keyboard focus");
+  if (boxes === null) {
+    throw new Error("no message holds keyboard focus");
+  }
   expect(
-    boxes.rowTop >= boxes.frameTop - 0.5 &&
-      boxes.rowBottom <= boxes.frameBottom + 0.5,
+    boxes.rowTop >= boxes.frameTop - SUBPIXEL_TOLERANCE_PX &&
+      boxes.rowBottom <= boxes.frameBottom + SUBPIXEL_TOLERANCE_PX,
     `the focused message spans ${boxes.rowTop} to ${boxes.rowBottom} in a history from ${boxes.frameTop} to ${boxes.frameBottom}`,
   ).toBe(true);
 });
@@ -236,7 +276,9 @@ Then(
         const stop = document.querySelector<HTMLElement>(
           `${message}[tabindex="0"]`,
         );
-        if (!host || !stop) return null;
+        if (!host || !stop) {
+          return null;
+        }
         const box = host.getBoundingClientRect();
         const row = stop.getBoundingClientRect();
         return {
@@ -249,7 +291,9 @@ Then(
       },
       { menu: MENU, message: MESSAGE },
     );
-    if (boxes === null) throw new Error("no action menu is open");
+    if (boxes === null) {
+      throw new Error("no action menu is open");
+    }
     expect(
       boxes.menuTop >= 0 && boxes.menuBottom <= boxes.viewportHeight,
       `the menu spans ${boxes.menuTop} to ${boxes.menuBottom} on a ${boxes.viewportHeight} px screen`,

@@ -24,8 +24,9 @@ describe("the shared touch target: the size", () => {
         })),
       )
       .filter((entry) => entry.size !== undefined);
-    for (const entry of declared)
+    for (const entry of declared) {
       expect(entry.size, entry.label).toBe("var(--touch-min)");
+    }
     expect(value('[data-role="attach-toggle"]', "min-width", PHONE)).toBe(
       "var(--touch-min)",
     );

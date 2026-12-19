@@ -31,12 +31,14 @@ function temporaryInstance(): { repository: string; cleanup: () => void } {
   );
   mkdirSync(repository, { recursive: true });
   return {
+    cleanup: () => {
+      rmSync(base, { force: true, recursive: true });
+    },
     repository,
-    cleanup: () => rmSync(base, { recursive: true, force: true }),
   };
 }
 
-test("makes the empty instance directory an isolated git repository that ignores its data folder", () => {
+await test("makes the empty instance directory an isolated git repository that ignores its data folder", () => {
   const { repository, cleanup } = temporaryInstance();
   try {
     initializeBackupRepository(repository);
@@ -59,7 +61,7 @@ test("makes the empty instance directory an isolated git repository that ignores
 
 // A pre-push hook runs with git's repository variables exported, so a child git inherits them and works on the
 // hook's repository, not on the new one. The helper must create its own repository whatever the caller exports.
-test("creates its own repository even when git's repository variables point at another one", () => {
+await test("creates its own repository even when git's repository variables point at another one", () => {
   const { repository, cleanup } = temporaryInstance();
   const outer = mkdtempSync(
     path.join(os.tmpdir(), "bnest-backup-repository-outer-"),
@@ -91,47 +93,43 @@ test("creates its own repository even when git's repository variables point at a
     assert.equal(existsSync(path.join(outer, ".gitignore")), false);
   } finally {
     for (const [name, value] of saved) {
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
+      if (value === undefined) {
+        Reflect.deleteProperty(process.env, name);
+      } else {
+        process.env[name] = value;
+      }
     }
-    rmSync(outer, { recursive: true, force: true });
+    rmSync(outer, { force: true, recursive: true });
     cleanup();
   }
 });
 
-test("refuses a directory that is not an instance's backup repository, and touches nothing", () => {
+await test("refuses a directory that is not an instance's backup repository, and touches nothing", () => {
   const { repository, cleanup } = temporaryInstance();
   try {
     const elsewhere = path.join(path.dirname(repository), "db");
     mkdirSync(elsewhere);
-    assert.throws(
-      () => initializeBackupRepository(elsewhere),
-      /instance's backup-repository/u,
-    );
-    assert.throws(
-      () =>
-        initializeBackupRepository(
-          path.join(
-            path.dirname(path.dirname(repository)),
-            "backup-repository",
-          ),
-        ),
-      /instance's backup-repository/u,
-    );
+    assert.throws(() => {
+      initializeBackupRepository(elsewhere);
+    }, /instance's backup-repository/u);
+    assert.throws(() => {
+      initializeBackupRepository(
+        path.join(path.dirname(path.dirname(repository)), "backup-repository"),
+      );
+    }, /instance's backup-repository/u);
     assert.equal(existsSync(path.join(elsewhere, ".git")), false);
   } finally {
     cleanup();
   }
 });
 
-test("refuses a directory that already holds something, and a symlink", () => {
+await test("refuses a directory that already holds something, and a symlink", () => {
   const { repository, cleanup } = temporaryInstance();
   try {
     writeFileSync(path.join(repository, "stray"), "x");
-    assert.throws(
-      () => initializeBackupRepository(repository),
-      /is not empty/u,
-    );
+    assert.throws(() => {
+      initializeBackupRepository(repository);
+    }, /is not empty/u);
 
     const base = path.dirname(path.dirname(repository));
     const linked = path.join(
@@ -142,23 +140,21 @@ test("refuses a directory that already holds something, and a symlink", () => {
     );
     mkdirSync(path.dirname(linked), { recursive: true });
     symlinkSync(repository, linked);
-    assert.throws(
-      () => initializeBackupRepository(linked),
-      /not a real directory/u,
-    );
+    assert.throws(() => {
+      initializeBackupRepository(linked);
+    }, /not a real directory/u);
   } finally {
     cleanup();
   }
 });
 
-test("refuses a missing directory", () => {
+await test("refuses a missing directory", () => {
   const { repository, cleanup } = temporaryInstance();
   try {
     rmSync(repository, { recursive: true });
-    assert.throws(
-      () => initializeBackupRepository(repository),
-      /not a real directory/u,
-    );
+    assert.throws(() => {
+      initializeBackupRepository(repository);
+    }, /not a real directory/u);
   } finally {
     cleanup();
   }

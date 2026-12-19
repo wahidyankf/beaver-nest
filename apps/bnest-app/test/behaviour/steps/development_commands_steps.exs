@@ -44,7 +44,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsSteps do
     adapter(context).assert_port_binding(context)
   end
 
-  # npm start serves the development app on its loopback port (BN-CLI-01,
+  # pnpm start serves the development app on its loopback port (BN-CLI-01,
   # BN-CFG-02).
 
   step("BNEST_DEV_PORT is {string}", %{args: [value]} = context) do
@@ -70,7 +70,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsSteps do
     adapter(context).assert_endpoint(context, port, bind)
   end
 
-  # Each npm test command runs its Nx target under a HIPPO admission
+  # Each pnpm test command runs its Nx target under a HIPPO admission
   # (BN-CLI-02, BN-CLI-03).
 
   step("the root script {string} runs the chain {string}", %{args: [script, chain]} = context) do

@@ -1,4 +1,4 @@
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 // Support for family_chat.feature's "Diagrams in messages" rule, in Chromium at the served origin.
 //
@@ -6,12 +6,18 @@ import { type Page } from "@playwright/test";
 // layout, the 320 px fit and the picture's surface are measured here, not declared. Nothing leaves the origin: the
 // request recorder keeps every URL a scenario's page asked for, and the hostile corpus must fire no canary.
 
-/** The bodies the rule's Givens name by kind. The unit adapter (`family_chat_diagrams.steps.ts`) records the same strings. */
+/**
+ * The bodies the rule's Givens name by kind. The unit adapter (`family_chat_diagrams.steps.ts`) records the same strings.
+ *
+ * @param {string} kind - The kind of diagram a Given names.
+ * @returns {string} The message body that carries it.
+ */
 export function diagramBody(kind: string): string {
   if (kind === "oversized flowchart") {
     // Each "é" is two bytes, so the source passes the 6,000-byte cap while the message stays within the 4,000-grapheme
     // limit that a message body is checked against. The server refuses the diagram as too large.
-    return `\`\`\`mermaid\nflowchart TD\n  A --> B\n%% ${"é".repeat(3100)}\n\`\`\``;
+    const twoByteCharacters = 3100;
+    return `\`\`\`mermaid\nflowchart TD\n  A --> B\n%% ${"é".repeat(twoByteCharacters)}\n\`\`\``;
   }
   if (kind === "unsupported diagram") {
     return "```mermaid\narchitecture-beta\n  group api(cloud)[API]\n```";
@@ -27,10 +33,15 @@ export function diagramBody(kind: string): string {
   throw new Error(`no diagram message is named ${JSON.stringify(kind)}`);
 }
 
-/** The diagram source of each mermaid fence in the typed Markdown, in document order. */
+/**
+ * The diagram source of each mermaid fence in the typed Markdown, in document order.
+ *
+ * @param {string} typed - The Markdown a member typed.
+ * @returns {string[]} Each mermaid fence's source, in document order.
+ */
 export function fenceSourcesOf(typed: string): string[] {
-  return [...typed.matchAll(/```mermaid\n([\s\S]*?)\n```/gu)].map(
-    (match) => match[1] ?? "",
+  return [...typed.matchAll(/```mermaid\n(?<source>[\s\S]*?)\n```/gu)].map(
+    (match) => match.groups?.["source"] ?? "",
   );
 }
 
@@ -43,8 +54,9 @@ export function setTypedBody(page: Page, body: string): void {
 
 export function typedBodyOf(page: Page): string {
   const body = typedBodies.get(page);
-  if (body === undefined)
+  if (body === undefined) {
     throw new Error("no earlier step named the typed message");
+  }
   return body;
 }
 
@@ -52,7 +64,9 @@ export function typedBodyOf(page: Page): string {
 const requested = new WeakMap<Page, string[]>();
 
 export function recordRequests(page: Page): void {
-  if (requested.has(page)) return;
+  if (requested.has(page)) {
+    return;
+  }
   const urls: string[] = [];
   requested.set(page, urls);
   page.on("request", (request) => {
@@ -60,9 +74,14 @@ export function recordRequests(page: Page): void {
   });
 }
 
-/** Requests the page made that leave its origin. `data:` images are part of the page and never leave it. */
+/**
+ * Requests the page made that leave its origin. `data:` images are part of the page and never leave it.
+ *
+ * @param {Page} page - The page whose requests were recorded.
+ * @returns {string[]} The recorded URLs outside the page's origin.
+ */
 export function requestsLeavingOrigin(page: Page): string[] {
-  const origin = new URL(page.url()).origin;
+  const { origin } = new URL(page.url());
   return (requested.get(page) ?? []).filter(
     (url) =>
       !url.startsWith("data:") &&
@@ -71,11 +90,14 @@ export function requestsLeavingOrigin(page: Page): string[] {
   );
 }
 
-/** The canary a hostile label fires if it runs (`window.bnestDiagramCanary=true`). */
-export function canaryFired(page: Page): Promise<boolean> {
+/**
+ * The canary a hostile label fires if it runs (`window.bnestDiagramCanary=true`).
+ *
+ * @param {Page} page - The page under test.
+ * @returns {Promise<boolean>} Whether the canary was set.
+ */
+export async function canaryFired(page: Page): Promise<boolean> {
   return page.evaluate(
-    () =>
-      (window as unknown as Record<string, unknown>)["bnestDiagramCanary"] !==
-      undefined,
+    () => Reflect.get(globalThis, "bnestDiagramCanary") !== undefined,
   );
 }

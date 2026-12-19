@@ -1,4 +1,5 @@
-import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { BrowserContext, Page, Locator } from "@playwright/test";
 import { instanceIdentities } from "./instance-identities";
 import { login } from "./authentication";
 
@@ -16,6 +17,9 @@ export const ENGINE_CORE_CHUNK =
  * Holds the diagram engine's core chunk for `ms` before it is served, so a marked diagram stays undrawn for that long
  * and a scenario can measure the page before the draw. The route belongs to the browser context, so it covers every
  * page the scenario opens.
+ *
+ * @param {BrowserContext} context - The browser context whose engine requests are held.
+ * @param {number} ms - How long each request is held, in milliseconds.
  */
 export async function holdDiagramEngine(
   context: BrowserContext,
@@ -33,7 +37,11 @@ export async function holdDiagramEngine(
 // codex_diagrams.steps.ts). A context is one scenario's browser, so its list is one scenario's traffic.
 const requests = new WeakMap<BrowserContext, string[]>();
 
-/** Starts recording every request the context makes. Called before the first page opens. */
+/**
+ * Starts recording every request the context makes. Called before the first page opens.
+ *
+ * @param {BrowserContext} context - The browser context whose requests are recorded.
+ */
 export function recordRequests(context: BrowserContext): void {
   const urls: string[] = [];
   requests.set(context, urls);
@@ -42,17 +50,25 @@ export function recordRequests(context: BrowserContext): void {
 
 function recordedUrls(page: Page): string[] {
   const urls = requests.get(page.context());
-  if (urls === undefined)
+  if (urls === undefined) {
     throw new Error("the request recorder was not started for this scenario");
+  }
   return urls;
 }
 
-/** Every recorded request that leaves the test origin. `data:` and `blob:` addresses stay in the page. */
+/**
+ * Every recorded request that leaves the test origin. `data:` and `blob:` addresses stay in the page.
+ *
+ * @param {Page} page - The page whose context was recorded.
+ * @returns {string[]} The recorded URLs outside the test origin.
+ */
 export function offOriginRequests(page: Page): string[] {
-  const origin = new URL(page.url()).origin;
+  const { origin } = new URL(page.url());
 
   return recordedUrls(page).filter((url) => {
-    if (url.startsWith("data:") || url.startsWith("blob:")) return false;
+    if (url.startsWith("data:") || url.startsWith("blob:")) {
+      return false;
+    }
     return new URL(url).origin !== origin;
   });
 }
@@ -61,7 +77,7 @@ export function diagramEngineRequests(page: Page): string[] {
   return recordedUrls(page).filter((url) => url.includes(DIAGRAM_ENGINE_PATH));
 }
 
-export function latestReply(page: Page) {
+export function latestReply(page: Page): Locator {
   return page.locator("[data-role=assistant-message]").last();
 }
 
@@ -71,7 +87,12 @@ export async function openChatAsAdmin(page: Page): Promise<void> {
   await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
 }
 
-/** Sends a message and waits until the reply to it is complete (the same wait the Codex steps use). */
+/**
+ * Sends a message and waits until the reply to it is complete (the same wait the Codex steps use).
+ *
+ * @param {Page} page - The page showing the Codex chat.
+ * @param {string} message - The message to send.
+ */
 export async function sendAndWaitForReply(
   page: Page,
   message: string,
@@ -89,7 +110,7 @@ export async function sendAndWaitForReply(
   });
 }
 
-export function drawnFigures(page: Page) {
+export function drawnFigures(page: Page): Locator {
   return page.locator(`[data-role=assistant-message] ${DRAWN_FIGURE}`);
 }
 
@@ -98,6 +119,8 @@ export function drawnFigures(page: Page) {
  * marked diagram only once it is near the viewport (ADR 004, Decision 3), so on a short phone screen a diagram below
  * the fold stays marked until it is scrolled to. A diagram that cannot be drawn ends as its own figure with a note,
  * so the wait ends for those as well.
+ *
+ * @param {Page} page - The page showing the conversation.
  */
 export async function scrollMarkedIntoView(page: Page): Promise<void> {
   const marked = page.locator(MARKED_DIAGRAM);
@@ -108,7 +131,7 @@ export async function scrollMarkedIntoView(page: Page): Promise<void> {
           // A scroll can find its node replaced by the drawn figure; the next count sees the result.
           await marked
             .first()
-            .scrollIntoViewIfNeeded({ timeout: 2_000 })
+            .scrollIntoViewIfNeeded({ timeout: 2000 })
             .catch(() => null);
         }
         return marked.count();
@@ -118,7 +141,12 @@ export async function scrollMarkedIntoView(page: Page): Promise<void> {
     .toBe(0);
 }
 
-/** Waits until the browser has drawn `count` pictures in the conversation (the draw is asynchronous). */
+/**
+ * Waits until the browser has drawn `count` pictures in the conversation (the draw is asynchronous).
+ *
+ * @param {Page} page - The page showing the conversation.
+ * @param {number} count - How many pictures must be drawn.
+ */
 export async function expectDrawnPictures(
   page: Page,
   count: number,
@@ -127,14 +155,20 @@ export async function expectDrawnPictures(
   await expect(drawnFigures(page)).toHaveCount(count, { timeout: 15_000 });
 }
 
-/** The picture's SVG is decoded by the browser: a real drawing has a natural width. */
+/**
+ * The picture's SVG is decoded by the browser: a real drawing has a natural width.
+ *
+ * @param {Page} page - The page showing the conversation.
+ */
 export async function expectDecodedPicture(page: Page): Promise<void> {
   const image = drawnFigures(page).last().locator(".bnest-diagram-canvas img");
 
   await expect(image).toHaveAttribute("src", /^data:image\/svg\+xml/u);
   await expect
-    .poll(() =>
-      image.evaluate((element) => (element as HTMLImageElement).naturalWidth),
+    .poll(async () =>
+      image.evaluate((element) =>
+        element instanceof HTMLImageElement ? element.naturalWidth : 0,
+      ),
     )
     .toBeGreaterThan(0);
 }
@@ -142,6 +176,8 @@ export async function expectDecodedPicture(page: Page): Promise<void> {
 /**
  * Records, inside the page, when the first marked diagram appears and when its picture is inserted. The
  * observer is installed before the reply completes, so the marker's arrival is seen, not inferred.
+ *
+ * @param {Page} page - The page showing the conversation.
  */
 export async function installDrawTiming(page: Page): Promise<void> {
   await page.evaluate(() => {
@@ -166,8 +202,13 @@ export async function installDrawTiming(page: Page): Promise<void> {
   });
 }
 
-/** The time from the marker's arrival to the picture's insertion, measured in the page. */
-export function drawMilliseconds(page: Page): Promise<number> {
+/**
+ * The time from the marker's arrival to the picture's insertion, measured in the page.
+ *
+ * @param {Page} page - The page where draw timing was installed.
+ * @returns {Promise<number>} The milliseconds from the marker's arrival to the picture's insertion.
+ */
+export async function drawMilliseconds(page: Page): Promise<number> {
   return page.evaluate(() => {
     const marked = Number(document.documentElement.dataset["bnestMarkedAt"]);
     const drawn = Number(document.documentElement.dataset["bnestDrawnAt"]);
@@ -175,47 +216,83 @@ export function drawMilliseconds(page: Page): Promise<number> {
   });
 }
 
-/** True when a script element, a canary or an event-handler attribute is in the conversation. */
-export function scriptOrHandlerInConversation(page: Page): Promise<boolean> {
+/**
+ * True when a script element, a canary or an event-handler attribute is in the conversation.
+ *
+ * @param {Page} page - The page showing the conversation.
+ * @returns {Promise<boolean>} Whether a script, a canary or an event-handler attribute is present.
+ */
+export async function scriptOrHandlerInConversation(
+  page: Page,
+): Promise<boolean> {
   return page.evaluate(() => {
     const conversation = document.querySelector("#chat-conversation");
-    if (conversation === null) return false;
-    if (conversation.querySelector("script") !== null) return true;
-    if ("__bnestCanary" in window) return true;
+    if (conversation === null) {
+      return false;
+    }
+    if (conversation.querySelector("script") !== null) {
+      return true;
+    }
+    if ("__bnestCanary" in globalThis) {
+      return true;
+    }
     return [...conversation.querySelectorAll("*")].some((element) =>
       element.getAttributeNames().some((name) => name.startsWith("on")),
     );
   });
 }
 
-/** Measures a picture's box at the current viewport: its scroll box, its width and the page's width. */
-export function pictureLayout(page: Page) {
+/** A drawn picture's box: whether its canvas scrolls, the widths involved, and the canvas's overflow style. */
+export interface PictureLayout {
+  readonly canvasScrolls: boolean;
+  readonly canvasWidth: number;
+  readonly imageWidth: number;
+  readonly naturalWidth: number;
+  readonly overflowX: string;
+  readonly pageClientWidth: number;
+  readonly pageScrollWidth: number;
+}
+
+/**
+ * Measures a picture's box at the current viewport: its scroll box, its width and the page's width.
+ *
+ * @param {Page} page - The page showing a drawn picture.
+ * @returns {Promise<PictureLayout>} The picture's layout measurements.
+ */
+export async function pictureLayout(page: Page): Promise<PictureLayout> {
   return page.evaluate(() => {
     const canvas = document.querySelector(
       '[data-role=assistant-message] figure.bnest-diagram[data-bnest-diagram-state="drawn"] .bnest-diagram-canvas',
     );
-    if (!(canvas instanceof HTMLElement))
-      throw new Error("no drawn picture canvas is on the page");
+    if (!(canvas instanceof HTMLElement)) {
+      throw new TypeError("no drawn picture canvas is on the page");
+    }
     const image = canvas.querySelector("img");
     return {
-      overflowX: getComputedStyle(canvas).overflowX,
       canvasScrolls: canvas.scrollWidth > canvas.clientWidth,
+      canvasWidth: canvas.getBoundingClientRect().width,
       imageWidth: image?.getBoundingClientRect().width ?? 0,
       naturalWidth: Number(image?.getAttribute("width") ?? 0),
-      canvasWidth: canvas.getBoundingClientRect().width,
-      pageScrollWidth: document.documentElement.scrollWidth,
+      overflowX: getComputedStyle(canvas).overflowX,
       pageClientWidth: document.documentElement.clientWidth,
+      pageScrollWidth: document.documentElement.scrollWidth,
     };
   });
 }
 
-/** The engine's address, from the meta tag the root layout renders (the production URL carries its digest). */
+/**
+ * The engine's address, from the meta tag the root layout renders (the production URL carries its digest).
+ *
+ * @param {Page} page - The page whose layout names the engine.
+ * @returns {Promise<string>} The engine's URL.
+ */
 export async function engineAddress(page: Page): Promise<string> {
   const address = await page
     .locator('meta[name="bnest-diagram-engine"]')
     .getAttribute("content");
-  if (address === null)
+  if (address === null) {
     throw new Error("the page has no diagram engine address");
+  }
   return address;
 }
 
@@ -224,22 +301,11 @@ export async function engineAddress(page: Page): Promise<string> {
 const FRAME_POLICY_CONTENT =
   "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:";
 
-// The frame must carry the policy, and a picture it asks for from another origin must be refused. The probe's own
-// request may appear in the recorder, so the callers' request check runs before this.
-export async function expectFrameRefusesOutsidePicture(
-  page: Page,
-): Promise<void> {
-  const probe = await framePolicyProbe(page);
-  expect(probe).not.toBeNull();
-  expect(probe?.policy).toBe(FRAME_POLICY_CONTENT);
-  expect(probe?.directive).toMatch(/^img-src/u);
-}
-
 // Asks the diagram frame (the engine's hidden same-origin iframe, which is kept after a successful start) for a
 // picture from another origin. The frame's policy must refuse it, and the violation names the directive. The
 // recorder may still list the probe's own request, so callers check requests before they call this. Null when no
 // frame is open.
-export function framePolicyProbe(
+export async function framePolicyProbe(
   page: Page,
 ): Promise<{ policy: string; directive: string } | null> {
   return page.evaluate(async () => {
@@ -247,12 +313,16 @@ export function framePolicyProbe(
       'iframe[aria-hidden="true"][srcdoc]',
     );
     const frameDocument = frame?.contentDocument;
-    if (!frameDocument) return null;
+    if (!frameDocument) {
+      return null;
+    }
 
     const policy =
       frameDocument
         .querySelector('meta[http-equiv="Content-Security-Policy"]')
         ?.getAttribute("content") ?? "";
+    // How long the probe waits for the frame to report a violation.
+    const violationWaitMs = 5000;
     const violation = new Promise<string>((resolve) => {
       frameDocument.addEventListener(
         "securitypolicyviolation",
@@ -270,10 +340,21 @@ export function framePolicyProbe(
       new Promise<string>((resolve) => {
         setTimeout(() => {
           resolve("none");
-        }, 5_000);
+        }, violationWaitMs);
       }),
     ]);
     image.remove();
-    return { policy, directive };
+    return { directive, policy };
   });
+}
+
+// The frame must carry the policy, and a picture it asks for from another origin must be refused. The probe's own
+// request may appear in the recorder, so the callers' request check runs before this.
+export async function expectFrameRefusesOutsidePicture(
+  page: Page,
+): Promise<void> {
+  const probe = await framePolicyProbe(page);
+  expect(probe).not.toBeNull();
+  expect(probe?.policy).toBe(FRAME_POLICY_CONTENT);
+  expect(probe?.directive).toMatch(/^img-src/u);
 }

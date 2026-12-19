@@ -10,11 +10,11 @@ const validFeature = `Feature: Compliance example
     When an action occurs
     Then an outcome is observed`;
 
-test("accepts a feature with an explicit When and Then", () => {
+await test("accepts a feature with an explicit When and Then", () => {
   assert.deepEqual(validateFeatureSource("example.feature", validFeature), []);
 });
 
-test("rejects a missing Feature declaration", () => {
+await test("rejects a missing Feature declaration", () => {
   const source = validFeature.replace(
     "Feature: Compliance example",
     "Compliance example",
@@ -27,7 +27,7 @@ test("rejects a missing Feature declaration", () => {
   );
 });
 
-test("rejects a feature without scenarios", () => {
+await test("rejects a feature without scenarios", () => {
   assert.ok(
     validateFeatureSource("example.feature", "Feature: Empty").some((error) =>
       error.includes("at least one scenario"),
@@ -35,7 +35,7 @@ test("rejects a feature without scenarios", () => {
   );
 });
 
-test("rejects a scenario without When", () => {
+await test("rejects a scenario without When", () => {
   const source = validFeature.replace("    When an action occurs\n", "");
 
   assert.ok(
@@ -45,7 +45,7 @@ test("rejects a scenario without When", () => {
   );
 });
 
-test("rejects a scenario without Then", () => {
+await test("rejects a scenario without Then", () => {
   const source = validFeature.replace("    Then an outcome is observed", "");
 
   assert.ok(
@@ -55,7 +55,7 @@ test("rejects a scenario without Then", () => {
   );
 });
 
-test("does not treat doc-string content as scenario steps", () => {
+await test("does not treat doc-string content as scenario steps", () => {
   const source = `Feature: Doc strings
 
   Scenario: Keywords in content
@@ -70,7 +70,7 @@ test("does not treat doc-string content as scenario steps", () => {
   assert.ok(errors.some((error) => error.includes("requires a Then")));
 });
 
-test("accepts a documented higher-layer exemption", () => {
+await test("accepts a documented higher-layer exemption", () => {
   const source = validFeature.replace(
     "  Scenario: Observable behaviour",
     "  # Exemption(integration): browser geometry needs a layout engine; alternative-proof: example-e2e:test:e2e / Observable behaviour\n" +
@@ -81,7 +81,7 @@ test("accepts a documented higher-layer exemption", () => {
   assert.deepEqual(validateFeatureSource("example.feature", source), []);
 });
 
-test("rejects unit exemptions and legacy exemption names", () => {
+await test("rejects unit exemptions and legacy exemption names", () => {
   for (const tag of [
     "@unit-exempt",
     "@no-unit",
@@ -100,7 +100,7 @@ test("rejects unit exemptions and legacy exemption names", () => {
   }
 });
 
-test("rejects undocumented and broad exemptions", () => {
+await test("rejects undocumented and broad exemptions", () => {
   const undocumented = validFeature.replace(
     "  Scenario: Observable behaviour",
     "  @integration-exempt\n  Scenario: Observable behaviour",
@@ -122,7 +122,7 @@ test("rejects undocumented and broad exemptions", () => {
   );
 });
 
-test("accepts independently documented integration and E2E exemptions", () => {
+await test("accepts independently documented integration and E2E exemptions", () => {
   const source = validFeature.replace(
     "  Scenario: Observable behaviour",
     "  # Exemption(integration): the local boundary cannot inject the private invariant failure; alternative-proof: example:test:unit / Observable behaviour\n" +
@@ -135,7 +135,7 @@ test("accepts independently documented integration and E2E exemptions", () => {
   assert.deepEqual(validateFeatureSource("example.feature", source), []);
 });
 
-test("rejects exemptions for unfinished, flaky, or costly work", () => {
+await test("rejects exemptions for unfinished, flaky, or costly work", () => {
   for (const reason of [
     "too flaky and not yet implemented",
     "too expensive to implement",

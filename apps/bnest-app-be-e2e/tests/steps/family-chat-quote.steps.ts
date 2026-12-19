@@ -1,4 +1,4 @@
-// family_chat_graphql.feature's reply scenarios that need no subscription:
+// `family_chat_graphql.feature`'s reply scenarios that need no subscription:
 // the quote a reply's commit carries, its bounded preview, the targets the
 // server refuses, and the flat quote of a reply to a reply. The subscription
 // pair lives in family-chat-reply.steps.ts.
@@ -27,6 +27,9 @@ import {
   queryFamilyChatMessages,
   sendFamilyChatMessage,
 } from "../support/graphql";
+
+// The length of the quoted message the scenario names.
+const TARGET_GRAPHEMES = 400;
 
 const { Given, Then, When } = createBdd();
 
@@ -90,9 +93,8 @@ Then("the response's message carries no quote", async ({ page }) => {
   const message = sentMessage();
   expect(message, "the send committed").not.toBeNull();
   expect(message?.replyTo).toBeNull();
-  const stored = (await sinceBaseline(page)).find(
-    (node) => node.id === message?.id,
-  );
+  const messages = await sinceBaseline(page);
+  const stored = messages.find((node) => node.id === message?.id);
   expect(stored, "the room reports the message").toBeDefined();
   expect(stored?.replyTo).toBeNull();
 });
@@ -100,7 +102,7 @@ Then("the response's message carries no quote", async ({ page }) => {
 Given(
   "a committed family chat message whose body is 400 graphemes long",
   async ({ page }) => {
-    scenario.replyTargetBody = "a".repeat(400);
+    scenario.replyTargetBody = "a".repeat(TARGET_GRAPHEMES);
     scenario.replyTargetId = await commitFromPage(
       page,
       scenario.replyTargetBody,
@@ -122,8 +124,7 @@ When(
 
 Then(
   "the response's quote preview keeps at most {int} graphemes before its ellipsis",
-  ({ page }, budget: number) => {
-    void page;
+  ({ page: _page }, budget: number) => {
     const preview = sentMessage()?.replyTo?.bodyPreview ?? "";
     expect(preview, "the response carries a quote preview").not.toBe("");
     const kept = preview.endsWith("…") ? preview.slice(0, -1) : preview;
@@ -147,7 +148,7 @@ Then(
       }),
     );
     expect(target?.id).toBe(scenario.replyTargetId);
-    expect(target?.body).toBe("a".repeat(400));
+    expect(target?.body).toBe("a".repeat(TARGET_GRAPHEMES));
   },
 );
 

@@ -15,7 +15,7 @@ import { systemdLog } from "./release-test-support-05.mjs";
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 
-import { join } from "node:path";
+import path from "node:path";
 
 import {
   captureStdout,
@@ -31,9 +31,9 @@ import { failure, asText } from "./release-test-values.mjs";
 // that an earlier test made.
 beforeEach(() => writeFileSync(systemdLog, ""));
 
-/** release:migrate runs the artifact's persistent-schedules migration with the secure-cookie production environment. */
+/** `release:migrate` runs the artifact's persistent-schedules migration with the secure-cookie production environment. */
 async function migrateSection() {
-  /** @type {{ command: string, args: string[], env?: Record<string, string | undefined> | undefined }[]} */
+  /** @type {{ command: string, args: readonly string[], env?: Record<string, string | undefined> | undefined }[]} */
   const runs = [];
   /** @type {string[]} */
   const reads = [];
@@ -41,11 +41,11 @@ async function migrateSection() {
   const serviceCalls = [];
   const { tool, root } = isolatedDeploymentTool({
     commandArguments: ["release:migrate", "--revision", revision],
-    serviceCalls,
-    runs,
     reads,
+    runs,
+    serviceCalls,
   });
-  mkdirSync(join(root, "releases", revision), { recursive: true });
+  mkdirSync(path.join(root, "releases", revision), { recursive: true });
   const secrets = deploymentSecrets(root);
   await withEnvironment(completeDeployEnv(root, secrets), () => {
     const printed = captureStdout(() => tool.dispatch("release:migrate"));
@@ -54,34 +54,35 @@ async function migrateSection() {
   assert.equal(runs.length, 1);
   assert.equal(
     runs[0]?.command,
-    join(root, "releases", revision, "bin", "bnest_app"),
+    path.join(root, "releases", revision, "bin", "bnest_app"),
   );
-  assert.deepEqual(runs[0]?.args, [
+  assert.deepEqual(runs[0].args, [
     "eval",
     "BnestApp.Release.Migrations.PersistentSchedules.apply_and_verify!(DateTime.utc_now())",
   ]);
   /** @type {[string, string][]} */
   const table1 = [
     ["BNEST_STABLE", "true"],
-    ["BNEST_RUNTIME_ROOT", join(root, "runtime")],
+    ["BNEST_RUNTIME_ROOT", path.join(root, "runtime")],
     ["BNEST_COOKIE_SECURE", "true"],
     ["PHX_HOST", "service.example"],
     ["RELEASE_DISTRIBUTION", "none"],
     ["RELEASE_COOKIE", "synthetic-cookie"],
     ["SECRET_KEY_BASE", "synthetic-secret"],
   ];
-  for (const [key, value] of table1)
+  for (const [key, value] of table1) {
     assert.equal(
-      runs[0]?.env?.[asText(key)],
+      runs[0].env?.[asText(key)],
       value,
       `migration env carries ${key}`,
     );
-  rmSync(root, { recursive: true, force: true });
+  }
+  rmSync(root, { force: true, recursive: true });
 }
 
-/** release:converge runs the family-chat convergence once, with the same environment shape. */
+/** `release:converge` runs the family-chat convergence once, with the same environment shape. */
 async function convergeSection() {
-  /** @type {{ command: string, args: string[], env?: Record<string, string | undefined> | undefined }[]} */
+  /** @type {{ command: string, args: readonly string[], env?: Record<string, string | undefined> | undefined }[]} */
   const runs = [];
   /** @type {string[]} */
   const reads = [];
@@ -89,11 +90,11 @@ async function convergeSection() {
   const serviceCalls = [];
   const { tool, root } = isolatedDeploymentTool({
     commandArguments: ["release:converge", "--revision", revision],
-    serviceCalls,
-    runs,
     reads,
+    runs,
+    serviceCalls,
   });
-  mkdirSync(join(root, "releases", revision), { recursive: true });
+  mkdirSync(path.join(root, "releases", revision), { recursive: true });
   const secrets = deploymentSecrets(root);
   await withEnvironment(completeDeployEnv(root, secrets), () => {
     captureStdout(() => tool.dispatch("release:converge"));
@@ -101,21 +102,20 @@ async function convergeSection() {
   assert.equal(runs.length, 1);
   assert.equal(
     runs[0]?.command,
-    join(root, "releases", revision, "bin", "bnest_app"),
+    path.join(root, "releases", revision, "bin", "bnest_app"),
   );
-  assert.deepEqual(runs[0]?.args, [
+  assert.deepEqual(runs[0].args, [
     "eval",
     "BnestApp.Release.Migrations.FamilyChat.converge_after_drain!()",
   ]);
-  assert.equal(runs[0]?.env?.["RELEASE_DISTRIBUTION"], "none");
-  assert.equal(runs[0]?.env?.["RELEASE_COOKIE"], "synthetic-cookie");
-  rmSync(root, { recursive: true, force: true });
+  assert.equal(runs[0].env?.["RELEASE_DISTRIBUTION"], "none");
+  assert.equal(runs[0].env["RELEASE_COOKIE"], "synthetic-cookie");
+  rmSync(root, { force: true, recursive: true });
 }
 
-/** release:build refuses an existing release and prints the built revision. */
-// oxlint-disable-next-line eslint/max-lines-per-function -- the first build and the repeat build share one worktree and one call log, so they stay in one body
+/** `release:build` refuses an existing release and prints the built revision. */
 async function buildRefusesExisting() {
-  /** @type {{ command: string, args: string[], env?: Record<string, string | undefined> | undefined }[]} */
+  /** @type {{ command: string, args: readonly string[], env?: Record<string, string | undefined> | undefined }[]} */
   const runs = [];
   /** @type {unknown[]} */
   const serviceCalls = [];
@@ -123,25 +123,27 @@ async function buildRefusesExisting() {
   const root = deploymentTempRoot("deploy-build");
   /**
    * @param {string} command
-   * @param {string[]} commandArguments
+   * @param {readonly string[]} commandArguments
+   * @returns {string}
    */
   const output = (command, commandArguments) => {
+    const expected = ["git", "-C", worktree];
     assert.deepEqual(
-      [command, ...commandArguments.slice(0, 2)],
-      ["git", "-C", worktree],
+      [command, ...commandArguments.slice(0, expected.length - 1)],
+      expected,
     );
     return revision;
   };
   const buildTool = createDeploymentTool({
     commandArguments: ["release:build"],
-    paths: makeDeploymentPaths(root),
     deploymentRoot: root,
-    service: recordingService(serviceCalls),
+    output,
+    paths: makeDeploymentPaths(root),
     run: (command, args, options = {}) => {
-      runs.push({ command, args, env: options.env });
+      runs.push({ args, command, env: options.env });
       return { status: 0, stdout: "" };
     },
-    output,
+    service: recordingService(serviceCalls),
   });
   const printed = await withEnvironment(
     { BNEST_DEPLOY_WORKTREE: worktree },
@@ -150,18 +152,18 @@ async function buildRefusesExisting() {
   assert.equal(printed, `${revision}\n`);
   assert.deepEqual(
     runs.map(({ command }) => command),
-    ["npm", "mix", "mix", "mix", "mix"],
+    ["pnpm", "mix", "mix", "mix", "mix"],
   );
   assert.deepEqual(serviceCalls, [
     [
       "copy-release",
-      join(root, "build", revision, "rel", "bnest_app"),
-      join(root, "releases", revision),
+      path.join(root, "build", revision, "rel", "bnest_app"),
+      path.join(root, "releases", revision),
     ],
   ]);
 
   // A second build refuses to overwrite the immutable artifact.
-  mkdirSync(join(root, "releases", revision), { recursive: true });
+  mkdirSync(path.join(root, "releases", revision), { recursive: true });
   const again = await withEnvironment({ BNEST_DEPLOY_WORKTREE: worktree }, () =>
     expectDeploymentFailure(() => buildTool.dispatch("release:build")),
   );
@@ -169,13 +171,13 @@ async function buildRefusesExisting() {
     failure(again).message,
     `Release ${revision} already exists; refuse to overwrite an immutable artifact.`,
   );
-  rmSync(root, { recursive: true, force: true });
-  rmSync(worktree, { recursive: true, force: true });
+  rmSync(root, { force: true, recursive: true });
+  rmSync(worktree, { force: true, recursive: true });
 }
 
-/** release:build refuses a worktree inside the repository before any build. */
+/** `release:build` refuses a worktree inside the repository before any build. */
 async function buildRefusesWorktree() {
-  /** @type {{ command: string, args: string[], env?: Record<string, string | undefined> | undefined }[]} */
+  /** @type {{ command: string, args: readonly string[], env?: Record<string, string | undefined> | undefined }[]} */
   const runs = [];
   /** @type {string[]} */
   const reads = [];
@@ -183,9 +185,9 @@ async function buildRefusesWorktree() {
   const serviceCalls = [];
   const { tool, root } = isolatedDeploymentTool({
     commandArguments: ["release:build"],
-    serviceCalls,
-    runs,
     reads,
+    runs,
+    serviceCalls,
   });
   const error = await withEnvironment(
     { BNEST_DEPLOY_WORKTREE: worktreeRoot },
@@ -196,7 +198,7 @@ async function buildRefusesWorktree() {
     "BNEST_DEPLOY_WORKTREE must be an isolated Git worktree.",
   );
   assert.equal(runs.length, 0);
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { force: true, recursive: true });
 }
 
 /**
@@ -204,7 +206,7 @@ async function buildRefusesWorktree() {
  * @param {string} command
  */
 async function refuseMissingArtifact(command) {
-  /** @type {{ command: string, args: string[], env?: Record<string, string | undefined> | undefined }[]} */
+  /** @type {{ command: string, args: readonly string[], env?: Record<string, string | undefined> | undefined }[]} */
   const runs = [];
   /** @type {string[]} */
   const reads = [];
@@ -212,9 +214,9 @@ async function refuseMissingArtifact(command) {
   const serviceCalls = [];
   const { tool, root } = isolatedDeploymentTool({
     commandArguments: [command, "--revision", revision],
-    serviceCalls,
-    runs,
     reads,
+    runs,
+    serviceCalls,
   });
   const secrets = deploymentSecrets(root);
   const error = await withEnvironment(completeDeployEnv(root, secrets), () =>
@@ -222,18 +224,18 @@ async function refuseMissingArtifact(command) {
   );
   assert.equal(failure(error).message, `Release ${revision} does not exist.`);
   assert.equal(runs.length, 0);
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { force: true, recursive: true });
 }
 
 // BN-REL-06: release:build, release:migrate, and release:converge each run
 // one step against the immutable artifact.
 // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: release:build, release:migrate, and release:converge each run one step against the immutable artifact
-test("deployment: release steps run one step each against the immutable artifact", async () => {
-  // release:migrate runs the artifact's persistent-schedules migration with
+await test("deployment: release steps run one step each against the immutable artifact", async () => {
+  // `release:migrate` runs the artifact's persistent-schedules migration with
   // the secure-cookie production environment.
   await migrateSection();
 
-  // release:converge runs the family-chat convergence once, same env shape.
+  // `release:converge` runs the family-chat convergence once, same env shape.
   await convergeSection();
 
   // Both refuse an artifact that does not exist.
@@ -242,9 +244,9 @@ test("deployment: release steps run one step each against the immutable artifact
     await refuseMissingArtifact(command);
   }
 
-  // release:build refuses an existing release and prints the built revision.
+  // `release:build` refuses an existing release and prints the built revision.
   await buildRefusesExisting();
 
-  // release:build refuses a worktree inside the repository before any build.
+  // `release:build` refuses a worktree inside the repository before any build.
   await buildRefusesWorktree();
 });

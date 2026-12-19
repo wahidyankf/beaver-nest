@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 
 import { slots } from "./caddy-config.mjs";
 import {
@@ -13,7 +13,7 @@ import {
   fail,
 } from "./deployment-support.mjs";
 
-// macOS service adapter: the Caddy and slot LaunchAgents, driven by
+// The macOS service adapter: the Caddy and slot LaunchAgents, driven by
 // launchctl. The functions below were moved from deployment.mjs unchanged.
 const label = "com.bnest.caddy";
 
@@ -26,15 +26,16 @@ export function caddyBinary() {
 }
 
 export function ensureCaddy() {
-  if (!existsSync(caddyBinary())) run("brew", ["install", "caddy"]);
+  if (!existsSync(caddyBinary())) {
+    run("brew", ["install", "caddy"]);
+  }
 }
 
 function caddyLaunchAgent() {
   const binary = caddyBinary();
-  const plistPath = join(paths.launchAgents, `${label}.plist`);
+  const plistPath = nodePath.join(paths.launchAgents, `${label}.plist`);
 
   return {
-    path: plistPath,
     contents: `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -43,10 +44,11 @@ function caddyLaunchAgent() {
     <string>${binary}</string><string>run</string><string>--config</string><string>${paths.config}</string><string>--adapter</string><string>caddyfile</string>
   </array>
   <key>RunAtLoad</key><true/><key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>${join(paths.logs, "caddy.log")}</string>
-  <key>StandardErrorPath</key><string>${join(paths.logs, "caddy.error.log")}</string>
+  <key>StandardOutPath</key><string>${nodePath.join(paths.logs, "caddy.log")}</string>
+  <key>StandardErrorPath</key><string>${nodePath.join(paths.logs, "caddy.error.log")}</string>
 </dict></plist>
 `,
+    path: plistPath,
   };
 }
 
@@ -57,10 +59,25 @@ function currentUid() {
 
 /**
  * @param {import("./caddy-config.mjs").Slot} slot
+ * @returns {string}
  */
 function slotLabel(slot) {
   return `com.bnest.app.${slot}`;
 }
+
+/**
+ * @param {string} value
+ * @returns {string}
+ */
+function escapeXml(value) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+// The search path a slot gets when the deployment tool runs without one.
+const defaultSearchPath = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 
 /**
  * @param {import("./caddy-config.mjs").Slot} slot
@@ -85,28 +102,34 @@ function slotVariables(
   productionHost,
   revision,
 ) {
+  const inheritedPath = process.env["PATH"];
+  const releaseCookie = readFileSync(cookieFile, "utf8").trim();
+  const secretKeyBase = readFileSync(secretKeyBaseFile, "utf8").trim();
+  // Deployment passes the existing runtime VAPID values to both slots
+  // unconditionally -- `runtime.exs` fails closed on boot when these are
+  // absent, in every slot, on every revision.
   return {
-    PATH: process.env["PATH"] || "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
-    PHX_SERVER: "true",
-    PORT: String(slots[slot]),
-    BNEST_STABLE: "true",
-    BNEST_RUNTIME_ROOT: runtimeRoot,
-    BNEST_REPOSITORY_ROOT: repositoryRoot,
     BNEST_CODEX_WORKING_DIRECTORY: repositoryRoot,
     BNEST_COOKIE_SECURE: "true",
+    BNEST_DEPLOY_SLOT: slot,
+    BNEST_DEPLOY_WEB_PUSH_PRIVATE_KEY_FILE: webPushPrivateKeyFile,
+    BNEST_DEPLOY_WEB_PUSH_PUBLIC_KEY_FILE: webPushPublicKeyFile,
     BNEST_IDENTITY_CUTOVER: "true",
     BNEST_RELEASE_REVISION: revision,
-    BNEST_DEPLOY_SLOT: slot,
-    PHX_HOST: productionHost,
-    RELEASE_DISTRIBUTION: "none",
-    RELEASE_COOKIE: readFileSync(cookieFile, "utf8").trim(),
-    SECRET_KEY_BASE: readFileSync(secretKeyBaseFile, "utf8").trim(),
-    // Deployment passes the existing runtime VAPID values to both slots
-    // unconditionally -- `runtime.exs` fails closed on boot when these are
-    // absent, in every slot, on every revision.
-    BNEST_DEPLOY_WEB_PUSH_PUBLIC_KEY_FILE: webPushPublicKeyFile,
-    BNEST_DEPLOY_WEB_PUSH_PRIVATE_KEY_FILE: webPushPrivateKeyFile,
+    BNEST_REPOSITORY_ROOT: repositoryRoot,
+    BNEST_RUNTIME_ROOT: runtimeRoot,
+    BNEST_STABLE: "true",
     BNEST_WEB_PUSH_SUBJECT: webPushSubject,
+    PATH:
+      inheritedPath === undefined || inheritedPath === ""
+        ? defaultSearchPath
+        : inheritedPath,
+    PHX_HOST: productionHost,
+    PHX_SERVER: "true",
+    PORT: String(slots[slot]),
+    RELEASE_COOKIE: releaseCookie,
+    RELEASE_DISTRIBUTION: "none",
+    SECRET_KEY_BASE: secretKeyBase,
   };
 }
 
@@ -123,6 +146,7 @@ function slotVariables(
  * @param {string} revision
  * @param {string} logPath
  * @param {string} errorPath
+ * @returns {string}
  */
 function launchAgent(
   slot,
@@ -173,22 +197,14 @@ function launchAgent(
  * @param {import("./caddy-config.mjs").Slot} slot
  */
 export function retireSlot(slot) {
-  if (state().activeSlot === slot) fail("Refuse to retire the active slot.");
+  if (state().activeSlot === slot) {
+    fail("Refuse to retire the active slot.");
+  }
   spawnSync(
     "launchctl",
     ["bootout", `gui/${currentUid()}/${slotLabel(slot)}`],
     { stdio: "ignore" },
   );
-}
-
-/**
- * @param {string} value
- */
-function escapeXml(value) {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
 }
 
 export function installCaddyService() {
@@ -217,7 +233,10 @@ export function installCaddyService() {
  * @param {import("./deployment-context.mjs").SlotServiceOptions} options
  */
 export function installSlotService(slot, options) {
-  const plistPath = join(paths.launchAgents, `${slotLabel(slot)}.plist`);
+  const plistPath = nodePath.join(
+    paths.launchAgents,
+    `${slotLabel(slot)}.plist`,
+  );
   writeAtomic(
     plistPath,
     launchAgent(
@@ -243,7 +262,7 @@ export function installSlotService(slot, options) {
   run("launchctl", ["bootstrap", domain, plistPath]);
 }
 
-// ditto exists only on macOS; the Linux adapter uses cp.
+// `ditto` exists only on macOS; the Linux adapter uses `cp`.
 /**
  * @param {string} source
  * @param {string} destination

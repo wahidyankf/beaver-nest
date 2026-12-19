@@ -4,23 +4,13 @@
 // max-lines/max-lines-per-function lint budget. `mountBrowser` below is the
 // only export `family_chat.js` needs to know about.
 
-import {
-  COMPACT_TEXT,
-  CONTROL_TEXT,
-  DISABLE_COMPACT_TEXT,
-  DISABLE_TEXT,
-} from "./push.js";
 import { promoteSlot, resumeFromBackground } from "./reconnect.js";
 import { isNearBottom } from "./message_render.js";
 import {
   renderResumedPendingMessages,
   wireComposer,
 } from "./mount_browser_composer.js";
-import {
-  attemptPushSubscribe,
-  attemptPushDisable,
-  fetchCurrentSubscriptionActive,
-} from "./push_ux.js";
+import { wirePushControls } from "./push_ux.js";
 import {
   bindReconnectCallbacks,
   loadInitialMessages,
@@ -61,61 +51,24 @@ import { createBottomFollower } from "../scroll_follow.js";
  * @param {MountableRoom} room
  * @param {import("./elements.js").FamilyChatElements} elements
  */
-function wirePushControls(room, elements) {
-  function renderPushControl() {
-    // The header shows the short label and keeps the full text as the
-    // accessible name, so both push states fit the header's one row.
-    const text = room.push.controlText();
-    elements.pushControl.textContent = COMPACT_TEXT[text] ?? text;
-    elements.pushControl.setAttribute("aria-label", text);
-    elements.pushControl.disabled = text !== CONTROL_TEXT.OFF;
-    elements.pushDisable.textContent = DISABLE_COMPACT_TEXT;
-    elements.pushDisable.setAttribute("aria-label", DISABLE_TEXT);
-    elements.pushDisable.hidden = text !== CONTROL_TEXT.ON;
-  }
-
-  elements.pushControl.addEventListener("click", () => {
-    // Informational states never re-prompt.
-    if (room.push.controlText() !== CONTROL_TEXT.OFF) return;
-    void attemptPushSubscribe(room.request).then((enabled) => {
-      if (enabled) room.push.enable();
-      renderPushControl();
-    });
-  });
-
-  elements.pushDisable.addEventListener("click", () => {
-    void room.push.select(DISABLE_TEXT).then(() => {
-      renderPushControl();
-      void attemptPushDisable(room.request);
-    });
-  });
-
-  renderPushControl();
-  void fetchCurrentSubscriptionActive(room.request).then((active) => {
-    if (active) {
-      room.push.enable();
-      renderPushControl();
-    }
-  });
-}
-
-/**
- * @param {MountableRoom} room
- * @param {import("./elements.js").FamilyChatElements} elements
- */
 function wireOnlineOfflineBanner(room, elements) {
-  window.addEventListener("online", () => {
+  globalThis.window.addEventListener("online", () => {
     elements.offlineBanner.hidden = true;
     room.outbox.reportBrowserEvent("online");
   });
-  window.addEventListener("offline", () => {
+  globalThis.window.addEventListener("offline", () => {
     elements.offlineBanner.hidden = false;
     // Tells the queue too, not just the banner: a message composed from here
     // on holds at "Waiting for connection" rather than attempting a send
     // that cannot reach anything.
     room.outbox.reportBrowserEvent("offline");
   });
-  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+  // Node's `navigator` (a test without a page) has no `onLine`, which is not the same as offline.
+  if (
+    typeof navigator !== "undefined" &&
+    "onLine" in navigator &&
+    !navigator.onLine
+  ) {
     elements.offlineBanner.hidden = false;
     // A room opened while already offline starts in the same state the
     // `offline` event would have put it in; that event only fires on a
@@ -139,9 +92,13 @@ function wireReadPosition(room, elements) {
   elements.history.addEventListener(
     "scroll",
     () => {
-      if (!isNearBottom(elements)) return;
+      if (!isNearBottom(elements)) {
+        return;
+      }
       const newestId = room.store.newestId();
-      if (newestId === recordedNewestId && !room.store.hasNewer()) return;
+      if (newestId === recordedNewestId && !room.store.hasNewer()) {
+        return;
+      }
       recordedNewestId = newestId;
       void room.history.reportScrolledToBottom();
     },
@@ -183,7 +140,7 @@ function wireDiagrams(elements) {
   const follower = createBottomFollower(elements.history, {
     startAtBottom: false,
   });
-  window.addEventListener(
+  globalThis.window.addEventListener(
     "pagehide",
     (event) => {
       if (!event.persisted) {
@@ -196,13 +153,29 @@ function wireDiagrams(elements) {
 }
 
 /**
+ * @param {MountableRoom["reconnect"]} reconnect
+ * @returns {Promise<void>}
+ */
+async function promoteQuietly(reconnect) {
+  try {
+    await promoteSlot(reconnect);
+  } catch {
+    // A promotion that gave up has already resumed the drain; the next
+    // reconnect runs the sequence again, so there is nothing more to do here.
+  }
+}
+
+/**
  * @param {MountableRoom} room
  * @param {import("./elements.js").FamilyChatElements} elements
  * @param {{subscriptionClient: SubscriptionClient}} context
+ * @returns {Promise<void>}
  */
 export async function mountBrowser(room, elements, { subscriptionClient }) {
   // Not the family chat route; nothing to mount.
-  if (!elements.room) return;
+  if (!elements.room) {
+    return;
+  }
   const roomElement = elements.room;
   roomElement.dataset["connectionState"] = "booting";
 
@@ -215,7 +188,9 @@ export async function mountBrowser(room, elements, { subscriptionClient }) {
   const loaded = await loadInitialMessages(room);
   // Every attempt failed: say so where the member already looks for it, and
   // carry on -- a queued send still goes out when the connection returns.
-  if (!loaded) elements.offlineBanner.hidden = false;
+  if (!loaded) {
+    elements.offlineBanner.hidden = false;
+  }
   renderResumedPendingMessages(room, elements);
   elements.input.disabled = false;
   elements.send.disabled = false;
@@ -229,9 +204,7 @@ export async function mountBrowser(room, elements, { subscriptionClient }) {
   // drain (tech-doc 003) -- rather than silently missing messages or racing
   // a send ahead of the gap-fill.
   subscriptionClient.onReconnect(() => {
-    // A promotion that gave up has already resumed the drain; the next
-    // reconnect runs the sequence again, so there is nothing more to do here.
-    promoteSlot(room.reconnect).catch(() => null);
+    void promoteQuietly(room.reconnect);
   });
 
   // A backgrounded mobile PWA routinely freezes JS timers and silently

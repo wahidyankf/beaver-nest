@@ -4,7 +4,6 @@ import {
   dropSockets,
   messageRows,
   openRoomPage,
-  type Page,
   post,
   reconnectSockets,
   requireWorld,
@@ -16,15 +15,21 @@ import {
   visitor,
   waitFor,
 } from "./support/browser_room";
+import type { Page } from "./support/browser_room";
 import { recall, remember } from "./support/scenario_memory";
 import {
-  AYAH,
+  ayah,
   clientMessageId,
   ensureConversation,
   assertThat,
   expectStatus,
   step,
 } from "./family_chat_steps_base.steps";
+
+/** One minute: long enough for the queued send's retry to come due. */
+const MINUTE_MS = 60_000;
+/** The longest a catch-up may take. */
+const CATCH_UP_MAX_MS = 10_000;
 
 // --- Rules: Reconnect across Caddy promotion, visibility, handshake ---------------------
 
@@ -67,14 +72,14 @@ async function promoteReplacementSlot(): Promise<void> {
   dropSockets(page);
   remember(
     "gapMessage",
-    post({ body: "Sent during the cutover", sender: AYAH() }),
+    post({ body: "Sent during the cutover", sender: ayah() }),
   );
-  // phoenix reconnects to whatever Caddy now routes.
+  // Phoenix reconnects to whatever Caddy now routes.
   reconnectSockets(page);
   await Promise.resolve();
   await Promise.resolve();
   // The queued send's retry comes due while the room is catching up.
-  page.clock.advance(60_000);
+  page.clock.advance(MINUTE_MS);
   await settle();
 }
 
@@ -111,7 +116,10 @@ step(
       "the gap message to be caught up",
     );
     const elapsed = performance.now() - recall<number>("promotedAt");
-    assertThat(elapsed < 10_000, `catch-up took ${Math.round(elapsed)} ms`);
+    assertThat(
+      elapsed < CATCH_UP_MAX_MS,
+      `catch-up took ${Math.round(elapsed)} ms`,
+    );
   },
 );
 
@@ -194,7 +202,7 @@ step("a fresh socket connection replaces the prior one", () => {
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A tab that lost its connection while hidden receives new messages again once it is shown, without reloading
 step("a message sent by another member now appears", async () => {
   expectFreshSocketReplacesPrior();
-  const reply = post({ body: "Sent while the tab was hidden", sender: AYAH() });
+  const reply = post({ body: "Sent while the tab was hidden", sender: ayah() });
   await waitFor(
     () => rowFor(reply.id) !== null,
     "the other member's message to appear",

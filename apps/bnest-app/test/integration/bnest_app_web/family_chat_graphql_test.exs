@@ -1190,8 +1190,8 @@ defmodule BnestAppWeb.FamilyChatGraphqlTest do
 
     roots =
       Map.new(
-        Regex.scan(~r/(\w+): \{\s*type: "(\w+)",\s*args: \{([^{}]*)\},?\s*\}/, root_block),
-        fn [_, name, type, args] ->
+        Regex.scan(~r/(\w+): \{\s*args: \{([^{}]*)\},\s*type: "(\w+)",?\s*\}/, root_block),
+        fn [_, name, args, type] ->
           arg_types =
             Map.new(Regex.scan(~r/(\w+): "([^"]+)"/, args), fn [_, arg, arg_type] ->
               {arg, arg_type}

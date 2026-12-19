@@ -1,18 +1,25 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { login } from "../support/authentication";
 import { requireIdentity, scenario } from "../support/family-chat-state";
-import { postGraphQl, type GraphQlResponse } from "../support/graphql";
+import { dataField, postGraphQl, selectedPageNodes } from "../support/graphql";
+import type { GraphQlResponse } from "../support/graphql";
+import { stringAt } from "../support/json-object.mts";
 import {
   INTROSPECTION,
+  introspectionOf,
   invocation,
   mutationFields,
   namesSystem,
-  type IntrospectionResult,
-  type MutationField,
-} from "../support/public-schema";
+} from "../support/public-schema.mts";
+import type { MutationField } from "../support/public-schema.mts";
 import { currentIdentities } from "../support/instance-identities";
+
+// A Web Push subscription's auth secret is 16 random bytes; its p256dh key is an uncompressed P-256 point of 65 bytes.
+const AUTH_SECRET_BYTES = 16;
+const P256DH_KEY_BYTES = 65;
 
 // The one family_chat_operations.feature scenario a client reaches over HTTP: the public
 // GraphQL schema's mutation fields, read through introspection and each sent by a
@@ -28,10 +35,6 @@ interface SchemaInspection {
   committedSenderKinds: string[];
 }
 
-interface MessagesPage {
-  familyChatMessages: { nodes: { id: string; senderKind: string }[] };
-}
-
 let inspection: SchemaInspection | null = null;
 
 function base64Url(bytes: number): string {
@@ -45,31 +48,34 @@ async function roomMessages(
   request: APIRequestContext,
   afterId: string | null,
 ): Promise<{ id: string; senderKind: string }[]> {
-  const response = await postGraphQl<MessagesPage>(
+  const response = await postGraphQl(
     page,
     request,
     `query($roomSlug: String!, $afterId: ID) {
       familyChatMessages(roomSlug: $roomSlug, afterId: $afterId) { nodes { id senderKind } }
     }`,
-    { roomSlug: "ruang-keluarga", afterId },
+    { afterId, roomSlug: "ruang-keluarga" },
   );
   expect(response.errors, JSON.stringify(response.errors)).toBeUndefined();
-  return response.data?.familyChatMessages.nodes ?? [];
+  return selectedPageNodes(response).map((node) => ({
+    id: stringAt(node, "id", "a family chat message node"),
+    senderKind: stringAt(node, "senderKind", "a family chat message node"),
+  }));
 }
 
 // Sends one field with its arguments filled by name, or names the argument it lacks.
-function exercise(
+async function exercise(
   page: Page,
   request: APIRequestContext,
   field: MutationField,
 ): Promise<GraphQlResponse | string> {
   const run = invocation(field, {
-    roomSlug: "ruang-keluarga",
-    clientMessageId: randomUUID(),
+    auth: base64Url(AUTH_SECRET_BYTES),
     body: "public schema probe",
+    clientMessageId: randomUUID(),
     endpoint: `https://push.allowed.example.com/test-user-schema-${randomUUID()}`,
-    p256dh: base64Url(65),
-    auth: base64Url(16),
+    p256dh: base64Url(P256DH_KEY_BYTES),
+    roomSlug: "ruang-keluarga",
   });
   return "unexercisable" in run
     ? Promise.resolve(`unexercisable: ${run.unexercisable}`)
@@ -80,42 +86,44 @@ When("the public GraphQL schema is inspected", async ({ page }) => {
   scenario.identity = currentIdentities();
   await page.context().clearCookies();
   await login(page, requireIdentity().admin);
-  const request = page.context().request;
+  const { request } = page.context();
 
   // The newest message before any field runs, so what the fields commit is read back alone.
-  const knownIds = (await roomMessages(page, request, null)).map((node) =>
-    Number(node.id),
-  );
+  const knownMessages = await roomMessages(page, request, null);
+  const knownIds = knownMessages.map((node) => Number(node.id));
   const afterId = String(knownIds.length > 0 ? Math.max(...knownIds) : 0);
 
-  const introspection = await postGraphQl<IntrospectionResult>(
-    page,
-    request,
-    INTROSPECTION,
-  );
+  const introspection = await postGraphQl(page, request, INTROSPECTION);
   expect(
     introspection.errors,
     JSON.stringify(introspection.errors),
   ).toBeUndefined();
-  const fields = mutationFields(introspection.data!);
+  const { data } = introspection;
+  if (data === undefined || data === null) {
+    throw new Error(
+      `introspection answered no data: ${JSON.stringify(introspection.errors)}`,
+    );
+  }
+  const fields = mutationFields(introspectionOf(data));
   const answers = await Promise.all(
-    fields.map((field) => exercise(page, request, field)),
+    fields.map(async (field) => exercise(page, request, field)),
   );
 
+  const committed = await roomMessages(page, request, afterId);
   inspection = {
+    committedSenderKinds: committed.map((node) => node.senderKind),
     fields,
     responses: fields.map((field, index) => ({
       field: field.name,
       response: answers[index] ?? "no answer",
     })),
-    committedSenderKinds: (await roomMessages(page, request, afterId)).map(
-      (node) => node.senderKind,
-    ),
   };
 });
 
 Then("it declares no field that posts a system message", () => {
-  if (!inspection) throw new Error("no schema inspection: a When must run one");
+  if (!inspection) {
+    throw new Error("no schema inspection: a When must run one");
+  }
   const names = inspection.fields.map((field) => field.name);
   expect(names.length, "the schema declares mutation fields").toBeGreaterThan(
     0,
@@ -124,14 +132,15 @@ Then("it declares no field that posts a system message", () => {
   for (const { field, response } of inspection.responses) {
     expect(
       typeof response,
-      `${field} could be exercised: ${String(response)}`,
+      `${field} could be exercised: ${JSON.stringify(response)}`,
     ).toBe("object");
-    const answer = response as GraphQlResponse;
-    expect(
-      answer.errors,
-      `${field}: ${JSON.stringify(answer.errors)}`,
-    ).toBeUndefined();
-    expect(answer.data?.[field], `${field} answered`).toBeTruthy();
+    if (typeof response !== "string") {
+      expect(
+        response.errors,
+        `${field}: ${JSON.stringify(response.errors)}`,
+      ).toBeUndefined();
+      expect(dataField(response, field), `${field} answered`).toBeTruthy();
+    }
   }
   // Only what these requests committed: the member's own probe message, no system one.
   expect(inspection.committedSenderKinds.length).toBeGreaterThan(0);

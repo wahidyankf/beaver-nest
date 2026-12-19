@@ -19,6 +19,11 @@ import { messageNode } from "../../../js/family_chat/message_render.js";
 import { must } from "../../support/boundary";
 import { renderList, stopId, tabIndexes } from "./roving_focus_support";
 
+// List sizes: a short list, and a long one with more arrow presses than messages.
+const SHORT_LIST = 3;
+const LONG_LIST = 50;
+const MORE_PRESSES_THAN_MESSAGES = 100;
+
 beforeEach(() => {
   vi.useFakeTimers();
 });
@@ -29,13 +34,13 @@ afterEach(() => {
 
 describe("rovingInvariantHolds: passing shapes", () => {
   it("holds when exactly one item is the tab stop and the rest are skipped", () => {
-    const list = renderList(3);
+    const list = renderList(SHORT_LIST);
     createRovingFocus(list).refresh();
 
     expect(rovingInvariantHolds(list)).toBe(true);
   });
   it("still holds when that control opts out of the tab order", () => {
-    const list = renderList(3);
+    const list = renderList(SHORT_LIST);
     createRovingFocus(list).refresh();
     const inner = document.createElement("button");
     inner.type = "button";
@@ -58,7 +63,7 @@ describe("rovingInvariantHolds: failing shapes", () => {
     // tabbable by default, so one stop per reply appears *inside* the list
     // while every list item still reads correctly. A real browser found it;
     // the invariant is now the thing that would.
-    const list = renderList(3);
+    const list = renderList(SHORT_LIST);
     createRovingFocus(list).refresh();
     expect(rovingInvariantHolds(list)).toBe(true);
 
@@ -72,7 +77,7 @@ describe("rovingInvariantHolds: failing shapes", () => {
     expect(rovingInvariantHolds(list)).toBe(false);
   });
   it("fails when no item is reachable -- the history would be unreachable by Tab", () => {
-    const list = renderList(3);
+    const list = renderList(SHORT_LIST);
     createRovingFocus(list).refresh();
     must(
       list.querySelector<HTMLElement>('[tabindex="0"]'),
@@ -82,7 +87,7 @@ describe("rovingInvariantHolds: failing shapes", () => {
     expect(rovingInvariantHolds(list)).toBe(false);
   });
   it("fails when two items are reachable -- Tab would stop in the history twice", () => {
-    const list = renderList(3);
+    const list = renderList(SHORT_LIST);
     createRovingFocus(list).refresh();
     const items = list.querySelectorAll<HTMLElement>(
       '[data-role="family-chat-message"]',
@@ -97,7 +102,7 @@ describe("rovingInvariantHolds: failing shapes", () => {
 describe("createRovingFocus: the stop and arrows", () => {
   let list: HTMLElement;
   beforeEach(() => {
-    list = renderList(50);
+    list = renderList(LONG_LIST);
     document.body.replaceChildren(list);
   });
   it("puts the single stop on the newest message on first render", () => {
@@ -123,11 +128,15 @@ describe("createRovingFocus: the stop and arrows", () => {
     const roving = createRovingFocus(list);
     roving.refresh();
 
-    for (let step = 0; step < 100; step += 1) roving.move("ArrowUp");
+    for (let step = 0; step < MORE_PRESSES_THAN_MESSAGES; step += 1) {
+      roving.move("ArrowUp");
+    }
     expect(stopId(list)).toBe("1000");
     expect(rovingInvariantHolds(list)).toBe(true);
 
-    for (let step = 0; step < 100; step += 1) roving.move("ArrowDown");
+    for (let step = 0; step < MORE_PRESSES_THAN_MESSAGES; step += 1) {
+      roving.move("ArrowDown");
+    }
     expect(stopId(list)).toBe("1049");
     expect(rovingInvariantHolds(list)).toBe(true);
   });
@@ -136,7 +145,7 @@ describe("createRovingFocus: the stop and arrows", () => {
 describe("createRovingFocus: edges, jumps and reading the stop", () => {
   let list: HTMLElement;
   beforeEach(() => {
-    list = renderList(50);
+    list = renderList(LONG_LIST);
     document.body.replaceChildren(list);
   });
   it("jumps to the oldest loaded and the newest with Home and End", () => {
@@ -179,7 +188,7 @@ describe("createRovingFocus: edges, jumps and reading the stop", () => {
 describe("createRovingFocus: newer arrivals and a missing stop", () => {
   let list: HTMLElement;
   beforeEach(() => {
-    list = renderList(50);
+    list = renderList(LONG_LIST);
     document.body.replaceChildren(list);
   });
   it("keeps the stop where the reader left it when newer messages arrive", () => {
@@ -190,7 +199,7 @@ describe("createRovingFocus: newer arrivals and a missing stop", () => {
 
     list.append(
       messageNode(
-        { id: "2000", body: "Later", senderDisplayName: "Bunda" },
+        { body: "Later", id: "2000", senderDisplayName: "Bunda" },
         { pending: false },
       ),
     );

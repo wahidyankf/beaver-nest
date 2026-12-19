@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// check-ui-class-coverage.mjs — every static class a LiveView template uses must
+// The UI class coverage gate: every static class a LiveView template uses must
 // be defined by a shipped stylesheet.
 //
 // Usage: scripts/check-ui-class-coverage.mjs
@@ -80,6 +80,9 @@ const allowlistPath = process.env["UI_COVERAGE_ALLOWLIST"]
   ? path.resolve(root, process.env["UI_COVERAGE_ALLOWLIST"])
   : path.join(root, "scripts/ui-class-coverage-allowlist.txt");
 
+// The report names at most this many places where each missing class is used.
+const MAX_SPOTS_PER_CLASS = 4;
+
 /**
  * @param {string} message
  */
@@ -97,8 +100,11 @@ const fail = (message) => {
 const collectFiles = (dir, extensions, out = []) => {
   for (const name of readdirSync(dir)) {
     const full = path.join(dir, name);
-    if (statSync(full).isDirectory()) collectFiles(full, extensions, out);
-    else if (extensions.some((ext) => name.endsWith(ext))) out.push(full);
+    if (statSync(full).isDirectory()) {
+      collectFiles(full, extensions, out);
+    } else if (extensions.some((ext) => name.endsWith(ext))) {
+      out.push(full);
+    }
   }
   return out.toSorted();
 };
@@ -119,10 +125,16 @@ const usedByClass = new Map();
  * @param {string} token
  */
 const recordUse = (file, line, token) => {
-  if (token.length === 0 || isDynamicToken(token)) return;
-  if (!usedByClass.has(token)) usedByClass.set(token, []);
+  if (token.length === 0 || isDynamicToken(token)) {
+    return;
+  }
+  if (!usedByClass.has(token)) {
+    usedByClass.set(token, []);
+  }
   const spots = usedByClass.get(token) ?? [];
-  if (spots.length < 4) spots.push(`${rel(file)}:${line}`);
+  if (spots.length < MAX_SPOTS_PER_CLASS) {
+    spots.push(`${rel(file)}:${line}`);
+  }
 };
 
 /**
@@ -137,24 +149,35 @@ const lineOf = (content, index) => content.slice(0, index).split("\n").length;
  */
 const scanTemplate = (file) => {
   const content = readFileSync(file, "utf8");
-  for (const match of content.matchAll(/class="([^"]*)"/gu)) {
+  for (const match of content.matchAll(/class="(?<value>[^"]*)"/gu)) {
     const line = lineOf(content, match.index);
-    for (const token of (match[1] ?? "").split(/\s+/u))
+    const { value = "" } = match.groups ?? {};
+    for (const token of value.split(/\s+/u)) {
       recordUse(file, line, token);
+    }
   }
-  for (const attr of content.matchAll(/class=\{([\s\S]*?)\}/gu)) {
+  for (const attr of content.matchAll(/class=\{(?<body>[\s\S]*?)\}/gu)) {
     const line = lineOf(content, attr.index);
-    for (const literal of (attr[1] ?? "").matchAll(/"([^"]*)"/gu)) {
-      for (const token of (literal[1] ?? "").split(/\s+/u))
+    const { body = "" } = attr.groups ?? {};
+    for (const literal of body.matchAll(/"(?<text>[^"]*)"/gu)) {
+      const { text = "" } = literal.groups ?? {};
+      for (const token of text.split(/\s+/u)) {
         recordUse(file, line, token);
+      }
     }
   }
 };
 
 for (const dir of templates) {
-  if (!existsSync(dir)) fail(`template directory not found: ${rel(dir)}`);
-  if (process.exitCode) process.exit(process.exitCode);
-  for (const file of collectFiles(dir, [".ex", ".heex"])) scanTemplate(file);
+  if (!existsSync(dir)) {
+    fail(`template directory not found: ${rel(dir)}`);
+  }
+  if (process.exitCode) {
+    process.exit(process.exitCode);
+  }
+  for (const file of collectFiles(dir, [".ex", ".heex"])) {
+    scanTemplate(file);
+  }
 }
 
 /**
@@ -175,7 +198,8 @@ const stripCssNoise = (content) =>
  * @param {string} name
  * @returns {string}
  */
-const unescapeSelector = (name) => name.replaceAll(/\\(.)/gu, "$1");
+const unescapeSelector = (name) =>
+  name.replaceAll(/\\(?<escaped>.)/gu, "$<escaped>");
 
 /** @type {Set<string>} */
 const defined = new Set();
@@ -188,7 +212,9 @@ const readDefinitions = (file) => {
       // oxlint-disable-next-line require-unicode-regexp -- the escape group matches one UTF-16 unit, as the selector scan always has; the u flag would widen the match to a whole code point
       /\.[A-Za-z_][A-Za-z0-9_-]*(?:\\.[A-Za-z0-9_-]*)*/g,
     ) ?? [];
-  for (const name of names) defined.add(unescapeSelector(name.slice(1)));
+  for (const name of names) {
+    defined.add(unescapeSelector(name.slice(1)));
+  }
 };
 
 // A CSS entry is one file or a directory of `*.css` files; the default is the
@@ -198,7 +224,9 @@ const readDefinitions = (file) => {
  * @returns {string[] | null}
  */
 const expandCss = (entry) => {
-  if (!existsSync(entry)) return null;
+  if (!existsSync(entry)) {
+    return null;
+  }
   if (statSync(entry).isDirectory()) {
     return readdirSync(entry)
       .filter((name) => name.endsWith(".css"))
@@ -210,10 +238,17 @@ const expandCss = (entry) => {
 
 for (const entry of cssFiles) {
   const expanded = expandCss(entry);
-  if (expanded === null) fail(`stylesheet not found: ${rel(entry)}`);
-  else for (const file of expanded) readDefinitions(file);
+  if (expanded === null) {
+    fail(`stylesheet not found: ${rel(entry)}`);
+  } else {
+    for (const file of expanded) {
+      readDefinitions(file);
+    }
+  }
 }
-if (process.exitCode) process.exit(process.exitCode);
+if (process.exitCode) {
+  process.exit(process.exitCode);
+}
 
 if (existsSync(bundle)) {
   readDefinitions(bundle);
@@ -223,7 +258,9 @@ if (existsSync(bundle)) {
       `build it with \`nx run bnest-app:assets:build\` and re-run`,
   );
 }
-if (process.exitCode) process.exit(process.exitCode);
+if (process.exitCode) {
+  process.exit(process.exitCode);
+}
 
 /** @type {Set<string>} */
 const allowedExact = new Set();
@@ -231,9 +268,11 @@ const allowedExact = new Set();
 const allowedPrefixes = [];
 if (existsSync(allowlistPath)) {
   const lines = readFileSync(allowlistPath, "utf8").split("\n");
-  lines.forEach((raw, index) => {
+  for (const [index, raw] of lines.entries()) {
     const line = raw.trim();
-    if (line.length === 0 || line.startsWith("#")) return;
+    if (line.length === 0 || line.startsWith("#")) {
+      continue;
+    }
     const hash = line.indexOf("#");
     const name = (hash === -1 ? line : line.slice(0, hash)).trim();
     const reason = hash === -1 ? "" : line.slice(hash + 1).trim();
@@ -241,15 +280,20 @@ if (existsSync(allowlistPath)) {
       fail(
         `${rel(allowlistPath)}:${index + 1} needs \`name # reason\` — every entry carries its reason`,
       );
-      return;
+      continue;
     }
-    if (name.endsWith("*")) allowedPrefixes.push(name.slice(0, -1));
-    else allowedExact.add(name);
-  });
+    if (name.endsWith("*")) {
+      allowedPrefixes.push(name.slice(0, -1));
+    } else {
+      allowedExact.add(name);
+    }
+  }
 } else {
   fail(`allowlist not found: ${rel(allowlistPath)}`);
 }
-if (process.exitCode) process.exit(process.exitCode);
+if (process.exitCode) {
+  process.exit(process.exitCode);
+}
 
 /**
  * @param {string} token

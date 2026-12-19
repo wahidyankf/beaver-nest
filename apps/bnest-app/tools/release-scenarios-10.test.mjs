@@ -20,15 +20,15 @@ beforeEach(() => writeFileSync(systemdLog, ""));
 // prepare installs the service and records the revision once ready;
 // promote validates and reloads a Caddyfile, then records both slots.
 // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: deploy:prepare and deploy:promote take a blue or green slot
-test("deployment: prepare and promote take a blue or green slot", async () => {
-  // deploy:prepare accepts blue and green and records the revision once the
+await test("deployment: prepare and promote take a blue or green slot", async () => {
+  // `deploy:prepare` accepts blue and green and records the revision once the
   // slot is ready.
   for (const slot of ["blue", "green"]) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- withEnvironment swaps process.env, so each case must run alone
     await prepareSlotScenario(slot);
   }
 
-  // deploy:promote validates and reloads a Caddyfile for the slot, then
+  // `deploy:promote` validates and reloads a Caddyfile for the slot, then
   // records the previous slot and revision.
   promoteGreenScenario();
 
@@ -43,7 +43,7 @@ test("deployment: prepare and promote take a blue or green slot", async () => {
     await refuseArgs(args);
   }
 
-  // deploy:prepare without --revision is refused; promote refuses an already
+  // `deploy:prepare` without --revision is refused; promote refuses an already
   // active or unprepared slot.
   await refuseMissingRevision();
   refusePromotions();

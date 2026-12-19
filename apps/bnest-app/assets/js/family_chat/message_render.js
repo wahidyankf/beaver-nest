@@ -16,8 +16,9 @@ const BOTTOM_THRESHOLD_PX = 80;
  * Shape shared by every message this module renders, whether a pending
  * (outbox-owned, keyed by `clientMessageId`) or committed (server-owned,
  * keyed by `id`) row -- see `messageNode`'s own `pending` flag for which
- * fields a given call site actually has.
- * @typedef {object} RenderableMessage
+ * fields a given call site actually has. Readers never change a message, so
+ * `RenderableMessage` is the read-only view of these fields.
+ * @typedef {object} RenderableMessageFields
  * @property {string} [id]
  * @property {string} [clientMessageId]
  * @property {string} body
@@ -28,9 +29,9 @@ const BOTTOM_THRESHOLD_PX = 80;
  * @property {string} [senderId]
  * @property {string} [senderDisplayName]
  * @property {string} [committedAt]
- * @property {string[]} [attachmentIds] the server photo ids a committed
+ * @property {readonly string[]} [attachmentIds] the server photo ids a committed
  *   message carries, in upload order.
- * @property {{id?: string, blob?: Blob, previewUrl?: string}[]} [attachments]
+ * @property {ReadonlyArray<Readonly<{id?: string, blob?: Blob, previewUrl?: string}>>} [attachments]
  *   a pending message's photos: the blob shows the preview before the
  *   server id can be read back, the id reads it once it is ready.
  * @property {import("./message_quote_render.js").MessageQuote | null} [replyTo] the message this one answers,
@@ -39,29 +40,58 @@ const BOTTOM_THRESHOLD_PX = 80;
  *   design.
  */
 
-/** @param {string} value */
+/** @typedef {Readonly<RenderableMessageFields>} RenderableMessage */
+
+/**
+ * Whether a value the server sent has the shape this module renders: an object with a text body. The server's
+ * GraphQL schema types the other fields.
+ * @param {unknown} value
+ * @returns {value is RenderableMessage}
+ */
+export function isRenderableMessage(value) {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "body" in value &&
+    typeof value.body === "string"
+  );
+}
+
+/**
+ * @param {string} value
+ * @returns {string}
+ */
 function escapeHtml(value) {
   const div = document.createElement("div");
   div.textContent = value;
   return div.innerHTML;
 }
 
-// tech-doc 005's hi-fi mockups color-code each sender's circular initial
+// Tech-doc 005's hi-fi mockups color-code each sender's circular initial
 // badge (teal/sun/coral, cycling); a message's own sender identity already
 // determines its color deterministically, so no per-room color assignment
 // state is needed -- the same sender always lands on the same color.
 const AVATAR_PALETTE = ["#80c5b8", "#f7b84b", "#e5633d"];
 
-/** @param {string} seed */
+/** The multiplier of the string hash that picks an avatar colour (the one Java's `String#hashCode` uses). */
+const HASH_MULTIPLIER = 31;
+
+/**
+ * @param {string} seed
+ * @returns {string}
+ */
 function avatarColorFor(seed) {
   let hash = 0;
   for (const codePoint of seed) {
-    hash = Math.trunc(hash * 31 + (codePoint.codePointAt(0) ?? 0));
+    hash = Math.trunc(hash * HASH_MULTIPLIER + (codePoint.codePointAt(0) ?? 0));
   }
   return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length] ?? "#80c5b8";
 }
 
-/** @param {string} senderLabel */
+/**
+ * @param {string} senderLabel
+ * @returns {HTMLSpanElement}
+ */
 function avatarNode(senderLabel) {
   const avatar = document.createElement("span");
   avatar.className = "family-chat-message-avatar";
@@ -74,7 +104,8 @@ function avatarNode(senderLabel) {
 /**
  * @param {RenderableMessage} message
  * @param {string} senderLabel
- * @param {boolean} pending a pending or failed row is always shown as typed text (ADR 003, Decision 2)
+ * @param {boolean} pending - a pending or failed row is always shown as typed text (ADR 003, Decision 2)
+ * @returns {HTMLDivElement}
  */
 function bubbleNode(message, senderLabel, pending) {
   const bubble = document.createElement("div");
@@ -89,9 +120,9 @@ function bubbleNode(message, senderLabel, pending) {
   // the full body back out of the rendered row (see
   // `mount_browser_actions.js`), and a class name is a styling concern that
   // may legitimately change.
-  meta.innerHTML =
-    `<strong data-role="family-chat-message-sender">${escapeHtml(senderLabel)}</strong> ` +
-    time;
+  meta.innerHTML = `<strong data-role="family-chat-message-sender">${escapeHtml(senderLabel)}</strong> ${
+    time
+  }`;
 
   const body = pending
     ? textBodyNode(message.body)
@@ -101,9 +132,13 @@ function bubbleNode(message, senderLabel, pending) {
   // Above the body, inside the bubble: the quote is context for what follows,
   // and a reader meeting it after the reply has already read the reply
   // without it.
-  if (message.replyTo) bubble.append(quoteNode(message.replyTo));
+  if (message.replyTo) {
+    bubble.append(quoteNode(message.replyTo));
+  }
   const photos = photosNode(message, pending);
-  if (photos) bubble.append(photos);
+  if (photos) {
+    bubble.append(photos);
+  }
   bubble.append(body);
   return bubble;
 }
@@ -113,6 +148,7 @@ function bubbleNode(message, senderLabel, pending) {
  * `app.css` no longer hides it on coarse pointers (ADR 005, decision 5
  * reverses that hide). Holding the message opens the same menu too.
  * @param {string} senderLabel
+ * @returns {HTMLButtonElement}
  */
 function moreControlNode(senderLabel) {
   const button = document.createElement("button");
@@ -126,8 +162,21 @@ function moreControlNode(senderLabel) {
 }
 
 /**
+ * @param {boolean} isSystem
+ * @param {boolean} isOwn
+ * @returns {string} the class that styles a system, own, or other member's message
+ */
+function messageKindClass(isSystem, isOwn) {
+  if (isSystem) {
+    return "family-chat-message--system";
+  }
+  return isOwn ? "family-chat-message--own" : "family-chat-message--other";
+}
+
+/**
  * @param {RenderableMessage} message
  * @param {{pending: boolean, currentUserId?: string | null}} state
+ * @returns {HTMLLIElement}
  */
 export function messageNode(message, { pending, currentUserId }) {
   const li = document.createElement("li");
@@ -139,13 +188,7 @@ export function messageNode(message, { pending, currentUserId }) {
     !isSystem &&
     (pending || (message.senderId ?? null) === (currentUserId ?? null));
   li.className = "family-chat-message";
-  li.classList.add(
-    isSystem
-      ? "family-chat-message--system"
-      : isOwn
-        ? "family-chat-message--own"
-        : "family-chat-message--other",
-  );
+  li.classList.add(messageKindClass(isSystem, isOwn));
   li.dataset["role"] = "family-chat-message";
   li.dataset["deliveryState"] = pending ? (message.status ?? "") : "committed";
   // The same key `real_store.js` files this row under: which message a
@@ -160,7 +203,9 @@ export function messageNode(message, { pending, currentUserId }) {
 
   const senderLabel = (isSystem ? "System" : message.senderDisplayName) ?? "";
 
-  if (!isSystem) li.append(avatarNode(senderLabel));
+  if (!isSystem) {
+    li.append(avatarNode(senderLabel));
+  }
   li.append(bubbleNode(message, senderLabel, pending));
   li.append(moreControlNode(senderLabel));
 
@@ -190,6 +235,7 @@ export const UNREAD_DIVIDER_LABEL = "New messages";
  * since. A real list item (not a decoration) so it sits in document order
  * inside the `role="log"` list and is announced in place, rather than being
  * hidden from the screen-reader rendering of the same conversation.
+ * @returns {HTMLLIElement}
  */
 export function unreadDividerNode() {
   const li = document.createElement("li");
@@ -203,8 +249,17 @@ export function unreadDividerNode() {
 
 /** @param {import("./elements.js").FamilyChatElements} elements */
 export function scrollToBottom(elements) {
-  if (!elements.history) return;
   elements.history.scrollTop = elements.history.scrollHeight;
+}
+
+/**
+ * @param {FontFaceSet} fonts
+ * @param {() => void} run
+ * @returns {Promise<void>}
+ */
+async function runWhenFontsLoad(fonts, run) {
+  await fonts.ready;
+  run();
 }
 
 /**
@@ -217,8 +272,7 @@ export function scrollToBottom(elements) {
  * @param {HTMLElement} target
  */
 export function scrollToResumeAnchor(elements, target) {
-  const history = elements.history;
-  if (!history) return;
+  const { history } = elements;
   function place() {
     const offset =
       target.getBoundingClientRect().top -
@@ -236,8 +290,10 @@ export function scrollToResumeAnchor(elements, target) {
   if (typeof requestAnimationFrame === "function") {
     requestAnimationFrame(place);
   }
-  const fonts = globalThis.document?.fonts;
-  if (fonts) void fonts.ready.then(place);
+  // Not every engine has a `FontFaceSet` (happy-dom has none).
+  if ("fonts" in globalThis.document) {
+    void runWhenFontsLoad(globalThis.document.fonts, place);
+  }
 }
 
 /**
@@ -247,21 +303,22 @@ export function scrollToResumeAnchor(elements, target) {
  * @param {boolean} pending
  */
 export function setNewMessagesIndicator(elements, pending) {
-  if (!elements.newMessages) return;
   elements.newMessages.hidden = !pending;
 }
 
-/** @param {import("./elements.js").FamilyChatElements} elements */
+/**
+ * @param {import("./elements.js").FamilyChatElements} elements
+ * @returns {boolean}
+ */
 export function isNearBottom(elements) {
-  const history = elements.history;
-  if (!history) return true;
+  const { history } = elements;
   return (
     history.scrollHeight - history.scrollTop - history.clientHeight <=
     BOTTOM_THRESHOLD_PX
   );
 }
 
-// tech-doc 005's History copy inventory names three distinct strings:
+// Tech-doc 005's History copy inventory names three distinct strings:
 // "Beginning of family chat", "Load older messages", and "New messages
 // below" -- the first replaces the second, and the button stops being
 // actionable, once the server reports no earlier page (`hasOlder: false`).
@@ -270,7 +327,6 @@ export function isNearBottom(elements) {
  * @param {boolean} hasOlder
  */
 export function setHasOlder(elements, hasOlder) {
-  if (!elements.loadOlder) return;
   elements.loadOlder.disabled = !hasOlder;
   elements.loadOlder.textContent = hasOlder
     ? "Load older messages"

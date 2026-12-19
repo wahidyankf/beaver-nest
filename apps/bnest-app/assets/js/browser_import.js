@@ -8,17 +8,25 @@ const sourceDefinitions = [
 /** @typedef {{ storageArea: StorageArea, storageKey: string }} SourceDefinition */
 /** @typedef {"sessionStorage" | "localStorage"} StorageArea */
 
-/** @param {StorageArea} area */
+/**
+ * @param {StorageArea} area
+ * @returns {Storage}
+ */
 const storage = (area) =>
-  area === "sessionStorage" ? window.sessionStorage : window.localStorage;
+  area === "sessionStorage"
+    ? globalThis.window.sessionStorage
+    : globalThis.window.localStorage;
 
-/** @param {SourceDefinition} source */
+/**
+ * @param {SourceDefinition} source
+ * @returns {{payload: string | null, present: boolean, storageArea: StorageArea, storageKey: string}}
+ */
 const readSource = ({ storageArea, storageKey }) => {
   try {
     const payload = storage(storageArea).getItem(storageKey);
-    return { storageArea, storageKey, present: payload !== null, payload };
+    return { payload, present: payload !== null, storageArea, storageKey };
   } catch {
-    return { storageArea, storageKey, present: false, payload: null };
+    return { payload: null, present: false, storageArea, storageKey };
   }
 };
 
@@ -27,7 +35,9 @@ const removeAccepted = (key) => {
   const definition = sourceDefinitions.find(
     (source) => source.storageKey === key,
   );
-  if (!definition) return;
+  if (!definition) {
+    return;
+  }
 
   try {
     storage(definition.storageArea).removeItem(key);
@@ -39,15 +49,19 @@ const removeAccepted = (key) => {
 /** @type {import("phoenix_live_view").Hook} */
 export const BrowserImport = {
   mounted() {
-    this.pushEvent("browser-sources", {
+    void this.pushEvent("browser-sources", {
       sources: sourceDefinitions.map((source) => readSource(source)),
     });
 
     this.handleEvent("imports-accepted", ({ storageKeys }) => {
-      if (!Array.isArray(storageKeys)) return;
-      storageKeys.forEach((key) => {
-        if (typeof key === "string") removeAccepted(key);
-      });
+      if (!Array.isArray(storageKeys)) {
+        return;
+      }
+      for (const key of storageKeys) {
+        if (typeof key === "string") {
+          removeAccepted(key);
+        }
+      }
     });
   },
 };

@@ -36,13 +36,14 @@ import { svgToImage } from "./diagram_figure.js";
  */
 
 /** A failure a draw step raises, carrying the reason the reader is told. */
-export class DrawFailure extends Error {
+export class DrawFailureError extends Error {
   /** @type {Reason} */
   reason;
 
   /** @param {Reason} reason */
   constructor(reason) {
     super(reason);
+    this.name = "DrawFailureError";
     this.reason = reason;
   }
 }
@@ -63,6 +64,21 @@ function isEngineModule(value) {
 }
 
 /**
+ * The `kind` an engine error carries, or null for any other value.
+ *
+ * @param {unknown} error
+ * @returns {unknown}
+ */
+function engineKindOf(error) {
+  if (typeof error !== "object" || error === null) {
+    return null;
+  }
+  return "name" in error && error.name === "DiagramError" && "kind" in error
+    ? error.kind
+    : null;
+}
+
+/**
  * The reason for a draw error: the engine's own kind (`syntax` or `limits`) when it gives one, or `render`
  * for anything else.
  *
@@ -70,22 +86,11 @@ function isEngineModule(value) {
  * @returns {Reason}
  */
 export function reasonOf(error) {
-  if (error instanceof DrawFailure) return error.reason;
+  if (error instanceof DrawFailureError) {
+    return error.reason;
+  }
   const kind = engineKindOf(error);
   return kind === "syntax" || kind === "limits" ? kind : "render";
-}
-
-/**
- * The `kind` an engine error carries, or undefined for any other value.
- *
- * @param {unknown} error
- * @returns {unknown}
- */
-function engineKindOf(error) {
-  if (typeof error !== "object" || error === null) return null;
-  return "name" in error && error.name === "DiagramError" && "kind" in error
-    ? error.kind
-    : null;
 }
 
 /**
@@ -94,12 +99,14 @@ function engineKindOf(error) {
  * @returns {Promise<EngineModule>}
  */
 async function loadEngine(deps, state) {
-  if (state.module !== null) return state.module;
+  if (state.module !== null) {
+    return state.module;
+  }
   if (
     state.failedAt !== null &&
     deps.now() - state.failedAt < LIMITS.engineRetryMs
   ) {
-    throw new DrawFailure("unavailable");
+    throw new DrawFailureError("unavailable");
   }
   try {
     const loaded = await deps.importEngine();
@@ -111,35 +118,36 @@ async function loadEngine(deps, state) {
     return loaded;
   } catch {
     state.failedAt = deps.now();
-    throw new DrawFailure("unavailable");
+    throw new DrawFailureError("unavailable");
   }
 }
 
 /**
  * Races the work against the render timeout. The work is not cancelled; a late result is ignored.
  *
- * @template T
+ * @template T - what the work resolves to
  * @param {DrawDeps} deps
  * @param {Promise<T>} work
  * @returns {Promise<T>}
  */
-function withTimeout(deps, work) {
-  return new Promise((resolve, reject) => {
-    const timer = deps.setTimer(
-      () => reject(new DrawFailure("timeout")),
-      LIMITS.renderTimeoutMs,
-    );
-    work.then(
-      (value) => {
-        deps.clearTimer(timer);
-        resolve(value);
-      },
-      (error) => {
-        deps.clearTimer(timer);
-        reject(error);
-      },
-    );
+async function withTimeout(deps, work) {
+  /** @type {{handle: number, fired: boolean}} */
+  const timer = { fired: false, handle: 0 };
+  /** @type {Promise<never>} */
+  const timeout = new Promise((_resolve, reject) => {
+    timer.handle = deps.setTimer(() => {
+      timer.fired = true;
+      reject(new DrawFailureError("timeout"));
+    }, LIMITS.renderTimeoutMs);
   });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    // A timer that fired needs no clearing; the work settling first clears it.
+    if (!timer.fired) {
+      deps.clearTimer(timer.handle);
+    }
+  }
 }
 
 /**
@@ -152,7 +160,7 @@ function pictureOf(result) {
   try {
     return svgToImage(result.svg);
   } catch {
-    throw new DrawFailure("unsafe");
+    throw new DrawFailureError("unsafe");
   }
 }
 
@@ -164,8 +172,33 @@ function pictureOf(result) {
  * @param {EngineModule} engine
  */
 function discardTimedOut(state, engine) {
-  if (state.module === engine) state.module = null;
+  if (state.module === engine) {
+    state.module = null;
+  }
   engine.discard?.();
+}
+
+/**
+ * Renders on the engine within the render timeout, dropping the engine when the timeout wins.
+ *
+ * @param {DrawDeps} deps
+ * @param {{ module: EngineModule | null }} state
+ * @param {EngineModule} engine
+ * @param {{ source: string, themeVariables: Record<string, string> }} diagram
+ * @returns {Promise<{ svg: string }>}
+ */
+async function renderInTime(deps, state, engine, { source, themeVariables }) {
+  try {
+    return await withTimeout(
+      deps,
+      engine.renderDiagram(source, themeVariables),
+    );
+  } catch (error) {
+    if (reasonOf(error) === "timeout") {
+      discardTimedOut(state, engine);
+    }
+    throw error;
+  }
 }
 
 /**
@@ -176,15 +209,14 @@ function discardTimedOut(state, engine) {
  * @returns {Promise<DrawOutcome>}
  */
 async function drawSource(deps, state, source, themeVariables) {
-  if (state.drawn >= LIMITS.maxPerPage) return { reason: "page-limit" };
+  if (state.drawn >= LIMITS.maxPerPage) {
+    return { reason: "page-limit" };
+  }
   try {
     const loaded = await loadEngine(deps, state);
-    const result = await withTimeout(
-      deps,
-      loaded.renderDiagram(source, themeVariables),
-    ).catch((error) => {
-      if (reasonOf(error) === "timeout") discardTimedOut(state, loaded);
-      throw error;
+    const result = await renderInTime(deps, state, loaded, {
+      source,
+      themeVariables,
     });
     const image = pictureOf(result);
     state.drawn += 1;
@@ -202,7 +234,7 @@ async function drawSource(deps, state, source, themeVariables) {
  */
 export function createDrawer(deps) {
   /** @type {{ module: EngineModule | null, failedAt: number | null, drawn: number }} */
-  const state = { module: null, failedAt: null, drawn: 0 };
+  const state = { drawn: 0, failedAt: null, module: null };
   return {
     draw: (source, themeVariables) =>
       drawSource(deps, state, source, themeVariables),

@@ -8,10 +8,10 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import nodePath from "node:path";
 
 import { caddyfile, slots } from "./caddy-config.mjs";
-import { writeAtomic } from "./deployment-support.mjs";
+import { isRecord, writeAtomic } from "./deployment-support.mjs";
 import { normalizeProductionOrigin } from "./production-origin.mjs";
 import { messageOf } from "./release-errors.mjs";
 
@@ -24,7 +24,20 @@ import { messageOf } from "./release-errors.mjs";
  */
 export function argumentValue(ctx, name) {
   const index = ctx.commandArguments.indexOf(name);
-  return index >= 0 ? ctx.commandArguments[index + 1] : undefined;
+  return index === -1 ? undefined : ctx.commandArguments[index + 1];
+}
+
+/**
+ * The --revision value a release or slot command needs; an absent or empty value is refused.
+ * @param {DeploymentContext} ctx
+ * @returns {string}
+ */
+export function requiredRevision(ctx) {
+  const revision = argumentValue(ctx, "--revision");
+  if (!revision) {
+    ctx.fail("--revision is required; run release:build first.");
+  }
+  return revision;
 }
 
 /**
@@ -33,7 +46,7 @@ export function argumentValue(ctx, name) {
  */
 export function requiredSlot(ctx) {
   const index = ctx.commandArguments.indexOf("--slot");
-  const slot = index >= 0 ? ctx.commandArguments[index + 1] : undefined;
+  const slot = index === -1 ? undefined : ctx.commandArguments[index + 1];
   if (slot !== "blue" && slot !== "green") {
     ctx.fail("--slot must be blue or green.");
   }
@@ -46,12 +59,13 @@ export function requiredSlot(ctx) {
  */
 export function requiredProductionOrigin(ctx) {
   const value = process.env["BNEST_PRODUCTION_ORIGIN"];
-  if (!value)
+  if (!value) {
     ctx.fail("BNEST_PRODUCTION_ORIGIN must identify the routed HTTPS origin.");
+  }
   try {
     return normalizeProductionOrigin(value);
   } catch (error) {
-    ctx.fail(`${messageOf(error)}`);
+    ctx.fail(String(messageOf(error)));
   }
 }
 
@@ -61,8 +75,9 @@ export function requiredProductionOrigin(ctx) {
  */
 export function requiredWebPushSubject(ctx) {
   const value = process.env["BNEST_WEB_PUSH_SUBJECT"];
-  if (!value)
+  if (!value) {
     ctx.fail("BNEST_WEB_PUSH_SUBJECT must be a mailto: or https: contact.");
+  }
   return value;
 }
 
@@ -72,7 +87,7 @@ export function requiredWebPushSubject(ctx) {
  * @returns {string}
  */
 export function slotMetadataPath(ctx, slot) {
-  return join(ctx.paths.slots, `${slot}.json`);
+  return nodePath.join(ctx.paths.slots, `${slot}.json`);
 }
 
 /**
@@ -82,13 +97,18 @@ export function slotMetadataPath(ctx, slot) {
  */
 export function preparedRevision(ctx, slot) {
   const path = slotMetadataPath(ctx, slot);
-  if (!existsSync(path)) ctx.fail(`${slot} has not been prepared.`);
+  if (!existsSync(path)) {
+    ctx.fail(`${slot} has not been prepared.`);
+  }
 
   try {
+    /** @type {unknown} */
     const parsed = JSON.parse(ctx.readFileSync(path, "utf8"));
-    if (typeof parsed.revision !== "string" || parsed.revision.length === 0)
+    const revision = isRecord(parsed) ? parsed["revision"] : undefined;
+    if (typeof revision !== "string" || revision.length === 0) {
       throw new Error("invalid revision");
-    return parsed.revision;
+    }
+    return revision;
   } catch {
     ctx.fail(`${slot} preparation metadata is unreadable.`);
   }
@@ -97,13 +117,15 @@ export function preparedRevision(ctx, slot) {
 // Exported through the tool so the promotion scenario can inject a clock
 // and a curl double: the slot answers with the revision header at once and
 // the wait ends, or it never does and the wait fails after 60 seconds.
+const readinessTimeoutMs = 60_000;
+
 /**
  * @param {DeploymentContext} ctx
  * @param {import("./caddy-config.mjs").Slot} slot
  * @param {string} revision
  */
 export function awaitReady(ctx, slot, revision) {
-  const deadline = ctx.now() + 60_000;
+  const deadline = ctx.now() + readinessTimeoutMs;
   while (ctx.now() < deadline) {
     const result = ctx.spawnSync(
       "curl",
@@ -125,12 +147,16 @@ export function awaitReady(ctx, slot, revision) {
     if (
       result.status === 0 &&
       result.stdout.toLowerCase().split(/\r?\n/u).includes(revisionHeader)
-    )
+    ) {
       return;
+    }
     ctx.sleep();
   }
   ctx.fail(`${slot} did not become ready within 60 seconds.`);
 }
+
+// The status JSON is pretty-printed with this indent.
+const statusIndent = 2;
 
 /**
  * @param {DeploymentContext} ctx
@@ -154,26 +180,28 @@ export function printStatus(ctx) {
       encoding: "utf8",
     },
   );
-  const httpStatus = result.stdout?.trim() || null;
+  const httpStatus = result.stdout.trim() || null;
   const caddyReady = result.status === 0 && httpStatus === "200";
 
   process.stdout.write(
-    JSON.stringify(
+    `${JSON.stringify(
       {
-        activeSlot: deploymentState.activeSlot,
         activeRevision: deploymentState.activeRevision,
-        previousSlot: deploymentState.previousSlot || null,
-        previousRevision: deploymentState.previousRevision || null,
-        probe,
+        activeSlot: deploymentState.activeSlot,
         caddyReady,
         httpStatus,
+        previousRevision: deploymentState.previousRevision ?? null,
+        previousSlot: deploymentState.previousSlot ?? null,
+        probe,
       },
       null,
-      2,
-    ) + "\n",
+      statusIndent,
+    )}\n`,
   );
 
-  if (!caddyReady) process.exitCode = 1;
+  if (!caddyReady) {
+    process.exitCode = 1;
+  }
 }
 
 /**
@@ -181,9 +209,7 @@ export function printStatus(ctx) {
  * @param {import("./caddy-config.mjs").Slot} slot
  */
 export function prepareSlot(ctx, slot) {
-  const revision =
-    argumentValue(ctx, "--revision") ||
-    ctx.fail("--revision is required; run release:build first.");
+  const revision = requiredRevision(ctx);
   const runtimeRoot = ctx.requiredEnvironment("BNEST_RUNTIME_ROOT");
   const cookie = ctx.requiredEnvironment("BNEST_DEPLOY_COOKIE_FILE");
   const secretKeyBase = ctx.requiredEnvironment(
@@ -197,29 +223,31 @@ export function prepareSlot(ctx, slot) {
   );
   const webPushSubject = requiredWebPushSubject(ctx);
   const productionOrigin = requiredProductionOrigin(ctx);
-  const release = join(ctx.paths.releases, revision);
-  if (!existsSync(release)) ctx.fail(`Release ${revision} does not exist.`);
+  const release = nodePath.join(ctx.paths.releases, revision);
+  if (!existsSync(release)) {
+    ctx.fail(`Release ${revision} does not exist.`);
+  }
 
-  const logPath = join(ctx.paths.logs, `${slot}.log`);
-  const errorPath = join(ctx.paths.logs, `${slot}.error.log`);
+  const logPath = nodePath.join(ctx.paths.logs, `${slot}.log`);
+  const errorPath = nodePath.join(ctx.paths.logs, `${slot}.error.log`);
   mkdirSync(ctx.paths.logs, { recursive: true });
 
   // The adapter writes the slot's service definition and starts it.
   ctx.service.installSlotService(slot, {
-    release,
-    runtimeRoot,
     cookieFile: cookie,
-    secretKeyBaseFile: secretKeyBase,
-    webPushPublicKeyFile: webPushPublicKey,
-    webPushPrivateKeyFile: webPushPrivateKey,
-    webPushSubject,
-    productionHost: productionOrigin.host,
-    revision,
-    logPath,
     errorPath,
+    logPath,
+    productionHost: productionOrigin.host,
+    release,
+    revision,
+    runtimeRoot,
+    secretKeyBaseFile: secretKeyBase,
+    webPushPrivateKeyFile: webPushPrivateKey,
+    webPushPublicKeyFile: webPushPublicKey,
+    webPushSubject,
   });
   awaitReady(ctx, slot, revision);
-  writeAtomic(slotMetadataPath(ctx, slot), JSON.stringify({ revision }) + "\n");
+  writeAtomic(slotMetadataPath(ctx, slot), `${JSON.stringify({ revision })}\n`);
 }
 
 /**
@@ -230,14 +258,16 @@ export function promoteSlot(ctx, slot) {
   const revision = preparedRevision(ctx, slot);
   awaitReady(ctx, slot, revision);
   const current = ctx.state();
-  if (current.activeSlot === slot) ctx.fail(`${slot} is already active.`);
+  if (current.activeSlot === slot) {
+    ctx.fail(`${slot} is already active.`);
+  }
 
   // The candidate sits beside the live Caddyfile, so the final rename stays on
   // one filesystem. The OS temp directory can be another filesystem, where
   // rename fails with EXDEV. The finally block removes a candidate that was not
   // installed.
-  const temporary = join(
-    dirname(ctx.paths.config),
+  const temporary = nodePath.join(
+    nodePath.dirname(ctx.paths.config),
     `.Caddyfile.${slot}.${process.pid}.tmp`,
   );
   try {
@@ -266,13 +296,13 @@ export function promoteSlot(ctx, slot) {
   }
   writeAtomic(
     ctx.paths.state,
-    JSON.stringify({
-      activeSlot: slot,
+    `${JSON.stringify({
       activeRevision: revision,
-      previousSlot: current.activeSlot,
-      previousRevision: current.activeRevision,
+      activeSlot: slot,
       healthChecked: true,
-    }) + "\n",
+      previousRevision: current.activeRevision,
+      previousSlot: current.activeSlot,
+    })}\n`,
   );
   printStatus(ctx);
 }
@@ -282,7 +312,8 @@ export function promoteSlot(ctx, slot) {
  */
 export function rollback(ctx) {
   const current = ctx.state();
-  if (!current.previousSlot)
+  if (!current.previousSlot) {
     ctx.fail("No previous slot is available for rollback.");
+  }
   promoteSlot(ctx, current.previousSlot);
 }
