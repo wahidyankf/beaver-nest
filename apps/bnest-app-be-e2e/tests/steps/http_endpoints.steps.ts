@@ -64,7 +64,7 @@ function storedTheme(): string {
   if (!state.present) return "system";
   const theme = state.record["theme"];
   if (typeof theme !== "string")
-    throw new Error("the stored theme preference holds no theme");
+    throw new TypeError("the stored theme preference holds no theme");
   return theme;
 }
 

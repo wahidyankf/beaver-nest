@@ -113,7 +113,7 @@ Then(
   () => {
     const refusal = carried.refusal;
     if (!(refusal instanceof TestingControlError)) {
-      throw new Error("the spawn was not refused with a testing error");
+      throw new TypeError("the spawn was not refused with a testing error");
     }
     expect(refusal.code).toBe("seed_invalid");
     // The detail names the reason from the server's closed vocabulary, and the path names the field it is about.

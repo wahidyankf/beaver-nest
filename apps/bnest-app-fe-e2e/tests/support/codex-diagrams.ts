@@ -195,7 +195,7 @@ export function pictureLayout(page: Page) {
       '[data-role=assistant-message] figure.bnest-diagram[data-bnest-diagram-state="drawn"] .bnest-diagram-canvas',
     );
     if (!(canvas instanceof HTMLElement))
-      throw new Error("no drawn picture canvas is on the page");
+      throw new TypeError("no drawn picture canvas is on the page");
     const image = canvas.querySelector("img");
     return {
       overflowX: getComputedStyle(canvas).overflowX,

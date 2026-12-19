@@ -28,18 +28,20 @@ function channel(value: number): number {
   return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
 }
 
+/** The relative luminance of a colour in the `rgb(r, g, b)` form the browser reports. */
+function luminance(rgb: string): number {
+  const parts = /rgba?\((\d+),\s*(\d+),\s*(\d+)/u.exec(rgb);
+  if (!parts) throw new Error(`not an rgb colour: ${rgb}`);
+  const [red = 0, green = 0, blue = 0] = [parts[1], parts[2], parts[3]].map(
+    Number,
+  );
+  return (
+    0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
+  );
+}
+
 /** The WCAG contrast ratio of two colours in the `rgb(r, g, b)` form the browser reports. */
 function contrastOf(first: string, second: string): number {
-  const luminance = (rgb: string): number => {
-    const parts = /rgba?\((\d+),\s*(\d+),\s*(\d+)/u.exec(rgb);
-    if (!parts) throw new Error(`not an rgb colour: ${rgb}`);
-    const [red = 0, green = 0, blue = 0] = [parts[1], parts[2], parts[3]].map(
-      Number,
-    );
-    return (
-      0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
-    );
-  };
   const [light, dark] = [luminance(first), luminance(second)].toSorted(
     (a, b) => b - a,
   ) as [number, number];
