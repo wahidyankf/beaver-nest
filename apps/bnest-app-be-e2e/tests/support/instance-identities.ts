@@ -1,9 +1,6 @@
 import { currentInstance } from "./active-instance.mts";
-import {
-  accountPlan,
-  identitiesOf,
-  type InstanceIdentities,
-} from "./test-instance-lifecycle.mts";
+import { accountPlan, identitiesOf } from "./test-instance-lifecycle.mts";
+import type { InstanceIdentities } from "./test-instance-lifecycle.mts";
 
 // The synthetic accounts of the current scenario's test instance. Each username carries the instance's first eight
 // characters, so it exists only in that instance's database (ADR 001, section 2). Names come from the instance id
@@ -15,20 +12,9 @@ export function currentIdentities(): TestIdentity {
   return identitiesOf(accountPlan(currentInstance().instanceId));
 }
 
-// The server's user id for one of the current instance's seeded accounts, from the spawn response. A name the spawn
-// did not seed is refused, so a helper cannot reach another user or another instance.
-export function userIdFor(username: string): string {
-  return seededAccount(username).userId;
-}
-
-// The roles the server stored for a seeded account, from the spawn response.
-export function rolesFor(username: string): string[] {
-  return [...seededAccount(username).roles].toSorted();
-}
-
 function seededAccount(username: string): {
   userId: string;
-  roles: string[];
+  roles: readonly string[];
 } {
   const account = currentInstance().accounts.find(
     (candidate) => candidate.username === username,
@@ -39,4 +25,15 @@ function seededAccount(username: string): {
     );
   }
   return account;
+}
+
+// The server's user id for one of the current instance's seeded accounts, from the spawn response. A name the spawn
+// did not seed is refused, so a helper cannot reach another user or another instance.
+export function userIdFor(username: string): string {
+  return seededAccount(username).userId;
+}
+
+// The roles the server stored for a seeded account, from the spawn response.
+export function rolesFor(username: string): string[] {
+  return [...seededAccount(username).roles].toSorted();
 }

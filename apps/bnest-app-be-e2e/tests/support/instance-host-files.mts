@@ -5,18 +5,18 @@ import { deriveTestInstancePaths } from "./test-instance-paths.mts";
 // A scenario checks them after the delete, so teardown is proved on the filesystem and not only through the server's
 // own report. Nothing here removes or creates anything.
 
-export type RunRoots = {
-  flatRunRoot: string;
-  sqliteRunRoot: string;
-  runId: string;
-};
+export interface RunRoots {
+  readonly flatRunRoot: string;
+  readonly sqliteRunRoot: string;
+  readonly runId: string;
+}
 
-export type InstanceHostFiles = {
+export interface InstanceHostFiles {
   // The flat instance root exists for a flat-primary instance only.
-  instanceRoots: [string, string];
-  storagePointer: string;
-  backupConfiguration: string;
-};
+  readonly instanceRoots: readonly [string, string];
+  readonly storagePointer: string;
+  readonly backupConfiguration: string;
+}
 
 export function instanceHostFiles(
   roots: RunRoots,
@@ -28,9 +28,9 @@ export function instanceHostFiles(
   }
   const { paths } = derived;
   return {
+    backupConfiguration: paths.backupConfigPath,
     instanceRoots: [paths.flatInstanceRoot, paths.sqliteInstanceRoot],
     storagePointer: paths.storagePointerPath,
-    backupConfiguration: paths.backupConfigPath,
   };
 }
 

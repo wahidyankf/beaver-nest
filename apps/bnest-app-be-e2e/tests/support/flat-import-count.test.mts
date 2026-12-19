@@ -5,16 +5,22 @@ import path from "node:path";
 import test from "node:test";
 import { countFlatImports } from "./flat-import-count.mts";
 
+// The two envelope files of user-a, and a user id one character past the 128 a record key allows.
+const USER_A_ENVELOPES = 2;
+const OVERLONG_USER_ID = 129;
+
 // Each test uses a temporary directory, never data/test or ~/bnest.
 function temporaryRoot(): { root: string; cleanup: () => void } {
   const base = mkdtempSync(path.join(os.tmpdir(), "bnest-flat-imports-test-"));
   return {
+    cleanup: () => {
+      rmSync(base, { force: true, recursive: true });
+    },
     root: path.join(base, "instance"),
-    cleanup: () => rmSync(base, { recursive: true, force: true }),
   };
 }
 
-test("counts only the envelope files of one user's imports directory", () => {
+await test("counts only the envelope files of one user's imports directory", () => {
   const { root, cleanup } = temporaryRoot();
 
   try {
@@ -28,14 +34,14 @@ test("counts only the envelope files of one user's imports directory", () => {
     mkdirSync(other, { recursive: true });
     writeFileSync(path.join(other, "import-9.json"), "{}");
 
-    assert.equal(countFlatImports(root, "user-a"), 2);
+    assert.equal(countFlatImports(root, "user-a"), USER_A_ENVELOPES);
     assert.equal(countFlatImports(root, "user-b"), 1);
   } finally {
     cleanup();
   }
 });
 
-test("counts zero when the user has no imports directory yet", () => {
+await test("counts zero when the user has no imports directory yet", () => {
   const { root, cleanup } = temporaryRoot();
 
   try {
@@ -46,7 +52,7 @@ test("counts zero when the user has no imports directory yet", () => {
   }
 });
 
-test("refuses a user id that could name another directory", () => {
+await test("refuses a user id that could name another directory", () => {
   const { root, cleanup } = temporaryRoot();
 
   try {
@@ -55,7 +61,7 @@ test("refuses a user id that could name another directory", () => {
       "../user-a",
       "user/a",
       "user.a",
-      "a".repeat(129),
+      "a".repeat(OVERLONG_USER_ID),
     ]) {
       assert.throws(
         () => countFlatImports(root, userId),

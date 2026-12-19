@@ -4,30 +4,41 @@ import { expect } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { readPointer, runStorageMigrate } from "../support/sqlite-storage";
 import {
-  cleanupIdentityStorageScenario,
-  isolatedIdentityStorageScenario,
   restartJourney,
   retireFlatIdentitySources,
   seedFlatIdentityJourney,
   writeAfterSwitch,
-  type FutureWriteEvidence,
-  type IdentityStorageScenario,
-  type JourneyEvidence,
 } from "../support/sqlite-identity";
+import type {
+  FutureWriteEvidence,
+  JourneyEvidence,
+} from "../support/sqlite-identity";
+import {
+  cleanupIdentityStorageScenario,
+  isolatedIdentityStorageScenario,
+} from "../support/sqlite-identity-scenario";
+import type { IdentityStorageScenario } from "../support/sqlite-identity-scenario";
+
+// The flat-file identity sources a retirement removes.
+const FLAT_IDENTITY_SOURCES = 3;
 
 // The headless storage authority switch and the restart after it, split out of
-// sqlite_storage_cli.steps.ts to stay under the 300-line step-file budget.
+// sqlite-storage-cli.steps.ts to stay under the 300-line step-file budget.
 //
 // @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: The task switches storage to SQLite only when every check passes and the app then reads from it
 // @scenario specs/apps/bnest/app-be/behaviours/sqlite_storage.feature: Chat, learning, theme, login and logout survive a restart after the switch
 
 const { After, Given, Then, When } = createBdd();
 
-type CommandResult = { status: number; stdout: string; stderr: string };
+interface CommandResult {
+  status: number;
+  stdout: string;
+  stderr: string;
+}
 
 const sqliteIdentity = {
-  username: "test-user-sqlite-retired",
   password: "Synthetic SQLite Password 123!",
+  username: "test-user-sqlite-retired",
 };
 
 let scenario: IdentityStorageScenario;
@@ -43,7 +54,9 @@ const changedTheme = "dark";
 After(() => {
   const owned = ownedScenario;
   ownedScenario = undefined;
-  if (owned) cleanupIdentityStorageScenario(owned);
+  if (owned) {
+    cleanupIdentityStorageScenario(owned);
+  }
 });
 
 Given(
@@ -107,7 +120,7 @@ Then("future writes remain compatible with the rollback reader", () => {
 When("verified flat-file identity sources are retired", () => {
   const retirement = retireFlatIdentitySources(scenario);
   const pointer = readPointer(scenario);
-  expect(retirement.presentBefore).toHaveLength(3);
+  expect(retirement.presentBefore).toHaveLength(FLAT_IDENTITY_SOURCES);
   expect(retirement.retired["flatFilesRetiredAt"]).toEqual(expect.any(String));
   expect(pointer?.["flatFilesRetiredAt"]).toBe(
     retirement.retired["flatFilesRetiredAt"],

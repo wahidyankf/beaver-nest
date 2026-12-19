@@ -7,16 +7,18 @@ import {
   scenarioLabel,
   seedsAccountsForTags,
   storageForTags,
-  type BeginOptions,
-  type InstanceEnvironment,
-  type InstanceLifecycle,
+} from "./test-instance-lifecycle.mts";
+import type {
+  BeginOptions,
+  InstanceEnvironment,
+  InstanceLifecycle,
 } from "./test-instance-lifecycle.mts";
 import type { SpawnedInstance } from "./testing-control-records.mts";
 import {
   backendOrigin,
   createTestingControlClient,
-  type TestingControlClient,
 } from "./testing-control.mts";
+import type { TestingControlClient } from "./testing-control.mts";
 
 // The one test instance the current scenario uses (ADR 001, sections 1 and 6 step 6). Scenarios run one at a time
 // on one worker, so one lifecycle per process is enough. Every secondary process (`mix run -e` reads) takes its
@@ -27,7 +29,9 @@ let client: TestingControlClient | undefined;
 
 export function runId(): string {
   const value = process.env["BNEST_E2E_RUN_ID"] ?? "";
-  if (value === "") throw new Error("BNEST_E2E_RUN_ID is not set");
+  if (value === "") {
+    throw new Error("BNEST_E2E_RUN_ID is not set");
+  }
   return value;
 }
 
@@ -52,15 +56,17 @@ export function instanceLifecycle(): InstanceLifecycle {
 
 // The spawn options of one scenario, from its title and tags. The Before hook and any step that spawns again use
 // these, so every instance of a scenario has the same phase and the same seeding rule.
-export function beginOptionsFor(scenario: {
-  title: string;
-  tags: readonly string[];
-}): BeginOptions {
+export function beginOptionsFor(
+  scenario: Readonly<{
+    title: string;
+    tags: readonly string[];
+  }>,
+): BeginOptions {
   return {
+    accounts: seedsAccountsForTags(scenario.tags) ? accountPlan : () => [],
     label: scenarioLabel(scenario.title),
     phase: phaseForTags(scenario.tags),
     storage: storageForTags(scenario.tags),
-    accounts: seedsAccountsForTags(scenario.tags) ? accountPlan : () => [],
   };
 }
 
@@ -80,7 +86,9 @@ export function currentInstanceEnvironment(): InstanceEnvironment {
 // Deletes a leftover instance when a scenario's After hook never deleted it. Creates nothing when no scenario
 // has run.
 export async function reapLeftoverInstance(): Promise<void> {
-  if (lifecycle === undefined) return;
+  if (lifecycle === undefined) {
+    return;
+  }
   await lifecycle.reap();
 }
 
@@ -89,10 +97,12 @@ export async function reapLeftoverInstance(): Promise<void> {
 // failure is rethrown, so no context is still closing when the caller moves on.
 export async function closeBrowserContexts(browser: Browser): Promise<void> {
   const results = await Promise.allSettled(
-    browser.contexts().map((context) => context.close()),
+    browser.contexts().map(async (context) => context.close()),
   );
   const failed = results.find(
     (result): result is PromiseRejectedResult => result.status === "rejected",
   );
-  if (failed !== undefined) throw failed.reason;
+  if (failed !== undefined) {
+    throw failed.reason;
+  }
 }

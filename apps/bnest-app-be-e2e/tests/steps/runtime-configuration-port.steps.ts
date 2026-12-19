@@ -7,6 +7,9 @@ import {
 } from "../support/active-instance.mts";
 import { readyStorageGeneration } from "../support/test-isolation-probes";
 
+// The port the app listens on when PORT is unset.
+const DEFAULT_PORT = 4000;
+
 // E2E bindings for the PORT rows of runtime_configuration.feature's
 // `PORT sets the HTTP port and PHX_SERVER makes the release serve` outline (BN-CFG-01). The E2E harness boots the
 // release with PORT set to its leased port, so the When step reaches the server on that leased port through the
@@ -17,11 +20,11 @@ import { readyStorageGeneration } from "../support/test-isolation-probes";
 
 const { Before, Given, Then, When } = createBdd();
 
-type Carried = {
+interface Carried {
   portValue?: string;
   serverValue?: string;
   generation?: string;
-};
+}
 
 let carried: Carried = {};
 
@@ -30,13 +33,17 @@ Before(() => {
 });
 
 function required<T>(value: T | undefined, what: string): T {
-  if (value === undefined) throw new Error(`the scenario has no ${what}`);
+  if (value === undefined) {
+    throw new Error(`the scenario has no ${what}`);
+  }
   return value;
 }
 
 // The derivation the unit layer proves, mirrored so the row reads the same way at this layer.
 function expectedPort(portValue: string): number {
-  if (portValue === "(unset)") return 4000;
+  if (portValue === "(unset)") {
+    return DEFAULT_PORT;
+  }
   const port = Number(portValue);
   if (!Number.isInteger(port)) {
     throw new TypeError(`the scenario names no port: ${portValue}`);
@@ -50,7 +57,7 @@ function expectedServer(serverValue: string): string {
 
 Given(
   "PORT is {string} and PHX_SERVER is {string}",
-  // oxlint-disable-next-line eslint/no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern -- playwright-bdd needs a destructured fixtures parameter
   ({}, portValue: string, serverValue: string) => {
     carried = { portValue, serverValue };
   },
@@ -65,7 +72,7 @@ When("the runtime settings are derived", async () => {
 
 Then(
   "the HTTP port is {int} and the server is {string}",
-  // oxlint-disable-next-line eslint/no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern -- playwright-bdd needs a destructured fixtures parameter
   async ({}, port: number, server: string) => {
     const portValue = required(carried.portValue, "PORT value");
     const serverValue = required(carried.serverValue, "PHX_SERVER value");
@@ -73,6 +80,7 @@ Then(
     expect(expectedServer(serverValue)).toBe(server);
     // The release the harness booted with PORT set to its leased port answered there.
     expect(required(carried.generation, "readiness generation")).not.toBe("");
-    expect((await testingControl().state()).runId).toBe(runId());
+    const state = await testingControl().state();
+    expect(state.runId).toBe(runId());
   },
 );

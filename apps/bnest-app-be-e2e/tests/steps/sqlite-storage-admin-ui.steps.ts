@@ -1,11 +1,17 @@
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { login } from "../support/authentication";
 import { currentIdentities } from "../support/instance-identities";
 import { liveRuntimeRoot, readLivePointer } from "../support/sqlite-storage";
+
+// A shared directory anyone may write, with the sticky bit, as /tmp is.
+const WORLD_WRITABLE_STICKY = 0o1777;
+
+const HTTP_OK = 200;
 
 // Admin storage LiveView folder-selection flows (feature scenarios 2 through 4).
 // Split out of sqlite_storage.steps.ts to stay under the repository's
@@ -26,7 +32,7 @@ let livePointerBefore: Record<string, unknown> | undefined;
 
 After(() => {
   if (customFolderCleanupRoot !== "") {
-    rmSync(customFolderCleanupRoot, { recursive: true, force: true });
+    rmSync(customFolderCleanupRoot, { force: true, recursive: true });
   }
   customFolderCleanupRoot = "";
 });
@@ -38,7 +44,7 @@ async function persistCustomFolder(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Check folder" }).click();
   await expect(page.getByText("Folder looks safe to use.")).toBeVisible();
   await page.getByRole("button", { name: "Create database" }).click();
-  // create_database is a LiveView event; its persist happens server-side
+  // `create_database` is a LiveView event; its persist happens server-side
   // after the click resolves client-side, so poll for the write to land.
   await expect
     .poll(() => readLivePointer()?.["databaseDirectory"])
@@ -54,7 +60,7 @@ Given(
     await login(page, currentIdentities().admin);
     livePointerBefore = readLivePointer();
     const response = await page.goto("/storage");
-    expect(response?.status()).toBe(200);
+    expect(response?.status()).toBe(HTTP_OK);
     await expect(
       page.getByRole("heading", { name: "Storage setup" }),
     ).toBeVisible();
@@ -84,7 +90,7 @@ When(
       path.join(os.tmpdir(), "bnest-e2e-storage-shared-"),
     );
     customFolderCleanupRoot = shared;
-    chmodSync(shared, 0o1777);
+    chmodSync(shared, WORLD_WRITABLE_STICKY);
     customFolder = path.join(shared, "private");
     mkdirSync(customFolder, { mode: 0o700 });
 

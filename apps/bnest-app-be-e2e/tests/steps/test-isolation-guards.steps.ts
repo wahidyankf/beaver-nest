@@ -12,25 +12,27 @@ import {
   probeWithWrongTestingHeader,
   runtimeRoots,
   stockNotFoundReply,
-  type ProbeReply,
 } from "../support/test-isolation-probes";
+import type { ProbeReply } from "../support/test-isolation-probes";
 import { TestingControlError } from "../support/testing-control.mts";
 import { listTestInstanceLeaks } from "../support/test-runtime.mts";
+
+const HTTP_NOT_FOUND = 404;
 
 // Bindings for the guard scenarios of test_isolation.feature: a request to the testing routes that fails a guard gets
 // the stock 404 and creates nothing, and a seeded username outside the test-user prefix is refused. Probes use Node
 // fetch, never Playwright's request context. The guard scenarios start with "no test instance is current" (its
-// binding in test_isolation.steps.ts ends the Before hook's instance), so a probe runs against an empty server.
+// binding in test-isolation.steps.ts ends the Before hook's instance), so a probe runs against an empty server.
 //
 // @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A request that is not the test runner's gets the stock not-found response
 // @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: A seeded username outside the test-user prefix is refused
 
 const { Before, Then, When } = createBdd();
 
-type Carried = {
+interface Carried {
   probes?: { reply: ProbeReply; missing: ProbeReply };
   refusal?: unknown;
-};
+}
 
 let carried: Carried = {};
 
@@ -39,7 +41,9 @@ Before(() => {
 });
 
 function required<T>(value: T | undefined, what: string): T {
-  if (value === undefined) throw new Error(`the scenario has no ${what}`);
+  if (value === undefined) {
+    throw new Error(`the scenario has no ${what}`);
+  }
   return value;
 }
 
@@ -49,8 +53,8 @@ When(
   "a client creates a test instance without the testing header",
   async () => {
     carried.probes = {
-      reply: await probeWithoutTestingHeader(),
       missing: await stockNotFoundReply(),
+      reply: await probeWithoutTestingHeader(),
     };
   },
 );
@@ -59,8 +63,8 @@ When(
   "a client creates a test instance with a testing header that is not the run secret",
   async () => {
     carried.probes = {
-      reply: await probeWithWrongTestingHeader(),
       missing: await stockNotFoundReply(),
+      reply: await probeWithWrongTestingHeader(),
     };
   },
 );
@@ -69,8 +73,8 @@ When(
   "a client creates a test instance with the run secret and an x-forwarded-for header",
   async () => {
     carried.probes = {
-      reply: await probeWithForwardedHeader(),
       missing: await stockNotFoundReply(),
+      reply: await probeWithForwardedHeader(),
     };
   },
 );
@@ -79,7 +83,7 @@ Then(
   'the response is the stock "Not Found" response that a missing route gets',
   () => {
     const { reply, missing } = required(carried.probes, "probe replies");
-    expect(reply.status).toBe(404);
+    expect(reply.status).toBe(HTTP_NOT_FOUND);
     expect(reply).toEqual(missing);
   },
 );
@@ -87,7 +91,8 @@ Then(
 // The guard scenarios start with "no test instance is current", so a refused request leaves none current. A
 // request that created an instance would make one current here, and that fails the step.
 Then("no test instance is created", async () => {
-  expect((await testingControl().state()).instance).toBeNull();
+  const state = await testingControl().state();
+  expect(state.instance).toBeNull();
 });
 
 // --- Seeded usernames -------------------------------------------------------
@@ -111,7 +116,7 @@ When(
 Then(
   "the spawn is refused with an invalid username error that names the username field",
   () => {
-    const refusal = carried.refusal;
+    const { refusal } = carried;
     if (!(refusal instanceof TestingControlError)) {
       throw new TypeError("the spawn was not refused with a testing error");
     }

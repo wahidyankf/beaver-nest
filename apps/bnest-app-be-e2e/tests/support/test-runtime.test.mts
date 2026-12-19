@@ -15,8 +15,8 @@ import {
   listTestInstanceLeaks,
   runBaseLeaks,
   tearDownTestInstances,
-  type TestRuntime,
 } from "./test-runtime.mts";
+import type { TestRuntime } from "./test-runtime.mts";
 import type { TestingState } from "./testing-control.mts";
 
 const instanceId = "a1b2c3d4e5f6g7h8";
@@ -30,8 +30,10 @@ function temporaryRuntime(): { runtime: TestRuntime; cleanup: () => void } {
   mkdirSync(sqlitePath, { recursive: true });
 
   return {
-    runtime: { path: runtimePath, sqlitePath, runId: "unit-run-1" },
-    cleanup: () => rmSync(base, { recursive: true, force: true }),
+    cleanup: () => {
+      rmSync(base, { force: true, recursive: true });
+    },
+    runtime: { path: runtimePath, runId: "unit-run-1", sqlitePath },
   };
 }
 
@@ -39,10 +41,10 @@ function stateWith(
   instance: TestingState["instance"],
   runId = "unit-run-1",
 ): TestingState {
-  return { schemaVersion: 1, runId, instance };
+  return { instance, runId, schemaVersion: 1 };
 }
 
-test("generates a fresh 32-byte secret as 64 hex characters for each run", () => {
+await test("generates a fresh 32-byte secret as 64 hex characters for each run", () => {
   const first = generateTestControlSecret();
   const second = generateTestControlSecret();
 
@@ -51,7 +53,7 @@ test("generates a fresh 32-byte secret as 64 hex characters for each run", () =>
   assert.notEqual(first, second);
 });
 
-test("lists instance entries in both roots and reports none for a clean run", () => {
+await test("lists instance entries in both roots and reports none for a clean run", () => {
   const { runtime, cleanup } = temporaryRuntime();
 
   try {
@@ -76,7 +78,7 @@ test("lists instance entries in both roots and reports none for a clean run", ()
   }
 });
 
-test("reports a symlinked instances directory without listing its target", () => {
+await test("reports a symlinked instances directory without listing its target", () => {
   const { runtime, cleanup } = temporaryRuntime();
   const outside = mkdtempSync(path.join(os.tmpdir(), "bnest-runtime-out-"));
 
@@ -93,11 +95,11 @@ test("reports a symlinked instances directory without listing its target", () =>
     );
   } finally {
     cleanup();
-    rmSync(outside, { recursive: true, force: true });
+    rmSync(outside, { force: true, recursive: true });
   }
 });
 
-test("finds account files and SQLite files in the run base", () => {
+await test("finds account files and SQLite files in the run base", () => {
   const { runtime, cleanup } = temporaryRuntime();
 
   try {
@@ -127,27 +129,26 @@ test("finds account files and SQLite files in the run base", () => {
   }
 });
 
-test("tears down the current instance and checks the base", async () => {
+await test("tears down the current instance and checks the base", async () => {
   const { runtime, cleanup } = temporaryRuntime();
   const deleted: string[] = [];
   const state = stateWith({
+    createdAt: "2026-11-08T00:00:00.000Z",
+    generation: `test-${instanceId}`,
     instanceId,
     label: "smoke",
     phase: "sqlite_primary",
-    generation: `test-${instanceId}`,
-    createdAt: "2026-11-08T00:00:00.000Z",
   });
 
   try {
     await tearDownTestInstances({
-      runtime,
       client: {
-        state: () => Promise.resolve(state),
-        deleteInstance: (id) => {
+        deleteInstance: async (id) => {
           deleted.push(id);
-          return Promise.resolve();
         },
+        state: async () => state,
       },
+      runtime,
     });
     assert.deepEqual(deleted, [instanceId]);
   } finally {
@@ -155,20 +156,19 @@ test("tears down the current instance and checks the base", async () => {
   }
 });
 
-test("does not delete when no instance is current", async () => {
+await test("does not delete when no instance is current", async () => {
   const { runtime, cleanup } = temporaryRuntime();
   const deleted: string[] = [];
 
   try {
     await tearDownTestInstances({
-      runtime,
       client: {
-        state: () => Promise.resolve(stateWith(null)),
-        deleteInstance: (id) => {
+        deleteInstance: async (id) => {
           deleted.push(id);
-          return Promise.resolve();
         },
+        state: async () => stateWith(null),
       },
+      runtime,
     });
     assert.deepEqual(deleted, []);
   } finally {
@@ -176,21 +176,20 @@ test("does not delete when no instance is current", async () => {
   }
 });
 
-test("refuses teardown when the server serves another run", async () => {
+await test("refuses teardown when the server serves another run", async () => {
   const { runtime, cleanup } = temporaryRuntime();
   const deleted: string[] = [];
 
   try {
     await assert.rejects(
       tearDownTestInstances({
-        runtime,
         client: {
-          state: () => Promise.resolve(stateWith(null, "other-run")),
-          deleteInstance: (id) => {
+          deleteInstance: async (id) => {
             deleted.push(id);
-            return Promise.resolve();
           },
+          state: async () => stateWith(null, "other-run"),
         },
+        runtime,
       }),
       /other-run/u,
     );
@@ -200,7 +199,7 @@ test("refuses teardown when the server serves another run", async () => {
   }
 });
 
-test("fails teardown when the run base is not data-free", async () => {
+await test("fails teardown when the run base is not data-free", async () => {
   const { runtime, cleanup } = temporaryRuntime();
 
   try {
@@ -209,11 +208,13 @@ test("fails teardown when the run base is not data-free", async () => {
 
     await assert.rejects(
       tearDownTestInstances({
-        runtime,
         client: {
-          state: () => Promise.resolve(stateWith(null)),
-          deleteInstance: () => Promise.resolve(),
+          deleteInstance: async () => {
+            // This scenario has no current instance to delete.
+          },
+          state: async () => stateWith(null),
         },
+        runtime,
       }),
       /not data-free/u,
     );
@@ -222,9 +223,9 @@ test("fails teardown when the run base is not data-free", async () => {
   }
 });
 
-test("the runtime no longer creates a backup repository outside the run roots", () => {
+await test("the runtime no longer creates a backup repository outside the run roots", () => {
   const source = readFileSync(
-    new URL("./test-runtime.mts", import.meta.url),
+    new URL("test-runtime.mts", import.meta.url),
     "utf8",
   );
 
@@ -232,12 +233,14 @@ test("the runtime no longer creates a backup repository outside the run roots", 
   assert.equal(/\bgit\b/u.test(source), false);
 });
 
-test("global teardown no longer removes the roots while the server may write", () => {
+await test("global teardown no longer removes the roots while the server may write", () => {
   const source = readFileSync(
-    new URL("./test-runtime.mts", import.meta.url),
+    new URL("test-runtime.mts", import.meta.url),
     "utf8",
   );
-  const teardown = source.slice(source.indexOf("export default"));
+  const start = source.indexOf("export async function globalTeardown");
+  assert.notEqual(start, -1);
+  const teardown = source.slice(start);
 
   assert.equal(teardown.includes("cleanupTestRuntime("), false);
 });

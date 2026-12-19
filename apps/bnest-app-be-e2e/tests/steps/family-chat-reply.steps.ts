@@ -23,36 +23,32 @@ import {
 import { currentIdentities } from "../support/instance-identities";
 import { sendFromPage, sentMessage } from "../support/family-chat-messages";
 import {
+  committedMessageId,
+  committedMessageOf,
   newestFamilyChatMessageId,
   pageNodes,
   postGraphQl,
+  selectedPageNodes,
   sendFamilyChatMessage,
 } from "../support/graphql";
+import type { FamilyChatMessage } from "../support/graphql";
+import { stringAt } from "../support/json-object.mts";
 import { familyChatSubscriptionEvents } from "../support/subscriptions.mts";
+
+// How long a push that must not happen is given to arrive.
+const PUSH_SETTLE_MS = 1000;
 
 const { Given, Then, When } = createBdd();
 
-interface SubscriptionEvent {
-  result: {
-    data: {
-      familyChatMessageCommitted: {
-        id: string;
-        replyTo: { id: string } | null;
-      };
-    };
-  };
-}
-
+// The committed messages the page's socket received for `messageId`.
 async function eventsMatching(
   page: Parameters<typeof familyChatSubscriptionEvents>[0],
   messageId: string,
-): Promise<SubscriptionEvent[]> {
-  const events = (await familyChatSubscriptionEvents(
-    page,
-  )) as SubscriptionEvent[];
-  return events.filter(
-    (event) => event.result.data.familyChatMessageCommitted.id === messageId,
-  );
+): Promise<FamilyChatMessage[]> {
+  const events = await familyChatSubscriptionEvents(page);
+  return events
+    .map((event) => committedMessageOf(event))
+    .filter((message) => message.id === messageId);
 }
 
 When(
@@ -69,7 +65,7 @@ When(
       randomUUID(),
     );
     expect(target.errors, JSON.stringify(target.errors)).toBeUndefined();
-    scenario.replyTargetId = target.data?.sendFamilyChatMessage?.id as string;
+    scenario.replyTargetId = committedMessageId(target);
 
     const otherContext = await browser.newContext();
     try {
@@ -83,7 +79,7 @@ When(
         scenario.replyTargetId,
       );
       expect(reply.errors, JSON.stringify(reply.errors)).toBeUndefined();
-      scenario.replyId = reply.data?.sendFamilyChatMessage?.id as string;
+      scenario.replyId = committedMessageId(reply);
     } finally {
       await otherContext.close();
     }
@@ -94,9 +90,15 @@ Then(
   "the subscriber receives exactly one committed-message event matching that reply",
   async ({ page }) => {
     await expect
-      .poll(async () => (await eventsMatching(page, scenario.replyId)).length, {
-        timeout: 10_000,
-      })
+      .poll(
+        async () => {
+          const events = await eventsMatching(page, scenario.replyId);
+          return events.length;
+        },
+        {
+          timeout: 10_000,
+        },
+      )
       .toBe(1);
   },
 );
@@ -104,11 +106,12 @@ Then(
 Then(
   "that event's message carries a quote naming the message it answers",
   async ({ page }) => {
-    const [event] = await eventsMatching(page, scenario.replyId);
-    expect(event, "expected a subscription event for the reply").toBeDefined();
-    expect(event?.result.data.familyChatMessageCommitted.replyTo?.id).toBe(
-      scenario.replyTargetId,
-    );
+    const [message] = await eventsMatching(page, scenario.replyId);
+    expect(
+      message,
+      "expected a subscription event for the reply",
+    ).toBeDefined();
+    expect(message?.replyTo?.id).toBe(scenario.replyTargetId);
   },
 );
 
@@ -122,17 +125,15 @@ Given(
     // Same baseline-before-sending reasoning as the plain catch-up Given
     // above: afterId is exclusive-after, so the cursor must sit strictly
     // before the target as well as the reply.
-    const before = await postGraphQl<{
-      familyChatMessages: { nodes: { id: string }[] };
-    }>(
+    const before = await postGraphQl(
       page,
       page.context().request,
       `query($roomSlug: String!) { familyChatMessages(roomSlug: $roomSlug) { nodes { id } } }`,
       { roomSlug: "ruang-keluarga" },
     );
     expect(before.errors, JSON.stringify(before.errors)).toBeUndefined();
-    const knownIds = (before.data?.familyChatMessages.nodes ?? []).map((node) =>
-      Number(node.id),
+    const knownIds = selectedPageNodes(before).map((node) =>
+      Number(stringAt(node, "id", "a family chat message node")),
     );
     scenario.afterId = String(knownIds.length > 0 ? Math.max(...knownIds) : 0);
 
@@ -143,7 +144,7 @@ Given(
       randomUUID(),
     );
     expect(target.errors, JSON.stringify(target.errors)).toBeUndefined();
-    scenario.replyTargetId = target.data?.sendFamilyChatMessage?.id as string;
+    scenario.replyTargetId = committedMessageId(target);
 
     const reply = await sendFamilyChatMessage(
       page,
@@ -153,7 +154,7 @@ Given(
       scenario.replyTargetId,
     );
     expect(reply.errors, JSON.stringify(reply.errors)).toBeUndefined();
-    scenario.replyId = reply.data?.sendFamilyChatMessage?.id as string;
+    scenario.replyId = committedMessageId(reply);
   },
 );
 
@@ -207,7 +208,7 @@ Then("no committed-message event is published", async ({ page }) => {
   // did not: asserting immediately would pass even on an implementation
   // that publishes a moment later. The socket subscribed just before the
   // refused send, and nothing else commits in between, so it holds nothing.
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(PUSH_SETTLE_MS);
   expect(
     await familyChatSubscriptionEvents(page),
     "a refused reply must publish nothing",

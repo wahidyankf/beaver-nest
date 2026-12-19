@@ -4,7 +4,7 @@
 const testControlSecretName = "BNEST_TEST_CONTROL_SECRET";
 
 export function browserEnvironment(
-  environment: NodeJS.ProcessEnv,
+  environment: Readonly<NodeJS.ProcessEnv>,
 ): Record<string, string> {
   const browser: Record<string, string> = {};
 

@@ -9,6 +9,9 @@ import {
 } from "../tests/support/test-runtime.mts";
 import { cleanupStaleTestData } from "../../bnest-app/tools/test-data-cleanup.mjs";
 
+// The process.argv array holds node and this script before the arguments a caller passes on.
+const FIRST_USER_ARGUMENT = 2;
+
 const repositoryRoot = path.resolve(import.meta.dirname, "../../..");
 cleanupStaleTestData();
 const runtime = createTestRuntime("be-e2e");
@@ -26,23 +29,25 @@ try {
       "test",
       "--config",
       "apps/bnest-app-be-e2e/playwright.config.mts",
-      ...process.argv.slice(2),
+      ...process.argv.slice(FIRST_USER_ARGUMENT),
     ],
     {
       cwd: repositoryRoot,
       env: {
         ...process.env,
-        BNEST_E2E_RUNTIME_ROOT: runtime.path,
-        BNEST_E2E_SQLITE_RUNTIME_ROOT: runtime.sqlitePath,
-        BNEST_E2E_RUN_ID: runtime.runId,
         BNEST_BE_E2E_PORT: String(port),
+        BNEST_E2E_RUNTIME_ROOT: runtime.path,
+        BNEST_E2E_RUN_ID: runtime.runId,
+        BNEST_E2E_SQLITE_RUNTIME_ROOT: runtime.sqlitePath,
         BNEST_TEST_CONTROL_SECRET: testControlSecret,
       },
       stdio: "inherit",
     },
   );
 
-  if (result.error) throw result.error;
+  if (result.error) {
+    throw result.error;
+  }
   process.exitCode = result.status ?? 1;
 } finally {
   // Playwright and its servers have exited here, so nothing can still write. Any instance left under
@@ -54,5 +59,7 @@ try {
     );
     process.exitCode = 1;
   }
-  if (existsSync(runtime.path)) cleanupTestRuntime(runtime);
+  if (existsSync(runtime.path)) {
+    cleanupTestRuntime(runtime);
+  }
 }

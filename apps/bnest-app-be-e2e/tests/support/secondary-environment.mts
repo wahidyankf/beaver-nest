@@ -10,7 +10,7 @@ const testControlSecretName = "BNEST_TEST_CONTROL_SECRET";
 
 // Every variable of the environment except the test-control secret, with unset values dropped. The input is not changed.
 export function withoutControlSecret(
-  environment: NodeJS.ProcessEnv,
+  environment: Readonly<NodeJS.ProcessEnv>,
 ): Record<string, string> {
   const filtered: Record<string, string> = {};
 
@@ -27,9 +27,9 @@ export function withoutControlSecret(
 // response, the run's backup configuration, and the test layer. It starts from the inherited environment without the
 // secret, and the instance's own variables win over any inherited ones.
 export function secondaryEnvironment(
-  base: NodeJS.ProcessEnv,
-  instance: Record<string, string>,
-  options: { backupConfig: string; runId: string },
+  base: Readonly<NodeJS.ProcessEnv>,
+  instance: Readonly<Record<string, string>>,
+  options: Readonly<{ backupConfig: string; runId: string }>,
 ): Record<string, string> {
   return {
     ...withoutControlSecret(base),

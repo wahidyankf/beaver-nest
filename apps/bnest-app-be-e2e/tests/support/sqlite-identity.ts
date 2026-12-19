@@ -1,100 +1,147 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, renameSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { TestInfo } from "@playwright/test";
 import { withoutControlSecret } from "./secondary-environment.mts";
 import { chatPayload, learningPayload } from "./centralized-data";
-import { runStorageCommand, type StorageScenario } from "./sqlite-storage";
-import {
-  cleanupTestRuntime,
-  createTestRuntime,
-  type TestRuntime,
-} from "./test-runtime.mts";
+import { runStorageCommand } from "./sqlite-storage";
+import { parseJsonRecord, recordAt, stringAt } from "./json-object.mts";
+import { flatSourceName } from "./sqlite-identity-scenario";
+import type { IdentityStorageScenario } from "./sqlite-identity-scenario";
 
-// The application runs over the marked runtime root, while the flat source
-// being migrated and retired is `flat-source` inside the paired marked SQLite
-// root. Retirement removes every verified file under the root it is given, so
-// that root never holds a run marker, the database, or the application's own
-// flat root.
-export type IdentityStorageScenario = StorageScenario & {
-  pairedRuntime: TestRuntime;
-};
+// The parts of a spawnSync result read here. spawnSync leaves stdout and stderr undefined when the command cannot
+// start, which its declared return type omits.
+interface SpawnedText {
+  status: number | null;
+  stderr?: string;
+  stdout?: string;
+}
 
-export type SyntheticIdentity = { username: string; password: string };
+export interface SyntheticIdentity {
+  readonly username: string;
+  readonly password: string;
+}
 
-type EvalResult = { status: number; stdout: string; stderr: string };
+interface EvalResult {
+  readonly status: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
 type StoredRecord = Record<string, unknown>;
 
-export type JourneyEvidence = {
+export interface JourneyEvidence {
   userId: string;
   chat: StoredRecord;
   learning: StoredRecord;
   theme: StoredRecord;
-};
+}
 
-export type FutureWriteEvidence = {
+export interface FutureWriteEvidence {
   routed: { session: StoredRecord; theme: StoredRecord };
   sqlite: { session: StoredRecord; theme: StoredRecord };
   flatBeforeRollback: { session: string; theme: string };
   rollback: { session: StoredRecord; theme: StoredRecord };
-};
+}
 
-export type RestartEvidence = {
+export interface RestartEvidence {
   setupStatus: string;
   userId: string;
   chat: StoredRecord;
   learning: StoredRecord;
-  theme: string;
+  theme: unknown;
   afterLogout: string;
-};
+}
 
-export type RetirementEvidence = {
+export interface RetirementEvidence {
   retired: StoredRecord;
   presentBefore: string[];
   presentAfter: string[];
-};
+}
 
 const repositoryRoot = process.cwd();
 const appDirectory = path.join(repositoryRoot, "apps/bnest-app");
 const evidenceMarker = "BNEST_E2E_IDENTITY_EVIDENCE=";
-const flatSourceName = "flat-source";
 const identitySources = [
   "system/bootstrap.json",
   "system/accounts",
   "system/usernames",
 ];
 
-export function isolatedIdentityStorageScenario(
-  testInfo: TestInfo,
-  label: string,
-): IdentityStorageScenario {
-  const digest = createHash("sha256")
-    .update(
-      `${testInfo.project.name}:${testInfo.file}:${testInfo.title}:${label}`,
-    )
-    .digest("hex")
-    .slice(0, 12);
-  const runtime = createTestRuntime(`sqlite-identity-${digest}`);
-  const pointerDirectory = path.join(runtime.path, "storage-config");
-  mkdirSync(pointerDirectory, { recursive: true });
-  const flatRoot = path.join(runtime.sqlitePath, flatSourceName);
-  mkdirSync(flatRoot);
+function parseEvidence(result: EvalResult): Record<string, unknown> {
+  if (result.status !== 0) {
+    throw new Error(`storage evaluation failed: ${result.stderr}`);
+  }
+
+  const encoded = result.stdout
+    .split("\n")
+    .find((line) => line.startsWith(evidenceMarker))
+    ?.slice(evidenceMarker.length);
+  if (encoded === undefined || encoded === "") {
+    throw new Error("storage evaluation printed no evidence");
+  }
+
+  return parseJsonRecord(encoded, "the storage evidence");
+}
+
+export function runStorageEval(
+  scenario: IdentityStorageScenario,
+  expression: string,
+): EvalResult {
+  const realHome = os.homedir();
+  const result: SpawnedText = spawnSync("mix", ["run", "-e", expression], {
+    cwd: appDirectory,
+    encoding: "utf8",
+    // A storage CLI process never calls the control routes, so it starts without the test-control secret.
+    env: {
+      ...withoutControlSecret(process.env),
+      ASDF_DATA_DIR:
+        process.env["ASDF_DATA_DIR"] ?? path.join(realHome, ".asdf"),
+      ASDF_DIR: process.env["ASDF_DIR"] ?? path.join(realHome, ".asdf"),
+      BNEST_IDENTITY_CUTOVER: "true",
+      BNEST_RUNTIME_ROOT: scenario.pairedRuntime.path,
+      BNEST_STORAGE_CONFIG: scenario.pointerPath,
+      BNEST_TEST_LAYER: "integration",
+      BNEST_TEST_RUN_ID: scenario.runId,
+      HOME: realHome,
+      MIX_ENV: "test",
+    },
+  });
 
   return {
-    flatRoot,
-    pointerPath: path.join(pointerDirectory, "storage.json"),
-    homeDirectory: os.homedir(),
-    runId: runtime.runId,
-    pairedRuntime: runtime,
+    status: result.status ?? 1,
+    stderr: result.stderr ?? "",
+    stdout: result.stdout ?? "",
   };
 }
 
-export function cleanupIdentityStorageScenario(
+function runStorageEvidence(
   scenario: IdentityStorageScenario,
-): void {
-  cleanupTestRuntime(scenario.pairedRuntime);
+  expression: string,
+): Record<string, unknown> {
+  return parseEvidence(runStorageEval(scenario, expression));
+}
+
+// The two records of one kind pair (session and theme) that a future-write evidence map holds.
+function recordPair(
+  evidence: Readonly<Record<string, unknown>>,
+  key: string,
+): { session: Record<string, unknown>; theme: Record<string, unknown> } {
+  const pair = recordAt(evidence, key, "the future-write evidence");
+  return {
+    session: recordAt(pair, "session", key),
+    theme: recordAt(pair, "theme", key),
+  };
+}
+
+// A JSON string literal is also a valid Elixir string literal for the
+// printable, `#`-free values used here; anything else is refused.
+function elixirString(value: string): string {
+  if (!/^[ -~]*$/u.test(value) || value.includes("#")) {
+    throw new Error(
+      "Refusing to embed an unsafe value in an Elixir expression",
+    );
+  }
+  return JSON.stringify(value);
 }
 
 // The production bootstrap and record writes run against the application's
@@ -104,7 +151,7 @@ export function seedFlatIdentityJourney(
   scenario: IdentityStorageScenario,
   identity: SyntheticIdentity,
 ): JourneyEvidence {
-  const evidence = runStorageEvidence<JourneyEvidence>(
+  const journey = runStorageEvidence(
     scenario,
     `
     alias BnestApp.Storage.Domain.Normalizer
@@ -123,6 +170,13 @@ export function seedFlatIdentityJourney(
     `,
   );
 
+  const what = "the journey evidence";
+  const evidence: JourneyEvidence = {
+    chat: recordAt(journey, "chat", what),
+    learning: recordAt(journey, "learning", what),
+    theme: recordAt(journey, "theme", what),
+    userId: stringAt(journey, "userId", what),
+  };
   const sources = [...identitySources, path.join("users", evidence.userId)];
   for (const relative of sources) {
     const target = path.join(scenario.flatRoot, relative);
@@ -143,7 +197,7 @@ export function writeAfterSwitch(
   userId: string,
   theme: string,
 ): FutureWriteEvidence {
-  return runStorageEvidence<FutureWriteEvidence>(
+  const written = runStorageEvidence(
     scenario,
     `
     alias BnestApp.Storage.Adapters.{FileRecordBackend, SqliteCoordinator, SqliteRecordBackend}
@@ -171,6 +225,20 @@ export function writeAfterSwitch(
     IO.puts(${elixirString(evidenceMarker)} <> Jason.encode!(%{routed: routed, sqlite: stored, flatBeforeRollback: flat, rollback: rollback}))
     `,
   );
+  const flat = recordAt(
+    written,
+    "flatBeforeRollback",
+    "the future-write evidence",
+  );
+  return {
+    flatBeforeRollback: {
+      session: stringAt(flat, "session", "flatBeforeRollback"),
+      theme: stringAt(flat, "theme", "flatBeforeRollback"),
+    },
+    rollback: recordPair(written, "rollback"),
+    routed: recordPair(written, "routed"),
+    sqlite: recordPair(written, "sqlite"),
+  };
 }
 
 // Production retirement (`BnestApp.Storage.retire/3`, which
@@ -182,7 +250,7 @@ export function writeAfterSwitch(
 export function retireFlatIdentitySources(
   scenario: IdentityStorageScenario,
 ): RetirementEvidence {
-  const flatRoot = scenario.flatRoot;
+  const { flatRoot } = scenario;
   if (
     flatRoot !== path.join(scenario.pairedRuntime.sqlitePath, flatSourceName) ||
     lstatSync(flatRoot).isSymbolicLink()
@@ -190,12 +258,12 @@ export function retireFlatIdentitySources(
     throw new Error("Identity retirement requires its scoped flat source");
   }
 
-  const present = () =>
+  const present = (): string[] =>
     identitySources.filter((relative) =>
       existsSync(path.join(flatRoot, relative)),
     );
   const presentBefore = present();
-  const evidence = parseEvidence<{ retired: StoredRecord }>(
+  const evidence = parseEvidence(
     runStorageCommand(scenario, "run", [
       "--no-start",
       "-e",
@@ -211,7 +279,11 @@ export function retireFlatIdentitySources(
     ]),
   );
 
-  return { retired: evidence.retired, presentBefore, presentAfter: present() };
+  return {
+    presentAfter: present(),
+    presentBefore,
+    retired: recordAt(evidence, "retired", "the retirement evidence"),
+  };
 }
 
 // A fresh application process over the switched storage.
@@ -219,7 +291,7 @@ export function restartJourney(
   scenario: IdentityStorageScenario,
   identity: SyntheticIdentity,
 ): RestartEvidence {
-  return runStorageEvidence<RestartEvidence>(
+  const restarted = runStorageEvidence(
     scenario,
     `
     alias BnestApp.Storage.Records
@@ -234,67 +306,13 @@ export function restartJourney(
     IO.puts(${elixirString(evidenceMarker)} <> Jason.encode!(%{setupStatus: setup_status, userId: user_id, chat: chat, learning: learning, theme: theme, afterLogout: after_logout}))
     `,
   );
-}
-
-export function runStorageEval(
-  scenario: IdentityStorageScenario,
-  expression: string,
-): EvalResult {
-  const realHome = os.homedir();
-  const result = spawnSync("mix", ["run", "-e", expression], {
-    cwd: appDirectory,
-    // A storage CLI process never calls the control routes, so it starts without the test-control secret.
-    env: {
-      ...withoutControlSecret(process.env),
-      MIX_ENV: "test",
-      HOME: realHome,
-      BNEST_IDENTITY_CUTOVER: "true",
-      BNEST_RUNTIME_ROOT: scenario.pairedRuntime.path,
-      BNEST_STORAGE_CONFIG: scenario.pointerPath,
-      BNEST_TEST_LAYER: "integration",
-      BNEST_TEST_RUN_ID: scenario.runId,
-      ASDF_DIR: process.env["ASDF_DIR"] ?? path.join(realHome, ".asdf"),
-      ASDF_DATA_DIR:
-        process.env["ASDF_DATA_DIR"] ?? path.join(realHome, ".asdf"),
-    },
-    encoding: "utf8",
-  });
-
+  const what = "the restart evidence";
   return {
-    status: result.status ?? 1,
-    stdout: result.stdout ?? "",
-    stderr: result.stderr ?? "",
+    afterLogout: stringAt(restarted, "afterLogout", what),
+    chat: recordAt(restarted, "chat", what),
+    learning: recordAt(restarted, "learning", what),
+    setupStatus: stringAt(restarted, "setupStatus", what),
+    theme: restarted["theme"],
+    userId: stringAt(restarted, "userId", what),
   };
-}
-
-function runStorageEvidence<T>(
-  scenario: IdentityStorageScenario,
-  expression: string,
-): T {
-  return parseEvidence<T>(runStorageEval(scenario, expression));
-}
-
-function parseEvidence<T>(result: EvalResult): T {
-  if (result.status !== 0) {
-    throw new Error(`storage evaluation failed: ${result.stderr}`);
-  }
-
-  const encoded = result.stdout
-    .split("\n")
-    .find((line) => line.startsWith(evidenceMarker))
-    ?.slice(evidenceMarker.length);
-  if (!encoded) throw new Error("storage evaluation printed no evidence");
-
-  return JSON.parse(encoded) as T;
-}
-
-// A JSON string literal is also a valid Elixir string literal for the
-// printable, `#`-free values used here; anything else is refused.
-function elixirString(value: string): string {
-  if (!/^[ -~]*$/u.test(value) || value.includes("#")) {
-    throw new Error(
-      "Refusing to embed an unsafe value in an Elixir expression",
-    );
-  }
-  return JSON.stringify(value);
 }

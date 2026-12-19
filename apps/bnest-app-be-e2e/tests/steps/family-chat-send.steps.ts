@@ -1,4 +1,4 @@
-// family_chat_graphql.feature's send and idempotent-retry scenarios, posted
+// `family_chat_graphql.feature`'s send and idempotent-retry scenarios, posted
 // at the exact origin by the member the Background logged in.
 //
 // The client message ID is never exposed over GraphQL, so "the room holds
@@ -28,16 +28,28 @@ import {
 } from "../support/family-chat-state";
 import { newestFamilyChatMessageId } from "../support/graphql";
 
+// The grapheme limit of a message body.
+const MAX_GRAPHEMES = 4000;
+// Five combining marks on one base letter, repeated 1500 times: 16.5 KB in fewer than 4000 graphemes.
+const COMBINING_MARKS = 5;
+const HEAVY_GRAPHEMES = 1500;
+
 const { Given, Then, When } = createBdd();
 
 // The outline's `<body>` tokens name the invalid bodies the server must
 // refuse; the real bodies are built here.
 function expandBody(body: string): string {
-  if (body === "whitespace-only-body") return "   \n\t  ";
-  if (body === "over-4000-graphemes-normalized-body") return "a".repeat(4001);
+  if (body === "whitespace-only-body") {
+    return "   \n\t  ";
+  }
+  if (body === "over-4000-graphemes-normalized-body") {
+    return "a".repeat(MAX_GRAPHEMES + 1);
+  }
   // One base letter and five combining marks is one grapheme of 11 bytes, so
   // this crosses 16 KiB while staying under 4000 graphemes.
-  if (body === "over-16-kib-body") return `e${"́".repeat(5)}`.repeat(1500);
+  if (body === "over-16-kib-body") {
+    return `e${"́".repeat(COMBINING_MARKS)}`.repeat(HEAVY_GRAPHEMES);
+  }
   return body;
 }
 
@@ -77,7 +89,7 @@ Then(
   "the response reports the sender's real display username, not their raw user ID",
   () => {
     const message = sentMessage();
-    const username = scenarioIdentity().admin.username;
+    const { username } = scenarioIdentity().admin;
     expect(message?.senderDisplayName).toBe(username);
     expect(message?.senderId).not.toBe(username);
   },
@@ -170,9 +182,8 @@ Then(
   "that message's quote still names the reply target committed first",
   async ({ page }) => {
     expect(sentMessage()?.replyTo?.id).toBe(scenario.replyTargetId);
-    const stored = (await sinceBaseline(page)).find(
-      (node) => node.id === scenario.originalId,
-    );
+    const messages = await sinceBaseline(page);
+    const stored = messages.find((node) => node.id === scenario.originalId);
     expect(stored?.replyTo?.id).toBe(scenario.replyTargetId);
   },
 );

@@ -21,13 +21,15 @@ import {
 import {
   instanceHostFiles,
   presentHostFiles,
-  type InstanceHostFiles,
 } from "../support/instance-host-files.mts";
+import type { InstanceHostFiles } from "../support/instance-host-files.mts";
 import { flatAccountFiles, runBaseLeaks } from "../support/test-runtime.mts";
 import type { SpawnedInstance } from "../support/testing-control-records.mts";
 
+const HTTP_OK = 200;
+
 // Bindings for test_isolation.feature, the lifecycle scenarios (the testing-guard and invalid-username scenarios live in
-// test_isolation_guards.steps.ts). The Before hook in lifecycle.steps.ts spawns an instance for every scenario, so a
+// test-isolation-guards.steps.ts). The Before hook in lifecycle.steps.ts spawns an instance for every scenario, so a
 // scenario's first step, its Given, ends that instance. playwright-bdd matches a step by its text alone, so one binding
 // serves the Given and the Then of "no test instance is current". It ends an instance only as the first step (see
 // isScenarioPrecondition). Control calls use Node fetch through the shared client, never Playwright's request context.
@@ -41,13 +43,13 @@ import type { SpawnedInstance } from "../support/testing-control-records.mts";
 const { Before, BeforeStep, Given, Then, When } = createBdd();
 
 // Facts one step leaves for a later step of the same scenario. It starts empty for every scenario.
-type Carried = {
+interface Carried {
   deletedInstanceId?: string;
   deletedHostFiles?: InstanceHostFiles;
   previousInstance?: SpawnedInstance;
   previousUserId?: string;
   spawned?: SpawnedInstance;
-};
+}
 
 let carried: Carried = {};
 // Steps of the current scenario that have started, counted before each step runs.
@@ -63,7 +65,9 @@ Before(() => {
 });
 
 function required<T>(value: T | undefined, what: string): T {
-  if (value === undefined) throw new Error(`the scenario has no ${what}`);
+  if (value === undefined) {
+    throw new Error(`the scenario has no ${what}`);
+  }
   return value;
 }
 
@@ -71,13 +75,14 @@ function required<T>(value: T | undefined, what: string): T {
 // reports none. Any later step only checks, so an instance that a When left current fails here instead of being ended.
 async function noCurrentInstance(): Promise<void> {
   const testing = testingControl();
-  if (
-    isScenarioPrecondition(stepsStarted) &&
-    (await testing.state()).instance !== null
-  ) {
-    await instanceLifecycle().end();
+  if (isScenarioPrecondition(stepsStarted)) {
+    const before = await testing.state();
+    if (before.instance !== null) {
+      await instanceLifecycle().end();
+    }
   }
-  expect((await testing.state()).instance).toBeNull();
+  const after = await testing.state();
+  expect(after.instance).toBeNull();
 }
 
 // --- Shared --------------------------------------------------------------------
@@ -86,9 +91,8 @@ Given("no test instance is current", noCurrentInstance);
 
 Given("a test instance is current", async () => {
   const instance = currentInstance();
-  expect((await testingControl().state()).instance?.instanceId).toBe(
-    instance.instanceId,
-  );
+  const state = await testingControl().state();
+  expect(state.instance?.instanceId).toBe(instance.instanceId);
 });
 
 // --- Scenario: a spawned instance with no seeded accounts starts empty ---------
@@ -119,7 +123,7 @@ Then(
       ),
     ).toEqual([]);
     const response = await page.goto("/setup");
-    expect(response?.status()).toBe(200);
+    expect(response?.status()).toBe(HTTP_OK);
     await expect(
       page.getByRole("heading", { name: "Create the first family accounts" }),
     ).toBeVisible();
@@ -142,7 +146,7 @@ Then(
 
 Given("a test spawned an instance and created an account in it", () => {
   const instance = currentInstance();
-  const account = instance.accounts[0];
+  const [account] = instance.accounts;
   if (account === undefined) {
     throw new Error("the previous test instance has no seeded account");
   }
@@ -224,12 +228,24 @@ Then(
 
 Then("the instance stays current until the test deletes it", async () => {
   const spawned = required(carried.spawned, "spawned instance");
-  expect((await testingControl().state()).instance?.instanceId).toBe(
-    spawned.instanceId,
-  );
+  const state = await testingControl().state();
+  expect(state.instance?.instanceId).toBe(spawned.instanceId);
 });
 
 // --- Scenario: teardown removes the instance from the running server --------
+
+// The run roots the runner created, the same ones the server validates.
+function runRoots(): {
+  flatRunRoot: string;
+  runId: string;
+  sqliteRunRoot: string;
+} {
+  return {
+    flatRunRoot: process.env["BNEST_E2E_RUNTIME_ROOT"] ?? "",
+    runId: process.env["BNEST_E2E_RUN_ID"] ?? "",
+    sqliteRunRoot: process.env["BNEST_E2E_SQLITE_RUNTIME_ROOT"] ?? "",
+  };
+}
 
 When("the test deletes the instance", async ({ browser }) => {
   carried.deletedInstanceId = currentInstance().instanceId;
@@ -246,7 +262,8 @@ When("the test deletes the instance", async ({ browser }) => {
 });
 
 Then("the server reports no current instance", async () => {
-  expect((await testingControl().state()).instance).toBeNull();
+  const state = await testingControl().state();
+  expect(state.instance).toBeNull();
 });
 
 Then("a second delete of that instance is refused", async () => {
@@ -260,15 +277,6 @@ Then("a second delete of that instance is refused", async () => {
 
 // --- Scenario: teardown removes every host file the instance made -----------
 
-// The run roots the runner created, the same ones the server validates.
-function runRoots() {
-  return {
-    flatRunRoot: process.env["BNEST_E2E_RUNTIME_ROOT"] ?? "",
-    sqliteRunRoot: process.env["BNEST_E2E_SQLITE_RUNTIME_ROOT"] ?? "",
-    runId: process.env["BNEST_E2E_RUN_ID"] ?? "",
-  };
-}
-
 Then(
   "no instance directory, storage pointer, or backup configuration file for that instance remains",
   () => {
@@ -280,6 +288,6 @@ Then(
 Then("the run root holds no database file", () => {
   const { flatRunRoot, sqliteRunRoot, runId } = runRoots();
   expect(
-    runBaseLeaks({ path: flatRunRoot, sqlitePath: sqliteRunRoot, runId }),
+    runBaseLeaks({ path: flatRunRoot, runId, sqlitePath: sqliteRunRoot }),
   ).toEqual([]);
 });

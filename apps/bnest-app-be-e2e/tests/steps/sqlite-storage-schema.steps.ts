@@ -4,8 +4,8 @@ import {
   isolatedStorageScenario,
   readPointer,
   runStorageCommand,
-  type StorageScenario,
 } from "../support/sqlite-storage";
+import type { StorageScenario } from "../support/sqlite-storage";
 import {
   declaredMigrationSet,
   inspectSchema,

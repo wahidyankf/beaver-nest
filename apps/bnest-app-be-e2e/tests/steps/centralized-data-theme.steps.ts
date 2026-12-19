@@ -3,7 +3,7 @@ import { createBdd } from "playwright-bdd";
 import { recordSnapshot, setSources } from "../support/centralized-data";
 import { currentIdentities, userIdFor } from "../support/instance-identities";
 
-// Bindings for the no-explicit-theme scenario of centralized_data.feature. Split from centralized_data.steps.ts to keep
+// Bindings for the no-explicit-theme scenario of centralized_data.feature. Split from centralized-data.steps.ts to keep
 // each file within the lint line limit.
 //
 // @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: Importing with no explicit browser theme leaves the theme at the system default

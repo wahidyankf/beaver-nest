@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { runId, testingControl } from "../support/active-instance.mts";
+import { isRecord } from "../support/json-object.mts";
 
 // E2E bindings for runtime_configuration.feature's
 // `BNEST_CODEX_RUNNER and BNEST_CODEX_MODELS_RUNNER choose the chat and model-discovery runners` outline (BN-CFG-06).
@@ -16,12 +17,12 @@ import { runId, testingControl } from "../support/active-instance.mts";
 
 const { Before, Given, Then, When } = createBdd();
 
-type Carried = {
+interface Carried {
   runner?: string;
   modelsRunner?: string;
   modelIds?: string[];
   fixtureReply?: string;
-};
+}
 
 let carried: Carried = {};
 
@@ -30,7 +31,9 @@ Before(() => {
 });
 
 function required<T>(value: T | undefined, what: string): T {
-  if (value === undefined) throw new Error(`the scenario has no ${what}`);
+  if (value === undefined) {
+    throw new Error(`the scenario has no ${what}`);
+  }
   return value;
 }
 
@@ -44,20 +47,28 @@ function fixtureRunners(): { chat: string; models: string } {
   };
 }
 
-function runNode(script: string, args: string[], input?: string): string {
+function runNode(
+  script: string,
+  args: readonly string[],
+  input?: string,
+): string {
   const result = spawnSync("node", [script, ...args], {
     encoding: "utf8",
     input,
     timeout: 30_000,
   });
-  if (result.error) throw result.error;
+  if (result.error) {
+    throw result.error;
+  }
   expect(result.status).toBe(0);
-  return result.stdout ?? "";
+  return result.stdout;
 }
 
 // The derivation the unit layer proves, mirrored so the row reads the same way at this layer.
 function expectedRunner(raw: string): string {
-  if (raw === "(unset)") return "(bundled)";
+  if (raw === "(unset)") {
+    return "(bundled)";
+  }
   return raw;
 }
 
@@ -69,9 +80,9 @@ function expectedSession(runner: string, modelsRunner: string): string {
 
 Given(
   "BNEST_CODEX_RUNNER is {string} and BNEST_CODEX_MODELS_RUNNER is {string}",
-  // oxlint-disable-next-line eslint/no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern -- playwright-bdd needs a destructured fixtures parameter
   ({}, runner: string, modelsRunner: string) => {
-    carried = { runner, modelsRunner };
+    carried = { modelsRunner, runner };
   },
 );
 
@@ -83,26 +94,30 @@ When("the Codex runners are derived", async () => {
   expect(existsSync(scripts.chat)).toBe(true);
   expect(existsSync(scripts.models)).toBe(true);
   // The models runner answers the fixture catalog the chat scenarios select from.
-  const modelIds = (
-    JSON.parse(runNode(scripts.models, [])) as { id: string }[]
-  ).map((model) => model.id);
+  const models: unknown = JSON.parse(runNode(scripts.models, []));
+  expect(Array.isArray(models), "the models runner answers a list").toBe(true);
+  const modelIds = (Array.isArray(models) ? models : []).flatMap(
+    (model: unknown) =>
+      isRecord(model) && typeof model["id"] === "string" ? [model["id"]] : [],
+  );
   expect(modelIds).toContain("gpt-6-luna");
   // A fixture reply is observed: the chat runner answers the sandbox report for a test prompt.
   const reply = runNode(
     scripts.chat,
     [process.cwd(), "gpt-6-luna", "high", "", "read-only"],
-    `${JSON.stringify({ type: "prompt", prompt: "Report sandbox mode" })}\n`,
+    `${JSON.stringify({ prompt: "Report sandbox mode", type: "prompt" })}\n`,
   );
   expect(reply).toContain("Fixture sandbox: read-only");
   expect(reply).toContain('"turn_completed"');
   // The e2e server under test is up while its configured runners answer.
-  expect((await testingControl().state()).runId).toBe(runId());
-  carried = { ...carried, modelIds, fixtureReply: reply };
+  const state = await testingControl().state();
+  expect(state.runId).toBe(runId());
+  carried = { ...carried, fixtureReply: reply, modelIds };
 });
 
 Then(
   "the chat runner is {string} and the models runner is {string} and the test profile selects {string}",
-  // oxlint-disable-next-line eslint/no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern -- playwright-bdd needs a destructured fixtures parameter
   ({}, chat: string, models: string, session: string) => {
     const runner = required(carried.runner, "runner value");
     const modelsRunner = required(carried.modelsRunner, "models runner value");

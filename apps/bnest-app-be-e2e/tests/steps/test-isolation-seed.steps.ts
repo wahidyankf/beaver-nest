@@ -12,14 +12,11 @@ import {
   plannedAccount,
 } from "../support/test-instance-lifecycle.mts";
 import { testUsername } from "../support/test-instance-accounts.mts";
-import {
-  TestingControlError,
-  type SeedResult,
-  type TestingSeed,
-} from "../support/testing-control.mts";
+import { TestingControlError } from "../support/testing-control.mts";
+import type { SeedResult, TestingSeed } from "../support/testing-control.mts";
 
 // Bindings for test_isolation.feature, the seed-once and 409-conflict scenarios.
-// Split from test_isolation.steps.ts (max-lines): scenarios never span the two
+// Split from test-isolation.steps.ts (max-lines): scenarios never span the two
 // files, so each file keeps its own scenario state and Before hook.
 //
 // @scenario specs/apps/bnest/app-be/behaviours/test_isolation.feature: POST /instances/:id/seed applies a seed once per key
@@ -30,20 +27,20 @@ import {
 const { Before, Given, Then, When } = createBdd();
 
 // Facts one step leaves for a later step of the same scenario. It starts empty for every scenario.
-type Carried = {
+interface Carried {
   seedAnswer?: SeedResult;
   seedRecordsBeforeRepeat?: number;
   conflict?: ConflictAnswer;
-};
+}
 
 // The answer a refused request gave, as the client's typed error reads it. `sent` lists the values the request carried.
-type ConflictAnswer = {
-  code: string;
-  status: number | null;
-  detail: string;
-  path: string | null;
-  sent: string[];
-};
+interface ConflictAnswer {
+  readonly code: string;
+  readonly status: number | null;
+  readonly detail: string;
+  readonly path: string | null;
+  readonly sent: readonly string[];
+}
 
 let carried: Carried = {};
 
@@ -52,7 +49,9 @@ Before(() => {
 });
 
 function required<T>(value: T | undefined, what: string): T {
-  if (value === undefined) throw new Error(`the scenario has no ${what}`);
+  if (value === undefined) {
+    throw new Error(`the scenario has no ${what}`);
+  }
   return value;
 }
 
@@ -64,22 +63,25 @@ const conflictLabel = "e2e-conflict-probe";
 const otherRunId = "e2e-other-run";
 
 // The one account a seed adds: the instance's own username form under the role `seed`, which no planned account uses.
-function seededAccount(instanceId: string, roles: string[]) {
+function seededAccount(
+  instanceId: string,
+  roles: readonly string[],
+): { password: string; roles: string[]; username: string } {
   return {
-    username: testUsername("seed", instanceId),
     password: plannedAccount(instanceId, "parent").password,
-    roles,
+    roles: [...roles],
+    username: testUsername("seed", instanceId),
   };
 }
 
-function seedBody(instanceId: string, roles: string[]): TestingSeed {
+function seedBody(instanceId: string, roles: readonly string[]): TestingSeed {
   return { accounts: [seededAccount(instanceId, roles)] };
 }
 
 // The typed error a refused request raises, or a failure when the request was answered instead.
 async function conflictOf(
   request: Promise<unknown>,
-  sent: string[],
+  sent: readonly string[],
 ): Promise<ConflictAnswer> {
   try {
     await request;
@@ -87,10 +89,10 @@ async function conflictOf(
     if (error instanceof TestingControlError) {
       return {
         code: error.code,
-        status: error.status,
         detail: error.detail,
         path: error.path,
         sent,
+        status: error.status,
       };
     }
     throw error;
@@ -102,10 +104,10 @@ Given("a test seeded a current instance under a seed key", async () => {
   const instance = currentInstance();
   expect(
     await testingControl().seedInstance(instance.instanceId, {
-      seedKey,
       seed: seedBody(instance.instanceId, ["parents"]),
+      seedKey,
     }),
-  ).toEqual({ seedKey, applied: true });
+  ).toEqual({ applied: true, seedKey });
 });
 
 When("a test seeds the current instance under a new seed key", async () => {
@@ -113,8 +115,8 @@ When("a test seeds the current instance under a new seed key", async () => {
   carried.seedAnswer = await testingControl().seedInstance(
     instance.instanceId,
     {
-      seedKey,
       seed: seedBody(instance.instanceId, ["parents"]),
+      seedKey,
     },
   );
 });
@@ -122,7 +124,7 @@ When("a test seeds the current instance under a new seed key", async () => {
 Then(
   "the seed answers applied true and the seeded account can log in",
   async ({ page }) => {
-    expect(carried.seedAnswer).toEqual({ seedKey, applied: true });
+    expect(carried.seedAnswer).toEqual({ applied: true, seedKey });
     await login(page, seededAccount(currentInstance().instanceId, ["parents"]));
   },
 );
@@ -133,15 +135,15 @@ When("the test repeats that seed key with the same body", async () => {
   carried.seedAnswer = await testingControl().seedInstance(
     instance.instanceId,
     {
-      seedKey,
       seed: seedBody(instance.instanceId, ["parents"]),
+      seedKey,
     },
   );
 });
 
 // The seeded account is one record in SQLite, so an equal count after the repeat means no account was written.
 Then("the repeat answers applied false and writes no new account", () => {
-  expect(carried.seedAnswer).toEqual({ seedKey, applied: false });
+  expect(carried.seedAnswer).toEqual({ applied: false, seedKey });
   const before = required(carried.seedRecordsBeforeRepeat, "record count");
   expect(before).toBeGreaterThan(0);
   expect(instanceRowCounts().bnest_records).toBe(before);
@@ -152,8 +154,8 @@ When(
   async () => {
     carried.conflict = await conflictOf(
       testingControl().spawnInstance({
-        runId: otherRunId,
         label: conflictLabel,
+        runId: otherRunId,
       }),
       [otherRunId, conflictLabel],
     );
@@ -163,7 +165,7 @@ When(
 When("a test asks the server to spawn an instance", async () => {
   const ownRunId = activeRunId();
   carried.conflict = await conflictOf(
-    testingControl().spawnInstance({ runId: ownRunId, label: conflictLabel }),
+    testingControl().spawnInstance({ label: conflictLabel, runId: ownRunId }),
     [ownRunId, conflictLabel],
   );
 });
@@ -172,8 +174,8 @@ When("a test seeds an instance that is not current", async () => {
   const absent = newInstanceId();
   carried.conflict = await conflictOf(
     testingControl().seedInstance(absent, {
-      seedKey,
       seed: seedBody(absent, ["parents"]),
+      seedKey,
     }),
     [absent, seedKey],
   );
@@ -185,8 +187,8 @@ When(
     const instance = currentInstance();
     carried.conflict = await conflictOf(
       testingControl().seedInstance(instance.instanceId, {
-        seedKey,
         seed: seedBody(instance.instanceId, ["admin"]),
+        seedKey,
       }),
       [instance.instanceId, seedKey],
     );
@@ -195,12 +197,12 @@ When(
 
 Then(
   "the response is a 409 answer with the code {string}",
-  // oxlint-disable-next-line eslint/no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern -- playwright-bdd needs a destructured fixtures parameter
   ({}, code: string) => {
     const answer = required(carried.conflict, "conflicting request");
-    expect({ status: answer.status, code: answer.code }).toEqual({
-      status: 409,
+    expect({ code: answer.code, status: answer.status }).toEqual({
       code,
+      status: 409,
     });
   },
 );

@@ -18,12 +18,19 @@ import { currentIdentities, userIdFor } from "../support/instance-identities";
 import { importCount, instanceRecord } from "../support/instance-records";
 import { putTheme } from "../support/theme-preference";
 
+// The chat, Sifat Allah, and theme sources the browser holds.
+const RECOGNIZED_SOURCES = 3;
+// The original question and its answer.
+const ORIGINAL_MESSAGES = 2;
+
+const HTTP_NO_CONTENT = 204;
+
 // Trimmed from bnest-app-e2e's centralized_data.steps.ts to this project's owned scenarios (import/theme/rejection/
 // idempotency/staleness, and the server-persistence halves of the accepted-import and Codex-resume scenarios); the
 // browser-key-clearing and fresh-conversation-report halves moved to bnest-app-fe-e2e. Every record is read from the
 // current test instance's database through production's record read, never from a file. The interrupted-import
-// scenario's bindings live in centralized_data_import.steps.ts; the theme scenario's live in
-// centralized_data_theme.steps.ts.
+// scenario's bindings live in centralized-data-import.steps.ts; the theme scenario's live in
+// centralized-data-theme.steps.ts.
 //
 // @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: Confirming the recognized browser imports reports each source accepted and serves the imported data back to the user
 // @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: Unknown, malformed, or oversized browser input is rejected without source deletion
@@ -98,7 +105,7 @@ Then(
 );
 
 Then("Bnest reports each source as accepted and verified", () => {
-  expect(importCount(adminId())).toBeGreaterThanOrEqual(3);
+  expect(importCount(adminId())).toBeGreaterThanOrEqual(RECOGNIZED_SOURCES);
 });
 
 Then(
@@ -161,9 +168,9 @@ Given(
   "a recognized browser source and an unrelated browser key exist",
   async ({ page }) => {
     await setSources(page, { chat: chatPayload, learning: null, theme: null });
-    await page.evaluate(() =>
-      localStorage.setItem("unrelated.test-key", "keep-me"),
-    );
+    await page.evaluate(() => {
+      localStorage.setItem("unrelated.test-key", "keep-me");
+    });
   },
 );
 
@@ -172,7 +179,7 @@ When(
   async ({ page }) => {
     await confirmImports(page);
     // The preference is written through PUT /preferences/theme, the same surface the removed control used (ADR 005).
-    expect(await putTheme(page, "dark")).toBe(204);
+    expect(await putTheme(page, "dark")).toBe(HTTP_NO_CONTENT);
   },
 );
 
@@ -226,21 +233,21 @@ Given(
 
     const unavailable = JSON.stringify({
       ...JSON.parse(chatPayload),
-      thread_id: "unavailable-thread",
       messages: [
         {
+          content: "Original question",
           id: 1,
           role: "visitor",
-          content: "Original question",
           update_count: 0,
         },
         {
+          content: "Original answer",
           id: 2,
           role: "assistant",
-          content: "Original answer",
           update_count: 1,
         },
       ],
+      thread_id: "unavailable-thread",
     });
     await setSources(page, { chat: unavailable, learning: null, theme: null });
     await confirmImports(page);
@@ -279,9 +286,9 @@ Then("Bnest preserves the transcript", async ({ page }) => {
   await expect
     .poll(() => readChatState(childId()).messages.length, {
       message: "the server has not persisted the original transcript",
-      timeout: 30000,
+      timeout: 30_000,
     })
-    .toBeGreaterThanOrEqual(2);
+    .toBeGreaterThanOrEqual(ORIGINAL_MESSAGES);
   const chat = readChatState(childId());
   expect(
     chat.thread_id,

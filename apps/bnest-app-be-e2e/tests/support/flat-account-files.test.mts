@@ -10,12 +10,14 @@ import { flatAccountFiles } from "./test-runtime.mts";
 function temporaryFlatRoot(): { root: string; cleanup: () => void } {
   const base = mkdtempSync(path.join(os.tmpdir(), "bnest-flat-root-test-"));
   return {
+    cleanup: () => {
+      rmSync(base, { force: true, recursive: true });
+    },
     root: path.join(base, "instance"),
-    cleanup: () => rmSync(base, { recursive: true, force: true }),
   };
 }
 
-test("lists every account, username, and user file under a flat root", () => {
+await test("lists every account, username, and user file under a flat root", () => {
   const { root, cleanup } = temporaryFlatRoot();
 
   try {
@@ -38,7 +40,7 @@ test("lists every account, username, and user file under a flat root", () => {
   }
 });
 
-test("an empty flat root has no account files, and an absent root is refused", () => {
+await test("an empty flat root has no account files, and an absent root is refused", () => {
   const { root, cleanup } = temporaryFlatRoot();
 
   try {

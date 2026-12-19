@@ -1,4 +1,4 @@
-// family_chat_graphql.feature's room, pagination and safe-error scenarios,
+// `family_chat_graphql.feature`'s room, pagination and safe-error scenarios,
 // posted at the exact origin by the member the Background logged in (or, for
 // the visitor, by a page holding no identity at all).
 //
@@ -18,7 +18,8 @@
 // @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A missing room is reported safely without enumerating hidden rooms
 
 import { randomUUID } from "node:crypto";
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import {
   requireResponse,
@@ -26,14 +27,27 @@ import {
   scenario,
 } from "../support/family-chat-state";
 import {
+  dataField,
   pageNodes,
   postGraphQl,
   queryFamilyChatMessages,
   sendFamilyChatMessage,
-  type FamilyChatMessagesResult,
-  type FamilyChatPageVariables,
-  type GraphQlResponse,
 } from "../support/graphql";
+import type { FamilyChatPageVariables } from "../support/graphql";
+import {
+  arrayAt,
+  isArray,
+  isRecord,
+  stringAt,
+} from "../support/json-object.mts";
+
+// The history Given commits five messages; the cursor steps use the middle three (the second to the fourth).
+const HISTORY_MESSAGES = 5;
+const MIDDLE_END = 4;
+// The most messages one page holds.
+const PAGE_LIMIT = 50;
+// The aliases the over-budget bodyHtml query asks under.
+const BODY_HTML_ALIASES = 10;
 
 const { Before, Given, Then, When } = createBdd();
 
@@ -41,12 +55,26 @@ Before(() => {
   resetFamilyChatScenario();
 });
 
-interface Room {
-  id: string;
-  slug: string;
-  name: string;
-  roomKind: string;
-  memberPostingEnabled: boolean;
+// A node of the page the scenario's last query answered. Only the body HTML query selects `bodyHtml`.
+interface QueriedNode {
+  readonly id: string;
+  readonly bodyHtml: unknown;
+}
+
+interface QueriedPage {
+  readonly nodes: readonly QueriedNode[];
+  readonly hasOlder: unknown;
+  readonly hasNewer: unknown;
+}
+
+// A room's name and slug. Any other room shape fails.
+function nameAndSlug(room: unknown): [unknown, unknown] {
+  if (!isRecord(room)) {
+    throw new TypeError(
+      `a family chat room is not an object: ${JSON.stringify(room)}`,
+    );
+  }
+  return [room["name"], room["slug"]];
 }
 
 const ROOM_FIELDS = "id slug name roomKind memberPostingEnabled";
@@ -72,7 +100,7 @@ async function queryBodyHtmlPage(page: Page, count: number): Promise<void> {
           { length: count },
           (_, index) => `html${index + 1}: bodyHtml`,
         ).join(" ");
-  scenario.response = await postGraphQl<FamilyChatMessagesResult>(
+  scenario.response = await postGraphQl(
     page,
     page.context().request,
     `query($roomSlug: String!) {
@@ -86,21 +114,44 @@ async function queryBodyHtmlPage(page: Page, count: number): Promise<void> {
   );
 }
 
-function responsePage(): GraphQlResponse<FamilyChatMessagesResult> {
-  return requireResponse() as GraphQlResponse<FamilyChatMessagesResult>;
+// The page the scenario's last query answered, or a failure naming the errors it answered instead: a Then that
+// silently read an empty page would pass for the wrong reason.
+function responsePage(): QueriedPage {
+  const response = requireResponse();
+  const page = dataField(response, "familyChatMessages");
+  if (response.errors !== undefined || !isRecord(page)) {
+    throw new Error(`no message page: ${JSON.stringify(response.errors)}`);
+  }
+  return {
+    hasNewer: page["hasNewer"],
+    hasOlder: page["hasOlder"],
+    nodes: arrayAt(page, "nodes", "the family chat message page").map(
+      (node) => {
+        if (!isRecord(node)) {
+          throw new TypeError(
+            `a family chat message page node is not an object: ${JSON.stringify(node)}`,
+          );
+        }
+        return {
+          bodyHtml: node["bodyHtml"],
+          id: stringAt(node, "id", "a family chat message node"),
+        };
+      },
+    ),
+  };
 }
 
 function ascendingIds(): number[] {
-  const ids = pageNodes(responsePage()).map((node) => Number(node.id));
+  const ids = responsePage().nodes.map((node) => Number(node.id));
   expect(ids, "page IDs ascend").toEqual(ids.toSorted((a, b) => a - b));
   return ids;
 }
 
 function knownIds(): string[] {
   expect(scenario.historyIds, "the history Given committed five").toHaveLength(
-    5,
+    HISTORY_MESSAGES,
   );
-  return scenario.historyIds.slice(1, 4);
+  return scenario.historyIds.slice(1, MIDDLE_END);
 }
 
 When("the user queries the family chat room list", async ({ page }) => {
@@ -113,14 +164,16 @@ When("the user queries the family chat room list", async ({ page }) => {
 
 Then(
   "the response lists exactly the active {string} room",
-  ({ page }, name: string) => {
-    void page;
-    const response = requireResponse() as GraphQlResponse<{
-      familyChatRooms: Room[];
-    }>;
+  ({ page: _page }, name: string) => {
+    const response = requireResponse();
     expect(response.errors, JSON.stringify(response.errors)).toBeUndefined();
-    const rooms = response.data?.familyChatRooms ?? [];
-    expect(rooms.map((room) => [room.name, room.slug])).toEqual([
+    const rooms = dataField(response, "familyChatRooms") ?? [];
+    if (!isArray(rooms)) {
+      throw new TypeError(
+        `familyChatRooms is not a list: ${JSON.stringify(rooms)}`,
+      );
+    }
+    expect(rooms.map((room) => nameAndSlug(room))).toEqual([
       [name, "ruang-keluarga"],
     ]);
   },
@@ -138,32 +191,45 @@ When(
   },
 );
 
-Then("the response returns the {string} room", ({ page }, name: string) => {
-  void page;
-  const response = requireResponse() as GraphQlResponse<{
-    familyChatRoom: Room | null;
-  }>;
-  expect(response.errors, JSON.stringify(response.errors)).toBeUndefined();
-  expect(response.data?.familyChatRoom?.name).toBe(name);
-  expect(response.data?.familyChatRoom?.slug).toBe("ruang-keluarga");
-});
+Then(
+  "the response returns the {string} room",
+  ({ page: _page }, name: string) => {
+    const response = requireResponse();
+    expect(response.errors, JSON.stringify(response.errors)).toBeUndefined();
+    const room = dataField(response, "familyChatRoom");
+    expect(isRecord(room) ? room["name"] : undefined).toBe(name);
+    expect(isRecord(room) ? room["slug"] : undefined).toBe("ruang-keluarga");
+  },
+);
 
 // Safe: the code, no data for any operation, and no detail beside the code.
-Then("the response is a safe {string} error", ({ page }, code: string) => {
-  void page;
-  const response = requireResponse();
-  expect(response.errors?.map((error) => error.extensions?.["code"])).toEqual([
-    code,
-  ]);
-  expect(Object.keys(response.errors?.[0]?.extensions ?? {})).toEqual(["code"]);
-  for (const value of Object.values(response.data ?? {})) {
-    expect(value).toBeNull();
-  }
-});
+Then(
+  "the response is a safe {string} error",
+  ({ page: _page }, code: string) => {
+    const response = requireResponse();
+    expect(response.errors?.map((error) => error.extensions?.["code"])).toEqual(
+      [code],
+    );
+    expect(Object.keys(response.errors?.[0]?.extensions ?? {})).toEqual([
+      "code",
+    ]);
+    for (const value of Object.values(
+      isRecord(response.data) ? response.data : {},
+    )) {
+      expect(value).toBeNull();
+    }
+  },
+);
 
 // One after another, so the history's order is the order of its IDs.
-async function commitHistory(page: Page, tag: string, index: number) {
-  if (index > 5) return;
+async function commitHistory(
+  page: Page,
+  tag: string,
+  index: number,
+): Promise<void> {
+  if (index > HISTORY_MESSAGES) {
+    return;
+  }
   const sent = await sendFamilyChatMessage(
     page,
     page.context().request,
@@ -177,10 +243,10 @@ async function commitHistory(page: Page, tag: string, index: number) {
 
 Given(
   "the family chat room holds a known ordered history of messages",
-  ({ page }) => commitHistory(page, randomUUID(), 1),
+  async ({ page }) => commitHistory(page, randomUUID(), 1),
 );
 
-When("the user queries family chat messages with no cursor", ({ page }) =>
+When("the user queries family chat messages with no cursor", async ({ page }) =>
   queryPage(page, {}),
 );
 
@@ -188,14 +254,14 @@ When("the user queries family chat messages with no cursor", ({ page }) =>
 // is the last one the history Given committed, and holding that whole history.
 Then("the response returns at most 50 messages ascending by server ID", () => {
   const ids = ascendingIds();
-  expect(ids.length).toBeLessThanOrEqual(50);
-  expect(ids.slice(-5)).toEqual(scenario.historyIds.map(Number));
+  expect(ids.length).toBeLessThanOrEqual(PAGE_LIMIT);
+  expect(ids.slice(-HISTORY_MESSAGES)).toEqual(scenario.historyIds.map(Number));
 });
 
 Then(
   "every message in the response has body HTML containing {string}",
   ({ request: _request }, fragment: string) => {
-    const nodes = pageNodes(responsePage());
+    const { nodes } = responsePage();
     expect(nodes.length, "the page holds messages").toBeGreaterThan(0);
     for (const node of nodes) {
       expect(node.bodyHtml ?? "", `message ${node.id}`).toContain(fragment);
@@ -206,7 +272,7 @@ Then(
 Then(
   '"hasOlder" reflects whether an older message exists',
   async ({ page }) => {
-    const oldest = pageNodes(responsePage())[0]?.id;
+    const oldest = responsePage().nodes[0]?.id;
     expect(oldest, "the page holds a message").toBeDefined();
     const older = pageNodes(
       await queryFamilyChatMessages(page, page.context().request, {
@@ -214,15 +280,13 @@ Then(
         limit: 1,
       }),
     );
-    expect(responsePage().data?.familyChatMessages?.hasOlder).toBe(
-      older.length > 0,
-    );
+    expect(responsePage().hasOlder).toBe(older.length > 0);
   },
 );
 
 When(
   "the user queries family chat messages before a known message ID",
-  ({ page }) => queryPage(page, { beforeId: knownIds()[0] ?? "" }),
+  async ({ page }) => queryPage(page, { beforeId: knownIds()[0] ?? "" }),
 );
 
 Then("the response returns older messages ascending by server ID", () => {
@@ -234,7 +298,7 @@ Then("the response returns older messages ascending by server ID", () => {
 
 When(
   "the user queries family chat messages after a known committed message ID",
-  ({ page }) => queryPage(page, { afterId: knownIds()[2] ?? "" }),
+  async ({ page }) => queryPage(page, { afterId: knownIds()[2] ?? "" }),
 );
 
 Then("the response returns newer messages ascending by server ID", () => {
@@ -245,7 +309,7 @@ Then("the response returns newer messages ascending by server ID", () => {
 });
 
 Then('"hasNewer" reflects whether another page remains', async ({ page }) => {
-  const newest = pageNodes(responsePage()).at(-1)?.id;
+  const newest = responsePage().nodes.at(-1)?.id;
   expect(newest, "the page holds a message").toBeDefined();
   const newer = pageNodes(
     await queryFamilyChatMessages(page, page.context().request, {
@@ -253,33 +317,31 @@ Then('"hasNewer" reflects whether another page remains', async ({ page }) => {
       limit: 1,
     }),
   );
-  expect(responsePage().data?.familyChatMessages?.hasNewer).toBe(
-    newer.length > 0,
-  );
+  expect(responsePage().hasNewer).toBe(newer.length > 0);
 });
 
 When(
   "the user queries family chat messages with both a beforeId and an afterId",
-  ({ page }) =>
+  async ({ page }) =>
     queryPage(page, {
-      beforeId: knownIds()[2] ?? "",
       afterId: knownIds()[0] ?? "",
+      beforeId: knownIds()[2] ?? "",
     }),
 );
 
 When(
   "the user queries family chat messages with limit {int}",
-  ({ page }, limit: number) => queryPage(page, { limit }),
+  async ({ page }, limit: number) => queryPage(page, { limit }),
 );
 
 When(
   "the user queries one page of family chat messages asking for bodyHtml once",
-  ({ page }) => queryBodyHtmlPage(page, 1),
+  async ({ page }) => queryBodyHtmlPage(page, 1),
 );
 
 When(
   "the user queries one page of family chat messages asking for bodyHtml under ten aliases",
-  ({ page }) => queryBodyHtmlPage(page, 10),
+  async ({ page }) => queryBodyHtmlPage(page, BODY_HTML_ALIASES),
 );
 
 // The Background logged a member in; the visitor is a browser with no

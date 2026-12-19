@@ -1,4 +1,4 @@
-// family_chat_graphql.feature's cookie/CSRF and socket-session scenarios at
+// `family_chat_graphql.feature`'s cookie/CSRF and socket-session scenarios at
 // the exact origin: a mutation posted with the member's session cookies but
 // without the CSRF token, and the GraphQL socket opened by a browser holding
 // no identity.
@@ -9,6 +9,8 @@ import { createBdd } from "playwright-bdd";
 import { requireResponse, scenario } from "../support/family-chat-state";
 import { postGraphQlWithStatus } from "../support/graphql";
 import { openFamilyChatSocket } from "../support/subscriptions.mts";
+
+const HTTP_FORBIDDEN = 403;
 
 // @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: A mutation without a valid CSRF token is rejected
 // @scenario specs/apps/bnest/app-be/behaviours/family_chat_graphql.feature: The socket rejects a connection with no valid session
@@ -25,9 +27,9 @@ When(
         sendFamilyChatMessage(roomSlug: $roomSlug, clientMessageId: $clientMessageId, body: $body) { id }
       }`,
       {
-        roomSlug: "ruang-keluarga",
-        clientMessageId: randomUUID(),
         body: "no csrf",
+        clientMessageId: randomUUID(),
+        roomSlug: "ruang-keluarga",
       },
     );
     scenario.httpStatus = status;
@@ -37,9 +39,8 @@ When(
 
 Then(
   "the response is a 403 envelope with a safe {string} error",
-  ({ page }, code: string) => {
-    void page;
-    expect(scenario.httpStatus).toBe(403);
+  ({ page: _page }, code: string) => {
+    expect(scenario.httpStatus).toBe(HTTP_FORBIDDEN);
     const response = requireResponse();
     expect(response.data ?? null).toBeNull();
     expect(response.errors?.map((error) => error.extensions?.["code"])).toEqual(

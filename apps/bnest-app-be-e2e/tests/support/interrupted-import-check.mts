@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+// The digest bytes the server keeps in an import id (24 base64url characters).
+const IMPORT_ID_DIGEST_BYTES = 18;
+
 // Evidence for "Bnest does not duplicate or overwrite accepted data" after an interrupted browser import (ADR 001,
 // section 2). The import identity is derived the way BnestApp.Storage.Domain.Manifest.identity/4 derives it, so the
 // test can name the import an interruption left and check the retry against it. The check is a pure function of
@@ -22,7 +25,7 @@ export function interruptedImportId(
   const suffix = createHash("sha256")
     .update(material)
     .digest()
-    .subarray(0, 18)
+    .subarray(0, IMPORT_ID_DIGEST_BYTES)
     .toString("base64url");
   return `import-${suffix}`;
 }
@@ -54,15 +57,18 @@ export function envelopeDigest(
   }
 }
 
-export type OverwriteEvidence = {
-  expectedImportId: string;
-  envelopeDigestBefore: string;
-  envelopeDigestAfter: string;
-  importCountBefore: number;
-  importCountAfter: number;
+export interface OverwriteEvidence {
+  readonly expectedImportId: string;
+  readonly envelopeDigestBefore: string;
+  readonly envelopeDigestAfter: string;
+  readonly importCountBefore: number;
+  readonly importCountAfter: number;
   // The chat record the retry left, or null when none reads back.
-  chatRecord: { revision?: unknown; sourceImportId?: unknown } | null;
-};
+  readonly chatRecord: {
+    readonly revision?: unknown;
+    readonly sourceImportId?: unknown;
+  } | null;
+}
 
 // Each violation names one way the retry duplicated or overwrote accepted data. No violation means the accepted data
 // kept its bytes, its count, its first revision, and its import identity.

@@ -8,7 +8,9 @@ export async function csrfToken(page: Page): Promise<string> {
   const token = await page
     .locator("meta[name='csrf-token']")
     .getAttribute("content");
-  if (!token) throw new Error("The page carries no CSRF token");
+  if (token === null || token === "") {
+    throw new Error("The page carries no CSRF token");
+  }
   return token;
 }
 
@@ -16,7 +18,7 @@ export async function csrfToken(page: Page): Promise<string> {
 export async function putTheme(
   page: Page,
   theme: string,
-  extraForm: Record<string, string> = {},
+  extraForm: Readonly<Record<string, string>> = {},
 ): Promise<number> {
   const response = await page.request.put("/preferences/theme", {
     form: { theme, ...extraForm },
@@ -34,5 +36,5 @@ export async function putThemeAnswer(
     form: { theme },
     headers: { "x-csrf-token": await csrfToken(page) },
   });
-  return { status: response.status(), body: await response.text() };
+  return { body: await response.text(), status: response.status() };
 }

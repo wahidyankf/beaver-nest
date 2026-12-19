@@ -14,16 +14,22 @@ import {
   runStorageMigrate,
   seedMalformedBootstrap,
   writeThemeFixture,
-  type StorageMigrationEvidence,
-  type StorageScenario,
+} from "../support/sqlite-storage";
+import type {
+  StorageMigrationEvidence,
+  StorageScenario,
 } from "../support/sqlite-storage";
 import {
   inspectSchema,
   interruptRecordWrite,
   resumeRecordWrites,
   themeMigrationRows,
-  type MigrationRows,
 } from "../support/sqlite-migration-evidence";
+import type { MigrationRows } from "../support/sqlite-migration-evidence";
+import { parseJsonRecord } from "../support/json-object.mts";
+
+// The records the migration fixture holds, as the task's "accepted=2" line counts them.
+const MIGRATED_RECORDS = 2;
 
 // Headless mix bnest.storage.migrate CLI flows (feature scenarios 1, 5, 6,
 // and 8). Split out of sqlite_storage.steps.ts to stay under the repository's
@@ -58,8 +64,9 @@ Given("Bnest has no storage configuration", ({ $testInfo }) => {
 Given("the storage UI has not been visited", ({ page }) => {
   storageUIRequests.length = 0;
   page.context().on("request", (request) => {
-    if (new URL(request.url()).pathname.startsWith("/storage"))
+    if (new URL(request.url()).pathname.startsWith("/storage")) {
       storageUIRequests.push(request.url());
+    }
   });
   expect(storageUIRequests).toEqual([]);
 });
@@ -89,7 +96,9 @@ Then("it exits 0 and the database file is in the default data folder", () => {
 function storagePointerFilesUnder(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const entryPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) return storagePointerFilesUnder(entryPath);
+    if (entry.isDirectory()) {
+      return storagePointerFilesUnder(entryPath);
+    }
     return entry.name === "storage.json" ? [entryPath] : [];
   });
 }
@@ -140,13 +149,14 @@ Then(
     expect(migrateResult.status, migrateResult.stderr).toBe(0);
     expect(migrateResult.stdout).toContain("accepted=2 blocked=0");
     migrationEvidence = inspectStorageMigration(scenario);
-    expect(migrationEvidence.items).toHaveLength(2);
+    expect(migrationEvidence.items).toHaveLength(MIGRATED_RECORDS);
     expect(
       migrationEvidence.items.every((item) => item[3] === "accepted"),
     ).toBe(true);
-    const sourceRecord = JSON.parse(
+    const sourceRecord = parseJsonRecord(
       readFileSync(fixtureFile, "utf8"),
-    ) as Record<string, unknown>;
+      fixtureFile,
+    );
     expect(migrationEvidence.record).toEqual(sourceRecord);
   },
 );
@@ -168,7 +178,7 @@ Then(
   "each accepted item has immutable source and target checksum evidence",
   () => {
     const checksum = /^[0-9a-f]{64}$/u;
-    expect(migrationEvidence.items).toHaveLength(2);
+    expect(migrationEvidence.items).toHaveLength(MIGRATED_RECORDS);
     for (const [
       relativePath,
       sourceChecksum,

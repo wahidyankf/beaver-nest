@@ -21,7 +21,7 @@ import {
   overwriteViolations,
 } from "../support/interrupted-import-check.mts";
 
-// Bindings for the interrupted-import scenario of centralized_data.feature. Split from centralized_data.steps.ts to keep
+// Bindings for the interrupted-import scenario of centralized_data.feature. Split from centralized-data.steps.ts to keep
 // each file within the lint line limit. The seed is flat-primary only, as the block below explains.
 //
 // @scenario specs/apps/bnest/app-be/behaviours/centralized_data.feature: Retrying an interrupted import completes it without duplicating data
@@ -48,12 +48,12 @@ Given(
     const seeded = await instanceLifecycle().seed("interrupted-import", {
       records: [
         {
-          owner: currentIdentities().admin.username,
           kind: "browserImportInterrupted",
+          owner: currentIdentities().admin.username,
           value: {
+            payload: chatPayload,
             storageArea: "sessionStorage",
             storageKey: "bnest.chat.v1",
-            payload: chatPayload,
           },
         },
       ],
@@ -70,7 +70,7 @@ Given(
     // Positive control: the seeded envelope exists under the derived identity, so a later match is about the retry.
     const envelopeBefore = envelopeDigest(runtimeRoot, owner, importId);
     expect(envelopeBefore).not.toBe("missing");
-    interruptedImport = { importId, runtimeRoot, envelopeBefore };
+    interruptedImport = { envelopeBefore, importId, runtimeRoot };
     await setSources(page, { chat: chatPayload, learning: null, theme: null });
     beforeImportCount = importCount(owner);
     expect(beforeImportCount).toBe(1);
@@ -105,16 +105,16 @@ Then(
     const owner = adminId();
     const chat = instanceRecordState("chat", owner);
     const violations = overwriteViolations({
-      expectedImportId: seededImport.importId,
-      envelopeDigestBefore: seededImport.envelopeBefore,
+      chatRecord: chat.present ? chat.record : null,
       envelopeDigestAfter: envelopeDigest(
         seededImport.runtimeRoot,
         owner,
         seededImport.importId,
       ),
-      importCountBefore: beforeImportCount,
+      envelopeDigestBefore: seededImport.envelopeBefore,
+      expectedImportId: seededImport.importId,
       importCountAfter: importCount(owner),
-      chatRecord: chat.present ? chat.record : null,
+      importCountBefore: beforeImportCount,
     });
     expect(violations).toEqual([]);
   },

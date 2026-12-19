@@ -19,12 +19,12 @@ import { liveRuntimeRoot } from "../support/sqlite-storage";
 
 const { Before, Given, Then, When } = createBdd();
 
-type Carried = {
+interface Carried {
   raw?: string;
   cwd?: string;
   runRoot?: string;
   instanceRoot?: string;
-};
+}
 
 let carried: Carried = {};
 
@@ -33,20 +33,26 @@ Before(() => {
 });
 
 function required<T>(value: T | undefined, what: string): T {
-  if (value === undefined) throw new Error(`the scenario has no ${what}`);
+  if (value === undefined) {
+    throw new Error(`the scenario has no ${what}`);
+  }
   return value;
 }
 
 // The derivation the unit layer proves, mirrored so the row reads the same way at this layer.
 function expectedRoot(raw: string, cwd: string): string {
-  if (raw === "(unset)") return "(default)";
-  if (path.posix.isAbsolute(raw)) return raw;
+  if (raw === "(unset)") {
+    return "(default)";
+  }
+  if (path.posix.isAbsolute(raw)) {
+    return raw;
+  }
   return path.posix.join(cwd, raw);
 }
 
 Given(
   "BNEST_RUNTIME_ROOT is {string}",
-  // oxlint-disable-next-line eslint/no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern -- playwright-bdd needs a destructured fixtures parameter
   ({}, raw: string) => {
     carried = { raw };
   },
@@ -54,7 +60,7 @@ Given(
 
 When(
   "the runtime root is derived with {string}",
-  // oxlint-disable-next-line eslint/no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern -- playwright-bdd needs a destructured fixtures parameter
   async ({}, cwd: string) => {
     // The runner sets the run-scoped root: the helper throws when it is missing.
     const runRoot = liveRuntimeRoot();
@@ -63,7 +69,7 @@ When(
     // production SQLite phase) or its instance directory (a flat-primary scenario).
     const state = await testingControl().state();
     expect(state.runId).toBe(runId());
-    const instanceRoot = currentInstance().environment["BNEST_RUNTIME_ROOT"];
+    const instanceRoot = currentInstance().environment.BNEST_RUNTIME_ROOT;
     expect(
       instanceRoot === runRoot ||
         instanceRoot ===
@@ -71,13 +77,13 @@ When(
     ).toBe(true);
     expect(existsSync(instanceRoot)).toBe(true);
     expect(cwd).not.toBe("");
-    carried = { ...carried, cwd, runRoot, instanceRoot };
+    carried = { ...carried, cwd, instanceRoot, runRoot };
   },
 );
 
 Then(
   "the runtime root is {string}",
-  // oxlint-disable-next-line eslint/no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern -- playwright-bdd needs a destructured fixtures parameter
   ({}, resolved: string) => {
     expect(
       expectedRoot(

@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { runStorageCommand, type StorageScenario } from "./sqlite-storage";
+import { runStorageCommand } from "./sqlite-storage";
+import type { StorageScenario } from "./sqlite-storage";
+import { arrayAt, isRecord, rowsAt } from "./json-object.mts";
 
 // Evidence the CLI storage scenarios read from their own isolated database: the schema it
 // holds, the committed migration set it was built from, and one source's ledger and record
@@ -10,7 +12,7 @@ import { runStorageCommand, type StorageScenario } from "./sqlite-storage";
 const appDirectory = path.join(process.cwd(), "apps/bnest-app");
 
 // Runs `body` in the scenario's application and returns the JSON it printed after `marker`.
-function storageEvidence<T>(scenario: StorageScenario, body: string): T {
+function storageEvidence(scenario: StorageScenario, body: string): unknown {
   const marker = "BNEST_E2E_STORAGE_EVIDENCE=";
   const expression = `
     alias BnestApp.Storage.Adapters.SqliteCoordinator
@@ -28,34 +30,62 @@ function storageEvidence<T>(scenario: StorageScenario, body: string): T {
     .split("\n")
     .find((line) => line.startsWith(marker))
     ?.slice(marker.length);
-  if (!encoded) throw new Error("storage evidence marker was absent");
-  return JSON.parse(encoded) as T;
+  if (encoded === undefined || encoded === "") {
+    throw new Error("storage evidence marker was absent");
+  }
+  const evidence: unknown = JSON.parse(encoded);
+  return evidence;
 }
 
-export type SchemaEvidence = {
-  objects: [string, string, string | null][];
-  versions: number[];
-  runs: [string, string][];
-};
+// The evidence of `body` when it is the JSON object a query map encodes, naming `what` otherwise.
+function storageRecord(
+  scenario: StorageScenario,
+  body: string,
+  what: string,
+): Record<string, unknown> {
+  const evidence = storageEvidence(scenario, body);
+  if (!isRecord(evidence)) {
+    throw new TypeError(`${what} is not a JSON object`);
+  }
+  return evidence;
+}
+
+export interface SchemaEvidence {
+  objects: [type: string, name: string][];
+  versions: unknown[];
+  runs: unknown[][];
+}
 
 // The schema objects, applied migration versions and migration runs the scenario's
 // database holds.
 export function inspectSchema(scenario: StorageScenario): SchemaEvidence {
-  return storageEvidence<SchemaEvidence>(
+  const what = "the schema evidence";
+  const schema = storageRecord(
     scenario,
     `%{
       objects: SqliteRepo.query!("SELECT type, name, sql FROM sqlite_master ORDER BY type, name").rows,
       versions: SqliteRepo.query!("SELECT version FROM schema_migrations ORDER BY version").rows |> List.flatten(),
       runs: SqliteRepo.query!("SELECT migration_id, ddl_checksum FROM bnest_migration_runs").rows
     }`,
+    what,
   );
+  return {
+    objects: rowsAt(schema, "objects", what).map(([type, name]) => {
+      if (typeof type !== "string" || typeof name !== "string") {
+        throw new TypeError(`${what} has an object without a type and name`);
+      }
+      return [type, name];
+    }),
+    runs: rowsAt(schema, "runs", what),
+    versions: arrayAt(schema, "versions", what),
+  };
 }
 
-export type DeclaredMigrationSet = {
+export interface DeclaredMigrationSet {
   checksum: string;
   versions: number[];
   indexes: string[];
-};
+}
 
 // The committed migration files themselves: their joined digest, their versions, and the
 // indexes they create.
@@ -69,14 +99,14 @@ export function declaredMigrationSet(): DeclaredMigrationSet {
   );
   return {
     checksum: createHash("sha256").update(sources.join("")).digest("hex"),
-    versions: files.map((name) => Number(name.split("_")[0])),
     indexes: sources
       .flatMap((source) =>
-        [...source.matchAll(/CREATE\s+(?:UNIQUE\s+)?INDEX\s+(\w+)/gu)].map(
-          (match) => match[1] ?? "",
-        ),
+        [
+          ...source.matchAll(/CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?<index>\w+)/gu),
+        ].map((match) => match.groups?.["index"] ?? ""),
       )
       .toSorted(),
+    versions: files.map((name) => Number(name.split("_")[0])),
   };
 }
 
@@ -86,7 +116,7 @@ export function interruptRecordWrite(
   scenario: StorageScenario,
   recordKey: string,
 ): void {
-  storageEvidence<string>(
+  storageEvidence(
     scenario,
     `BnestApp.Storage.adapter(:database_lifecycle).migrate_schema!()
      SqliteRepo.query!("CREATE TRIGGER e2e_interrupt_record_write BEFORE INSERT ON bnest_records WHEN NEW.record_key = '${recordKey}' BEGIN SELECT RAISE(ABORT, 'interrupted migration'); END")
@@ -95,25 +125,34 @@ export function interruptRecordWrite(
 }
 
 export function resumeRecordWrites(scenario: StorageScenario): void {
-  storageEvidence<string>(
+  storageEvidence(
     scenario,
     `SqliteRepo.query!("DROP TRIGGER e2e_interrupt_record_write")
      "resumed"`,
   );
 }
 
-export type MigrationRows = { item: unknown[][]; record: unknown[][] };
+export interface MigrationRows {
+  item: unknown[][];
+  record: unknown[][];
+}
 
 // The ledger item and migrated record rows, every column, for one theme source.
 export function themeMigrationRows(
   scenario: StorageScenario,
   ownerId: string,
 ): MigrationRows {
-  return storageEvidence<MigrationRows>(
+  const what = "the theme migration rows";
+  const rows = storageRecord(
     scenario,
     `%{
       item: SqliteRepo.query!("SELECT * FROM bnest_migration_items WHERE source_relative_path = ?", ["users/${ownerId}/preferences/theme.json"]).rows,
       record: SqliteRepo.query!("SELECT * FROM bnest_records WHERE record_type = 'theme-preference' AND record_key = ?", ["${ownerId}"]).rows
     }`,
+    what,
   );
+  return {
+    item: rowsAt(rows, "item", what),
+    record: rowsAt(rows, "record", what),
+  };
 }

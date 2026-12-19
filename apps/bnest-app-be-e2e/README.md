@@ -109,8 +109,12 @@ never reuses a development server or production data.
 - `tests/support/browser-environment.mts` gives browsers the environment without `BNEST_TEST_CONTROL_SECRET`. Only the
   Playwright process and the primary `mix phx.server` keep the secret, because the control client and the probes call
   the routes from Playwright's process.
-- `tests/support/sqlite-storage.ts` and `tests/support/sqlite-identity.ts` own isolated, self-contained
-  storage-migration fixtures.
+- `tests/support/sqlite-storage.ts`, `tests/support/sqlite-identity.ts` and `tests/support/sqlite-identity-scenario.ts`
+  own isolated, self-contained storage-migration fixtures. `tests/support/json-object.mts` checks the JSON they read
+  back before any field is used.
+- `tests/support/graphql-answers.mts` checks every GraphQL answer the family chat steps read: the envelope, the
+  message shapes, the subscription events. `graphql.ts` re-exports it, and `graphql-decode.test.mts` runs it on
+  fake answers.
 - `tests/support/testing-control.mts` is the typed Node `fetch` client for the test-only `/__bnest_testing/v1` routes.
   It reads the per-run secret from the environment on each call and never logs it. `testing-control-records.mts` holds
   the record guards, `testing-control-error.mts` the typed errors, and `testing-control-stand-in.mts` the loopback

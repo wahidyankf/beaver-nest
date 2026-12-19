@@ -56,8 +56,14 @@ export function markedPayload(stdout: string): string {
   const line = stdout
     .split("\n")
     .find((candidate) => candidate.startsWith(instanceReadMarker));
-  if (line === undefined) throw new Error("instance record marker was absent");
+  if (line === undefined) {
+    throw new Error("instance record marker was absent");
+  }
   return line.slice(instanceReadMarker.length);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 // The state the server reported for one record. Any other shape fails, so a step never compares against a guess.
@@ -66,17 +72,13 @@ export function parseRecordState(stdout: string): RecordState {
   if (!isRecord(parsed)) {
     throw new TypeError("the record read did not report a record state");
   }
-  const record = parsed["record"];
+  const { record } = parsed;
   if (parsed["present"] === true && isRecord(record)) {
     return { present: true, record };
   }
-  const reason = parsed["reason"];
+  const { reason } = parsed;
   if (parsed["present"] === false && typeof reason === "string") {
     return { present: false, reason };
   }
   throw new TypeError("the record read did not report a record state");
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

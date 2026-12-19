@@ -14,29 +14,29 @@ import {
 } from "./testing-control-stand-in.mts";
 
 const spawned = {
+  accounts: [
+    { roles: ["admin"], userId: "u-1", username: "test-user-a1b2c3d4" },
+  ],
+  environment: {
+    BNEST_RUNTIME_ROOT: "/synthetic/runtime",
+    BNEST_STORAGE_CONFIG: "/synthetic/runtime/storage.json",
+    BNEST_TEST_INSTANCE_ID: instanceId,
+  },
+  generation: `test-${instanceId}`,
   instanceId,
   label: "smoke",
   phase: "sqlite_primary",
-  generation: `test-${instanceId}`,
-  accounts: [
-    { username: "test-user-a1b2c3d4", userId: "u-1", roles: ["admin"] },
-  ],
-  environment: {
-    BNEST_TEST_INSTANCE_ID: instanceId,
-    BNEST_RUNTIME_ROOT: "/synthetic/runtime",
-    BNEST_STORAGE_CONFIG: "/synthetic/runtime/storage.json",
-  },
 };
 
-test("sends the secret header read from the environment at call time", async () => {
+await test("sends the secret header read from the environment at call time", async () => {
   const environment: Record<string, string | undefined> = {
     BNEST_TEST_CONTROL_SECRET: secret,
   };
 
   await withStandIn(
-    () => ({ status: 200, body: stateBody }),
+    () => ({ body: stateBody, status: 200 }),
     async (origin, requests) => {
-      const client = createTestingControlClient({ origin, env: environment });
+      const client = createTestingControlClient({ env: environment, origin });
       await client.state();
       environment["BNEST_TEST_CONTROL_SECRET"] = rotated;
       await client.state();
@@ -46,19 +46,22 @@ test("sends the secret header read from the environment at call time", async () 
         [secret, rotated],
       );
       assert.equal(requests[0]?.method, "GET");
-      assert.equal(requests[0]?.url, "/__bnest_testing/v1/state");
+      assert.equal(requests[0].url, "/__bnest_testing/v1/state");
     },
   );
 });
 
-test("refuses to send when the secret is unset or shorter than 32 bytes", async () => {
+await test("refuses to send when the secret is unset or shorter than 32 bytes", async () => {
   await withStandIn(
-    () => ({ status: 200, body: stateBody }),
+    () => ({ body: stateBody, status: 200 }),
     async (origin, requests) => {
-      const environments = [{}, { BNEST_TEST_CONTROL_SECRET: "short-secret" }];
+      const environments: readonly Readonly<Record<string, string>>[] = [
+        {},
+        { BNEST_TEST_CONTROL_SECRET: "short-secret" },
+      ];
       const failures = await Promise.all(
-        environments.map((env) =>
-          errorOf(createTestingControlClient({ origin, env }).state()),
+        environments.map(async (env) =>
+          errorOf(createTestingControlClient({ env, origin }).state()),
         ),
       );
 
@@ -72,13 +75,13 @@ test("refuses to send when the secret is unset or shorter than 32 bytes", async 
   );
 });
 
-test("GET state sends no body and parses the state record", async () => {
+await test("GET state sends no body and parses the state record", async () => {
   await withStandIn(
-    () => ({ status: 200, body: stateBody }),
+    () => ({ body: stateBody, status: 200 }),
     async (origin, requests) => {
       const client = createTestingControlClient({
-        origin,
         env: { BNEST_TEST_CONTROL_SECRET: secret },
+        origin,
       });
 
       assert.deepEqual(await client.state(), stateBody);
@@ -88,24 +91,24 @@ test("GET state sends no body and parses the state record", async () => {
   );
 });
 
-test("POST instances sends the spawn body as JSON and parses the created record", async () => {
+await test("POST instances sends the spawn body as JSON and parses the created record", async () => {
   await withStandIn(
-    () => ({ status: 201, body: spawned }),
+    () => ({ body: spawned, status: 201 }),
     async (origin, requests) => {
       const client = createTestingControlClient({
-        origin,
         env: { BNEST_TEST_CONTROL_SECRET: secret },
+        origin,
       });
       const request = {
-        runId: "unit-run-1",
         label: "smoke",
         phase: "sqlite_primary" as const,
+        runId: "unit-run-1",
         seed: {
           accounts: [
             {
-              username: "test-user-a1b2c3d4",
               password: "synthetic-password-1",
               roles: ["admin"],
+              username: "test-user-a1b2c3d4",
             },
           ],
         },
@@ -115,47 +118,53 @@ test("POST instances sends the spawn body as JSON and parses the created record"
 
       const [call] = requests;
       assert.equal(call?.method, "POST");
-      assert.equal(call?.url, "/__bnest_testing/v1/instances");
-      assert.equal(call?.contentType, "application/json");
-      assert.deepEqual(JSON.parse(call?.body ?? "null"), request);
+      assert.equal(call.url, "/__bnest_testing/v1/instances");
+      assert.equal(call.contentType, "application/json");
+      assert.deepEqual(JSON.parse(call.body), request);
     },
   );
 });
 
-test("POST instances sends the storage choice when one is given", async () => {
+await test("POST instances sends the storage choice when one is given", async () => {
   await withStandIn(
-    () => ({ status: 201, body: spawned }),
+    () => ({ body: spawned, status: 201 }),
     async (origin, requests) => {
       const client = createTestingControlClient({
-        origin,
         env: { BNEST_TEST_CONTROL_SECRET: secret },
+        origin,
       });
 
       await client.spawnInstance({
-        runId: "unit-run-1",
         label: "choose",
         phase: "flat_primary",
+        runId: "unit-run-1",
         storage: "unconfigured",
       });
 
       const [call] = requests;
-      assert.equal(JSON.parse(call?.body ?? "null").storage, "unconfigured");
+      const sent: unknown = JSON.parse(call?.body ?? "null");
+      assert.equal(
+        typeof sent === "object" && sent !== null
+          ? Reflect.get(sent, "storage")
+          : undefined,
+        "unconfigured",
+      );
     },
   );
 });
 
-test("POST instances sends a client-chosen instanceId when one is given", async () => {
+await test("POST instances sends a client-chosen instanceId when one is given", async () => {
   await withStandIn(
-    () => ({ status: 201, body: spawned }),
+    () => ({ body: spawned, status: 201 }),
     async (origin, requests) => {
       const client = createTestingControlClient({
-        origin,
         env: { BNEST_TEST_CONTROL_SECRET: secret },
+        origin,
       });
       const request = {
-        runId: "unit-run-1",
-        label: "smoke",
         instanceId,
+        label: "smoke",
+        runId: "unit-run-1",
       };
 
       await client.spawnInstance(request);
@@ -165,23 +174,23 @@ test("POST instances sends a client-chosen instanceId when one is given", async 
   );
 });
 
-test("refuses a malformed instanceId before any request is sent", async () => {
+await test("refuses a malformed instanceId before any request is sent", async () => {
   await withStandIn(
-    () => ({ status: 201, body: spawned }),
+    () => ({ body: spawned, status: 201 }),
     async (origin, requests) => {
       const client = createTestingControlClient({
-        origin,
         env: { BNEST_TEST_CONTROL_SECRET: secret },
+        origin,
       });
       const malformed = ["A1B2C3D4E5F6G7H8", "a1b2c3d4", "a1b2c3d4e5f6g7h8-"];
 
       const failures = await Promise.all(
-        malformed.map((candidate) =>
+        malformed.map(async (candidate) =>
           errorOf(
             client.spawnInstance({
-              runId: "unit-run-1",
-              label: "smoke",
               instanceId: candidate,
+              label: "smoke",
+              runId: "unit-run-1",
             }),
           ),
         ),
@@ -197,24 +206,24 @@ test("refuses a malformed instanceId before any request is sent", async () => {
   );
 });
 
-test("POST seed sends seedKey and seed to the instance seed route", async () => {
-  const seeded = { seedKey: "messages-1", applied: true };
+await test("POST seed sends seedKey and seed to the instance seed route", async () => {
+  const seeded = { applied: true, seedKey: "messages-1" };
 
   await withStandIn(
-    () => ({ status: 200, body: seeded }),
+    () => ({ body: seeded, status: 200 }),
     async (origin, requests) => {
       const client = createTestingControlClient({
-        origin,
         env: { BNEST_TEST_CONTROL_SECRET: secret },
+        origin,
       });
       const seed = {
         familyChat: {
-          messages: [{ sender: "system", body: "hello", idempotencyKey: "k1" }],
+          messages: [{ body: "hello", idempotencyKey: "k1", sender: "system" }],
         },
       };
 
       assert.deepEqual(
-        await client.seedInstance(instanceId, { seedKey: "messages-1", seed }),
+        await client.seedInstance(instanceId, { seed, seedKey: "messages-1" }),
         seeded,
       );
 
@@ -223,30 +232,30 @@ test("POST seed sends seedKey and seed to the instance seed route", async () => 
         call?.url,
         `/__bnest_testing/v1/instances/${instanceId}/seed`,
       );
-      assert.deepEqual(JSON.parse(call?.body ?? "null"), {
-        seedKey: "messages-1",
+      assert.deepEqual(JSON.parse(call.body), {
         seed,
+        seedKey: "messages-1",
       });
     },
   );
 });
 
-test("DELETE instance sends no body and accepts 204", async () => {
+await test("DELETE instance sends no body and accepts 204", async () => {
   await withStandIn(
     () => ({ status: 204 }),
     async (origin, requests) => {
       const client = createTestingControlClient({
-        origin,
         env: { BNEST_TEST_CONTROL_SECRET: secret },
+        origin,
       });
 
-      assert.equal(await client.deleteInstance(instanceId), undefined);
+      await assert.doesNotReject(client.deleteInstance(instanceId));
 
       const [call] = requests;
       assert.equal(call?.method, "DELETE");
-      assert.equal(call?.url, `/__bnest_testing/v1/instances/${instanceId}`);
-      assert.equal(call?.body, "");
-      assert.equal(call?.secretHeader, secret);
+      assert.equal(call.url, `/__bnest_testing/v1/instances/${instanceId}`);
+      assert.equal(call.body, "");
+      assert.equal(call.secretHeader, secret);
     },
   );
 });

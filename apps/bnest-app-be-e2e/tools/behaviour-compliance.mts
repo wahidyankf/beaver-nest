@@ -1,6 +1,9 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
+// Tag lines are 1-based, so the line above a tag is at index line - 2.
+const LINE_ABOVE_OFFSET = 2;
+
 const scenarioPattern = /^(?:Scenario(?: Outline| Template)?|Example):/iu;
 const exemptionTags = new Set(["integration-exempt", "e2e-exempt"]);
 const forbiddenTags = new Set([
@@ -10,30 +13,33 @@ const forbiddenTags = new Set([
   "no-e2e",
 ]);
 const exemptionCommentPattern =
-  /^# Exemption\((integration|e2e)\): (.+); alternative-proof: (.+)$/u;
+  /^# Exemption\((?<layer>integration|e2e)\): (?<reason>.+); alternative-proof: (?<proof>.+)$/u;
 const invalidReasonPattern =
   /\b(?:hard|slow|flaky|cost(?:ly)?|expensive|not yet implemented|todo)\b/iu;
 
 interface FeatureState {
-  currentScenario?: string;
-  hasFeature: boolean;
-  hasThen: boolean;
-  hasWhen: boolean;
-  insideDocString: boolean;
-  scenarioCount: number;
+  readonly currentScenario?: string;
+  readonly hasFeature: boolean;
+  readonly hasThen: boolean;
+  readonly hasWhen: boolean;
+  readonly insideDocString: boolean;
+  readonly scenarioCount: number;
+}
+
+// The state after one line, and the errors of the scenario that line closed.
+interface LineOutcome {
+  readonly state: FeatureState;
+  readonly errors: readonly string[];
 }
 
 function startsStep(keyword: "When" | "Then", line: string): boolean {
   return line.toLowerCase().startsWith(`${keyword.toLowerCase()} `);
 }
 
-function finishScenario(
-  resourceName: string,
-  state: FeatureState,
-  errors: string[],
-): void {
+function finishScenario(resourceName: string, state: FeatureState): string[] {
+  const errors: string[] = [];
   if (state.currentScenario === undefined) {
-    return;
+    return errors;
   }
 
   if (!state.hasWhen) {
@@ -47,81 +53,132 @@ function finishScenario(
       `${resourceName}: ${state.currentScenario} requires a Then step.`,
     );
   }
+  return errors;
 }
 
 function inspectLine(
   resourceName: string,
   state: FeatureState,
-  errors: string[],
   line: string,
-): void {
+): LineOutcome {
   const trimmed = line.trim();
 
   if (trimmed.startsWith('"""') || trimmed.startsWith("```")) {
-    state.insideDocString = !state.insideDocString;
-    return;
+    return {
+      errors: [],
+      state: { ...state, insideDocString: !state.insideDocString },
+    };
   }
 
   if (state.insideDocString || trimmed.startsWith("#")) {
-    return;
+    return { errors: [], state };
   }
 
   if (trimmed.toLowerCase().startsWith("feature:")) {
-    state.hasFeature = true;
-  } else if (scenarioPattern.test(trimmed)) {
-    finishScenario(resourceName, state, errors);
-    state.scenarioCount += 1;
-    state.currentScenario = trimmed;
-    state.hasWhen = false;
-    state.hasThen = false;
-  } else if (
-    state.currentScenario !== undefined &&
-    startsStep("When", trimmed)
-  ) {
-    state.hasWhen = true;
-  } else if (
-    state.currentScenario !== undefined &&
-    startsStep("Then", trimmed)
-  ) {
-    state.hasThen = true;
+    return { errors: [], state: { ...state, hasFeature: true } };
   }
+  if (scenarioPattern.test(trimmed)) {
+    return {
+      errors: finishScenario(resourceName, state),
+      state: {
+        ...state,
+        currentScenario: trimmed,
+        hasThen: false,
+        hasWhen: false,
+        scenarioCount: state.scenarioCount + 1,
+      },
+    };
+  }
+  if (state.currentScenario !== undefined && startsStep("When", trimmed)) {
+    return { errors: [], state: { ...state, hasWhen: true } };
+  }
+  if (state.currentScenario !== undefined && startsStep("Then", trimmed)) {
+    return { errors: [], state: { ...state, hasThen: true } };
+  }
+  return { errors: [], state };
 }
 
-export function validateFeatureSource(
+// The tag names a tag line carries, without their @.
+function tagNames(line: string): string[] {
+  return line
+    .split(/\s+/u)
+    .filter((part) => part.startsWith("@"))
+    .map((part) => part.slice(1));
+}
+
+function forbiddenTagErrors(
   resourceName: string,
-  source: string,
+  names: readonly string[],
+  lineNumber: number,
 ): string[] {
+  return names
+    .filter((name) => forbiddenTags.has(name))
+    .map(
+      (name) =>
+        `${resourceName}:${lineNumber}: @${name} is forbidden; unit has no exemption and higher layers use the layer-specific @integration-exempt and @e2e-exempt tags.`,
+    );
+}
+
+function gherkinDeclaration(line: string): boolean {
+  return /^(?:Feature|Rule|Background|Scenario(?: Outline| Template)?|Examples?|Example):/iu.test(
+    line,
+  );
+}
+
+function documentedExemptionErrors(
+  resourceName: string,
+  lines: readonly string[],
+  exemption: TagReference,
+): string[] {
+  const match = exemptionCommentPattern.exec(
+    lines[exemption.line - LINE_ABOVE_OFFSET]?.trim() ?? "",
+  );
+  const layer = exemption.name.replace("-exempt", "");
+  if (match === null || match.groups?.["layer"] !== layer) {
+    return [
+      `${resourceName}:${exemption.line}: @${exemption.name} requires the immediately preceding comment ` +
+        `'# Exemption(${layer}): <reason>; alternative-proof: <Nx target/scenario>'.`,
+    ];
+  }
   const errors: string[] = [];
-  const state: FeatureState = {
-    hasFeature: false,
-    hasThen: false,
-    hasWhen: false,
-    insideDocString: false,
-    scenarioCount: 0,
-  };
-
-  for (const line of source
-    .replaceAll("\r\n", "\n")
-    .replaceAll("\r", "\n")
-    .split("\n")) {
-    inspectLine(resourceName, state, errors, line);
+  if (invalidReasonPattern.test(match.groups["reason"] ?? "")) {
+    errors.push(
+      `${resourceName}:${exemption.line}: an exemption cannot be justified by difficulty, speed, cost, flakiness, or missing implementation.`,
+    );
   }
-
-  finishScenario(resourceName, state, errors);
-  errors.push(...validateExemptionPolicy(resourceName, source));
-
-  if (!state.hasFeature) {
-    errors.push(`${resourceName}: missing Feature: declaration.`);
+  if (
+    !/^[a-z0-9-]+:test(?::[a-z0-9-]+)*\s+\/\s+\S/iu.test(
+      match.groups["proof"] ?? "",
+    )
+  ) {
+    errors.push(
+      `${resourceName}:${exemption.line}: alternative-proof must name an Nx test target and scenario after ' / '.`,
+    );
   }
-
-  if (state.scenarioCount === 0) {
-    errors.push(`${resourceName}: feature must contain at least one scenario.`);
-  }
-
   return errors;
 }
 
-type TagReference = { line: number; name: string };
+function declarationErrors(
+  resourceName: string,
+  lines: readonly string[],
+  pending: readonly TagReference[],
+  declaration: string,
+  lineNumber: number,
+): string[] {
+  const exemptions = pending.filter(({ name }) => exemptionTags.has(name));
+  if (exemptions.length === 0) {
+    return [];
+  }
+  const errors = exemptions.flatMap((tag) =>
+    documentedExemptionErrors(resourceName, lines, tag),
+  );
+  if (!scenarioPattern.test(declaration)) {
+    errors.push(
+      `${resourceName}:${lineNumber}: exemption tags may only annotate a Scenario or Scenario Outline.`,
+    );
+  }
+  return errors;
+}
 
 function validateExemptionPolicy(
   resourceName: string,
@@ -134,21 +191,21 @@ function validateExemptionPolicy(
     .split("\n");
   let pending: TagReference[] = [];
 
-  lines.forEach((line, index) => {
+  for (const [index, line] of lines.entries()) {
     const trimmed = line.trim();
     const lineNumber = index + 1;
     if (trimmed.startsWith("@")) {
-      pending.push(
-        ...validateTagLine(resourceName, trimmed, lineNumber, errors),
-      );
-      return;
+      const names = tagNames(trimmed);
+      errors.push(...forbiddenTagErrors(resourceName, names, lineNumber));
+      pending.push(...names.map((name) => ({ line: lineNumber, name })));
+      continue;
     }
     if (gherkinDeclaration(trimmed)) {
       errors.push(
         ...declarationErrors(resourceName, lines, pending, trimmed, lineNumber),
       );
       pending = [];
-      return;
+      continue;
     }
     if (trimmed !== "" && !trimmed.startsWith("#") && pending.length > 0) {
       errors.push(
@@ -156,83 +213,57 @@ function validateExemptionPolicy(
       );
       pending = [];
     }
-  });
+  }
 
-  if (pending.length > 0)
+  if (pending.length > 0) {
     errors.push(
       `${resourceName}: dangling tags are not attached to a scenario.`,
     );
+  }
   return errors;
 }
 
-function validateTagLine(
+export function validateFeatureSource(
   resourceName: string,
-  line: string,
-  lineNumber: number,
-  errors: string[],
-): TagReference[] {
-  return line
-    .split(/\s+/u)
-    .filter((part) => part.startsWith("@"))
-    .map((part) => part.slice(1))
-    .map((name) => {
-      if (forbiddenTags.has(name))
-        errors.push(
-          `${resourceName}:${lineNumber}: @${name} is forbidden; unit has no exemption and higher layers use the layer-specific @integration-exempt and @e2e-exempt tags.`,
-        );
-      return { line: lineNumber, name };
-    });
-}
-
-function declarationErrors(
-  resourceName: string,
-  lines: string[],
-  pending: TagReference[],
-  declaration: string,
-  lineNumber: number,
+  source: string,
 ): string[] {
-  const exemptions = pending.filter(({ name }) => exemptionTags.has(name));
-  if (exemptions.length === 0) return [];
-  const errors = exemptions.flatMap((tag) =>
-    documentedExemptionErrors(resourceName, lines, tag),
-  );
-  if (!scenarioPattern.test(declaration))
-    errors.push(
-      `${resourceName}:${lineNumber}: exemption tags may only annotate a Scenario or Scenario Outline.`,
-    );
-  return errors;
-}
-
-function documentedExemptionErrors(
-  resourceName: string,
-  lines: string[],
-  exemption: TagReference,
-): string[] {
-  const match = exemptionCommentPattern.exec(
-    lines[exemption.line - 2]?.trim() ?? "",
-  );
-  const layer = exemption.name.replace("-exempt", "");
-  if (match === null || match[1] !== layer)
-    return [
-      `${resourceName}:${exemption.line}: @${exemption.name} requires the immediately preceding comment ` +
-        `'# Exemption(${layer}): <reason>; alternative-proof: <Nx target/scenario>'.`,
-    ];
   const errors: string[] = [];
-  if (invalidReasonPattern.test(match[2] ?? ""))
-    errors.push(
-      `${resourceName}:${exemption.line}: an exemption cannot be justified by difficulty, speed, cost, flakiness, or missing implementation.`,
-    );
-  if (!/^[a-z0-9-]+:test(?::[a-z0-9-]+)*\s+\/\s+\S/iu.test(match[3] ?? ""))
-    errors.push(
-      `${resourceName}:${exemption.line}: alternative-proof must name an Nx test target and scenario after ' / '.`,
-    );
+  let state: FeatureState = {
+    hasFeature: false,
+    hasThen: false,
+    hasWhen: false,
+    insideDocString: false,
+    scenarioCount: 0,
+  };
+
+  for (const line of source
+    .replaceAll("\r\n", "\n")
+    .replaceAll("\r", "\n")
+    .split("\n")) {
+    const outcome = inspectLine(resourceName, state, line);
+    errors.push(...outcome.errors);
+    ({ state } = outcome);
+  }
+
+  errors.push(
+    ...finishScenario(resourceName, state),
+    ...validateExemptionPolicy(resourceName, source),
+  );
+
+  if (!state.hasFeature) {
+    errors.push(`${resourceName}: missing Feature: declaration.`);
+  }
+
+  if (state.scenarioCount === 0) {
+    errors.push(`${resourceName}: feature must contain at least one scenario.`);
+  }
+
   return errors;
 }
 
-function gherkinDeclaration(line: string): boolean {
-  return /^(?:Feature|Rule|Background|Scenario(?: Outline| Template)?|Examples?|Example):/iu.test(
-    line,
-  );
+interface TagReference {
+  readonly line: number;
+  readonly name: string;
 }
 
 export async function findFiles(
@@ -240,25 +271,25 @@ export async function findFiles(
   predicate: (fileName: string) => boolean,
 ): Promise<string[]> {
   const entries = await readdir(root, { withFileTypes: true });
-  const files = await Promise.all(
-    entries.map((entry): Promise<string[]> => {
-      const entryPath = path.join(root, entry.name);
-
-      if (entry.isDirectory()) {
-        return findFiles(entryPath, predicate);
-      }
-
-      return Promise.resolve(
-        entry.isFile() && predicate(entry.name) ? [entryPath] : [],
-      );
-    }),
+  const matches: string[] = [];
+  const directories: string[] = [];
+  for (const entry of entries) {
+    const entryPath = path.join(root, entry.name);
+    if (entry.isDirectory()) {
+      directories.push(entryPath);
+    } else if (entry.isFile() && predicate(entry.name)) {
+      matches.push(entryPath);
+    }
+  }
+  const nested = await Promise.all(
+    directories.map(async (directory) => findFiles(directory, predicate)),
   );
 
-  return files.flat().toSorted();
+  return [...matches, ...nested.flat()].toSorted();
 }
 
 export async function validateFeatureFiles(
-  featureFiles: string[],
+  featureFiles: readonly string[],
 ): Promise<string[]> {
   const results = await Promise.all(
     featureFiles.map(async (featureFile) =>

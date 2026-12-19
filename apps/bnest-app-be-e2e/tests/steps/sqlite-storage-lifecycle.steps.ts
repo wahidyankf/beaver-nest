@@ -11,8 +11,19 @@ import {
   runStorageMigrate,
   writePointer,
   writeThemeFixture,
-  type StorageScenario,
 } from "../support/sqlite-storage";
+import type { StorageScenario } from "../support/sqlite-storage";
+
+// A scalar JSON value as text, and "" for a missing or structured one.
+function scalarText(value: unknown): string {
+  return typeof value === "string" || typeof value === "number"
+    ? String(value)
+    : "";
+}
+
+// The permission bits are the mode's low nine bits, so the mode modulo 0o1000 is its permission part.
+const PERMISSION_BITS_LIMIT = 0o1000;
+const OWNER_READ_WRITE = 0o600;
 
 const { Given, Then, When } = createBdd();
 
@@ -70,9 +81,11 @@ Then(
     expect(pointer?.["databaseDirectory"]).toBe(
       defaultDatabaseDirectory(scenario),
     );
-    generation = String(pointer?.["databaseGeneration"] ?? "");
+    generation = scalarText(pointer?.["databaseGeneration"]);
     expect(generation).not.toBe("");
-    expect(statSync(scenario.pointerPath).mode & 0o777).toBe(0o600);
+    expect(statSync(scenario.pointerPath).mode % PERMISSION_BITS_LIMIT).toBe(
+      OWNER_READ_WRITE,
+    );
     expect(
       readdirSync(path.dirname(scenario.pointerPath)).filter((name) =>
         name.includes(".tmp-"),
@@ -98,7 +111,7 @@ Given(
     );
     expect(relocation.status, relocation.stderr).toBe(0);
     const pointer = readPointer(scenario);
-    generation = String(pointer?.["databaseGeneration"] ?? "");
+    generation = scalarText(pointer?.["databaseGeneration"]);
     legacyDatabase = path.join(
       scenario.homeDirectory,
       ".config/bnest/bnest.sqlite3",
