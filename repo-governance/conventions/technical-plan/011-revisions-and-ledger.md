@@ -11,8 +11,8 @@ recorded. Workflows, agents, and skills link here and do not restate it.
 - The **tracked ledger** is [docs/reference/technical-plan-ledger.md](../../../docs/reference/technical-plan-ledger.md):
   one row per gate verdict, landing through the [integration path](../integration-path.md) in the pull request of the
   work it judges or in one of its own. The caller of the gate records its verdict; the execution orchestrator records
-  the Execution Check verdict. When no implementation pull request carries the row, that caller opens a ledger-only
-  pull request through the same integration path.
+  the Execution Check verdict. When no implementation pull request carries the row, that caller prepares a ledger-only
+  change and delivers it through the integration path under [commit authorization](../commit-authorization.md).
 
 ## Recorded Revision
 
