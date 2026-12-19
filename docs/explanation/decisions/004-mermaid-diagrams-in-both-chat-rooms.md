@@ -624,7 +624,7 @@ come from the `viewBox`, clamped to 1 to 4000. Anything else throws and the call
   every request except its engine script from this origin and data pictures. The e2e scenarios fail on any non-test
   origin request, and a probe in the frame checks that a picture from another origin is refused.
 - **Lockfile and Nx.** Run `pnpm add --save-exact mermaid@12.3.0` at the repository root (a workspace root;
-  `apps/bnest-app` has no `package.json`), commit `package.json` and `package-lock.json`. No `project.json` change is
+  `apps/bnest-app` has no `package.json`), commit `package.json` and `pnpm-lock.yaml`. No `project.json` change is
   needed: the Nx targets already run `mix assets.build`, which now builds both profiles, and CI already runs
   `pnpm install --frozen-lockfile` before it. The Vitest `coverage.include` in `assets/vitest.config.mts` gains
   `js/diagrams/**/*.js`. The `tsconfig` (`checkJs`, strict) must pass for the new files.
