@@ -9,6 +9,7 @@ import { committedBodyNode, textBodyNode } from "./message_body.js";
 import { syncManualActions } from "./message_manual_render.js";
 import { quoteNode } from "./message_quote_render.js";
 import { photosNode } from "./message_photos.js";
+import { scrollToNewest } from "../scroll_follow.js";
 
 const BOTTOM_THRESHOLD_PX = 80;
 
@@ -249,7 +250,7 @@ export function unreadDividerNode() {
 
 /** @param {import("./elements.js").FamilyChatElements} elements */
 export function scrollToBottom(elements) {
-  elements.history.scrollTop = elements.history.scrollHeight;
+  scrollToNewest(elements.history);
 }
 
 /**
