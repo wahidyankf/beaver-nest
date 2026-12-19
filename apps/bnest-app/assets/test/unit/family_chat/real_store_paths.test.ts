@@ -4,7 +4,7 @@
 // with no pending row, a live arrival already on screen or beyond the rendered window, an empty older page, the roving
 // stop it reports, and the resume anchor placed again once the web fonts arrive.
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scrollToResumeAnchor } from "../../../js/family_chat/message_render.js";
 import { createRealStore } from "../../../js/family_chat/real_store.js";
 import type { RenderableMessage } from "../../../js/family_chat/real_store.js";
@@ -85,6 +85,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   document.body.innerHTML = "";
 });
 
@@ -142,9 +144,25 @@ describe("the real store: older pages and the stop", () => {
   });
 });
 
+// The anchor's place in the content before and after the web fonts load, and the context kept above it.
+const ANCHOR_TOP = 500;
+const ANCHOR_TOP_AFTER_FONTS = 800;
+const RESUME_CONTEXT_PX = 72;
+
 describe("scrollToResumeAnchor", () => {
   it("places the anchor again once the web fonts have loaded", async () => {
+    const history = must(elements["history"], "history");
     const target = must(elements["list"], "list");
+    // The anchor sits at a fixed offset in the scrolled content; its viewport position follows the scroll.
+    let contentTop = ANCHOR_TOP;
+    vi.spyOn(history, "getBoundingClientRect").mockReturnValue(
+      asDouble<DOMRect>({ top: 0 }),
+    );
+    vi.spyOn(target, "getBoundingClientRect").mockImplementation(() =>
+      asDouble<DOMRect>({ top: contentTop - history.scrollTop }),
+    );
+    // A frame callback that never runs leaves the font load as the only later placement.
+    vi.stubGlobal("requestAnimationFrame", vi.fn());
     const ready = Promise.resolve();
     Object.defineProperty(document, "fonts", {
       configurable: true,
@@ -155,9 +173,15 @@ describe("scrollToResumeAnchor", () => {
         asDouble<Parameters<typeof scrollToResumeAnchor>[0]>(elements),
         target,
       );
+      const placedFirst = history.scrollTop;
+      // The web fonts change the height of the messages above the anchor, before their load callback runs.
+      contentTop = ANCHOR_TOP_AFTER_FONTS;
       await ready;
 
-      expect(must(elements["history"], "history").scrollTop).toBe(0);
+      expect(placedFirst).toBe(ANCHOR_TOP - RESUME_CONTEXT_PX);
+      expect(history.scrollTop).toBe(
+        ANCHOR_TOP_AFTER_FONTS - RESUME_CONTEXT_PX,
+      );
     } finally {
       Reflect.deleteProperty(document, "fonts");
     }

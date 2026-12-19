@@ -82,9 +82,10 @@ function focusReplacement(node) {
  * @returns {HTMLElement}
  */
 function copyFor(figure) {
-  const node = figure.isConnected ? figure.cloneNode(true) : figure;
-  // A clone of an element is an element; the check only narrows the clone's type.
-  const copy = node instanceof HTMLElement ? node : figure;
+  // The copy of an element is an element, because importNode is typed to return what it is given.
+  const copy = figure.isConnected
+    ? figure.ownerDocument.importNode(figure, true)
+    : figure;
   for (const details of copy.querySelectorAll("details")) {
     details.open = false;
   }

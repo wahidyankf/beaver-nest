@@ -13,29 +13,41 @@ import { subscribeToRoom } from "../../../js/family_chat/mount_browser_sync.js";
 import { asDouble, must } from "../../support/boundary";
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
 });
 
 describe("the browser mount: guards", () => {
   it("mounts nothing on a page without a family chat room", async () => {
-    const elements = { room: null };
+    const onReconnect = vi.fn();
+    const onDocument = vi.spyOn(document, "addEventListener");
+    const onWindow = vi.spyOn(globalThis.window, "addEventListener");
 
-    await mountBrowser(asDouble<never>({}), asDouble<never>(elements), {
-      subscriptionClient: asDouble<never>({}),
-    });
+    await expect(
+      mountBrowser(asDouble<never>({}), asDouble<never>({ room: null }), {
+        subscriptionClient: asDouble<never>({ onReconnect }),
+      }),
+    ).resolves.toBeUndefined();
 
-    expect(elements.room).toBeNull();
+    expect(onReconnect).not.toHaveBeenCalled();
+    expect(onDocument).not.toHaveBeenCalled();
+    expect(onWindow).not.toHaveBeenCalled();
   });
   it("wires no reply strip for a room without a reply target", () => {
-    const strip = { hidden: true };
+    const onCancel = vi.fn();
+    const onKeydown = vi.fn();
 
     wireReplyStrip(
       asDouble<never>({ replyTarget: null }),
-      asDouble<never>({ replyStrip: strip }),
+      asDouble<never>({
+        input: { addEventListener: onKeydown },
+        replyStripCancel: { addEventListener: onCancel },
+      }),
     );
 
-    expect(strip.hidden).toBe(true);
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(onKeydown).not.toHaveBeenCalled();
   });
 });
 
