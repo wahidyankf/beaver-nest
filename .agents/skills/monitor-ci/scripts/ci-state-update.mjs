@@ -12,10 +12,23 @@
  *   node ci-state-update.mjs cycle-check --code <code> [--agent-triggered] [counter args]
  */
 
+import process from "node:process";
+
 // --- Arg parsing ---
 
-const args = process.argv.slice(2);
-const command = args[0];
+// The command-line arguments start after the node binary and the script path.
+const FIRST_ARGUMENT = 2;
+// The default number of local fix attempts before the budget is exhausted.
+const DEFAULT_LOCAL_VERIFY_ATTEMPTS = "3";
+// The default number of fix cycles before the monitor stops.
+const DEFAULT_MAX_CYCLES = "10";
+// Environment reruns stop after this many attempts.
+const ENV_RERUN_CAP = 2;
+// The advisory warning starts this many cycles before the cap.
+const APPROACHING_LIMIT_CYCLES = 2;
+
+const args = process.argv.slice(FIRST_ARGUMENT);
+const [command] = args;
 
 /**
  * @param {string} name
@@ -36,9 +49,21 @@ function getArg(name) {
 
 /**
  * @param {unknown} result
+ * @returns {void}
  */
 function output(result) {
   process.stdout.write(`${JSON.stringify(result)}\n`);
+}
+
+/**
+ * The flag value, or the fallback when the flag is missing or empty, as `value || fallback` gives for a string.
+ * @param {string} name
+ * @param {string} fallback
+ * @returns {string}
+ */
+function getArgOr(name, fallback) {
+  const value = getArg(name);
+  return value === null || value === "" ? fallback : value;
 }
 
 /**
@@ -47,7 +72,7 @@ function output(result) {
  */
 function parseCount(text) {
   // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseInt keeps the leading digits of a counter; Number would reject a trailing suffix and change the count
-  return parseInt(text, 10);
+  return Number.parseInt(text, 10);
 }
 
 // --- gate ---
@@ -58,8 +83,10 @@ function gate() {
   const gateType = getArg("--gate-type");
 
   if (gateType === "local-fix") {
-    const count = parseCount(getArg("--local-verify-count") || "0");
-    const max = parseCount(getArg("--local-verify-attempts") || "3");
+    const count = parseCount(getArgOr("--local-verify-count", "0"));
+    const max = parseCount(
+      getArgOr("--local-verify-attempts", DEFAULT_LOCAL_VERIFY_ATTEMPTS),
+    );
     if (count >= max) {
       return output({
         allowed: false,
@@ -75,8 +102,8 @@ function gate() {
   }
 
   if (gateType === "env-rerun") {
-    const count = parseCount(getArg("--env-rerun-count") || "0");
-    if (count >= 2) {
+    const count = parseCount(getArgOr("--env-rerun-count", "0"));
+    if (count >= ENV_RERUN_CAP) {
       return output({
         allowed: false,
         envRerunCount: count,
@@ -122,66 +149,92 @@ function postAction() {
     return output({ error: `Unknown action: ${action}` });
   }
 
-  // fix-auto-applying: self-healing did it, NOT the monitor
+  // A fix-auto-applying action is self-healing's own, NOT the monitor's
   const agentTriggered = action !== "fix-auto-applying";
 
   output({
-    waitMode: true,
-    pollCount: 0,
-    lastCipeUrl: trackByCipeUrl ? cipeUrl : null,
-    expectedCommitSha: trackByCommitSha ? commitSha : null,
     agentTriggered,
+    expectedCommitSha: trackByCommitSha ? commitSha : null,
+    lastCipeUrl: trackByCipeUrl ? cipeUrl : null,
+    pollCount: 0,
+    waitMode: true,
   });
 }
 
 // --- cycle-check ---
+
+/**
+ * @param {number} cycleCount
+ * @param {number} maxCycles
+ * @param {boolean} limitReached
+ * @param {boolean} approachingLimit
+ * @returns {string | null}
+ */
+function cycleMessage(cycleCount, maxCycles, limitReached, approachingLimit) {
+  if (limitReached) {
+    return `Cycle limit reached (${cycleCount}/${maxCycles}). Stopping.`;
+  }
+  if (approachingLimit) {
+    return `Approaching cycle limit (${cycleCount}/${maxCycles})`;
+  }
+  return null;
+}
 // Cycle classification + counter resets when a new "done" code is received.
 // Called at the start of handling each actionable code.
 
 function cycleCheck() {
   const status = getArg("--code");
   const wasAgentTriggered = getFlag("--agent-triggered");
-  let cycleCount = parseCount(getArg("--cycle-count") || "0");
-  const maxCycles = parseCount(getArg("--max-cycles") || "10");
-  let envRerunCount = parseCount(getArg("--env-rerun-count") || "0");
+  let cycleCount = parseCount(getArgOr("--cycle-count", "0"));
+  const maxCycles = parseCount(getArgOr("--max-cycles", DEFAULT_MAX_CYCLES));
+  let envRerunCount = parseCount(getArgOr("--env-rerun-count", "0"));
 
   // Cycle classification: if previous cycle was agent-triggered, count it
-  if (wasAgentTriggered) cycleCount++;
+  if (wasAgentTriggered) {
+    cycleCount++;
+  }
 
   // Reset env_rerun_count on non-environment status
-  if (status !== "environment_issue") envRerunCount = 0;
+  if (status !== "environment_issue") {
+    envRerunCount = 0;
+  }
 
   // Cycle limit gates. limitReached is a terminal stop; approachingLimit is an
   // advisory warning emitted in the two cycles before the cap.
   const limitReached = cycleCount >= maxCycles;
-  const approachingLimit = cycleCount >= maxCycles - 2;
+  const approachingLimit = cycleCount >= maxCycles - APPROACHING_LIMIT_CYCLES;
 
   output({
-    cycleCount,
     agentTriggered: false,
-    envRerunCount,
     approachingLimit,
+    cycleCount,
+    envRerunCount,
     limitReached,
-    message: limitReached
-      ? `Cycle limit reached (${cycleCount}/${maxCycles}). Stopping.`
-      : approachingLimit
-        ? `Approaching cycle limit (${cycleCount}/${maxCycles})`
-        : null,
+    message: cycleMessage(
+      cycleCount,
+      maxCycles,
+      limitReached,
+      approachingLimit,
+    ),
   });
 }
 
 // --- Dispatch ---
 
-switch (command) {
-  case "gate":
+switch (command ?? "") {
+  case "gate": {
     gate();
     break;
-  case "post-action":
+  }
+  case "post-action": {
     postAction();
     break;
-  case "cycle-check":
+  }
+  case "cycle-check": {
     cycleCheck();
     break;
-  default:
+  }
+  default: {
     output({ error: `Unknown command: ${command}` });
+  }
 }

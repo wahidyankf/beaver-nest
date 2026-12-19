@@ -1,6 +1,8 @@
 // The local Codex model list (`codex app-server model/list`) as read on the development machine, so
 // the picker's filtering runs on the real ids, display names and efforts. Mirrors
 // `BnestApp.Test.CodexFixtureModels`.
+import process from "node:process";
+
 const models = [
   [
     "gpt-6.1-sol",
@@ -66,11 +68,11 @@ const models = [
     supported_reasoning_efforts,
     is_default,
   ]) => ({
-    id,
-    display_name,
     default_reasoning_effort,
-    supported_reasoning_efforts,
+    display_name,
+    id,
     is_default,
+    supported_reasoning_efforts,
   }),
 );
 

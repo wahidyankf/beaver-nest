@@ -24,13 +24,17 @@ import path from "node:path";
  * @typedef {{ title: string, project: string, status?: string | undefined, lines: string[] }} Entry
  */
 
+// The command-line arguments start after the node binary and the script path.
+const FIRST_ARGUMENT = 2;
 const MAX_TESTS = 200;
 const MAX_MESSAGE_LINES = 3;
 const MAX_LINE_LENGTH = 300;
 const MAX_RUN_ERRORS = 20;
 /** @type {Set<string | undefined>} */
 const FAILING_STATUSES = new Set(["failed", "timedOut", "interrupted"]);
-const ESCAPE = String.fromCodePoint(27);
+// The code point of the ESC character that starts an ANSI escape sequence.
+const ESCAPE_CODE_POINT = 27;
+const ESCAPE = String.fromCodePoint(ESCAPE_CODE_POINT);
 const ANSI_SEQUENCE = new RegExp(`${ESCAPE}\\[[0-?]*[ -/]*[@-~]`, "gu");
 const NO_SUMMARY_LINE = "No Playwright summary was written for this run.";
 const REFUSED_LINE =
@@ -47,13 +51,23 @@ const logsScreen = path.join(
 );
 
 /**
+ * Any JSON object is read as a summary; the readers below check each field they use.
+ * @param {unknown} value
+ * @returns {value is Summary}
+ */
+function isSummary(value) {
+  return value !== null && typeof value === "object";
+}
+
+/**
  * @param {string} summaryPath
  * @returns {Summary | null}
  */
 function readSummary(summaryPath) {
   try {
+    /** @type {unknown} */
     const parsed = JSON.parse(readFileSync(summaryPath, "utf8"));
-    return parsed !== null && typeof parsed === "object" ? parsed : null;
+    return isSummary(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -64,6 +78,7 @@ function readSummary(summaryPath) {
  * @param {Suite[] | undefined} suites
  * @param {string[]} [parentTitles]
  * @returns {Generator<{ title: string, test: TestCase }>}
+ * @yields {{ title: string, test: TestCase }} each test with its full title
  */
 function* testsWithTitles(suites, parentTitles = []) {
   for (const suite of suites ?? []) {
@@ -73,7 +88,7 @@ function* testsWithTitles(suites, parentTitles = []) {
         : parentTitles;
     for (const spec of suite.specs ?? []) {
       for (const test of spec.tests ?? []) {
-        yield { title: [...titles, spec.title].join(" > "), test };
+        yield { test, title: [...titles, spec.title].join(" > ") };
       }
     }
     yield* testsWithTitles(suite.suites, titles);
@@ -100,7 +115,9 @@ function messageLines(error) {
  * @returns {ErrorLike[]}
  */
 function resultErrors(result) {
-  if (Array.isArray(result.errors)) return result.errors;
+  if (Array.isArray(result.errors)) {
+    return result.errors;
+  }
   return result.error ? [result.error] : [];
 }
 
@@ -140,14 +157,14 @@ function classify(summary) {
   for (const { title, test } of testsWithTitles(summary.suites)) {
     const last = Array.isArray(test.results) ? test.results.at(-1) : undefined;
     const entry = {
+      project: test.projectName ?? "",
       title: title.replaceAll(/\s+/gu, " "),
-      project: String(test.projectName ?? ""),
     };
     if (last !== undefined && FAILING_STATUSES.has(last.status)) {
       failing.push({
         ...entry,
+        lines: resultErrors(last).flatMap((failure) => messageLines(failure)),
         status: last.status,
-        lines: resultErrors(last).flatMap((error) => messageLines(error)),
       });
       continue;
     }
@@ -155,10 +172,10 @@ function classify(summary) {
     if (test.status === "flaky" || attempt !== undefined) {
       flaky.push({
         ...entry,
-        status: "flaky",
-        lines: resultErrors(attempt ?? {}).flatMap((error) =>
-          messageLines(error),
+        lines: resultErrors(attempt ?? {}).flatMap((failure) =>
+          messageLines(failure),
         ),
+        status: "flaky",
       });
     }
   }
@@ -173,7 +190,9 @@ function classify(summary) {
 function listTests(out, tests, noun) {
   for (const test of tests.slice(0, MAX_TESTS)) {
     out.push(`${test.title} [${test.project}, ${test.status}]`);
-    for (const line of test.lines) out.push(`    ${line}`);
+    for (const line of test.lines) {
+      out.push(`    ${line}`);
+    }
   }
   const omitted = tests.length - Math.min(tests.length, MAX_TESTS);
   if (omitted > 0) {
@@ -208,7 +227,9 @@ function buildText(summary) {
   if (runErrors.length > 0) {
     out.push("Run-level errors:");
     for (const error of runErrors) {
-      for (const line of messageLines(error)) out.push(`    ${line}`);
+      for (const line of messageLines(error)) {
+        out.push(`    ${line}`);
+      }
     }
   }
 
@@ -232,7 +253,7 @@ function passesLogsScreen(text) {
     );
     return screen.status === 0;
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    rmSync(directory, { force: true, recursive: true });
   }
 }
 
@@ -262,7 +283,7 @@ function main(args) {
 }
 
 try {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = main(process.argv.slice(FIRST_ARGUMENT));
 } catch {
   process.stderr.write(`${BROKEN_LINE}\n`);
   process.exitCode = 1;
