@@ -22,5 +22,5 @@ cd -- "${repo_root}"
 
 projects=(rhino-consumer bnest-app bnest-app-fe-e2e)
 for project in "${projects[@]}"; do
-  npm exec --no -- nx run -p "${project}" -t test:integration
+  pnpm exec nx run -p "${project}" -t test:integration
 done

@@ -1,0 +1,49 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "proseWrap": "preserve",
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "apps/bnest-app/assets/vendor/",
+    "apps/bnest-app/deps/",
+    "apps/bnest-app/_build/",
+    "**/*.feature.md",
+    "specs/fixtures/",
+    ".claude/agents/",
+    ".claude/skills/",
+    ".codex/agents/",
+    ".opencode/agents/",
+    ".commandcode/agents/",
+    ".agents/agents/",
+    ".pi/agents/",
+    ".rhino-adapter-transaction-*",
+    "cover/",
+    "tmp/",
+    "**/priv/static/assets/",
+    "**/assets/coverage/",
+    "node_modules/",
+    "worktrees/",
+    "local-tmp/",
+    "pnpm-lock.yaml"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "scripts/agent-policy-*",
+        "scripts/agent-secret-guard.mjs",
+        ".opencode/plugins/*.ts",
+        ".pi/extensions/*.js"
+      ],
+      "options": {
+        "printWidth": 120,
+        "trailingComma": "es5",
+        "proseWrap": "always"
+      }
+    }
+  ]
+}

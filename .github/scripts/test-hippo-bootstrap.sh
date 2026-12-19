@@ -69,7 +69,7 @@ if [ -n "$tier_findings" ]; then
 	exit 1
 fi
 nested_findings=$(git -C "$repository_root" grep -n -E \
-	'\./hippo run .*-- (rtk )?npm (run|test)( |$)' -- \
+	'\./hippo run .*-- (rtk )?p?npm (run|test)( |$)' -- \
 	. ':(exclude).github/scripts/test-hippo-bootstrap.sh' || true)
 if [ -n "$nested_findings" ]; then
 	printf '%s\n%s\n' 'HIPPO commands double-guard package scripts:' "$nested_findings" >&2

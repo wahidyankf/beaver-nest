@@ -10,11 +10,11 @@
       "options": {
         "commands": [
           {
-            "command": "npm exec -- tsc --project apps/bnest-app-be-e2e/tsconfig.json --noEmit",
+            "command": "pnpm exec tsc --project apps/bnest-app-be-e2e/tsconfig.json --noEmit",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- oxlint --deny typescript/no-explicit-any --deny-warnings apps/bnest-app-be-e2e",
+            "command": "pnpm exec oxlint --deny typescript/no-explicit-any --deny-warnings apps/bnest-app-be-e2e",
             "forwardAllArgs": false
           }
         ],
@@ -23,7 +23,7 @@
       }
     },
     "lint": {
-      "command": "npm exec -- oxlint --deny correctness --deny suspicious --deny pedantic --deny perf --deny typescript/no-explicit-any --deny-warnings --report-unused-disable-directives apps/bnest-app-be-e2e"
+      "command": "pnpm exec oxlint --deny correctness --deny suspicious --deny pedantic --deny perf --deny typescript/no-explicit-any --deny-warnings --report-unused-disable-directives apps/bnest-app-be-e2e"
     },
     "test:behaviour:verify": {
       "executor": "nx:run-commands",
@@ -91,23 +91,23 @@
       "options": {
         "commands": [
           {
-            "command": "npm exec -- nx run -p bnest-app-be-e2e -t typecheck",
+            "command": "pnpm exec nx run -p bnest-app-be-e2e -t typecheck",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app-be-e2e -t lint",
+            "command": "pnpm exec nx run -p bnest-app-be-e2e -t lint",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app-be-e2e -t test:unit",
+            "command": "pnpm exec nx run -p bnest-app-be-e2e -t test:unit",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app-be-e2e -t test:behaviour:verify",
+            "command": "pnpm exec nx run -p bnest-app-be-e2e -t test:behaviour:verify",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app-be-e2e -t test:behaviour:coverage",
+            "command": "pnpm exec nx run -p bnest-app-be-e2e -t test:behaviour:coverage",
             "forwardAllArgs": false
           }
         ],
@@ -121,11 +121,11 @@
       "options": {
         "commands": [
           {
-            "command": "npm exec -- nx run -p bnest-app-be-e2e -t typecheck",
+            "command": "pnpm exec nx run -p bnest-app-be-e2e -t typecheck",
             "forwardAllArgs": false
           },
           {
-            "command": "npm exec -- nx run -p bnest-app-be-e2e -t lint",
+            "command": "pnpm exec nx run -p bnest-app-be-e2e -t lint",
             "forwardAllArgs": false
           }
         ],

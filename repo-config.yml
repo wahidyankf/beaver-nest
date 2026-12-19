@@ -791,10 +791,9 @@ gates:
         staged: { kind: regular-files }
       mutation: { local: apply-index, ci: verify-clean }
       command:
-        executable: prettier
+        executable: bash
         args:
-          - { literal: --write }
-          - { literal: --ignore-unknown }
+          - { literal: scripts/format-staged.sh }
           - { input: staged.paths, expand: repeat }
       run-on:
         pre-commit:
@@ -1020,11 +1019,9 @@ gates:
     - id: markdownlint
       type: check
       command:
-        executable: npm
+        executable: pnpm
         args:
           - { literal: exec }
-          - { literal: --no }
-          - { literal: -- }
           - { literal: markdownlint-cli2 }
           - { literal: "**/*.md" }
           - { literal: "!**/node_modules/**" }
@@ -1032,17 +1029,14 @@ gates:
       run-on:
         pull-request:
           reason: "C6: the document checks run at pull-request only, never before a push."
-    - id: prettier-check
+    - id: format-check
       type: check
       command:
-        executable: npm
+        executable: pnpm
         args:
           - { literal: exec }
-          - { literal: --no }
-          - { literal: -- }
-          - { literal: prettier }
+          - { literal: oxfmt }
           - { literal: --check }
-          - { literal: --ignore-unknown }
           - { literal: . }
       run-on:
         pull-request:
@@ -1050,11 +1044,9 @@ gates:
     - id: format-elixir
       type: check
       command:
-        executable: npm
+        executable: pnpm
         args:
           - { literal: exec }
-          - { literal: --no }
-          - { literal: -- }
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
@@ -1069,11 +1061,9 @@ gates:
       inputs:
         range: { kind: commit-range }
       command:
-        executable: npm
+        executable: pnpm
         args:
           - { literal: exec }
-          - { literal: --no }
-          - { literal: -- }
           - { literal: commitlint }
           - { literal: --from }
           - { input: range.base, expand: single }
@@ -1136,11 +1126,9 @@ gates:
     - id: rhino-consumer-repo
       type: check
       command:
-        executable: npm
+        executable: pnpm
         args:
           - { literal: exec }
-          - { literal: --no }
-          - { literal: -- }
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
@@ -1155,11 +1143,9 @@ gates:
     - id: test-quick-bnest-app
       type: check
       command:
-        executable: npm
+        executable: pnpm
         args:
           - { literal: exec }
-          - { literal: --no }
-          - { literal: -- }
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
@@ -1172,11 +1158,9 @@ gates:
     - id: test-quick-bnest-app-be-e2e
       type: check
       command:
-        executable: npm
+        executable: pnpm
         args:
           - { literal: exec }
-          - { literal: --no }
-          - { literal: -- }
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
@@ -1189,11 +1173,9 @@ gates:
     - id: test-quick-bnest-app-fe-e2e
       type: check
       command:
-        executable: npm
+        executable: pnpm
         args:
           - { literal: exec }
-          - { literal: --no }
-          - { literal: -- }
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
@@ -1218,11 +1200,9 @@ gates:
     - id: test-e2e-be
       type: check
       command:
-        executable: npm
+        executable: pnpm
         args:
           - { literal: exec }
-          - { literal: --no }
-          - { literal: -- }
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
@@ -1236,11 +1216,9 @@ gates:
     - id: test-e2e-fe-chromium
       type: check
       command:
-        executable: npm
+        executable: pnpm
         args:
           - { literal: exec }
-          - { literal: --no }
-          - { literal: -- }
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
@@ -1255,11 +1233,9 @@ gates:
     - id: test-e2e-fe-tablet-chromium
       type: check
       command:
-        executable: npm
+        executable: pnpm
         args:
           - { literal: exec }
-          - { literal: --no }
-          - { literal: -- }
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
@@ -1274,11 +1250,9 @@ gates:
     - id: test-e2e-fe-mobile-chromium
       type: check
       command:
-        executable: npm
+        executable: pnpm
         args:
           - { literal: exec }
-          - { literal: --no }
-          - { literal: -- }
           - { literal: nx }
           - { literal: run }
           - { literal: -p }

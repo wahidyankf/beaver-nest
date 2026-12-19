@@ -27,11 +27,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
-      - name: Set up Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - name: Set up Node.js and pnpm through mise
+        # mise installs the Node.js and pnpm versions that .mise.toml pins, so a runner's image cannot move them. The
+        # action is pinned to a full commit SHA, and mise to a release at least seven days old.
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          node-version: "24.22.3"
-          cache: npm
+          version: 2026.12.6
 
       - name: Set up Erlang and Elixir
         uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
@@ -40,14 +41,14 @@ jobs:
           elixir-version: "1.20.4"
           version-type: strict
 
-      - name: Install npm dependencies
-        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- npm ci
+      - name: Install Node dependencies
+        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
       - name: Install Phoenix dependencies
         run: ./hippo run --class transactional --resource-tier standard --cwd apps/bnest-app --disk-path apps/bnest-app -- mix deps.get
 
       - name: Install Chromium and system dependencies
-        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- npm exec -- playwright install --with-deps chromium
+        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm exec playwright install --with-deps chromium
 
       - name: Install pinned Caddy for routed rollout tests
         env:
@@ -89,11 +90,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
-      - name: Set up Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - name: Set up Node.js and pnpm through mise
+        # mise installs the Node.js and pnpm versions that .mise.toml pins, so a runner's image cannot move them. The
+        # action is pinned to a full commit SHA, and mise to a release at least seven days old.
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          node-version: "24.22.3"
-          cache: npm
+          version: 2026.12.6
 
       - name: Set up Erlang and Elixir
         uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
@@ -102,14 +104,14 @@ jobs:
           elixir-version: "1.20.4"
           version-type: strict
 
-      - name: Install npm dependencies
-        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- npm ci
+      - name: Install Node dependencies
+        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
       - name: Install Phoenix dependencies
         run: ./hippo run --class transactional --resource-tier standard --cwd apps/bnest-app --disk-path apps/bnest-app -- mix deps.get
 
       - name: Install Chromium and system dependencies
-        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- npm exec -- playwright install --with-deps chromium
+        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm exec playwright install --with-deps chromium
 
       - name: Install pinned Caddy for routed rollout tests
         env:
