@@ -37,7 +37,9 @@ export type TestInstancePaths = {
 };
 
 export type TestInstancePathError =
-  "invalid_run_id" | "invalid_instance_id" | "invalid_root";
+  | "invalid_run_id"
+  | "invalid_instance_id"
+  | "invalid_root";
 
 export type DeriveTestInstancePathsResult =
   | { ok: true; paths: TestInstancePaths }

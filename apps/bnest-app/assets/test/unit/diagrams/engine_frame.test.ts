@@ -32,7 +32,8 @@ const frameElementBefore = Object.getOwnPropertyDescriptor(
 );
 
 /** Imports a fresh engine.js while the global `frameElement` is the given value, as a script in that realm sees it. */
-async function importEngine( // oxlint-disable-line eslint/require-await -- callers await the import, which is itself a Promise
+// oxlint-disable-next-line eslint/require-await -- callers await the import, which is itself a Promise
+async function importEngine(
   owner: unknown,
 ): Promise<typeof import("../../../js/diagrams/engine.js")> {
   Object.defineProperty(globalThis, "frameElement", {

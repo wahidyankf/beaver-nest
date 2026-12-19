@@ -61,7 +61,7 @@ because it includes the static behaviour check.
 5. Then the hook tests `.commandcode/hooks/policy-hooks.test.sh` and `.muse/hooks/run-policy-hook.test.sh`.
 6. Command shows `<project> <target>`, which runs `npm exec --no -- nx run -p <project> -t <target>`. The
    `test-integration` row runs `scripts/run-integration-sequential.sh`, which runs one `nx run -p <project> -t
-test:integration` after another so the wall-clock gates never share the CPU. Each `test-e2e-fe-*` row adds
+   test:integration` after another so the wall-clock gates never share the CPU. Each `test-e2e-fe-*` row adds
    `-- --workers=1 --project=<name>`; it
    runs as its own job in the scheduled workflow, and together the three cover every browser project.
 7. Runs `node --test` on the gate's `scripts/*.test.mjs` file.

@@ -497,11 +497,12 @@ Drawn:
 
 ```html
 <figure class="bnest-diagram" data-bnest-diagram-state="drawn" aria-live="off">
+  <!-- tabindex="0" is present only while the picture overflows its box. -->
   <div
     class="bnest-diagram-canvas"
     role="img"
     aria-label="Flowchart. The diagram source follows."
-    [tabindex="0"]
+    tabindex="0"
   >
     <img
       alt=""
@@ -595,8 +596,8 @@ come from the `viewBox`, clamped to 1 to 4000. Anything else throws and the call
   is the format models write by default); server-side rendering (Decision 1).
 - **Bundle.** A second esbuild profile in `config/config.exs`:
   `bnest_app_diagrams: [args: ~w(js/diagrams/engine.js --bundle --splitting --format=esm --target=es2022
---outdir=../priv/static/assets/js/diagrams --chunk-names=chunks/[name]-[hash]
---alias:elkjs/lib/elk.bundled.js=./js/diagrams/elk_disabled.js), cd: ..., env: ...]`
+  --outdir=../priv/static/assets/js/diagrams --chunk-names=chunks/[name]-[hash]
+  --alias:elkjs/lib/elk.bundled.js=./js/diagrams/elk_disabled.js), cd: ..., env: ...]`
   (same `cd` and `env` as `bnest_app`). `elk_disabled.js` is a 2-line stub that throws. `assets.build`, `assets.deploy`
   (with `--minify`) and the dev watcher in `config/dev.exs` run it too. The profile does not touch `bnest_app` (which
   stays `iife`), so the main bundle and the classic `<script>` do not change. The static folder needs no change:

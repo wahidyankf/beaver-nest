@@ -206,7 +206,7 @@ source scripts like `"typecheck": "vue-tsc --noEmit"`.
 **Correct order:**
 
 1. `pnpm add -wD eslint@^9 eslint-plugin-vue vue-eslint-parser @vue/eslint-config-typescript @typescript-eslint/parser
-@nx/eslint-plugin typescript-eslint`
+   @nx/eslint-plugin typescript-eslint`
 2. Create root `eslint.config.mjs`
 3. Then `npx nx add @nx/eslint`
 

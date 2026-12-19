@@ -31,7 +31,8 @@ const { Given, Then, When } = createBdd();
 let beforeImportCount = 0;
 // The interrupted import the Given seeded: its identity, and its preserved envelope as it was seeded.
 let interruptedImport:
-  { importId: string; runtimeRoot: string; envelopeBefore: string } | undefined;
+  | { importId: string; runtimeRoot: string; envelopeBefore: string }
+  | undefined;
 
 function adminId(): string {
   return userIdFor(currentIdentities().admin.username);

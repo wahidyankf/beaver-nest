@@ -168,7 +168,7 @@ Which API is used:
   - Purpose: diagnostics and leak audit
 - **`POST /instances`**
   - Success: 201 `{instanceId, label, phase, generation, accounts:[{username,userId,roles}],
-environment:{BNEST_TEST_INSTANCE_ID, BNEST_RUNTIME_ROOT, BNEST_STORAGE_CONFIG}}`
+    environment:{BNEST_TEST_INSTANCE_ID, BNEST_RUNTIME_ROOT, BNEST_STORAGE_CONFIG}}`
   - Purpose: spawn, migrate, seed
 - **`POST /instances/:id/seed`**
   - Success: 200 `{seedKey, applied}`

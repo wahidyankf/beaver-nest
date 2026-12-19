@@ -106,7 +106,7 @@ call it.
 - **Image attributes**
   - Evidence:
     `set_tag_attribute_values: %{"img" => %{"loading" => "lazy",
-"referrerpolicy" => "no-referrer", "decoding" => "async"}}`
+    "referrerpolicy" => "no-referrer", "decoding" => "async"}}`
     works. Replacing `tag_attributes` with a minimal map works and removes `style`, `class` on non-code tags and
     `title`.
 - **Allow only chosen image sources**
