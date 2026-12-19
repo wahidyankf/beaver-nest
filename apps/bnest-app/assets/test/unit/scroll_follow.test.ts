@@ -7,6 +7,8 @@
 
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { createBottomFollower } from "../../js/scroll_follow.js";
+import { scrollToBottom } from "../../js/family_chat/message_render.js";
+import { asDouble } from "../support/boundary";
 
 interface Metrics {
   content: number;
@@ -246,6 +248,23 @@ describe("createBottomFollower: a region that gets shorter: the reader", () => {
     }
     await settle();
     expect(metrics.top).toBe(CONTENT - SAME_FRAME_BOX);
+  });
+  it("keeps the newest page in view when a viewport reflow precedes the initial scroll event", async () => {
+    vi.stubGlobal("ResizeObserver", StubResizeObserver);
+    const { el, metrics } = regionOf(CONTENT, BOX);
+    createBottomFollower(el, { startAtBottom: false });
+    scrollToBottom(asDouble({ history: el }));
+    expect(metrics.top).toBe(BOTTOM);
+    // Narrower message rows grow while the region changes height. The browser reports the initial placement's
+    // scroll only after these metrics have changed, before delivering its resize observation.
+    metrics.content += REPLY;
+    metrics.box = SAME_FRAME_BOX;
+    el.dispatchEvent(new Event("scroll"));
+    for (const resize of resizes) {
+      resize();
+    }
+    await settle();
+    expect(metrics.top).toBe(metrics.content - metrics.box);
   });
   it("leaves a reader who scrolled up where they are when the region loses height", async () => {
     vi.stubGlobal("ResizeObserver", StubResizeObserver);

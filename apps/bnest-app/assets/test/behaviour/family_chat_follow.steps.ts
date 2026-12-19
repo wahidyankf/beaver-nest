@@ -2,7 +2,8 @@
 // `@fe-vitest-unit` in specs/apps/bnest/app-fe/behaviours/family_chat.feature).
 //
 // The history is the shared scrolling region of `js/scroll_follow.js`, modelled in happy-dom (`support/scroll_scene.ts`).
-// The room places its reader at their last read position, so the follower waits for the reader's first scroll
+// The room places its reader at their last read position, so the follower waits for its explicit newest placement or
+// the reader's first scroll
 // (`startAtBottom: false`, as `family_chat/mount_browser.js` starts it). The rendered positions are measured in
 // Chromium by `bnest-app-fe-e2e`.
 

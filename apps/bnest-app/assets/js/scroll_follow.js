@@ -13,6 +13,19 @@
 /** How close to the bottom, in CSS pixels, still counts as reading the newest content. */
 export const BOTTOM_THRESHOLD_PX = 80;
 
+const FOLLOW_NEWEST_EVENT = "bnest:follow-newest";
+
+/**
+ * Explicitly places the reader at the newest content, including when a room opens at its latest page.
+ * Notify its follower synchronously: the native scroll event can arrive after a viewport reflow and then no longer
+ * describe this placement's geometry.
+ * @param {HTMLElement} region
+ */
+export function scrollToNewest(region) {
+  region.scrollTop = region.scrollHeight;
+  region.dispatchEvent(new Event(FOLLOW_NEWEST_EVENT));
+}
+
 /**
  * @param {{ scrollHeight: number, scrollTop: number, clientHeight: number }} region
  * @param {number} [thresholdPx]
@@ -33,10 +46,10 @@ export function isNearBottom(region, thresholdPx = BOTTOM_THRESHOLD_PX) {
  * without a ResizeObserver (old engines, and the happy-dom unit runs that do not stub it) keep the content observers.
  *
  * @param {HTMLElement} region
- * @param {{ onContent: () => void, onScroll: () => void, onResize: () => void }} handlers
+ * @param {{ onContent: () => void, onScroll: () => void, onResize: () => void, onPlacement: () => void }} handlers
  * @returns {() => void}
  */
-function observeRegion(region, { onContent, onScroll, onResize }) {
+function observeRegion(region, { onContent, onScroll, onResize, onPlacement }) {
   const observer = new MutationObserver(onContent);
   observer.observe(region, {
     characterData: true,
@@ -47,12 +60,14 @@ function observeRegion(region, { onContent, onScroll, onResize }) {
     typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
   sizes?.observe(region);
   region.addEventListener("scroll", onScroll);
+  region.addEventListener(FOLLOW_NEWEST_EVENT, onPlacement);
   region.addEventListener("load", onContent, true);
   region.addEventListener("error", onContent, true);
   return () => {
     observer.disconnect();
     sizes?.disconnect();
     region.removeEventListener("scroll", onScroll);
+    region.removeEventListener(FOLLOW_NEWEST_EVENT, onPlacement);
     region.removeEventListener("load", onContent, true);
     region.removeEventListener("error", onContent, true);
   };
@@ -64,7 +79,7 @@ function observeRegion(region, { onContent, onScroll, onResize }) {
  * @param {(() => void) | undefined} onStick
  */
 function stickToNewest(region, onStick) {
-  region.scrollTop = region.scrollHeight;
+  scrollToNewest(region);
   onStick?.();
 }
 
@@ -75,7 +90,7 @@ function stickToNewest(region, onStick) {
  * @param {{ thresholdPx?: number, onStick?: () => void, startAtBottom?: boolean }} [options]
  *   `onStick` runs each time the region is moved to its newest content. `startAtBottom` (default true) moves the
  *   region to its newest content now; a room that places its reader itself passes false, and the follower then
- *   waits for the reader's first scroll before it follows.
+ *   waits for an explicit newest placement or the reader's first scroll before it follows.
  * @returns {{ pinned: () => boolean, pin: () => void, dispose: () => void }}
  *   `pin` moves the reader to the newest content and follows from there (a message the reader just sent).
  *   `dispose` stops following and releases the observers.
@@ -113,6 +128,9 @@ export function createBottomFollower(region, options = {}) {
 
   const stopObserving = observeRegion(region, {
     onContent,
+    onPlacement: () => {
+      pinned = true;
+    },
     onResize,
     onScroll,
   });

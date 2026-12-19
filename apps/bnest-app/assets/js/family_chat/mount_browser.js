@@ -136,7 +136,8 @@ function wireComposerAndHistory(room, elements) {
 function wireDiagrams(elements) {
   const diagrams = observeDiagrams(elements.history, { focusable: false });
   // A drawn diagram changes the height of its message: a reader at the bottom stays at the newest message (ADR 004).
-  // The room places its reader itself (the last read position), so the follower waits for their first scroll.
+  // The room places its reader itself (the last read position), so the follower waits for its explicit newest placement
+  // or the reader's first scroll.
   const follower = createBottomFollower(elements.history, {
     startAtBottom: false,
   });
