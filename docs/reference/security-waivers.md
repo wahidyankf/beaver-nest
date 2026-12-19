@@ -2,8 +2,9 @@
 
 The owner's dependency rule (2026-12-12) requires every dependency that the repository adds or upgrades to be at least
 14 days old, published on or before 2026-11-28, and free of known advisories. Where no release meets both, the release
-that closes a known advisory is taken and listed here. The retriever exception recorded in #281 on 2026-12-18 applies
-to the named v0.4.2 release for the capabilities listed below. Ages are counted on 2026-12-12. The absinthe,
+that closes a known advisory is taken and listed here. The owner-approved TP-adoption change (#281, 2026-12-18)
+recorded the minimum-age and date-cutoff exception for retriever v0.4.2 and the capabilities listed below. Future
+exceptions require the owner's authorization. Ages are counted on 2026-12-12. The absinthe,
 phoenix_live_view and retriever rows count on 2026-12-18.
 
 | Package               | Locked  | Released   | Age (days) | Reason                                 |

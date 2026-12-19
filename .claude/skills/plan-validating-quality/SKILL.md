@@ -1,6 +1,6 @@
 ---
 description: |-
-  Guides judging whether a plan draft is complete, clear, and executable, beyond its structure: the Technical Plan's status line and required parts.
+  Guides judging whether a Technical Plan draft has its required structure, is complete, clear, and executable.
 name: plan-validating-quality
 ---
 

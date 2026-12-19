@@ -25,7 +25,8 @@ Audits what execution actually produced, against what the plan said it would.
 Read the Technical Plan through `./retriever` at the revision number the check froze, per [Revisions and
 Ledger](../repo-governance/conventions/technical-plan/011-revisions-and-ledger.md). Evaluate in this fixed order —
 scope, requirements, checklist evidence, gates, cleanup, knowledge capture, Design Documents — and return one terminal
-verdict, which the caller records in the [Technical Plan Ledger](../docs/reference/technical-plan-ledger.md).
+verdict, which the execution orchestrator records in the
+[Technical Plan Ledger](../docs/reference/technical-plan-ledger.md).
 
 The order is not stylistic. Each step assumes the previous held; checking evidence before scope produces correct
 findings about work that should not have been done.

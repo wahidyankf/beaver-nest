@@ -9,7 +9,8 @@ Each project in the oseplatform wiki has three child documents, in this order: `
 page per environment documented in the repository. Production comes first, then environments in reverse promotion order,
 with CI last when a workflow actually runs the application. A collection of two or more projects has a `System
 Landscape` under the collection's first child, `Introduction`. A retired environment or Landscape carries
-`Status: retired` on its first line and keeps its position until the owner approves removal.
+`Status: retired` on its first line and keeps its position until the owner approves removal. TP statuses follow the
+[Technical Plan status rule](../technical-plan.md#status).
 
 `Technical Plan` holds the project's TPs in ascending identifier order. After creating a TP, the plan-maker reads the
 parent's children, moves the new TP to its sorted position using the

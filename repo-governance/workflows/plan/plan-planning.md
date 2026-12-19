@@ -22,7 +22,9 @@ a Technical Plan (TP) in the oseplatform wiki, per the
    of the TP, as the convention's [Parts of a TP](../../conventions/technical-plan.md#parts-of-a-tp) table maps them.
    Create the TP in the owning project's `Technical Plan` section through `./retriever`, per the `operating-outline`
    skill, numbered per [Number Allocation](../../conventions/technical-plan.md#number-allocation), with
-   `Status: Ready` as its first line. A [Bug-Fix Plan](../../conventions/technical-plan/008-bug-fix-plan.md) is not
+   `Status: Ready` as its first line. Move it to its sorted position per
+   [Project Pages](../../conventions/technical-plan/010-project-pages.md#order).
+   A [Bug-Fix Plan](../../conventions/technical-plan/008-bug-fix-plan.md) is not
    planned through this workflow. The parts and their rules are the
    [Technical Plan Convention](../../conventions/technical-plan.md)'s; this workflow does not restate them.
 4. **Write the Delivery section last.** It depends on every other part, and writing it first produces a checklist for a
