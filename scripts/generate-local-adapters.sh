@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generate this machine's agent adapters. Git hooks, the npm prepare step, and harness session starts call this, so it
+# Generate this machine's agent adapters. Git hooks, the pnpm prepare step, and harness session starts call this, so it
 # never fails and never stalls its caller: it waits `bound` seconds for HIPPO admission and generation together, and on
 # any failure prints one warning to stderr and exits 0. Generation writes files, so it takes the standard HIPPO tier.
 set -uo pipefail

@@ -48,6 +48,9 @@ source_dir="$repo/.claude/hooks"
 [[ -d $repo/claude/hooks ]] && source_dir="$repo/claude/hooks"
 if [[ -f $source_dir/require-hippo-boundary.sh ]]; then
 	cp "$source_dir/require-hippo-boundary.sh" "$fixture/.claude/hooks/"
+	# The native hook delegates to the repository's one compute guard, so the fixture carries both.
+	mkdir -p "$fixture/scripts"
+	cp "$repo/scripts/agent-hippo-guard.sh" "$fixture/scripts/"
 fi
 cat >"$fixture/.claude/hooks/remind-rules-propagation.sh" <<'DELEGATE'
 #!/usr/bin/env bash

@@ -14,19 +14,12 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/pi-policy.XXXXXX")
 work=$(CDPATH='' cd -- "$work" && pwd -P)
 trap 'rm -rf -- "$work"' EXIT HUP INT TERM
 
-# A version manager may resolve `node` only inside the checkout, and the endpoint starts it from the fixture, so put the
-# real binary first.
-node_binary=$(cd "$repo" && node -p 'process.execPath')
-PATH="$(dirname "$node_binary"):$PATH"
-export PATH
-
 git init -q "$work"
-mkdir -p "$work/scripts" "$work/.agents" "$work/.claude/hooks" "$work/.pi/extensions" "$work/docs" "$work/src"
+mkdir -p "$work/scripts" "$work/.agents" "$work/.pi/extensions" "$work/docs" "$work/src"
 cp "$repo"/scripts/agent-policy-hook.sh "$repo"/scripts/agent-policy-router.sh \
-	"$repo"/scripts/agent-policy-router.mjs "$repo"/scripts/agent-policy-normalize.mjs "$repo"/scripts/agent-policy-memory.mjs "$repo"/scripts/agent-policy-endpoint.mjs \
+	"$repo"/scripts/agent-policy-router.mjs "$repo"/scripts/agent-policy-endpoint.mjs \
 	"$repo"/scripts/agent-secret-guard.mjs "$repo"/scripts/agent-hippo-guard.sh "$work/scripts/"
 cp "$repo/.agents/agent-policy.json" "$work/.agents/"
-cp "$repo/.claude/hooks/require-hippo-boundary.sh" "$work/.claude/hooks/"
 cp "$repo/.gitignore" "$work/real.gitignore"
 cp "$repo/hippo" "$repo/hippo.lock" "$work/"
 printf 'synthetic\n' >"$work/docs/note.md"
@@ -128,6 +121,10 @@ await expect("allow", "ls", { path: "docs" });
 await expect("allow", "bash", { command: "git status" });
 await expect("block", "bash", { command: "cat .env" });
 await expect("block", "bash", { command: "npm ci" });
+// The carve-out for git status and ls-files reads no path only when nothing follows it; a pipe or xargs still reads one.
+await expect("block", "bash", { command: "git status | cat secrets/token" });
+await expect("block", "bash", { command: "git ls-files | xargs cat secrets/token" });
+await expect("block", "bash", { command: "git check-ignore -q x; cat secrets/token" });
 await expect("allow", "bash", { command: guarded });
 await expect("block", "powershell", { command: "cat .env" });
 await expect("block", "custom_reader", { path: ".env" });

@@ -21,7 +21,7 @@ fail() {
 	failures=$((failures + 1))
 }
 
-# A version manager such as Volta resolves `node` per project and may have no default outside one, as on a CI runner.
+# A version manager such as mise resolves `node` per project and may have no default outside one, as on a CI runner.
 # The stand-in below behaves that way on every machine, so a case that leaves the checkout names the real binary.
 node_binary=$(cd "$repo" && node -p 'process.execPath')
 mkdir -p "$work/shim"
