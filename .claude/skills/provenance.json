@@ -100,12 +100,12 @@
     {
       "id": "skill/operating-outline",
       "path": ".agents/skills/operating-outline/SKILL.md",
-      "digest": "9587bc3c02e3e5696b3d008fb9efeb1085f7cf13480fae2c31d6c401b5894286"
+      "digest": "a8cfff4a8a347c8fcc7de34410e6fbb979ff94a8f3cdaaf098d11522a39bc4cb"
     },
     {
       "id": "skill/plan-creating-project-plans",
       "path": ".agents/skills/plan-creating-project-plans/SKILL.md",
-      "digest": "cf651adfa999cfe0ed95285854ff6d33335a536b9582f3d012689945cd3f9825"
+      "digest": "977c53472db41f4c0ea96042054c1e78073e09ba6f8b897eb5ede38ee636ff52"
     },
     {
       "id": "skill/plan-validating-quality",
@@ -115,7 +115,7 @@
     {
       "id": "skill/plan-verifying-execution",
       "path": ".agents/skills/plan-verifying-execution/SKILL.md",
-      "digest": "f7777463908b2aaba3afcfa51b242740247ec37b1310e58dd75bee7d80143539"
+      "digest": "cb5d486e1489b601202a087ef1267dd7d5283bbbddd005f29b8490a42637e4ce"
     },
     {
       "id": "skill/plan-writing-gherkin-criteria",
@@ -215,7 +215,7 @@
     {
       "id": "agent/plan-execution-checker",
       "path": "agents/plan-execution-checker.md",
-      "digest": "98c5a25e6e35f6e54bfc9988f169992b32017d7e9097624ebab73bf8cc4454ad"
+      "digest": "fc01a9f92903fd8b9a87645541f2c978a52f6e7bbcd4d561be9b63141aaf8ede"
     },
     {
       "id": "agent/plan-fixer",
@@ -230,7 +230,7 @@
     {
       "id": "agent/plan-maker",
       "path": "agents/plan-maker.md",
-      "digest": "a4cf35e5a2aefd623c4c384cea44cb5b2db6ac5197087adf8cfbca94c2cd2504"
+      "digest": "01ea40f77ee6d001f8a83114ab7272a8901694f65cd10dd46084f0b9308cb4c2"
     },
     {
       "id": "agent/pr-review-checker",

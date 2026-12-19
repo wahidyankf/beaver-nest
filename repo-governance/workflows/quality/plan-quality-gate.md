@@ -36,9 +36,7 @@ The checker reports none of these properties. The entry and exit checks run thei
 | Mermaid diagrams           | the diagram validator     | `rhino md mermaid validate`               |
 
 These tools read repository files; a TP lives in the wiki, so they cover only the repository changes made beside it. No
-tool validates a TP's structure, so `plan-checker` judges its status line, parts, companion order, executor labels and
-item proofs against the Technical Plan Convention in every cycle. A property no tool of its own owns
-leaves the table and becomes judgeable.
+tool validates a TP's structure, so `plan-checker` owns that audit in every cycle.
 
 ## Cycle
 
@@ -52,10 +50,13 @@ reads the recorded revision and asks whether:
 2. the Delivery section is executable by someone who was not present, in dependency order, per
    [Technical Plans](../../conventions/technical-plan.md);
 3. the technical shape matches the work, and each of the six parts answers its own question;
-4. for a bug-fix plan, the root cause carries checkable evidence and the solution cites references; and
-5. every decision the plan relies on is recorded, so an executor invents no policy.
+4. for a bug-fix plan, the root cause carries checkable evidence and the solution cites references;
+5. every decision the plan relies on is recorded, so an executor invents no policy; and
+6. the TP has the required status line, parts, numbered technical companions, executor labels and deterministic
+   checklist proofs defined by the Technical Plan Convention.
 
-The checker raises only essential findings: executability, correctness, or decision completeness; wording
+The checker raises only essential findings: required structure, executability, correctness, or decision completeness;
+wording
 preference, style, and speculative cases without executability impact are never findings, per
 [Minimal Sufficiency](../../principles/minimal-sufficiency.md). `plan-maker` authors plans; `plan-fixer` only repairs
 ledger rows.

@@ -57,8 +57,9 @@ exactly the moment it was cheapest to keep.
 
 ## Design Documents Match the Result
 
-Read the project's Design Documents in the wiki (`Context`, `Container`, and `Component`) and the affected
-`specs/apps/` `architecture.md` files, and compare them with what the work left in place. They are the latest snapshot
+Read the affected Design Documents in the wiki (`Context`, `Container`, `Component`, and `Deployment`), the collection's
+System Landscape when required, and the affected `specs/apps/` `architecture.md` files. Compare them with the result,
+including required retired marks. They are the latest snapshot
 of the system, so a TP whose result they do not yet show cannot be set to `Status: Done`, unless its Delivery records
 that none needed a change, per
 [Project Pages](../../../repo-governance/conventions/technical-plan/010-project-pages.md).

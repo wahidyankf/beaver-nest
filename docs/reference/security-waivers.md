@@ -2,23 +2,22 @@
 
 The owner's dependency rule (2026-12-12) requires every dependency that the repository adds or upgrades to be at least
 14 days old, published on or before 2026-11-28, and free of known advisories. Where no release meets both, the release
-that closes a known advisory is taken and listed here. The retriever waiver applies to the specific listed release.
-Ages are counted on 2026-12-12, except for the absinthe and
-phoenix_live_view rows, which were updated on 2026-12-18 and count on that date, and the retriever row, which counts on
-2026-12-18.
+that closes a known advisory is taken and listed here. The retriever exception recorded in #281 on 2026-12-18 applies
+to the named v0.4.2 release for the capabilities listed below. Ages are counted on 2026-12-12. The absinthe,
+phoenix_live_view and retriever rows count on 2026-12-18.
 
-| Package               | Locked  | Released   | Age (days) | Reason                              |
-| --------------------- | ------- | ---------- | ---------- | ----------------------------------- |
-| phoenix               | 1.8.18  | 2026-12-10 | 2          | Closes 3 advisories of 1.8.11       |
-| phoenix_live_view     | 1.2.17  | 2026-12-14 | 4          | Closes 3 advisories of 1.2.16       |
-| absinthe              | 1.14.2  | 2026-12-11 | 7          | Closes 9 advisories of 1.12.0       |
-| hpax                  | 1.1.1   | 2026-12-11 | 1          | Closes 3 advisories of 1.0.4        |
-| yaml_elixir           | 2.13.0  | 2026-12-03 | 9          | Closes 1 advisory of 2.12.2         |
-| mdex                  | 0.15.1  | 2026-12-04 | 8          | Closes 10 advisories of 0.14.6      |
-| mdex_native           | 0.3.6   | 2026-12-04 | 8          | Required by mdex 0.15.1             |
-| mint                  | 1.12.0  | 2026-12-12 | 0          | Closes 5 advisories of 1.10.2       |
-| minimatch (lint tool) | 11.0.12 | 2026-12-08 | 4          | Owner direction; no advisory closed |
-| retriever (CLI tool)  | v0.4.2  | 2026-12-17 | 1          | TP input and address safeguards     |
+| Package               | Locked  | Released   | Age (days) | Reason                                 |
+| --------------------- | ------- | ---------- | ---------- | -------------------------------------- |
+| phoenix               | 1.8.18  | 2026-12-10 | 2          | Closes 3 advisories of 1.8.11          |
+| phoenix_live_view     | 1.2.17  | 2026-12-14 | 4          | Closes 3 advisories of 1.2.16          |
+| absinthe              | 1.14.2  | 2026-12-11 | 7          | Closes 9 advisories of 1.12.0          |
+| hpax                  | 1.1.1   | 2026-12-11 | 1          | Closes 3 advisories of 1.0.4           |
+| yaml_elixir           | 2.13.0  | 2026-12-03 | 9          | Closes 1 advisory of 2.12.2            |
+| mdex                  | 0.15.1  | 2026-12-04 | 8          | Closes 10 advisories of 0.14.6         |
+| mdex_native           | 0.3.6   | 2026-12-04 | 8          | Required by mdex 0.15.1                |
+| mint                  | 1.12.0  | 2026-12-12 | 0          | Closes 5 advisories of 1.10.2          |
+| minimatch (lint tool) | 11.0.12 | 2026-12-08 | 4          | Owner direction; no advisory closed    |
+| retriever (CLI tool)  | v0.4.2  | 2026-12-17 | 1          | `--text -`, `--confirm`, address check |
 
 ## Advisory IDs
 

@@ -6,14 +6,16 @@
 
 Each project in the oseplatform wiki has three child documents, in this order: `Introduction`, `Design Documents`, and
 `Technical Plan`. `Design Documents` holds `Context`, `Container`, `Component`, then one `Deployment - <environment>`
-page per environment documented in the repository. Production comes first, then environments in descending order,
+page per environment documented in the repository. Production comes first, then environments in reverse promotion order,
 with CI last when a workflow actually runs the application. A collection of two or more projects has a `System
 Landscape` under the collection's first child, `Introduction`. A retired environment or Landscape carries
 `Status: retired` on its first line and keeps its position until the owner approves removal.
 
-`Technical Plan` holds the project's TPs in ascending identifier order. After creating a TP, its writer reads the
-parent's children, moves the new TP to its sorted position by identifier within the same parent and collection, and
-reads the order back. Followed: the tree reads in that order. Violated: a required page is missing or out of order,
+`Technical Plan` holds the project's TPs in ascending identifier order. After creating a TP, the plan-maker reads the
+parent's children, moves the new TP to its sorted position using the
+[operating-outline skill](../../../.agents/skills/operating-outline/SKILL.md#writes) move command with the same parent,
+collection and `--index`, and reads the order back. Followed: the tree reads in that order. Violated: a required page
+is missing or out of order,
 or an obsolete environment or Landscape lacks the retired mark.
 
 ## Design Documents Are the Latest Snapshot
@@ -49,6 +51,7 @@ Each C4 diagram has a visible scoped type heading, an `accTitle`, a Key explaini
 and a one-way arrow with a specific verb phrase. Container and Deployment arrows and Component arrows leaving the
 container name their technology. Nodes name their kind and role, with technology for containers, components and
 deployment nodes. The text repeats every relationship. Credentials and environment values stay out of every label,
-Key and table. Every Mermaid diagram also follows the diagram rule of the
+Key and table. Documented LAN and tailnet addresses are permitted in the wiki as the skill specifies. Every Mermaid
+diagram also follows the diagram rule of the
 [operating-outline skill](../../../.agents/skills/operating-outline/SKILL.md): the accessible palette of
 [Markdown visualizations](../markdown-visualizations.md).

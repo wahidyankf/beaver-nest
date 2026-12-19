@@ -39,9 +39,9 @@ An audit that reads only `delivery.md` confirms that the plan is consistent with
 
 ## Blocking Is the Default
 
-An unresolved acceptance criterion, an unproven cleanup, an unrouted learning, or a project Design Document that does
-not yet match the result blocks archival. Design Documents are the latest snapshot of the system, so a TP is set to
-`Status: Done` only after they match it, together with the affected `specs/apps/` `architecture.md` as-built files,
+An unresolved acceptance criterion, an unproven cleanup, an unrouted learning, or an affected Design Document or
+System Landscape that does not yet match the result blocks archival. A TP is set to `Status: Done` only after they
+match it, including required retired marks, together with the affected `specs/apps/` `architecture.md` as-built files,
 per [Project Pages](../repo-governance/conventions/technical-plan/010-project-pages.md). The verdict says so plainly
 rather than passing with a caveat.
 

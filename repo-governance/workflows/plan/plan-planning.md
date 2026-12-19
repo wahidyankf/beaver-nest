@@ -27,13 +27,16 @@ a Technical Plan (TP) in the oseplatform wiki, per the
    [Technical Plan Convention](../../conventions/technical-plan.md)'s; this workflow does not restate them.
 4. **Write the Delivery section last.** It depends on every other part, and writing it first produces a checklist for a
    plan that does not exist yet.
-5. **Read the TP back** through `./retriever` and confirm its status line and every required part, so later gates
+5. **Read the TP back** through `./retriever`, verify its identifier order per
+   [Project Pages](../../conventions/technical-plan/010-project-pages.md#order), and confirm its status line and every
+   required part, so later gates
    judge substance, not missing sections.
 6. **Run the post-write gate.** A separate gate, on the complete draft, resolving what only became visible once the plan
    existed. It does not merge into the first gate — see
    [Decision Gates](../../development/planning-capabilities/003-decision-gates.md).
-7. **Run the [Quality Gate](../quality/plan-quality-gate.md)** and record its verdict as a row of the
-   [Technical Plan Ledger](../../../docs/reference/technical-plan-ledger.md).
+7. **Run the [Quality Gate](../quality/plan-quality-gate.md)**. The plan-maker records its verdict as a row of the
+   [Technical Plan Ledger](../../../docs/reference/technical-plan-ledger.md), per
+   [Revisions and Ledger](../../conventions/technical-plan/011-revisions-and-ledger.md).
 
 ## Exit
 

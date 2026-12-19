@@ -53,8 +53,8 @@ Two tests:
 
 A delivery unit that changes what a README, documentation page, or specification describes also carries a
 [Docs Propagation](../../../repo-governance/workflows/quality/docs-propagation.md) item, landing in the same commit as
-the change. A TP whose work changes what its project's Design Documents describe carries a Delivery item updating them,
-and the affected `specs/apps/` architecture files, before `Status: Done`, per
+the change. A TP whose work changes what its project's Design Documents or collection System Landscape describe carries
+a Delivery item updating the affected pages and `specs/apps/` architecture files before `Status: Done`, per
 [Project Pages](../../../repo-governance/conventions/technical-plan/010-project-pages.md).
 
 ## Write for a Cold Executor

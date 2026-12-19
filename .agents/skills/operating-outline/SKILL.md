@@ -131,8 +131,9 @@ compatibility: Requires the pinned ./retriever wrapper at the repository root, w
 1. Draw an infrastructure diagram as a `flowchart` in area style: a titled `subgraph` for each area, such as a project,
    namespace, or environment; each node a card reading its name and its service kind; a label on every arrow; and a
    distinct palette fill for each service kind, such as compute, database, storage, network or edge, and external,
-   declared once as a `classDef` and named in the sentence before the diagram. The C4 types in Project Pages name
-   their fills in the Key after the diagram; Deployment also takes the infrastructure area style. The fills make the
+   declared once as a `classDef`. The C4 types in Project Pages name their fills in the Key after the diagram;
+   Deployment also takes the infrastructure area style. Other infrastructure diagrams name fills in the preceding
+   sentence. The fills make the
    diagram colourful and recognisable; the kind written on each card keeps it readable without colour.
 1. Order a project's pages, and keep its Design Documents and collection System Landscape current, as
    [Project Pages](../../../repo-governance/conventions/technical-plan/010-project-pages.md) fixes.
