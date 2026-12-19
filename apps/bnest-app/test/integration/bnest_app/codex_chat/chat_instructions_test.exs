@@ -303,7 +303,12 @@ defmodule BnestApp.CodexChat.ChatInstructionsTest do
     process.stdout.write(createRequire(realpathSync(process.argv[1])).resolve("@openai/codex/bin/codex.js"));
     """
 
-    {path, 0} = System.cmd(node!(), ["-e", script, @sdk_manifest])
+    # NODE_OPTIONS and NODE_PATH could preload code or add lookup directories, so the child runs without them.
+    {path, 0} =
+      System.cmd(node!(), ["-e", script, @sdk_manifest],
+        env: [{"NODE_OPTIONS", nil}, {"NODE_PATH", nil}]
+      )
+
     path
   end
 end
