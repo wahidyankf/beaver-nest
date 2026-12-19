@@ -1,29 +1,25 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { restorePrimaryRoute } from "../support/routed-rollout";
-import {
-  instanceIdentities,
-  type InstanceIdentities,
-} from "../support/instance-identities";
+import { instanceIdentities } from "../support/instance-identities";
+import type { InstanceIdentities } from "../support/instance-identities";
 import {
   ensureFamilyChatHasOlderPage,
   openFamilyChatRoom,
   promoteWithConcurrentTraffic,
   sendAsAnotherMember,
 } from "../support/family-chat";
-import {
-  sendAttempts,
-  type SendAttempt,
-} from "../support/family-chat-delivery";
+import { sendAttempts } from "../support/family-chat-delivery";
+import type { SendAttempt } from "../support/family-chat-delivery";
 import {
   recordCatchUps,
   watchSockets,
   watchSubscriptions,
-  type CatchUp,
-  type SocketLog,
 } from "../support/family-chat-socket";
+import type { CatchUp, SocketLog } from "../support/family-chat-socket";
 
-// family_chat.feature's browser-only scenarios about the live room: a Caddy
+// Steps for family_chat.feature's browser-only scenarios about the live room: a Caddy
 // promotion under a connected client, the scroll anchor, and the live-region
 // announcement. The announcement scenarios live in
 // family-chat-announce.steps.ts. Everything else in that feature is proven by
@@ -33,12 +29,17 @@ import {
 
 const { Given, Then, When } = createBdd();
 
+// The leading characters of a random UUID that make each body its own.
+const UNIQUE_SUFFIX_LENGTH = 8;
+// The first socket and the one the room reconnected with.
+const SOCKETS_AFTER_RECONNECT = 2;
+
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Loading older history preserves the visitor's scroll anchor
 
 let identity: InstanceIdentities;
 let catchUpProbeBody = "";
 let draftBody = "";
-let sockets: SocketLog = { opened: [], closed: [] };
+let sockets: SocketLog = { closed: [], opened: [] };
 let catchUps: CatchUp[] = [];
 let sends: SendAttempt[] = [];
 let anchor = { id: "", offset: 0 };
@@ -46,7 +47,7 @@ let anchor = { id: "", offset: 0 };
 const ANCHOR_TOLERANCE_PX = 4;
 
 async function openConnectedRoom(
-  { page, browser }: { page: Page; browser: Browser },
+  { page, browser }: Readonly<{ page: Page; browser: Browser }>,
   route: string,
 ): Promise<void> {
   // The room's catch-up asks for "everything after the newest message it
@@ -56,7 +57,7 @@ async function openConnectedRoom(
   await sendAsAnotherMember(
     browser,
     instanceIdentities(),
-    `Catch-up baseline ${crypto.randomUUID().slice(0, 8)}`,
+    `Catch-up baseline ${crypto.randomUUID().slice(0, UNIQUE_SUFFIX_LENGTH)}`,
   );
   // Watching from before the room opens its socket, so the first socket
   // seen is the one connected to the current slot.
@@ -77,14 +78,14 @@ async function openConnectedRoom(
     .toBeGreaterThan(0);
   // The acknowledgement reaches the page as a task; one more task turn lets the room finish handling it.
   await page.evaluate(
-    () =>
+    async () =>
       new Promise<void>((resolve) => {
         setTimeout(resolve, 0);
       }),
   );
   // Lives only as long as this window does: a reload would drop it.
   await page.evaluate(() => {
-    Object.assign(window, { bnestNoReloadProbe: "held" });
+    Object.assign(globalThis, { bnestNoReloadProbe: "held" });
   });
 }
 
@@ -95,10 +96,10 @@ Given(
 async function promoteReplacementSlot({
   page,
   browser,
-}: {
+}: Readonly<{
   page: Page;
   browser: Browser;
-}): Promise<void> {
+}>): Promise<void> {
   // The room is a plain controller, not a LiveView. A real
   // exact-once-catch-up proof needs a message this client never sent itself
   // and a message it tried to send but couldn't, both genuinely in flight
@@ -108,11 +109,11 @@ async function promoteReplacementSlot({
     page,
     browser,
     identity,
-    () =>
+    async () =>
       expect
         .poll(
           () => {
-            const reopenedAt = sockets.opened[1];
+            const [, reopenedAt] = sockets.opened;
             return (
               reopenedAt !== undefined &&
               catchUps.some((entry) => entry.answeredAt >= reopenedAt)
@@ -132,7 +133,9 @@ Then("the prior-slot socket closes", async ({ page }) => {
   // The socket connected to the prior slot emitted `close`, and a new one
   // was opened after it -- the room's own reconnect, not a page load.
   await expect.poll(() => sockets.closed.length).toBeGreaterThanOrEqual(1);
-  await expect.poll(() => sockets.opened.length).toBeGreaterThanOrEqual(2);
+  await expect
+    .poll(() => sockets.opened.length)
+    .toBeGreaterThanOrEqual(SOCKETS_AFTER_RECONNECT);
   expect(sockets.opened[1] ?? 0).toBeGreaterThanOrEqual(sockets.closed[0] ?? 0);
   await expect(page.locator('[data-role="family-chat-room"]')).toHaveAttribute(
     "data-connection-state",
@@ -186,10 +189,10 @@ Then(
 Then("the page does not reload", async ({ page }) => {
   // A reloaded page is a new window with a navigation entry of its own, so
   // counting entries alone cannot see it; the Given's probe can.
-  const probe = await page.evaluate(
-    () =>
-      (window as unknown as { bnestNoReloadProbe?: string }).bnestNoReloadProbe,
-  );
+  const probe = await page.evaluate(() => {
+    const held: unknown = Reflect.get(globalThis, "bnestNoReloadProbe");
+    return typeof held === "string" ? held : undefined;
+  });
   expect(probe, "the page was reloaded").toBe("held");
   const navigations = await page.evaluate(
     () => performance.getEntriesByType("navigation").length,
@@ -200,20 +203,28 @@ Then("the page does not reload", async ({ page }) => {
 
 // --- Scroll anchor ----------------------------------------------------------
 
-/** The first message showing at the top of the history, and where it sits. */
-function topVisibleMessage(
+/**
+ * The first message showing at the top of the history, and where it sits.
+ * @param {Page} page - The Family Chat page.
+ * @returns {Promise<{ id: string; offset: number }>} The message id and its offset below the history's top edge.
+ */
+async function topVisibleMessage(
   page: Page,
 ): Promise<{ id: string; offset: number }> {
   return page.evaluate(() => {
     const history = document.querySelector('[data-role="family-chat-history"]');
-    if (!history) throw new Error("the history is not rendered");
-    const top = history.getBoundingClientRect().top;
+    if (!history) {
+      throw new Error("the history is not rendered");
+    }
+    const { top } = history.getBoundingClientRect();
     const visible = [
       ...document.querySelectorAll<HTMLElement>(
         '[data-role="family-chat-message"]',
       ),
     ].find((message) => message.getBoundingClientRect().bottom > top);
-    if (!visible) throw new Error("no message is visible");
+    if (!visible) {
+      throw new Error("no message is visible");
+    }
     return {
       id: visible.dataset["messageId"] ?? "",
       offset: visible.getBoundingClientRect().top - top,
@@ -221,13 +232,15 @@ function topVisibleMessage(
   });
 }
 
-function offsetOf(page: Page, id: string): Promise<number | null> {
+async function offsetOf(page: Page, id: string): Promise<number | null> {
   return page.evaluate((messageId) => {
     const history = document.querySelector('[data-role="family-chat-history"]');
     const message = document.querySelector(
       `[data-role="family-chat-message"][data-message-id="${messageId}"]`,
     );
-    if (!history || !message) return null;
+    if (!history || !message) {
+      return null;
+    }
     return (
       message.getBoundingClientRect().top - history.getBoundingClientRect().top
     );
@@ -254,7 +267,7 @@ When("the visitor loads an older history page", async ({ page }) => {
   const before = await page.locator("[data-role=family-chat-message]").count();
   await page.getByRole("button", { name: "Load older" }).click();
   await expect
-    .poll(() => page.locator("[data-role=family-chat-message]").count())
+    .poll(async () => page.locator("[data-role=family-chat-message]").count())
     .toBeGreaterThan(before);
 });
 

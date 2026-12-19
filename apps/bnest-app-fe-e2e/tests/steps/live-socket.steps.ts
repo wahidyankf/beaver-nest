@@ -1,4 +1,5 @@
-import { expect, type WebSocketRoute } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { WebSocketRoute } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
 const { Before, When } = createBdd();
@@ -7,10 +8,10 @@ const { Before, When } = createBdd();
 // routed through Playwright, so the test can close it and LiveView reconnects to the same server by itself.
 const liveSockets = new WeakMap<object, WebSocketRoute[]>();
 
-Before("@live-socket-drop", ({ context }) => {
+Before("@live-socket-drop", async ({ context }) => {
   const sockets: WebSocketRoute[] = [];
   liveSockets.set(context, sockets);
-  void context.routeWebSocket(/\/live\/websocket/u, (socket) => {
+  await context.routeWebSocket(/\/live\/websocket/u, (socket) => {
     sockets.push(socket);
     socket.connectToServer();
   });
@@ -28,7 +29,7 @@ When(
     ).toBeAttached();
     const sockets = liveSockets.get(context) ?? [];
     const opened = sockets.length;
-    await Promise.all(sockets.map((socket) => socket.close()));
+    await Promise.all(sockets.map(async (socket) => socket.close()));
     await expect.poll(() => sockets.length).toBeGreaterThan(opened);
     await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
   },

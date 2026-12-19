@@ -24,14 +24,16 @@ export const testingErrorCodes = [
 
 export type TestingErrorCode = (typeof testingErrorCodes)[number];
 
+const HTTP_NOT_FOUND = 404;
+
 // `detail` and `path` come from the server body with any copy of the secret removed.
 export class TestingControlError extends Error {
-  readonly code: TestingErrorCode;
-  readonly status: number | null;
-  readonly detail: string;
-  readonly path: string | null;
+  public readonly code: TestingErrorCode;
+  public readonly status: number | null;
+  public readonly detail: string;
+  public readonly path: string | null;
 
-  constructor(
+  public constructor(
     code: TestingErrorCode,
     status: number | null,
     detail: string,
@@ -46,38 +48,31 @@ export class TestingControlError extends Error {
   }
 }
 
-export function errorFromReply(
-  status: number,
-  text: string,
-  secret: string,
-): TestingControlError {
-  const parsed = tryParseJson(text);
-  const body = isRecord(parsed) ? parsed["error"] : undefined;
-  const mapped = isRecord(body)
-    ? mapErrorBody(body, status, secret)
-    : undefined;
-  if (mapped !== undefined) return mapped;
-
-  // The stock Phoenix 404 is the same answer a missing route gets, and it carries no testing body.
-  if (status === 404) {
-    return new TestingControlError("not_found", status, "Not Found", null);
+function tryParseJson(text: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed;
+  } catch {
+    return undefined;
   }
-  return new TestingControlError(
-    "unexpected_response",
-    status,
-    "the response is not a testing error body",
-    null,
-  );
+}
+
+function isTestingErrorCode(value: string): value is TestingErrorCode {
+  return testingErrorCodes.some((code) => code === value);
+}
+
+function redact(text: string, secret: string): string {
+  return text.split(secret).join("[redacted]");
 }
 
 function mapErrorBody(
-  body: Record<string, unknown>,
+  body: Readonly<Record<string, unknown>>,
   status: number,
   secret: string,
 ): TestingControlError | undefined {
-  const code = body["code"];
-  const detail = body["detail"];
-  const path = body["path"];
+  const { code } = body;
+  const { detail } = body;
+  const { path } = body;
 
   if (
     typeof code !== "string" ||
@@ -95,18 +90,28 @@ function mapErrorBody(
   );
 }
 
-function tryParseJson(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
+export function errorFromReply(
+  status: number,
+  text: string,
+  secret: string,
+): TestingControlError {
+  const parsed = tryParseJson(text);
+  const body = isRecord(parsed) ? parsed["error"] : undefined;
+  const mapped = isRecord(body)
+    ? mapErrorBody(body, status, secret)
+    : undefined;
+  if (mapped !== undefined) {
+    return mapped;
   }
-}
 
-function redact(text: string, secret: string): string {
-  return text.split(secret).join("[redacted]");
-}
-
-function isTestingErrorCode(value: string): value is TestingErrorCode {
-  return (testingErrorCodes as readonly string[]).includes(value);
+  // The stock Phoenix 404 is the same answer a missing route gets, and it carries no testing body.
+  if (status === HTTP_NOT_FOUND) {
+    return new TestingControlError("not_found", status, "Not Found", null);
+  }
+  return new TestingControlError(
+    "unexpected_response",
+    status,
+    "the response is not a testing error body",
+    null,
+  );
 }

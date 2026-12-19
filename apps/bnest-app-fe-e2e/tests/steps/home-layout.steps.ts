@@ -17,7 +17,9 @@ Then("the home header and hero do not overlap", async ({ page }) => {
   ]);
   expect(headerBox).not.toBeNull();
   expect(heroBox).not.toBeNull();
-  if (!headerBox || !heroBox) throw new Error("Expected home layout boxes");
+  if (!headerBox || !heroBox) {
+    throw new Error("Expected home layout boxes");
+  }
 
   expect(headerBox.y + headerBox.height).toBeLessThanOrEqual(heroBox.y);
 });

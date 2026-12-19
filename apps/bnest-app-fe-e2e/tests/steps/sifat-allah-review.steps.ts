@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { ensureCandidate } from "../support/candidate-pool";
 import { login } from "../support/authentication";
@@ -25,16 +26,20 @@ const { Given, Then, When } = createBdd();
 // @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: Every answered question moves between the review lists immediately
 // @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A pair moves between remembered and difficult review
 
-async function waitForLiveView(page: Page) {
+async function waitForLiveView(page: Page): Promise<void> {
   await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
 }
 
 // Moves to the next quiz question and waits until the question text has changed.
-async function continueQuizQuestion(page: Page) {
+async function continueQuizQuestion(page: Page): Promise<void> {
   const question = page.locator("[data-role=quiz-question] h2");
+  // oxlint-disable-next-line unicorn/prefer-dom-node-text-content -- Locator.innerText is Playwright's rendered-text read, not the DOM property.
   const previousQuestion = await question.innerText();
   await page.getByRole("button", { name: "Soal berikutnya →" }).click();
-  await expect.poll(() => question.innerText()).not.toBe(previousQuestion);
+  await expect
+    // oxlint-disable-next-line unicorn/prefer-dom-node-text-content -- Locator.innerText is Playwright's rendered-text read, not the DOM property.
+    .poll(async () => question.innerText())
+    .not.toBe(previousQuestion);
 }
 
 When("the visitor continues to the next quiz question", async ({ page }) => {
@@ -56,7 +61,7 @@ When(
 
 When("the visitor answers {string}", async ({ page }, answer: string) => {
   await waitForLiveView(page);
-  await page.getByRole("button", { name: answer, exact: true }).click();
+  await page.getByRole("button", { exact: true, name: answer }).click();
 });
 
 When(
@@ -65,7 +70,7 @@ When(
     await waitForLiveView(page);
     await page
       .locator("[data-role=review-question]")
-      .getByRole("button", { name: answer, exact: true })
+      .getByRole("button", { exact: true, name: answer })
       .click();
   },
 );
@@ -88,7 +93,7 @@ When(
     if (motion === "reduced") {
       await page.emulateMedia({ reducedMotion: "reduce" });
     }
-    await page.getByRole("button", { name: answer, exact: true }).click();
+    await page.getByRole("button", { exact: true, name: answer }).click();
   },
 );
 

@@ -1,54 +1,55 @@
 import type { Page } from "@playwright/test";
-import { focusDescriptor, type PageHelpers } from "./backup-integrity-page";
+import { focusDescriptor } from "./backup-integrity-page";
 
 // How the Schedules page sits around its `Backup files` label: the reading order, the tab
 // stops, and the reflow at the viewport a journey set. The label is found by the helpers
 // `backup-integrity-page.ts` installed in the page, so a trace is installed first.
 
-export type ReadingOrder = {
+export interface ReadingOrder {
   afterLastResult: boolean;
   beforeForms: boolean;
-};
+}
 
-export type TabWalk = {
+export interface TabWalk {
   domOrder: string[];
   insideLabel: string[];
   stops: string[];
-};
+}
 
-export type ProblemLayout = {
-  clipped: boolean;
-  left: number;
-  right: number;
-  text: string;
-  visible: boolean;
-  wraps: boolean;
-};
+export interface ProblemLayout {
+  readonly clipped: boolean;
+  readonly left: number;
+  readonly right: number;
+  readonly text: string;
+  readonly visible: boolean;
+  readonly wraps: boolean;
+}
 
 // Whether the label comes after the row's `Last result` term and before the page's forms.
-export function readingOrder(page: Page): Promise<ReadingOrder> {
+export async function readingOrder(page: Page): Promise<ReadingOrder> {
   return page.evaluate(() => {
     const row = document.querySelector(
       '[data-schedule-key="prod-sqlite-backup-daily"]',
     );
     const terms = [...(row?.querySelectorAll("dt") ?? [])];
     const label = terms.find(
-      (term) => term.textContent?.trim() === "Backup files",
+      (term) => term.textContent.trim() === "Backup files",
     );
     const last = terms.find(
-      (term) => term.textContent?.trim() === "Last result",
+      (term) => term.textContent.trim() === "Last result",
     );
     const form = document.querySelector('form[phx-submit="save_schedule"]');
-    const following = Node.DOCUMENT_POSITION_FOLLOWING;
+    // Every element in document order: an element follows another when it comes later in it.
+    const documentOrder = [...document.querySelectorAll("*")];
     return {
       afterLastResult:
         label !== undefined &&
         last !== undefined &&
-        (last.compareDocumentPosition(label) & following) !== 0,
+        documentOrder.indexOf(label) > documentOrder.indexOf(last),
       beforeForms:
         label !== undefined &&
         form !== null &&
-        (label.compareDocumentPosition(form) & following) !== 0,
+        documentOrder.indexOf(form) > documentOrder.indexOf(label),
     };
   });
 }
@@ -57,28 +58,33 @@ const focusableSelector =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 // Which of the page's focusable controls holds focus, in document order, or -1 for none.
-function focusedControl(page: Page): Promise<number> {
+async function focusedControl(page: Page): Promise<number> {
   return page.evaluate((selector) => {
     const focusable = [...document.querySelectorAll(selector)].filter(
       (element) => element.getClientRects().length > 0,
     );
-    return focusable.indexOf(document.activeElement as Element);
+    const active = document.activeElement;
+    return active === null ? -1 : focusable.indexOf(active);
   }, focusableSelector);
 }
 
 // The page's focusable controls in document order, those inside the label among them.
-function focusableControls(
+async function focusableControls(
   page: Page,
 ): Promise<{ domOrder: string[]; labelStops: string[] }> {
   return page.evaluate((selector) => {
-    const helpers = (window as unknown as Record<string, PageHelpers>)[
-      "__backupLabel"
-    ] as PageHelpers;
+    const helpers = globalThis.bnestBackupLabel;
+    if (helpers === undefined) {
+      throw new Error("the backup label helpers are not installed");
+    }
     const item = helpers.item();
     const focusable = [...document.querySelectorAll(selector)].filter(
       (element) => element.getClientRects().length > 0,
     );
-    (document.activeElement as HTMLElement | null)?.blur();
+    const active = document.activeElement;
+    if (active instanceof HTMLElement || active instanceof SVGElement) {
+      active.blur();
+    }
     window.scrollTo(0, 0);
     return {
       domOrder: focusable.map((element) => helpers.describe(element)),
@@ -89,11 +95,12 @@ function focusableControls(
   }, focusableSelector);
 }
 
-function focusIsInsideLabel(page: Page): Promise<boolean> {
+async function focusIsInsideLabel(page: Page): Promise<boolean> {
   return page.evaluate(() => {
-    const helpers = (window as unknown as Record<string, PageHelpers>)[
-      "__backupLabel"
-    ] as PageHelpers;
+    const helpers = globalThis.bnestBackupLabel;
+    if (helpers === undefined) {
+      throw new Error("the backup label helpers are not installed");
+    }
     return helpers.item()?.contains(document.activeElement) ?? false;
   });
 }
@@ -118,29 +125,34 @@ export async function walkTabStops(page: Page): Promise<TabWalk> {
     await page.keyboard.press("Tab");
     // oxlint-disable-next-line eslint/no-await-in-loop -- the stop is read before the next press moves it.
     const control = await focusedControl(page);
-    if (control !== -1 && control === previous) continue;
+    if (control !== -1 && control === previous) {
+      continue;
+    }
     previous = control;
     // oxlint-disable-next-line eslint/no-await-in-loop -- same.
     const current = await focusDescriptor(page);
     stops.push(current);
     // oxlint-disable-next-line eslint/no-await-in-loop -- same.
-    if (await focusIsInsideLabel(page)) insideLabel.push(current);
+    if (await focusIsInsideLabel(page)) {
+      insideLabel.push(current);
+    }
   }
   return { domOrder, insideLabel, stops };
 }
 
-export function pageOverflow(page: Page): Promise<number> {
+export async function pageOverflow(page: Page): Promise<number> {
   return page.evaluate(() =>
     Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
   );
 }
 
 // For each problem line: visible, inside the viewport, wrapped and not clipped.
-export function problemLayouts(page: Page): Promise<ProblemLayout[]> {
+export async function problemLayouts(page: Page): Promise<ProblemLayout[]> {
   return page.evaluate(() => {
-    const helpers = (window as unknown as Record<string, PageHelpers>)[
-      "__backupLabel"
-    ] as PageHelpers;
+    const helpers = globalThis.bnestBackupLabel;
+    if (helpers === undefined) {
+      throw new Error("the backup label helpers are not installed");
+    }
     const lines = [...(helpers.item()?.querySelectorAll("dd li") ?? [])];
     return lines.map((line) => {
       const box = line.getBoundingClientRect();
@@ -152,12 +164,14 @@ export function problemLayouts(page: Page): Promise<ProblemLayout[]> {
         let ancestor = line.parentElement;
         ancestor !== null && ancestor !== document.documentElement;
         ancestor = ancestor.parentElement
-      )
+      ) {
         if (
           getComputedStyle(ancestor).overflowX !== "visible" &&
           ancestor.scrollWidth > ancestor.clientWidth + 1
-        )
+        ) {
           clipped = true;
+        }
+      }
       return {
         clipped,
         left: box.left,

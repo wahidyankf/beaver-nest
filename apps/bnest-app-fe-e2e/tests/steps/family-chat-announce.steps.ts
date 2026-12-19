@@ -6,9 +6,9 @@ import {
   seedFamilyChatScrollOverflow,
   sendAsAnotherMember,
 } from "../support/family-chat";
-import { type InstanceIdentities } from "../support/instance-identities";
+import type { InstanceIdentities } from "../support/instance-identities";
 
-// family_chat.feature's live-region announcement scenarios: a message that
+// Steps for family_chat.feature's live-region announcement scenarios: a message that
 // arrives while scrolled up is announced without moving focus, and a "New
 // messages below" button is shown instead of auto-scrolling. Split out of
 // family-chat.steps.ts to stay under the repository's 300-line step-file

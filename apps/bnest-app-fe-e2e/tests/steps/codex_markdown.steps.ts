@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   requestedImageResponse,
   setRequestedImageResponse,
@@ -6,8 +7,11 @@ import {
 import { createBdd } from "playwright-bdd";
 import { makePng } from "../support/family-chat-markdown";
 
-// image-fe-additions.steps.ts imports the image-response helpers from this module.
-export { requestedImageResponse, setRequestedImageResponse };
+// The image-fe-additions.steps.ts file imports the image-response helpers from this module.
+export {
+  requestedImageResponse,
+  setRequestedImageResponse,
+} from "../support/codex-image-response";
 
 // Codex replies are rendered as Markdown inside `data-role=assistant-message`; the newest one is the
 // reply a scenario is about. The canned replies come from `codex_fixture_replies.json`, which the
@@ -28,23 +32,30 @@ export { requestedImageResponse, setRequestedImageResponse };
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: An unsupported diagram type stays as source with a note
 const { Before, Then, When } = createBdd();
 
+// The task list reply has two checked and two unchecked items.
+const CHECKED_TASKS = 2;
+const UNCHECKED_TASKS = 2;
+const HTTP_FOUND = 302;
+
 const IMAGE_ROUTE = "/chat/images/";
 
 // A scenario tagged @remote-image loads a third-party image. The browser is never allowed to reach the internet for
 // it: the context answers the request with this 1200x60 PNG. It is wider than a phone, so a layout scenario has a
 // picture that could overflow; the scenarios that only need a loaded picture still see one (naturalWidth > 0).
 const REMOTE_IMAGE_PATTERN = "https://images.example.test/**";
-const WIDE_PNG = makePng(1200, 60);
+const WIDE_PNG_WIDTH_PX = 1200;
+const WIDE_PNG_HEIGHT_PX = 60;
+const WIDE_PNG = makePng(WIDE_PNG_WIDTH_PX, WIDE_PNG_HEIGHT_PX);
 
 // The route belongs to the browser context, so it covers every page the scenario opens. It is registered before the
 // first page loads, so no request for the host leaves the browser.
 Before("@remote-image", async ({ context }) => {
-  await context.route(REMOTE_IMAGE_PATTERN, (route) =>
-    route.fulfill({ status: 200, contentType: "image/png", body: WIDE_PNG }),
+  await context.route(REMOTE_IMAGE_PATTERN, async (route) =>
+    route.fulfill({ body: WIDE_PNG, contentType: "image/png", status: 200 }),
   );
 });
 
-function latestReply(page: Page) {
+function latestReply(page: Page): Locator {
   return page.locator("[data-role=assistant-message]").last();
 }
 
@@ -150,10 +161,10 @@ Then(
   async ({ page }) => {
     await expect(
       latestReply(page).locator("input[type=checkbox]:checked"),
-    ).toHaveCount(2);
+    ).toHaveCount(CHECKED_TASKS);
     await expect(
       latestReply(page).locator("input[type=checkbox]:not(:checked)"),
-    ).toHaveCount(2);
+    ).toHaveCount(UNCHECKED_TASKS);
   },
 );
 
@@ -169,8 +180,8 @@ Then(
 
     // The browser decoded the image, not only the markup that names it.
     await expect
-      .poll(() =>
-        image.evaluate((element) => (element as HTMLImageElement).naturalWidth),
+      .poll(async () =>
+        image.evaluate((element: HTMLImageElement) => element.naturalWidth),
       )
       .toBeGreaterThan(0);
   },
@@ -188,8 +199,8 @@ Then(
       latestReply(page).locator("a").getByAltText(alt, { exact: true }),
     ).toHaveCount(0);
     await expect
-      .poll(() =>
-        image.evaluate((element) => (element as HTMLImageElement).naturalWidth),
+      .poll(async () =>
+        image.evaluate((element: HTMLImageElement) => element.naturalWidth),
       )
       .toBeGreaterThan(0);
   },
@@ -205,8 +216,8 @@ Then(
       latestReply(page).locator("a").getByAltText(alt, { exact: true }),
     ).toHaveCount(0);
     await expect
-      .poll(() =>
-        image.evaluate((element) => (element as HTMLImageElement).naturalWidth),
+      .poll(async () =>
+        image.evaluate((element: HTMLImageElement) => element.naturalWidth),
       )
       .toBeGreaterThan(0);
   },
@@ -245,7 +256,7 @@ Then(
   "the image response redirects to {string}",
   ({ page: _page }, location: string) => {
     const response = requestedImageResponse();
-    expect(response.status()).toBe(302);
+    expect(response.status()).toBe(HTTP_FOUND);
     expect((response.headers()["location"] ?? "").startsWith(location)).toBe(
       true,
     );

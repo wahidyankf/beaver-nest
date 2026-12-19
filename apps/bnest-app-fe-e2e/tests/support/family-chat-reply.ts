@@ -1,4 +1,5 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Browser, Page, Locator } from "@playwright/test";
 import { login } from "./authentication";
 import { MESSAGE, messageById } from "./family-chat-gestures";
 import { ROOM_ROUTE } from "./family-chat";
@@ -51,30 +52,40 @@ export interface ReplyScenarioState {
  * read this state but never advance it.
  */
 export const scenario: ReplyScenarioState = {
-  targetId: "",
+  replyBody: "",
+  replyId: "",
   secondTargetId: "",
   targetBody: "",
+  targetId: "",
   targetSender: "",
-  replyId: "",
-  replyBody: "",
 };
 
+// The range of the random part of a unique body.
+const UNIQUE_SUFFIX_RANGE = 1e6;
+
 export function uniqueBody(prefix: string): string {
-  return `${prefix} ${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+  return `${prefix} ${Date.now()}-${Math.floor(Math.random() * UNIQUE_SUFFIX_RANGE)}`;
 }
 
 /**
  * Posts one message straight through the GraphQL mutation under this page's
  * own session and returns the committed server ID, which is what every
  * reply-target and quote assertion is keyed on.
+ *
+ * @param {Page} page - The page of the posting member.
+ * @param {string} body - The message body.
+ * @param {string | null} [replyToMessageId] - The message this one replies to, or null.
+ * @returns {Promise<string>} The committed server id of the message.
  */
-export function postMessage(
+export async function postMessage(
   page: Page,
   body: string,
   replyToMessageId: string | null = null,
 ): Promise<string> {
   return page.evaluate(
-    async (input) => {
+    async (
+      input: Readonly<{ body: string; replyToMessageId: string | null }>,
+    ) => {
       const csrfToken =
         document.querySelector<HTMLMetaElement>("meta[name='csrf-token']")
           ?.content ?? "";
@@ -84,28 +95,33 @@ export function postMessage(
       }
     `;
       const response = await fetch("/api/graphql", {
-        method: "POST",
+        body: JSON.stringify({
+          query: mutation,
+          variables: {
+            body: input.body,
+            clientMessageId: crypto.randomUUID(),
+            replyToMessageId: input.replyToMessageId,
+            roomSlug: "ruang-keluarga",
+          },
+        }),
         credentials: "same-origin",
         headers: {
           "content-type": "application/json",
           "x-csrf-token": csrfToken,
         },
-        body: JSON.stringify({
-          query: mutation,
-          variables: {
-            roomSlug: "ruang-keluarga",
-            clientMessageId: crypto.randomUUID(),
-            body: input.body,
-            replyToMessageId: input.replyToMessageId,
-          },
-        }),
+        method: "POST",
       });
-      const payload = (await response.json()) as {
-        data?: { sendFamilyChatMessage?: { id?: string } };
-        errors?: unknown;
-      };
-      const id = payload.data?.sendFamilyChatMessage?.id;
-      if (!id) throw new Error(`send failed: ${JSON.stringify(payload)}`);
+      const payload: unknown = await response.json();
+      let id: unknown = payload;
+      for (const key of ["data", "sendFamilyChatMessage", "id"]) {
+        id =
+          typeof id === "object" && id !== null
+            ? Reflect.get(id, key)
+            : undefined;
+      }
+      if (typeof id !== "string" || id === "") {
+        throw new Error(`send failed: ${JSON.stringify(payload)}`);
+      }
       return id;
     },
     { body, replyToMessageId },
@@ -115,6 +131,11 @@ export function postMessage(
 /**
  * Runs `work` as a second, genuinely separate member -- own context, own
  * session -- and always closes the context it created.
+ *
+ * @param {Browser} browser - The browser to open the second member's context in.
+ * @param {Readonly<InstanceIdentities>} identity - The instance's seeded identities.
+ * @param {(page: Page) => Promise<T>,} work - What the second member does.
+ * @returns {Promise<T>} What `work` returns.
  */
 export async function asAnotherMember<T>(
   browser: Browser,
@@ -133,7 +154,12 @@ export async function asAnotherMember<T>(
   }
 }
 
-/** Waits for the message to reach the rendered window, however it arrives. */
+/**
+ * Waits for the message to reach the rendered window, however it arrives.
+ *
+ * @param {Page} page - The page showing the room.
+ * @param {string} messageId - The id of the message.
+ */
 export async function waitForMessage(
   page: Page,
   messageId: string,
@@ -141,7 +167,7 @@ export async function waitForMessage(
   await expect(messageById(page, messageId)).toBeVisible({ timeout: 15_000 });
 }
 
-export function openMenuItems(page: Page) {
+export function openMenuItems(page: Page): Locator {
   return page.locator(`${MENU}:not([hidden]) ${MENU_ITEM}`);
 }
 
@@ -154,18 +180,28 @@ export async function expectMenuOpenFor(
   await expect(menu).toHaveAttribute("data-message-id", messageId);
 }
 
-/** Which element the browser's own accessibility tree says has focus. */
-export function focusedRole(page: Page): Promise<string> {
+/**
+ * Which element the browser's own accessibility tree says has focus.
+ *
+ * @param {Page} page - The page showing the room.
+ * @returns {Promise<string>} The focused element's role, data role or tag name, or "none".
+ */
+export async function focusedRole(page: Page): Promise<string> {
   return page.evaluate(() => {
     const active = document.activeElement;
-    if (!active) return "none";
+    if (!active) {
+      return "none";
+    }
     const role = active.getAttribute("role");
-    const dataRole = (active as HTMLElement).dataset["role"];
+    const dataRole =
+      active instanceof HTMLElement || active instanceof SVGElement
+        ? active.dataset["role"]
+        : undefined;
     return role ?? dataRole ?? active.tagName.toLowerCase();
   });
 }
 
-export function focusedMessageId(page: Page): Promise<string | null> {
+export async function focusedMessageId(page: Page): Promise<string | null> {
   return page.evaluate((selector) => {
     const active = document.activeElement;
     const message = active?.closest<HTMLElement>(selector);
@@ -173,8 +209,13 @@ export function focusedMessageId(page: Page): Promise<string | null> {
   }, MESSAGE);
 }
 
-/** How many rendered messages the browser would stop on while tabbing. */
-export function tabbableMessageCount(page: Page): Promise<number> {
+/**
+ * How many rendered messages the browser would stop on while tabbing.
+ *
+ * @param {Page} page - The page showing the room.
+ * @returns {Promise<number>} How many messages are tab stops.
+ */
+export async function tabbableMessageCount(page: Page): Promise<number> {
   return page.evaluate(
     (selector) =>
       [...document.querySelectorAll<HTMLElement>(selector)].filter(
@@ -197,6 +238,10 @@ export async function liveRegionText(page: Page): Promise<string> {
  * resulting order is what "two pages above the loaded window" means, and
  * `Promise.all` would commit them in whatever order the server happened to
  * interleave.
+ *
+ * @param {Page} page - The page of the posting member.
+ * @param {number} count - How many messages to post.
+ * @param {string} prefix - The start of each body.
  */
 export async function postFiller(
   page: Page,
@@ -209,34 +254,49 @@ export async function postFiller(
   }
 }
 
+// How many older pages `loadOlderUntilRendered` requests at most by default.
+const DEFAULT_OLDER_PAGES = 8;
+
+// Whether the control becomes enabled; a control that stays disabled means nothing older remains.
+async function settlesEnabled(control: Locator): Promise<boolean> {
+  try {
+    await expect(control).toBeEnabled({ timeout: 10_000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Walks back through older pages the way a reader would, until `messageId`
  * is rendered. Bounded so a genuinely absent message fails the scenario
  * rather than hanging it.
+ *
+ * @param {Page} page - The page showing the room.
+ * @param {string} messageId - The id of the message to reach.
+ * @param {unknown} [maxPages] - How many older pages to request at most.
  */
 export async function loadOlderUntilRendered(
   page: Page,
   messageId: string,
-  maxPages = 8,
+  maxPages = DEFAULT_OLDER_PAGES,
 ): Promise<void> {
   const loadOlder = page.locator('[data-role="family-chat-load-older"]');
   for (let page_index = 0; page_index < maxPages; page_index += 1) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- each page must be rendered before the next request is decided.
-    if ((await messageById(page, messageId).count()) > 0) return;
+    if ((await messageById(page, messageId).count()) > 0) {
+      return;
+    }
     // The room disables this control twice over: while a page is in flight,
     // and permanently once nothing older remains. Settling first is what
     // tells them apart -- a page still loading becomes enabled again, an
     // exhausted history does not -- and without it the loop clicks straight
     // into the previous page's own disabled window and reports that as a
     // paging failure.
-    let exhausted = false;
     // oxlint-disable-next-line eslint/no-await-in-loop -- the control's settled state after the previous page is what decides this.
-    await expect(loadOlder)
-      .toBeEnabled({ timeout: 10_000 })
-      .catch(() => {
-        exhausted = true;
-      });
-    if (exhausted) break;
+    if (!(await settlesEnabled(loadOlder))) {
+      break;
+    }
     // oxlint-disable-next-line eslint/no-await-in-loop -- the newly prepended page moves this control; a stale position is what the bubbles intercept.
     await loadOlder.scrollIntoViewIfNeeded();
     // oxlint-disable-next-line eslint/no-await-in-loop -- one page per iteration is the behaviour under test.
@@ -245,14 +305,19 @@ export async function loadOlderUntilRendered(
     await loadOlder.click({ timeout: 10_000 });
     // oxlint-disable-next-line eslint/no-await-in-loop -- awaiting the page that was just requested, not a batch.
     await expect
-      .poll(() => page.locator(MESSAGE).count(), { timeout: 10_000 })
+      .poll(async () => page.locator(MESSAGE).count(), { timeout: 10_000 })
       .toBeGreaterThan(before);
   }
   await expect(messageById(page, messageId)).toHaveCount(1);
 }
 
-/** Whether any open menu item is marked unavailable. */
-export function anyMenuItemDisabled(page: Page): Promise<boolean> {
+/**
+ * Whether any open menu item is marked unavailable.
+ *
+ * @param {Page} page - The page showing the room.
+ * @returns {Promise<boolean>} Whether an open menu item is marked unavailable.
+ */
+export async function anyMenuItemDisabled(page: Page): Promise<boolean> {
   return page.evaluate(
     (selector) =>
       [...document.querySelectorAll(selector)].some(
@@ -262,8 +327,13 @@ export function anyMenuItemDisabled(page: Page): Promise<boolean> {
   );
 }
 
-/** Every rendered message's server key, in document order. */
-export function renderedMessageIds(page: Page): Promise<string[]> {
+/**
+ * Every rendered message's server key, in document order.
+ *
+ * @param {Page} page - The page showing the room.
+ * @returns {Promise<string[]>} The server keys of the rendered messages, in document order.
+ */
+export async function renderedMessageIds(page: Page): Promise<string[]> {
   return page.evaluate(
     (selector) =>
       [...document.querySelectorAll<HTMLElement>(selector)].map(

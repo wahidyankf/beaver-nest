@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
 // The Codex chat header row, the composer cap and the Send button on touch and short screens
@@ -13,17 +14,26 @@ const { Then, When } = createBdd();
 
 // --- Header row and the composer's cap (chat.feature, Rule "Codex chat on touch and short screens") ---
 
-type Box = { x: number; y: number; width: number; height: number };
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 async function boxOf(locator: Locator, label: string): Promise<Box> {
   const box = await locator.boundingBox();
-  if (box === null) throw new Error(`${label} has no box`);
+  if (box === null) {
+    throw new Error(`${label} has no box`);
+  }
   return box;
 }
 
 function viewportHeight(page: Page): number {
   const viewport = page.viewportSize();
-  if (viewport === null) throw new Error("the viewport is not set");
+  if (viewport === null) {
+    throw new Error("the viewport is not set");
+  }
   return viewport.height;
 }
 

@@ -1,7 +1,8 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { expect, type APIResponse } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { APIResponse } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { openFamilyChatRoom } from "../support/family-chat";
 import { sendThroughComposer } from "../support/family-chat-delivery";
@@ -17,6 +18,34 @@ import {
 
 const { Given, Then, When } = createBdd();
 
+const HTTP_OK = 200;
+const HTTP_NOT_FOUND = 404;
+// The manifest names two icon sizes.
+const MANIFEST_ICONS = 2;
+
+// The `src` of every icon the web manifest names.
+function iconSourcesOf(manifest: unknown): string[] {
+  if (
+    typeof manifest !== "object" ||
+    manifest === null ||
+    !("icons" in manifest) ||
+    !Array.isArray(manifest.icons)
+  ) {
+    throw new Error("the web manifest has no icons list");
+  }
+  return manifest.icons.map((icon: unknown) => {
+    if (
+      typeof icon !== "object" ||
+      icon === null ||
+      !("src" in icon) ||
+      typeof icon.src !== "string"
+    ) {
+      throw new Error("a manifest icon has no src");
+    }
+    return icon.src;
+  });
+}
+
 // E2E bindings for the phase-8 FE ADD rows about installability and
 // Codex-generated images:
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Codex-generated images show inline in the reply
@@ -25,7 +54,7 @@ const { Given, Then, When } = createBdd();
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Every image answer is private-cached and sandboxed
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A signed-in visitor can fetch a generated image
 function escapeRegExp(text: string): string {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 }
 
 // --- Web manifest (BN-PWA-02) -------------------------------------------------
@@ -34,28 +63,26 @@ Then(
   "the web manifest names Beaver Nest as a standalone app",
   async ({ page }) => {
     const response = await page.request.get("/manifest.webmanifest");
-    expect(response.status()).toBe(200);
-    const manifest = (await response.json()) as {
-      display: string;
-      name: string;
-      short_name: string;
-      start_url: string;
-    };
-    expect(manifest.name).toBe("Beaver Nest");
-    expect(manifest.short_name).toBe("Beaver Nest");
-    expect(manifest.display).toBe("standalone");
-    expect(manifest.start_url).toBe("/");
+    expect(response.status()).toBe(HTTP_OK);
+    const manifest: unknown = await response.json();
+    expect(manifest).toMatchObject({
+      display: "standalone",
+      name: "Beaver Nest",
+      short_name: "Beaver Nest",
+      start_url: "/",
+    });
   },
 );
 
 Then("each manifest icon loads", async ({ page }) => {
   const response = await page.request.get("/manifest.webmanifest");
-  const manifest = (await response.json()) as { icons: { src: string }[] };
-  expect(manifest.icons).toHaveLength(2);
-  for (const icon of manifest.icons) {
+  const manifest: unknown = await response.json();
+  const icons = iconSourcesOf(manifest);
+  expect(icons).toHaveLength(MANIFEST_ICONS);
+  for (const src of icons) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- two small icon fetches run in order so a failure names its icon.
-    const iconResponse = await page.request.get(icon.src);
-    expect(iconResponse.status()).toBe(200);
+    const iconResponse = await page.request.get(src);
+    expect(iconResponse.status()).toBe(HTTP_OK);
   }
 });
 
@@ -63,7 +90,7 @@ Then("each manifest icon loads", async ({ page }) => {
 
 let workerResponse: APIResponse | undefined;
 
-function workerBody(): Promise<string> {
+async function workerBody(): Promise<string> {
   if (workerResponse === undefined) {
     throw new Error(
       "The scenario has not requested the service worker script.",
@@ -74,7 +101,7 @@ function workerBody(): Promise<string> {
 
 When("a visitor requests the service worker script", async ({ page }) => {
   workerResponse = await page.request.get("/service-worker.js");
-  expect(workerResponse.status()).toBe(200);
+  expect(workerResponse.status()).toBe(HTTP_OK);
 });
 
 Then(
@@ -99,7 +126,9 @@ Then(
   "the worker never precaches {string}",
   async ({ page: _page }, routePath: string) => {
     const body = await workerBody();
-    const shell = /const APP_SHELL = \[(.*?)\];/su.exec(body)?.[1] ?? "";
+    const shell =
+      /const APP_SHELL = \[(?<shell>.*?)\];/su.exec(body)?.groups?.["shell"] ??
+      "";
     expect(shell).not.toContain(`"${routePath}"`);
   },
 );
@@ -120,13 +149,14 @@ Then(
       await navigator.serviceWorker.register("/service-worker.js");
     });
     await expect
-      .poll(() => page.evaluate(() => caches.keys()), { timeout: 15_000 })
+      .poll(async () => page.evaluate(async () => caches.keys()), {
+        timeout: 15_000,
+      })
       .toEqual(["beaver-nest-shell-v2"]);
     const entries = await page.evaluate(async () => {
       const cache = await caches.open("beaver-nest-shell-v2");
-      return (await cache.keys()).map(
-        (request) => new URL(request.url).pathname,
-      );
+      const requests = await cache.keys();
+      return requests.map((request) => new URL(request.url).pathname);
     });
     expect([...entries].toSorted()).toEqual(
       [
@@ -141,7 +171,7 @@ Then(
     await page.evaluate(async () => {
       const registrations = await navigator.serviceWorker.getRegistrations();
       await Promise.all(
-        registrations.map((registration) => registration.unregister()),
+        registrations.map(async (registration) => registration.unregister()),
       );
       await caches.delete("beaver-nest-shell-v2");
     });
@@ -152,23 +182,15 @@ Then(
 
 const GENERATED_THREAD = "abcdef12-3456";
 const GENERATED_ROUTE = "/chat/generated-images/";
-const PNG_BYTES = Buffer.from([
-  0x89,
-  0x50,
-  0x4e,
-  0x47,
-  0x0d,
-  0x0a,
-  0x1a,
-  0x0a,
-  ...Buffer.from("e2e generated image"),
+// The PNG signature, then a marker text.
+const PNG_BYTES = Buffer.concat([
+  Buffer.from("89504e470d0a1a0a", "hex"),
+  Buffer.from("e2e generated image"),
 ]);
-const JPEG_BYTES = Buffer.from([
-  0xff,
-  0xd8,
-  0xff,
-  0xe0,
-  ...Buffer.from("e2e generated photo"),
+// The JPEG start-of-image and APP0 markers, then a marker text.
+const JPEG_BYTES = Buffer.concat([
+  Buffer.from("ffd8ffe0", "hex"),
+  Buffer.from("e2e generated photo"),
 ]);
 
 function generatedImageDir(): string {
@@ -236,7 +258,7 @@ Given("the repository holds its logo", async ({ page }) => {
     `/chat/images/${encodeURIComponent("apps/bnest-app/priv/static/images/beaver-nest-logo.png")}`,
     { maxRedirects: 0 },
   );
-  expect(response.status()).toBe(200);
+  expect(response.status()).toBe(HTTP_OK);
 });
 
 When(
@@ -283,7 +305,7 @@ Then(
   "the image response is an empty not found response",
   async ({ page: _page }) => {
     const response = requestedImageResponse();
-    expect(response.status()).toBe(404);
+    expect(response.status()).toBe(HTTP_NOT_FOUND);
     expect(await response.text()).toBe("");
   },
 );

@@ -17,7 +17,7 @@ import { waitForRoomReady } from "../support/family-chat-resume";
 import { uniqueBody } from "../support/family-chat-reply";
 import { ensureRoomOpen } from "../support/family-chat-reply-room";
 
-// family_chat.feature's seven-day expiry in a real browser: messages queued
+// Steps for family_chat.feature's seven-day expiry in a real browser: messages queued
 // on a device whose clock then moves on more than a week, reopened, left
 // alone by the automatic retry, and still the member's to retry or discard.
 // Split from `family-chat-delivery.steps.ts` for this project's line budget.
@@ -26,8 +26,11 @@ const { Given, Then } = createBdd();
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A message queued more than seven days becomes manual-only
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const QUIET_WINDOW_MS = 3_500;
+// 24 hours: 24 * 60 * 60 * 1000 milliseconds.
+const DAY_MS = 86_400_000;
+// A week and a day: past the seven-day expiry.
+const EXPIRED_AGE_DAYS = 8;
+const QUIET_WINDOW_MS = 3500;
 const ROOM_ROUTE = "/family-chat/ruang-keluarga";
 
 let expiredIds: string[] = [];
@@ -43,7 +46,7 @@ Given(
     // The device's own clock is set eight days back while the messages are
     // queued, then forward to today -- the member closed the app and came
     // back a week and a day later.
-    await page.clock.install({ time: Date.now() - 8 * DAY_MS });
+    await page.clock.install({ time: Date.now() - EXPIRED_AGE_DAYS * DAY_MS });
     await page.reload();
     await waitForRoomReady(page);
     await interfereWithSends(page, "abort");
@@ -63,7 +66,7 @@ Given(
 Then("the message is not automatically retried", async ({ page }) => {
   await page.waitForURL(`**${ROOM_ROUTE}`);
   expiredIds = await Promise.all(
-    expiredBodies.map((body) => pendingRowId(page, body)),
+    expiredBodies.map(async (body) => pendingRowId(page, body)),
   );
   // Everything these messages ever sent was in the session that queued them.
   attemptsAtReopen = expiredBodies.map(
@@ -83,7 +86,13 @@ Then("the message is not automatically retried", async ({ page }) => {
 Then("the visitor can still manually retry or discard it", async ({ page }) => {
   const [retryBody, discardBody] = expiredBodies;
   const [retryId, discardId] = expiredIds;
-  if (!retryBody || !discardBody || !retryId || !discardId) {
+  if (
+    retryBody === undefined ||
+    discardBody === undefined ||
+    retryId === undefined ||
+    discardId === undefined ||
+    [retryBody, discardBody, retryId, discardId].includes("")
+  ) {
     throw new Error("the expired messages were not found");
   }
   await page
@@ -92,8 +101,8 @@ Then("the visitor can still manually retry or discard it", async ({ page }) => {
     .click();
   await expectCommitted(page, retryBody);
 
-  page.once("dialog", (dialog) => {
-    void dialog.accept();
+  page.once("dialog", async (dialog) => {
+    await dialog.accept();
   });
   await page
     .locator(`[data-message-id="${discardId}"]`)

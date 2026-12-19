@@ -1,17 +1,16 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
 import { login } from "../support/authentication";
 import { openChatAsAdmin } from "../support/codex-diagrams";
 import { corruptPhotoBytes, photoBytes } from "../support/codex-photo-bytes";
 import { delivery, sendAttempts } from "../support/family-chat-delivery";
-import {
-  instanceIdentities,
-  type InstanceIdentities,
-} from "../support/instance-identities";
+import { instanceIdentities } from "../support/instance-identities";
+import type { InstanceIdentity } from "../support/instance-identities";
 import { openFamilyChatRoom } from "../support/family-chat";
 
-// family_chat.feature's image attachment scenarios and chat.feature's
+// Steps for family_chat.feature's image attachment scenarios and chat.feature's
 // shared-composer parity outline, against a real browser and server: files
 // go through the real photo input, uploads through the real REST endpoint,
 // and sends through the real GraphQL mutation. The frontend Vitest harness
@@ -31,9 +30,8 @@ import { openFamilyChatRoom } from "../support/family-chat";
 
 const { Before, Given, Then, When } = createBdd();
 
-Before(() => {
-  uploadsFailing = false;
-});
+// The attach menu offers the library and the camera.
+const ATTACH_CHOICES = 2;
 
 const PHOTO_INPUT = '[data-role="attach-input"]';
 const PREVIEW = '[data-role="attachment-preview"]';
@@ -44,15 +42,25 @@ const MESSAGE_PHOTO = '[data-role="message-attachment"]';
 let uploadsFailing = false;
 let parityKind = "";
 
-async function attachFiles(
-  page: Page,
-  files: { name: string; mimeType: string; buffer: Buffer }[],
-): Promise<void> {
-  await page.locator(PHOTO_INPUT).setInputFiles(files);
+Before(() => {
+  uploadsFailing = false;
+});
+
+interface PhotoFile {
+  readonly buffer: Buffer;
+  readonly mimeType: string;
+  readonly name: string;
 }
 
-const onePhoto = () => [
-  { name: "family-photo.png", mimeType: "image/png", buffer: photoBytes() },
+async function attachFiles(
+  page: Page,
+  files: readonly PhotoFile[],
+): Promise<void> {
+  await page.locator(PHOTO_INPUT).setInputFiles([...files]);
+}
+
+const onePhoto = (): PhotoFile[] => [
+  { buffer: photoBytes(), mimeType: "image/png", name: "family-photo.png" },
 ];
 
 When("the visitor attaches a photo to the draft", async ({ page }) => {
@@ -68,9 +76,9 @@ When(
   "the visitor attaches {int} photos to the draft",
   async ({ page }, count: number) => {
     const files = Array.from({ length: count }, (_unused, index) => ({
-      name: `family-photo-${index + 1}.png`,
-      mimeType: "image/png",
       buffer: photoBytes(),
+      mimeType: "image/png",
+      name: `family-photo-${index + 1}.png`,
     }));
     await attachFiles(page, files);
   },
@@ -79,9 +87,9 @@ When(
 When("the visitor attaches a corrupt photo to the draft", async ({ page }) => {
   await attachFiles(page, [
     {
-      name: "fake.png",
-      mimeType: "image/png",
       buffer: corruptPhotoBytes(),
+      mimeType: "image/png",
+      name: "fake.png",
     },
   ]);
 });
@@ -89,9 +97,9 @@ When("the visitor attaches a corrupt photo to the draft", async ({ page }) => {
 When("the visitor attaches a text file to the draft", async ({ page }) => {
   await attachFiles(page, [
     {
-      name: "notes.txt",
-      mimeType: "text/plain",
       buffer: Buffer.from("not a photo"),
+      mimeType: "text/plain",
+      name: "notes.txt",
     },
   ]);
 });
@@ -141,11 +149,9 @@ Then("the composer explains {string}", async ({ page }, message: string) => {
 Given("photo uploads are failing", async ({ page }) => {
   uploadsFailing = true;
   await page.route("**/family-chat/attachments", async (route) => {
-    if (uploadsFailing && route.request().method() === "POST") {
-      await route.abort();
-    } else {
-      await route.continue();
-    }
+    await (uploadsFailing && route.request().method() === "POST"
+      ? route.abort()
+      : route.continue());
   });
 });
 
@@ -167,15 +173,19 @@ When("the visitor retries the photo upload", async ({ page }) => {
   });
 });
 
-/** Another member sends a photo-only message from their own browser. */
+/**
+ * Another member sends a photo-only message from their own browser.
+ * @param {Browser} browser - The browser that opens the member's own context.
+ * @param {Readonly<InstanceIdentity>} member - The member who sends the photo.
+ */
 async function sendPhotoAsAnotherMember(
   browser: Browser,
-  identity: InstanceIdentities,
+  member: Readonly<InstanceIdentity>,
 ): Promise<void> {
   const context = await browser.newContext();
   try {
     const otherPage = await context.newPage();
-    await login(otherPage, identity.child);
+    await login(otherPage, member);
     await otherPage.goto("/family-chat/ruang-keluarga");
     await expect(
       otherPage.locator('[data-role="family-chat-room"]'),
@@ -194,7 +204,7 @@ async function sendPhotoAsAnotherMember(
 }
 
 Given("another member has sent a photo message", async ({ browser }) => {
-  await sendPhotoAsAnotherMember(browser, instanceIdentities());
+  await sendPhotoAsAnotherMember(browser, instanceIdentities().child);
 });
 
 Then(
@@ -233,11 +243,9 @@ When(
   "the visitor opens the attach menu of the {} composer",
   async ({ page }, kind: string) => {
     parityKind = kind;
-    if (kind === "family chat") {
-      await openFamilyChatRoom(page);
-    } else {
-      await openChatAsAdmin(page);
-    }
+    await (kind === "family chat"
+      ? openFamilyChatRoom(page)
+      : openChatAsAdmin(page));
     await page.locator("[data-role=attach-toggle]").click();
   },
 );
@@ -246,7 +254,7 @@ Then(
   "its attach menu offers {string} and {string}",
   async ({ page }, library: string, camera: string) => {
     const items = page.locator('[data-role="attach-menu"] [role="menuitem"]');
-    await expect(items).toHaveCount(2);
+    await expect(items).toHaveCount(ATTACH_CHOICES);
     await expect(items.nth(0)).toHaveText(library);
     await expect(items.nth(1)).toHaveText(camera);
     expect(parityKind).not.toBe("");

@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
 import {
@@ -24,6 +25,11 @@ import {
 } from "../support/codex-diagrams";
 
 const { Given, Then, When } = createBdd();
+
+// Layout rounds edges to fractions of a pixel, so containment allows half a pixel.
+const SUBPIXEL_TOLERANCE_PX = 0.5;
+// The confirmation offers two buttons: confirm and cancel.
+const CONFIRM_BUTTONS = 2;
 
 // The messages the visitor saw when Clear chat was chosen. "nothing is cleared yet" compares the count with it.
 let messagesBeforeClear: number | undefined;
@@ -71,10 +77,10 @@ Then(
   "the confirmation offers {string} and {string}",
   async ({ page }, yes: string, cancel: string) => {
     await expect(
-      page.locator(CONFIRM).getByRole("button", { name: yes, exact: true }),
+      page.locator(CONFIRM).getByRole("button", { exact: true, name: yes }),
     ).toBeVisible();
     await expect(
-      page.locator(CONFIRM).getByRole("button", { name: cancel, exact: true }),
+      page.locator(CONFIRM).getByRole("button", { exact: true, name: cancel }),
     ).toBeVisible();
   },
 );
@@ -136,10 +142,13 @@ Then(
   async ({ page }) => {
     const viewport = viewportOf(page);
     const box = await boxOf(page.locator(CONFIRM), "the confirmation");
-    expect(box.x >= 0 && box.x + box.width <= viewport.width + 0.5).toBe(true);
-    expect(box.y >= 0 && box.y + box.height <= viewport.height + 0.5).toBe(
-      true,
-    );
+    expect(
+      box.x >= 0 && box.x + box.width <= viewport.width + SUBPIXEL_TOLERANCE_PX,
+    ).toBe(true);
+    expect(
+      box.y >= 0 &&
+        box.y + box.height <= viewport.height + SUBPIXEL_TOLERANCE_PX,
+    ).toBe(true);
   },
 );
 
@@ -147,9 +156,9 @@ Then(
   "each confirmation button is at least 44 pixels tall and across",
   async ({ page }) => {
     const buttons = page.locator(`${CONFIRM} button`);
-    await expect(buttons).toHaveCount(2);
+    await expect(buttons).toHaveCount(CONFIRM_BUTTONS);
     const boxes = await Promise.all(
-      [0, 1].map((index) =>
+      [0, 1].map(async (index) =>
         boxOf(buttons.nth(index), `confirmation button ${index}`),
       ),
     );
@@ -175,11 +184,13 @@ Then("the confirmation stays inside the Codex card", async ({ page }) => {
   const card = await boxOf(page.locator(".chat-panel"), "the Codex card");
   const box = await boxOf(page.locator(CONFIRM), "the confirmation");
   expect(
-    box.y >= card.y - 0.5 && box.y + box.height <= card.y + card.height + 0.5,
+    box.y >= card.y - SUBPIXEL_TOLERANCE_PX &&
+      box.y + box.height <= card.y + card.height + SUBPIXEL_TOLERANCE_PX,
     `the confirmation spans ${box.y}..${box.y + box.height} px, the card ${card.y}..${card.y + card.height} px`,
   ).toBe(true);
   expect(
-    box.x >= card.x - 0.5 && box.x + box.width <= card.x + card.width + 0.5,
+    box.x >= card.x - SUBPIXEL_TOLERANCE_PX &&
+      box.x + box.width <= card.x + card.width + SUBPIXEL_TOLERANCE_PX,
     "the confirmation is inside the card across",
   ).toBe(true);
 });
@@ -225,7 +236,7 @@ Then(
   "the visitor's message has a {string} control of at least 44 pixels",
   async ({ page }, label: string) => {
     const control = page
-      .getByRole("button", { name: label, exact: true })
+      .getByRole("button", { exact: true, name: label })
       .last();
     await expect(control).toBeVisible();
     const box = await boxOf(control, `the "${label}" control`);
@@ -237,7 +248,7 @@ Then(
 When(
   "the visitor chooses {string} on the visitor's message",
   async ({ page }, label: string) => {
-    await page.getByRole("button", { name: label, exact: true }).last().click();
+    await page.getByRole("button", { exact: true, name: label }).last().click();
   },
 );
 
@@ -249,7 +260,7 @@ Then("the visitor's message shows the exact typed text", async ({ page }) => {
 
 Then("the control reads {string}", async ({ page }, label: string) => {
   await expect(
-    page.getByRole("button", { name: label, exact: true }).last(),
+    page.getByRole("button", { exact: true, name: label }).last(),
   ).toBeVisible();
 });
 

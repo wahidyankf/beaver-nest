@@ -1,4 +1,5 @@
-import { expect, type Page, type Request } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
 import { composerInput } from "./family-chat";
 import { MESSAGE, messageById } from "./family-chat-gestures";
 
@@ -31,69 +32,112 @@ export const delivery = { body: "", clientMessageId: "" };
 
 const logs = new WeakMap<Page, SendAttempt[]>();
 
-function sendVariables(request: Request): Record<string, unknown> | null {
-  const postData = request.postData() ?? "";
-  if (!postData.includes(SEND_OPERATION)) return null;
-  const payload = JSON.parse(postData) as {
-    variables?: Record<string, unknown>;
-  };
-  return payload.variables ?? {};
+// A property of a parsed JSON value, or undefined when the value is no object.
+function field(value: unknown, key: string): unknown {
+  return typeof value === "object" && value !== null
+    ? Reflect.get(value, key)
+    : undefined;
 }
 
-function recordAttempt(
-  attempts: SendAttempt[],
-  byRequest: Map<Request, SendAttempt>,
-  request: Request,
-): void {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// A GraphQL variable as text. Variables are JSON values, so a scalar is shown as String shows it.
+function variableText(value: unknown): string {
+  if (
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    value === null
+  ) {
+    return String(value);
+  }
+  return JSON.stringify(value);
+}
+
+function sendVariables(request: Request): Record<string, unknown> | null {
+  const postData = request.postData() ?? "";
+  if (!postData.includes(SEND_OPERATION)) {
+    return null;
+  }
+  const variables = field(JSON.parse(postData), "variables");
+  return isRecord(variables) ? variables : {};
+}
+
+// The attempt a request makes, or null when it is not a send.
+function attemptOf(request: Request): SendAttempt | null {
   const variables = sendVariables(request);
-  if (!variables) return;
-  const attempt: SendAttempt = {
+  if (!variables) {
+    return null;
+  }
+  return {
     at: Date.now(),
-    clientMessageId: String(variables["clientMessageId"] ?? ""),
-    body: String(variables["body"] ?? ""),
-    replyToMessageId:
-      variables["replyToMessageId"] === undefined
-        ? null
-        : String(variables["replyToMessageId"]),
+    body: variableText(variables["body"] ?? ""),
+    clientMessageId: variableText(variables["clientMessageId"] ?? ""),
     committedId: "",
     errorCode: "",
     failed: false,
+    replyToMessageId:
+      variables["replyToMessageId"] === undefined
+        ? null
+        : variableText(variables["replyToMessageId"]),
   };
-  attempts.push(attempt);
-  byRequest.set(request, attempt);
 }
 
 /**
  * Every `SendFamilyChatMessage` request this page makes from now on, with
  * the server's answer to each. Attached once per page; later calls return
  * the same live log.
+ *
+ * @param {Page} page - The page whose sends are logged.
+ * @returns {SendAttempt[]} The live log of send attempts.
  */
 export function sendAttempts(page: Page): SendAttempt[] {
   const existing = logs.get(page);
-  if (existing) return existing;
+  if (existing) {
+    return existing;
+  }
   const attempts: SendAttempt[] = [];
   const byRequest = new Map<Request, SendAttempt>();
   logs.set(page, attempts);
-  page.on("request", (request) => recordAttempt(attempts, byRequest, request));
+  page.on("request", (request) => {
+    const attempt = attemptOf(request);
+    if (attempt) {
+      attempts.push(attempt);
+      byRequest.set(request, attempt);
+    }
+  });
   page.on("requestfailed", (request) => {
     const attempt = byRequest.get(request);
-    if (attempt) attempt.failed = true;
+    if (attempt) {
+      attempt.failed = true;
+    }
   });
   page.on("response", async (response) => {
     const attempt = byRequest.get(response.request());
-    if (!attempt) return;
-    const payload = (await response.json().catch(() => ({}))) as {
-      data?: { sendFamilyChatMessage?: { id?: string } | null };
-      errors?: Array<{ extensions?: { code?: string } }>;
-    };
-    attempt.committedId = payload.data?.sendFamilyChatMessage?.id ?? "";
-    attempt.errorCode = payload.errors?.[0]?.extensions?.code ?? "";
+    if (!attempt) {
+      return;
+    }
+    const payload: unknown = await response.json().catch(() => ({}));
+    const id = field(
+      field(field(payload, "data"), "sendFamilyChatMessage"),
+      "id",
+    );
+    const errors = field(payload, "errors");
+    const code = Array.isArray(errors)
+      ? field(field(errors[0], "extensions"), "code")
+      : undefined;
+    attempt.committedId = typeof id === "string" ? id : "";
+    attempt.errorCode = typeof code === "string" ? code : "";
   });
   return attempts;
 }
 
 export function attemptsFor(page: Page, body: string): SendAttempt[] {
-  return sendAttempts(page).filter((attempt) => attempt.body === body);
+  return sendAttempts(page).filter(
+    (attempt: Readonly<SendAttempt>) => attempt.body === body,
+  );
 }
 
 export type SendInterference = "abort" | "reject" | "hold" | number;
@@ -104,6 +148,9 @@ export type SendInterference = "abort" | "reject" | "hold" | number;
  * server carrying a blank body the server itself refuses (`reject`), one
  * that is still in flight (`hold`, until the page closes), or one that is
  * merely slow (a delay in milliseconds). Every other request passes.
+ *
+ * @param {Page} page - The page whose sends are interfered with.
+ * @param {SendInterference} mode - The network state to put the sends in.
  */
 export async function interfereWithSends(
   page: Page,
@@ -111,7 +158,9 @@ export async function interfereWithSends(
 ): Promise<void> {
   sendAttempts(page);
   const closed = new Promise<void>((resolve) => {
-    page.once("close", () => resolve());
+    page.once("close", () => {
+      resolve();
+    });
   });
   await page.route("**/api/graphql", async (route) => {
     const variables = sendVariables(route.request());
@@ -124,11 +173,11 @@ export async function interfereWithSends(
       return;
     }
     if (mode === "reject") {
-      const payload = JSON.parse(route.request().postData() ?? "{}") as {
-        variables: Record<string, unknown>;
-      };
-      payload.variables["body"] = "   ";
-      await route.continue({ postData: JSON.stringify(payload) });
+      const payload: unknown = JSON.parse(route.request().postData() ?? "{}");
+      const blanked = isRecord(payload)
+        ? { ...payload, variables: { ...variables, body: "   " } }
+        : payload;
+      await route.continue({ postData: JSON.stringify(blanked) });
       return;
     }
     if (mode === "hold") {
@@ -146,7 +195,12 @@ export async function stopInterfering(page: Page): Promise<void> {
   await page.unroute("**/api/graphql");
 }
 
-/** Types `body` and presses Send, the way the member does. */
+/**
+ * Types `body` and presses Send, the way the member does.
+ *
+ * @param {Page} page - The page showing the room.
+ * @param {string} body - The message body.
+ */
 export async function sendThroughComposer(
   page: Page,
   body: string,
@@ -157,13 +211,19 @@ export async function sendThroughComposer(
   await page.getByRole("button", { name: "Send" }).click();
 }
 
-export function pendingRow(page: Page, body: string) {
+export function pendingRow(page: Page, body: string): Locator {
   return page
     .locator(`${MESSAGE}:not([data-delivery-state="committed"])`)
     .filter({ hasText: body });
 }
 
-/** The pending row's own key, which is its client message ID. */
+/**
+ * The pending row's own key, which is its client message ID.
+ *
+ * @param {Page} page - The page showing the room.
+ * @param {string} body - The body of the pending message.
+ * @returns {Promise<string>} The pending row's client message id.
+ */
 export async function pendingRowId(page: Page, body: string): Promise<string> {
   const row = pendingRow(page, body);
   await expect(row).toHaveCount(1, { timeout: 10_000 });
@@ -174,6 +234,10 @@ export async function pendingRowId(page: Page, body: string): Promise<string> {
  * Sent, judged by the server rather than by the indicator going quiet: the
  * server answered one of this message's sends with a committed ID, and the
  * room shows exactly one committed message under that ID.
+ *
+ * @param {Page} page - The page showing the room.
+ * @param {string} body - The body of the message.
+ * @returns {Promise<string>} The committed server id.
  */
 export async function expectCommitted(
   page: Page,
@@ -183,14 +247,16 @@ export async function expectCommitted(
   await expect
     .poll(
       () =>
-        attemptsFor(page, body).find((attempt) => attempt.committedId !== "")
-          ?.committedId ?? "",
+        attemptsFor(page, body).find(
+          (attempt: Readonly<SendAttempt>) => attempt.committedId !== "",
+        )?.committedId ?? "",
       { timeout: 20_000 },
     )
     .not.toBe("");
   const committedId =
-    attemptsFor(page, body).find((attempt) => attempt.committedId !== "")
-      ?.committedId ?? "";
+    attemptsFor(page, body).find(
+      (attempt: Readonly<SendAttempt>) => attempt.committedId !== "",
+    )?.committedId ?? "";
   const row = messageById(page, committedId);
   await expect(row).toHaveCount(1, { timeout: 10_000 });
   await expect(row).toHaveAttribute("data-delivery-state", "committed");
@@ -204,6 +270,10 @@ export async function expectCommitted(
  * announces transitions after a send's first answer, so the row -- which is
  * rendered with the status the queue gave it -- is where "Sending" and
  * "Waiting for connection" are visible at all.
+ *
+ * @param {Page} page - The page showing the room.
+ * @param {string} body - The body of the pending message.
+ * @param {string} status - The status the row must show.
  */
 export async function expectRowStatus(
   page: Page,

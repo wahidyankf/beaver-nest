@@ -6,15 +6,15 @@ import {
   instanceLifecycle,
 } from "../support/active-instance";
 import { accountPlan } from "../support/test-instance-lifecycle.mts";
-import {
-  instanceIdentities,
-  type InstanceIdentity,
-} from "../support/instance-identities";
+import { instanceIdentities } from "../support/instance-identities";
+import type { InstanceIdentity } from "../support/instance-identities";
 
-// test_instances.feature: a replacement instance serves its own database, and an account of the instance it
+// Steps for test_instances.feature: a replacement instance serves its own database, and an account of the instance it
 // replaced is absent from it. Both are read back through production (the health route and the login form).
 
 const { Then, When } = createBdd();
+
+const HTTP_OK = 200;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/test_instances.feature: A fresh test instance reports its own storage generation
 // @scenario specs/apps/bnest/app-fe/behaviours/test_instances.feature: A fresh test instance does not know the previous instance's admin account
@@ -28,9 +28,9 @@ When(
     // Quiesce first: no browser may hold a socket into the instance that is about to be deleted.
     await closeBrowserContexts(browser);
     await instanceLifecycle().replace({
+      accounts: accountPlan,
       label: "replacement-test-instance",
       phase: "sqlite_primary",
-      accounts: accountPlan,
     });
   },
 );
@@ -39,9 +39,11 @@ Then(
   "Bnest reports the fresh instance's storage generation",
   async ({ request }) => {
     const response = await request.get("/health/ready");
-    expect(response.status()).toBe(200);
-    const body = (await response.json()) as { storageGeneration?: unknown };
-    expect(body.storageGeneration).toBe(currentInstance().generation);
+    expect(response.status()).toBe(HTTP_OK);
+    const body: unknown = await response.json();
+    expect(body).toMatchObject({
+      storageGeneration: currentInstance().generation,
+    });
   },
 );
 

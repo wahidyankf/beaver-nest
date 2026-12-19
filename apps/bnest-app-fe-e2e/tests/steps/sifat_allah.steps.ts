@@ -1,9 +1,15 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { saveEveryPairRemembered } from "../support/sifat-allah-progress";
 import { instanceIdentities } from "../support/instance-identities";
 
 const { Given, Then, When } = createBdd();
+
+const HALF = 0.5;
+// A swipe travels far enough to count as one.
+const SWIPE_DISTANCE_PX = 80;
+const FIVE_SECONDS_MS = 5000;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A child can return to the mission while learning
 // @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A child keeps the current quiz question after a reload
@@ -23,7 +29,7 @@ const { Given, Then, When } = createBdd();
 // @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: A quiz prioritizes individual questions that are not remembered yet
 // @scenario specs/apps/bnest/app-fe/behaviours/sifat_allah.feature: Browser Back returns a child from a quiz to the mission
 
-async function waitForLiveView(page: Page) {
+async function waitForLiveView(page: Page): Promise<void> {
   await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
 }
 
@@ -66,7 +72,7 @@ Given(
       await page.getByRole("button", { name: "Aku sudah ingat" }).click();
     } else if (how === "a correct answer") {
       await page.getByRole("button", { name: "Latihan Ujian" }).click();
-      await page.getByRole("button", { name: "Ada", exact: true }).click();
+      await page.getByRole("button", { exact: true, name: "Ada" }).click();
     } else {
       throw new Error(`unknown way to remember a pair: ${how}`);
     }
@@ -78,16 +84,19 @@ async function swipe(
   page: Page,
   selector: string,
   direction: "left" | "right",
-) {
+): Promise<void> {
   const target = page.locator(selector);
   await target.scrollIntoViewIfNeeded();
   const box = await target.boundingBox();
 
-  if (!box) throw new Error(`Swipe target ${selector} is not visible`);
+  if (!box) {
+    throw new Error(`Swipe target ${selector} is not visible`);
+  }
 
-  const startX = box.x + box.width / 2;
-  const endX = startX + (direction === "left" ? -80 : 80);
-  const y = box.y + box.height / 2;
+  const startX = box.x + box.width * HALF;
+  const endX =
+    startX + (direction === "left" ? -SWIPE_DISTANCE_PX : SWIPE_DISTANCE_PX);
+  const y = box.y + box.height * HALF;
 
   await page.mouse.move(startX, y);
   await page.mouse.down();
@@ -112,7 +121,16 @@ When("the visitor returns to the mission", async ({ page }) => {
 
 When("the visitor goes back in the browser", async ({ page }) => {
   await expect
-    .poll(() => page.evaluate(() => history.state?.bnestSifatMode))
+    .poll(async () =>
+      page.evaluate((): unknown => {
+        const state: unknown = history.state;
+        return typeof state === "object" &&
+          state !== null &&
+          "bnestSifatMode" in state
+          ? state.bnestSifatMode
+          : undefined;
+      }),
+    )
     .toBe("active");
   await page.goBack();
   await waitForLiveView(page);
@@ -142,8 +160,12 @@ function hueOf(color: string): "green" | "orange" | "other" {
   const [red = 0, green = 0, blue = 0] = (color.match(/\d+/gu) ?? []).map(
     Number,
   );
-  if (green > red && green > blue) return "green";
-  if (red > green && green > blue) return "orange";
+  if (green > red && green > blue) {
+    return "green";
+  }
+  if (red > green && green > blue) {
+    return "orange";
+  }
   return "other";
 }
 
@@ -151,7 +173,7 @@ Then(
   "the study card uses green for wajib and orange for mustahil",
   async ({ page }) => {
     const card = page.locator("[data-role=study-card]");
-    const backgroundOf = (label: string) =>
+    const backgroundOf = async (label: string): Promise<string> =>
       card
         .locator(".sifat-side", { hasText: label })
         .evaluate((side) => getComputedStyle(side).backgroundColor);
@@ -174,7 +196,7 @@ Then("the progress shows {string}", async ({ page }, progress: string) => {
 When("the visitor asks to reset Sifat Allah progress", async ({ page }) => {
   await waitForLiveView(page);
   await page
-    .getByRole("button", { name: "Reset progress", exact: true })
+    .getByRole("button", { exact: true, name: "Reset progress" })
     .click();
 });
 
@@ -183,7 +205,7 @@ When(
   async ({ page }) => {
     await waitForLiveView(page);
     await page
-      .getByRole("button", { name: "Ya, reset progress", exact: true })
+      .getByRole("button", { exact: true, name: "Ya, reset progress" })
       .click();
   },
 );
@@ -199,7 +221,7 @@ Then("the quiz puts correct answers in varied positions", async ({ page }) => {
     "Apa arti Wujud?",
   );
   const firstPosition = await answerButtons.evaluateAll((buttons) =>
-    buttons.findIndex((button) => button.textContent?.trim() === "Ada"),
+    buttons.findIndex((button) => button.textContent.trim() === "Ada"),
   );
 
   await page.getByRole("button", { name: "Soal berikutnya →" }).click();
@@ -209,7 +231,7 @@ Then("the quiz puts correct answers in varied positions", async ({ page }) => {
   );
 
   const secondPosition = await answerButtons.evaluateAll((buttons) =>
-    buttons.findIndex((button) => button.textContent?.trim() === "Hudus"),
+    buttons.findIndex((button) => button.textContent.trim() === "Hudus"),
   );
 
   expect(firstPosition).toBeGreaterThanOrEqual(0);
@@ -220,7 +242,7 @@ Then("the quiz puts correct answers in varied positions", async ({ page }) => {
 Then("the quiz answer choices are locked", async ({ page }) => {
   const answerButtons = page.locator(".sifat-answer-grid button");
   await expect
-    .poll(() =>
+    .poll(async () =>
       answerButtons.evaluateAll(
         (buttons) =>
           buttons.length > 0 &&
@@ -236,7 +258,7 @@ Then("the quiz answer choices are locked", async ({ page }) => {
 });
 
 When("five seconds pass after a quiz answer", async ({ page }) => {
-  await page.waitForTimeout(5_000);
+  await page.waitForTimeout(FIVE_SECONDS_MS);
 });
 
 When("the visitor starts learned review", async ({ page }) => {

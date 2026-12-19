@@ -12,15 +12,15 @@ const { Then, When } = createBdd();
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A visitor opens a fresh chat
 
 const modelIdsByName: Record<string, string> = {
-  "GPT-6.1-Sol": "gpt-6.1-sol",
-  "GPT-6.1 Terra": "gpt-6.1-terra",
   "GPT-6-Luna": "gpt-6-luna",
+  "GPT-6.1 Terra": "gpt-6.1-terra",
+  "GPT-6.1-Sol": "gpt-6.1-sol",
 };
 
 const supportedEfforts: Record<string, string[]> = {
+  "gpt-6-luna": ["Low", "Medium", "High", "XHigh", "Max"],
   "gpt-6.1-sol": ["Low", "Medium", "High", "XHigh", "Max", "Ultra"],
   "gpt-6.1-terra": ["Low", "Medium", "High", "XHigh", "Max", "Ultra"],
-  "gpt-6-luna": ["Low", "Medium", "High", "XHigh", "Max"],
 };
 
 // The names are listed in the picker's order, separated by ", ". The admin's picker lists the latest Sol, Terra and
@@ -36,9 +36,13 @@ Then(
 
 Then("the selected model is {string}", async ({ page }, model: string) => {
   const modelId = modelIdsByName[model];
-  if (!modelId) throw new Error(`No fixture model id for ${model}`);
+  if (modelId === undefined) {
+    throw new Error(`No fixture model id for ${model}`);
+  }
   const selector = page.getByLabel("Model");
-  if (await selector.count()) await expect(selector).toHaveValue(modelId);
+  if (await selector.count()) {
+    await expect(selector).toHaveValue(modelId);
+  }
   await expect(
     page.locator(`.model-badge[data-model="${modelId}"]`),
   ).toBeVisible();
@@ -65,7 +69,9 @@ Then(
   async ({ page }, effort: string) => {
     const value = effort.toLowerCase();
     const selector = page.getByLabel("Reasoning effort");
-    if (await selector.count()) await expect(selector).toHaveValue(value);
+    if (await selector.count()) {
+      await expect(selector).toHaveValue(value);
+    }
     await expect(
       page.locator(`.model-badge[data-reasoning-effort="${value}"]`),
     ).toBeVisible();

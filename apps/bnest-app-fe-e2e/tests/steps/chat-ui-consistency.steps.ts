@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
 import {
@@ -14,6 +15,9 @@ import { instanceIdentities } from "../support/instance-identities";
 import { login } from "../support/authentication";
 
 const { Given, Then, When } = createBdd();
+
+// Every channel of a light background is at least this bright.
+const LIGHT_CHANNEL_FLOOR = 200;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Keyboard focus stays in the Codex message box after a reply
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A confirmed composition never sends in the Codex message box
@@ -48,7 +52,7 @@ Then(
       .evaluateAll((spans) =>
         spans
           .filter((span) => getComputedStyle(span).display !== "none")
-          .map((span) => span.textContent?.trim() ?? ""),
+          .map((span) => span.textContent.trim()),
       );
     expect(shown, "the hint wording a visitor sees").toEqual([text]);
   },
@@ -101,7 +105,9 @@ Then("the page background is light", async ({ page }) => {
   const rgba = await page.evaluate(() => {
     for (const element of [document.body, document.documentElement]) {
       const value = getComputedStyle(element).backgroundColor;
-      if (value !== "rgba(0, 0, 0, 0)" && value !== "transparent") return value;
+      if (value !== "rgba(0, 0, 0, 0)" && value !== "transparent") {
+        return value;
+      }
     }
     return null;
   });
@@ -114,7 +120,7 @@ Then("the page background is light", async ({ page }) => {
   expect(
     Math.min(red ?? 0, green ?? 0, blue ?? 0),
     `the page background is ${painted}`,
-  ).toBeGreaterThanOrEqual(200);
+  ).toBeGreaterThanOrEqual(LIGHT_CHANNEL_FLOOR);
 });
 
 // --- Codex message box keys (chat.feature, Rule "Codex message box keys follow the visitor's pointer") ---
@@ -140,8 +146,12 @@ Given(
 );
 
 Given("Codex is {string}", async ({ page }, state: string) => {
-  if (state === "idle") return;
-  if (state !== "replying") throw new Error(`unknown Codex state ${state}`);
+  if (state === "idle") {
+    return;
+  }
+  if (state !== "replying") {
+    throw new Error(`unknown Codex state ${state}`);
+  }
   // The reply holds while it streams, and the box is read-only until it ends. The draft is put back after the send,
   // so the key press happens while the reply is still streaming.
   const draft = await page.locator(TEXTAREA).inputValue();
@@ -150,9 +160,11 @@ Given("Codex is {string}", async ({ page }, state: string) => {
   await expect(latestReply(page)).toHaveAttribute("data-streaming", "true", {
     timeout: 20_000,
   });
-  await page.locator(TEXTAREA).evaluate((element, value) => {
-    (element as HTMLTextAreaElement).value = value;
-  }, draft);
+  await page
+    .locator(TEXTAREA)
+    .evaluate((element: HTMLTextAreaElement, value) => {
+      element.value = value;
+    }, draft);
 });
 
 // The box is read-only while the reply streams. It keeps keyboard focus, and it takes text again when the reply lands.
@@ -160,7 +172,7 @@ Given("Codex is {string}", async ({ page }, state: string) => {
 // would be streaming.
 Given("Codex finishes the reply", async ({ page }) => {
   await expect
-    .poll(() => page.locator("[data-role=assistant-message]").count(), {
+    .poll(async () => page.locator("[data-role=assistant-message]").count(), {
       timeout: 30_000,
     })
     .toBeGreaterThan(codexRepliesBefore);
@@ -205,9 +217,9 @@ When(
     codexSendsBefore = await visitorMessageCount(page);
     // A key press that confirms an IME composition carries isComposing, and the page must not send on it.
     await page.locator(TEXTAREA).dispatchEvent("keydown", {
+      isComposing: true,
       key: name.replace(/^Shift\+/u, ""),
       shiftKey: name.startsWith("Shift+"),
-      isComposing: true,
     });
   },
 );
@@ -239,6 +251,6 @@ Then("Codex receives {int} message sends", async ({ page }, sends: number) => {
     return;
   }
   await expect
-    .poll(() => visitorMessageCount(page), { timeout: 10_000 })
+    .poll(async () => visitorMessageCount(page), { timeout: 10_000 })
     .toBe(codexSendsBefore + sends);
 });

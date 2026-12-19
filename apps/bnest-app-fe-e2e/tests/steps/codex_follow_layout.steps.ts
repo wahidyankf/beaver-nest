@@ -1,4 +1,5 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { latestReply } from "../support/codex-diagrams";
 
@@ -6,6 +7,26 @@ import { latestReply } from "../support/codex-diagrams";
 // the screen, and the wide table, code block and logo. Split from codex_follow.steps.ts to stay under its line limit.
 
 const { Then } = createBdd();
+
+const PERCENT_SCALE = 100;
+const HALF = 0.5;
+// The reply bubble takes at least 80 percent of the conversation width.
+const MIN_BUBBLE_SHARE = 0.8;
+const RGB_CHANNEL_COUNT = 3;
+// WCAG 2 relative luminance of an sRGB colour (https://www.w3.org/TR/WCAG21/#dfn-relative-luminance).
+const CHANNEL_MAX = 255;
+const SRGB_LINEAR_LIMIT = 0.03928;
+const SRGB_LINEAR_SLOPE = 12.92;
+const SRGB_GAMMA_OFFSET = 0.055;
+const SRGB_GAMMA_SCALE = 1.055;
+const SRGB_GAMMA = 2.4;
+const RED_WEIGHT = 0.2126;
+const GREEN_WEIGHT = 0.7152;
+const BLUE_WEIGHT = 0.0722;
+// The flare term WCAG adds to both luminances of a contrast ratio.
+const CONTRAST_FLARE = 0.05;
+// The WCAG AA minimum contrast for normal text.
+const AA_TEXT_CONTRAST = 4.5;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: The Codex panel fits the window on a tablet, a landscape phone and a desktop
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Codex scrollable tables and code blocks are named as in Family Chat
@@ -16,9 +37,14 @@ const TEXTAREA = "#chat-composer-form textarea";
 const SEND = "#chat-composer-form button[type=submit]";
 const PANEL = ".chat-panel";
 
-async function boxOf(locator: Locator, label: string) {
+async function boxOf(
+  locator: Locator,
+  label: string,
+): Promise<{ height: number; width: number; x: number; y: number }> {
   const box = await locator.boundingBox();
-  if (box === null) throw new Error(`${label} has no box`);
+  if (box === null) {
+    throw new Error(`${label} has no box`);
+  }
   return box;
 }
 
@@ -34,7 +60,7 @@ Then(
     );
     expect(viewport).not.toBeNull();
     expect(conversation.height).toBeGreaterThanOrEqual(
-      (percent / 100) * (viewport?.height ?? 0),
+      (percent / PERCENT_SCALE) * (viewport?.height ?? 0),
     );
   },
 );
@@ -45,8 +71,8 @@ Then("the Send button is beside the message box", async ({ page }) => {
     boxOf(page.locator(SEND), "The Send button"),
   ]);
   expect(
-    Math.abs(send.y + send.height / 2 - (field.y + field.height / 2)),
-  ).toBeLessThanOrEqual(field.height / 2);
+    Math.abs(send.y + send.height * HALF - (field.y + field.height * HALF)),
+  ).toBeLessThanOrEqual(field.height * HALF);
   expect(send.x).toBeGreaterThanOrEqual(field.x + field.width - 1);
 });
 
@@ -79,7 +105,9 @@ Then(
       ),
       boxOf(page.locator(CONVERSATION), "The conversation"),
     ]);
-    expect(bubble.width).toBeGreaterThanOrEqual(0.8 * conversation.width);
+    expect(bubble.width).toBeGreaterThanOrEqual(
+      MIN_BUBBLE_SHARE * conversation.width,
+    );
   },
 );
 
@@ -99,24 +127,35 @@ Then(
   },
 );
 
-/** The relative luminance of an rgb(r, g, b) colour, as WCAG defines it. */
+/**
+ * The relative luminance of an rgb(r, g, b) colour, as WCAG defines it.
+ * @param {string} value - The computed colour.
+ * @returns {number} The relative luminance, from 0 to 1.
+ */
 function luminanceOf(value: string): number {
-  const channels = (value.match(/\d+/gu) ?? []).slice(0, 3).map((part) => {
-    const channel = Number(part) / 255;
-    return channel <= 0.03928
-      ? channel / 12.92
-      : ((channel + 0.055) / 1.055) ** 2.4;
-  });
+  const channels = (value.match(/\d+/gu) ?? [])
+    .slice(0, RGB_CHANNEL_COUNT)
+    .map((part) => {
+      const channel = Number(part) / CHANNEL_MAX;
+      return channel <= SRGB_LINEAR_LIMIT
+        ? channel / SRGB_LINEAR_SLOPE
+        : ((channel + SRGB_GAMMA_OFFSET) / SRGB_GAMMA_SCALE) ** SRGB_GAMMA;
+    });
   const [red = 0, green = 0, blue = 0] = channels;
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  return RED_WEIGHT * red + GREEN_WEIGHT * green + BLUE_WEIGHT * blue;
 }
 
-/** The WCAG contrast ratio of two rgb(r, g, b) colours. */
+/**
+ * The WCAG contrast ratio of two rgb(r, g, b) colours.
+ * @param {string} first - One computed colour.
+ * @param {string} second - The other computed colour.
+ * @returns {number} The ratio of the lighter luminance to the darker one.
+ */
 function contrastOf(first: string, second: string): number {
   const [a, b] = [luminanceOf(first), luminanceOf(second)];
   const light = Math.max(a, b);
   const dark = Math.min(a, b);
-  return (light + 0.05) / (dark + 0.05);
+  return (light + CONTRAST_FLARE) / (dark + CONTRAST_FLARE);
 }
 
 Then(
@@ -126,10 +165,10 @@ Then(
     await expect(toggle).toBeVisible();
     const colors = await toggle.evaluate((element) => {
       const style = getComputedStyle(element);
-      return { text: style.color, background: style.backgroundColor };
+      return { background: style.backgroundColor, text: style.color };
     });
     expect(contrastOf(colors.text, colors.background)).toBeGreaterThanOrEqual(
-      4.5,
+      AA_TEXT_CONTRAST,
     );
   },
 );

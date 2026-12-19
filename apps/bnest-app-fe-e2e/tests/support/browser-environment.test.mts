@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { browserEnvironment } from "./browser-environment.mts";
 
-const secret = "a".repeat(64);
+const SECRET_LENGTH = 64;
+const secret = "a".repeat(SECRET_LENGTH);
 
-test("gives browsers every variable except the test-control secret", () => {
+await test("gives browsers every variable except the test-control secret", () => {
   const environment = {
     BNEST_TEST_CONTROL_SECRET: secret,
     HOME: "/synthetic/e2e-runner",
@@ -19,7 +20,7 @@ test("gives browsers every variable except the test-control secret", () => {
   });
 });
 
-test("leaves the process environment unchanged so the server and steps keep the secret", () => {
+await test("leaves the process environment unchanged so the server and steps keep the secret", () => {
   const environment = { BNEST_TEST_CONTROL_SECRET: secret, PATH: "/usr/bin" };
 
   browserEnvironment(environment);
@@ -27,7 +28,7 @@ test("leaves the process environment unchanged so the server and steps keep the 
   assert.equal(environment.BNEST_TEST_CONTROL_SECRET, secret);
 });
 
-test("the project's Playwright config passes the filtered environment to the browser launch", () => {
+await test("the project's Playwright config passes the filtered environment to the browser launch", () => {
   const config = readFileSync(
     new URL("../../playwright.config.mts", import.meta.url),
     "utf8",

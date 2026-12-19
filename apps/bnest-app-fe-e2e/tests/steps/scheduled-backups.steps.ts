@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
@@ -17,8 +18,8 @@ import {
   openDeniedRoute,
   performScheduledBackup,
   prepareScheduledBackup,
-  type ScheduledBackupWorld,
 } from "../support/scheduled-backups";
+import type { ScheduledBackupWorld } from "../support/scheduled-backups";
 
 // Trimmed from bnest-app-e2e's scheduled-backups.steps.ts to this
 // project's owned scenarios (contextual schedules, deny access, discover
@@ -55,10 +56,11 @@ const actions = new Map<string, string>([
   ],
 ]);
 
-for (const [text, state] of preparations)
-  Given(text, ({ page, $testInfo }) =>
+for (const [text, state] of preparations) {
+  Given(text, async ({ page, $testInfo }) =>
     prepareScheduledBackup(page, world, state, $testInfo),
   );
+}
 
 Given("a non-admin family member is logged in", async ({ page }) => {
   world.identity = instanceIdentities();
@@ -66,34 +68,38 @@ Given("a non-admin family member is logged in", async ({ page }) => {
   await login(page, world.identity.child);
 });
 
-for (const [text, action] of actions)
-  When(text, ({ page }) => performScheduledBackup(page, action));
+for (const [text, action] of actions) {
+  When(text, async ({ page }) => performScheduledBackup(page, action));
+}
 
-Then("both contexts appear in separate groups with safe status", ({ page }) =>
-  expectScheduleGroups(page, world),
+Then(
+  "both contexts appear in separate groups with safe status",
+  async ({ page }) => expectScheduleGroups(page, world),
 );
-Then("the backup row links to its typed settings", ({ page }) =>
+Then("the backup row links to its typed settings", async ({ page }) =>
   expectTypedBackupLink(page),
 );
-When("the visitor opens the route {string}", ({ page }, route: string) =>
+When("the visitor opens the route {string}", async ({ page }, route: string) =>
   openDeniedRoute(page, world, route),
 );
-Then("Bnest returns not found before protected reads", () =>
-  expectDeniedSettings(world),
-);
-Then("Bnest denies the operation", () => expectDeniedSettings(world));
-Then("Bnest reveals no host path or migration inventory", () =>
-  expectNoHostPathOrInventory(world),
-);
-Then("home exposes no admin settings entry", ({ page }) =>
+Then("Bnest returns not found before protected reads", () => {
+  expectDeniedSettings(world);
+});
+Then("Bnest denies the operation", () => {
+  expectDeniedSettings(world);
+});
+Then("Bnest reveals no host path or migration inventory", () => {
+  expectNoHostPathOrInventory(world);
+});
+Then("home exposes no admin settings entry", async ({ page }) =>
   expectNoAdminEntry(page),
 );
-Then("every settings panel is listed in admin settings", ({ page }) =>
+Then("every settings panel is listed in admin settings", async ({ page }) =>
   expectAdminPanels(page),
 );
 Then(
   "each settings panel saves only the fields it offers and refuses any other field",
-  ({ page }) => expectOwnerAllowlists(page),
+  async ({ page }) => expectOwnerAllowlists(page),
 );
 
 // @scenario specs/apps/bnest/app-fe/behaviours/scheduled_backups.feature: A stale schedule save says to reload and try again
@@ -104,7 +110,7 @@ Then(
 // `type="time"` value, so it runs at integration and unit only and has no
 // binding here.
 
-async function openSchedulesPage(page: import("@playwright/test").Page) {
+async function openSchedulesPage(page: Page): Promise<void> {
   await page.goto("/admin/settings/schedules");
   await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
 }
@@ -140,7 +146,9 @@ When(
       await rival.evaluate((value: string) => {
         const input =
           document.querySelector<HTMLInputElement>("#daily-time-wib");
-        if (!input) throw new Error("no daily time input");
+        if (!input) {
+          throw new Error("no daily time input");
+        }
         input.value = value;
         input.dispatchEvent(new Event("input", { bubbles: true }));
       }, time);
@@ -154,16 +162,6 @@ When(
   },
 );
 
-When(
-  "the administrator saves the backup folder {string}",
-  async ({ page }, folder: string) => {
-    await page.locator("#backup-directory").fill(folderDirectory(folder));
-    await page
-      .getByRole("button", { name: "Save and create first backup" })
-      .click();
-  },
-);
-
 // Each outline kind becomes a folder the run owns: the live database's own
 // directory for the overlap refusal, a fresh symlink for the link refusal,
 // and a relative path for the remaining refusal.
@@ -172,7 +170,9 @@ function folderDirectory(folder: string): string {
     const result = runLiveMix(
       'BnestApp.Storage.database_path() |> Path.dirname() |> Path.join("backups") |> IO.puts()',
     );
-    if (result.status !== 0) throw new Error(result.stderr);
+    if (result.status !== 0) {
+      throw new Error(result.stderr);
+    }
     return result.stdout.trim();
   }
   if (folder === "a symbolic link") {
@@ -183,9 +183,21 @@ function folderDirectory(folder: string): string {
     symlinkSync(target, link);
     return path.join(link, "backups");
   }
-  if (folder === "a relative path") return "relative/backup";
+  if (folder === "a relative path") {
+    return "relative/backup";
+  }
   throw new Error(`unknown backup folder kind: ${folder}`);
 }
+
+When(
+  "the administrator saves the backup folder {string}",
+  async ({ page }, folder: string) => {
+    await page.locator("#backup-directory").fill(folderDirectory(folder));
+    await page
+      .getByRole("button", { name: "Save and create first backup" })
+      .click();
+  },
+);
 
 Then(
   "the schedules page shows the schedule error {string}",

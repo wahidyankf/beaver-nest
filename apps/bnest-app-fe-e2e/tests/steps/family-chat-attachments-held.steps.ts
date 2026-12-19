@@ -4,7 +4,7 @@ import { createBdd } from "playwright-bdd";
 import { photoBytes } from "../support/codex-photo-bytes";
 import { delivery, sendAttempts } from "../support/family-chat-delivery";
 
-// family_chat.feature's send-while-uploading scenarios, against a real
+// Steps for family_chat.feature's send-while-uploading scenarios, against a real
 // browser and server: upload POSTs are held at a route gate, Send is
 // clicked while the upload is genuinely still in flight (the fast-click
 // path a slow uplink hits in production), and the scenario then
@@ -15,6 +15,9 @@ import { delivery, sendAttempts } from "../support/family-chat-delivery";
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A photo that fails while sending keeps the draft with one explanation
 
 const { Before, Given, When } = createBdd();
+
+// The first photo and the one attached after it.
+const PREVIEWS_WITH_TWO_PHOTOS = 2;
 
 let uploadsHeld = false;
 let heldFail = false;
@@ -74,10 +77,10 @@ When(
 When("the visitor attaches another photo to the draft", async ({ page }) => {
   await page.locator(PHOTO_INPUT).setInputFiles([
     {
-      name: "family-photo-2.png",
-      mimeType: "image/png",
       buffer: photoBytes(),
+      mimeType: "image/png",
+      name: "family-photo-2.png",
     },
   ]);
-  await expect(page.locator(PREVIEW)).toHaveCount(2);
+  await expect(page.locator(PREVIEW)).toHaveCount(PREVIEWS_WITH_TWO_PHOTOS);
 });

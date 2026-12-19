@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import {
   messageById,
@@ -27,7 +28,7 @@ import {
   WIDE_MESSAGE,
 } from "../support/family-chat-markdown";
 
-// family_chat.feature's "Formatted messages" rule, in a real browser against the served origin.
+// Steps for family_chat.feature's "Formatted messages" rule, in a real browser against the served origin.
 // Another member's messages are sent through their own session (`asAnotherMember`), so a message's
 // author is a real second member; the visitor's own sends go through the composer.
 //
@@ -35,6 +36,10 @@ import {
 // so each check reads what the room rendered for the committed message.
 
 const { Given, When, Then } = createBdd();
+
+const NORMAL_FONT_WEIGHT = 400;
+// The phone width the scenario opens the room at.
+const PHONE_WIDTH_PX = 390;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A committed message is shown as formatted Markdown
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A formatted message that arrives live is formatted
@@ -46,7 +51,10 @@ const { Given, When, Then } = createBdd();
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Replying to a formatted message quotes plain text
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Typed line breaks in a message are kept
 
-/** Waits until the target message's committed copy is rendered, then the body is what a member sees. */
+/**
+ * Waits until the target message's committed copy is rendered, then the body is what a member sees.
+ * @param {Page} page - The Family Chat page.
+ */
 async function committedTarget(page: Page): Promise<void> {
   await expect(targetMessage(page)).toHaveAttribute(
     "data-delivery-state",
@@ -59,8 +67,10 @@ Given(
   "{word} has sent the family chat message {string}",
   async ({ page, browser }, _sender: string, body: string) => {
     await serveRemoteImages(page.context());
-    const id = await asAnotherMember(browser, instanceIdentities(), (other) =>
-      postMessage(other, body),
+    const id = await asAnotherMember(
+      browser,
+      instanceIdentities(),
+      async (other) => postMessage(other, body),
     );
     setTargetMessage(page, id);
   },
@@ -70,8 +80,10 @@ Given(
   "{word} has sent a message typed on two lines",
   async ({ page, browser }, _sender: string) => {
     await serveRemoteImages(page.context());
-    const id = await asAnotherMember(browser, instanceIdentities(), (other) =>
-      postMessage(other, TWO_LINES),
+    const id = await asAnotherMember(
+      browser,
+      instanceIdentities(),
+      async (other) => postMessage(other, TWO_LINES),
     );
     setTargetMessage(page, id);
   },
@@ -81,8 +93,10 @@ Given(
   "{word} has sent a wide image and a wide table",
   async ({ page, browser }, _sender: string) => {
     await serveRemoteImages(page.context());
-    const id = await asAnotherMember(browser, instanceIdentities(), (other) =>
-      postMessage(other, WIDE_MESSAGE),
+    const id = await asAnotherMember(
+      browser,
+      instanceIdentities(),
+      async (other) => postMessage(other, WIDE_MESSAGE),
     );
     setTargetMessage(page, id);
   },
@@ -101,8 +115,10 @@ When(
   "{word} sends the family chat message {string} while the visitor watches",
   async ({ page, browser }, _sender: string, body: string) => {
     await waitForRoomSubscribed(page);
-    const id = await asAnotherMember(browser, instanceIdentities(), (other) =>
-      postMessage(other, body),
+    const id = await asAnotherMember(
+      browser,
+      instanceIdentities(),
+      async (other) => postMessage(other, body),
     );
     setTargetMessage(page, id);
     await expect(messageById(page, id)).toHaveCount(1, { timeout: 15_000 });
@@ -113,7 +129,9 @@ When(
   "the visitor replies to the message with {string}",
   async ({ page }, body: string) => {
     const target = targetIdOf(page);
-    if (!target) throw new Error("no message was named to reply to");
+    if (target === undefined || target === "") {
+      throw new Error("no message was named to reply to");
+    }
     await openMenuWithKeyboard(page, target);
     await openMenuItems(page).filter({ hasText: "Reply" }).first().click();
     await sendThroughComposer(page, body);
@@ -136,7 +154,7 @@ Then("the message shows {string} in bold", async ({ page }, text: string) => {
     expect(
       Number(computed),
       `the rendered weight of "${text}"`,
-    ).toBeGreaterThan(400);
+    ).toBeGreaterThan(NORMAL_FONT_WEIGHT);
     expect(computed, `the weight the stylesheet sets for "${text}"`).toBe(
       expected,
     );
@@ -151,11 +169,11 @@ Then(
       .locator("a[href]")
       .evaluateAll((elements) =>
         elements.map((element) => ({
-          text: element.textContent,
           href: element.getAttribute("href"),
+          text: element.textContent,
         })),
       );
-    expect(links).toContainEqual({ text, href: address });
+    expect(links).toContainEqual({ href: address, text });
   },
 );
 
@@ -197,7 +215,7 @@ Then(
     await expect(shown).toHaveCount(1);
     await expect(shown).toHaveAttribute("src", address);
     await expect
-      .poll(() =>
+      .poll(async () =>
         shown.evaluate((element: HTMLImageElement) => element.naturalWidth),
       )
       .toBeGreaterThan(0);
@@ -215,8 +233,8 @@ Then("the links in the message open in a new tab", async ({ page }) => {
   await expect(links).not.toHaveCount(0);
   const attributes = await links.evaluateAll((elements) =>
     elements.map((element) => ({
-      target: element.getAttribute("target"),
       rel: element.getAttribute("rel") ?? "",
+      target: element.getAttribute("target"),
     })),
   );
   for (const attribute of attributes) {
@@ -228,7 +246,7 @@ Then("the links in the message open in a new tab", async ({ page }) => {
 Then("the message fits the phone width", async ({ page }) => {
   await committedTarget(page);
   const viewport = await page.evaluate(() => window.innerWidth);
-  expect(viewport, "the viewport width").toBe(390);
+  expect(viewport, "the viewport width").toBe(PHONE_WIDTH_PX);
   const bubble = targetMessage(page).locator(".family-chat-message-bubble");
   const [bubbleScroll, bubbleClient] = await bubble.evaluate((element) => [
     element.scrollWidth,
@@ -247,7 +265,7 @@ Then("the image in the message loads", async ({ page }) => {
   const image = targetBody(page).locator("img").first();
   await expect(image).toHaveCount(1);
   await expect
-    .poll(() =>
+    .poll(async () =>
       image.evaluate((element: HTMLImageElement) => element.naturalWidth),
     )
     .toBeGreaterThan(0);

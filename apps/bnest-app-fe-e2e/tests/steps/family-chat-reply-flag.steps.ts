@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { LIST, MESSAGE } from "../support/family-chat-keyboard";
 
-// family_chat.feature, Rule "Message actions": the room always serves replies, so every message draws an actions
+// Steps for family_chat.feature, Rule "Message actions": the room always serves replies, so every message draws an actions
 // control.
 
 const { Then } = createBdd();
@@ -15,7 +15,7 @@ Then(
   "every message in the history has an actions control",
   async ({ page }) => {
     await expect
-      .poll(() => page.locator(`${LIST} ${MESSAGE}`).count(), {
+      .poll(async () => page.locator(`${LIST} ${MESSAGE}`).count(), {
         message: "the history has messages",
       })
       .toBeGreaterThan(0);

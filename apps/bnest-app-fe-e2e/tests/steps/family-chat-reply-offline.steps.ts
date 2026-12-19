@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import {
   attemptsFor,
@@ -32,6 +33,9 @@ import { ensureRoomOpen } from "../support/family-chat-reply-room";
 // navigation the service worker answers.
 
 const { Given, Then, When } = createBdd();
+
+// The start of a quoted message that its quote shows.
+const QUOTED_PREFIX_LENGTH = 40;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A message queued before the update still sends after it
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A queued reply commits with its link on reconnect
@@ -130,7 +134,9 @@ Then(
 Then("the committed message renders its quote", async ({ page }) => {
   const quote = messageById(page, scenario.replyId).locator(QUOTE);
   await expect(quote).toBeVisible();
-  await expect(quote).toContainText(scenario.targetBody.slice(0, 40));
+  await expect(quote).toContainText(
+    scenario.targetBody.slice(0, QUOTED_PREFIX_LENGTH),
+  );
 });
 
 Given(

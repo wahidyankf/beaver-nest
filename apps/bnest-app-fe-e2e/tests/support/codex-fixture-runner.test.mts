@@ -15,7 +15,7 @@ const RUNNER = path.resolve(
   import.meta.dirname,
   "../../../bnest-app/test/support/codex_fixture_runner.mjs",
 );
-const REPLIES = JSON.parse(
+const REPLIES: unknown = JSON.parse(
   readFileSync(
     path.resolve(
       import.meta.dirname,
@@ -23,12 +23,35 @@ const REPLIES = JSON.parse(
     ),
     "utf8",
   ),
-) as Record<string, { prefix: string; text: string; holdMs: number }>;
+);
+// A resumed turn is held for the window less this much scheduling slack; a candidate answers well within the other.
+const HOLD_SLACK_MS = 500;
+const CANDIDATE_PACE_MS = 2000;
 
-const continuation = REPLIES[CONTINUATION_PROMPT];
-if (continuation === undefined) throw new Error("no continuation reply");
+// The fixture reply for a prompt, as far as `holdMsFor` reads it, or undefined when the fixtures have none.
+function replyFor(prompt: string): { holdMs?: number } | undefined {
+  const reply: unknown =
+    typeof REPLIES === "object" && REPLIES !== null
+      ? Reflect.get(REPLIES, prompt)
+      : undefined;
+  if (typeof reply !== "object" || reply === null) {
+    return undefined;
+  }
+  const holdMs: unknown = Reflect.get(reply, "holdMs");
+  if (holdMs !== undefined && typeof holdMs !== "number") {
+    throw new TypeError(
+      `the fixture reply to ${prompt} has a non-numeric hold`,
+    );
+  }
+  return holdMs === undefined ? {} : { holdMs };
+}
 
-test("the primary holds a resumed turn for the full window, a candidate does not", () => {
+const continuation = replyFor(CONTINUATION_PROMPT);
+if (continuation === undefined) {
+  throw new Error("no continuation reply");
+}
+
+await test("the primary holds a resumed turn for the full window, a candidate does not", () => {
   assert.equal(
     holdMsFor(CONTINUATION_PROMPT, continuation),
     RESUMED_REPLY_HOLD_MS,
@@ -47,9 +70,11 @@ test("the primary holds a resumed turn for the full window, a candidate does not
   );
 });
 
-test("other prompts keep their own hold on every slot", () => {
-  const reply = REPLIES["Resume after reconnect"];
-  if (reply === undefined) throw new Error("no reconnect reply");
+await test("other prompts keep their own hold on every slot", () => {
+  const reply = replyFor("Resume after reconnect");
+  if (reply === undefined) {
+    throw new Error("no reconnect reply");
+  }
   assert.equal(
     holdMsFor("Resume after reconnect", reply, "blue"),
     reply.holdMs,
@@ -59,8 +84,11 @@ test("other prompts keep their own hold on every slot", () => {
 /**
  * Runs the real runner on one resumed turn and times it: from the prefix to the end of the turn. The runner reads one
  * prompt line from stdin and writes JSON event lines to stdout.
+ *
+ * @param {string} slot - The deployment slot the runner runs as.
+ * @returns {Promise<number>} The milliseconds from the prefix to the end of the turn.
  */
-function timeResumedTurn(slot: string): Promise<number> {
+async function timeResumedTurn(slot: string): Promise<number> {
   return new Promise((resolve, reject) => {
     const child = spawn(
       process.execPath,
@@ -77,34 +105,46 @@ function timeResumedTurn(slot: string): Promise<number> {
       const lines = buffered.split("\n");
       buffered = lines.pop() ?? "";
       for (const line of lines) {
-        if (line.trim() === "") continue;
-        const event = JSON.parse(line) as { type: string };
-        if (event.type === "assistant_update" && prefixAt === undefined)
+        if (line.trim() === "") {
+          continue;
+        }
+        const event: unknown = JSON.parse(line);
+        const type: unknown =
+          typeof event === "object" && event !== null
+            ? Reflect.get(event, "type")
+            : undefined;
+        if (type === "assistant_update" && prefixAt === undefined) {
           prefixAt = Date.now();
-        if (event.type === "turn_completed") {
+        }
+        if (type === "turn_completed") {
           child.stdin.end();
-          if (prefixAt === undefined)
+          if (prefixAt === undefined) {
             reject(new Error("the turn completed without a prefix"));
-          else resolve(Date.now() - prefixAt);
+          } else {
+            resolve(Date.now() - prefixAt);
+          }
         }
       }
     });
     child.on("error", reject);
     child.stdin.write(
-      `${JSON.stringify({ type: "prompt", prompt: CONTINUATION_PROMPT })}\n`,
+      `${JSON.stringify({ prompt: CONTINUATION_PROMPT, type: "prompt" })}\n`,
     );
   });
 }
 
-test("the runner holds a resumed turn on the blue primary for the full window", async () => {
+await test("the runner holds a resumed turn on the blue primary for the full window", async () => {
   const held = await timeResumedTurn("blue");
   assert.ok(
-    held >= RESUMED_REPLY_HOLD_MS - 500,
+    held >= RESUMED_REPLY_HOLD_MS - HOLD_SLACK_MS,
     `the resumed reply was held ${held} ms, not ${RESUMED_REPLY_HOLD_MS} ms`,
   );
 });
 
-test("the runner answers a resumed turn on a green candidate at its own pace", async () => {
+await test("the runner answers a resumed turn on a green candidate at its own pace", async () => {
   const held = await timeResumedTurn("green");
-  assert.ok(held < 2000, `a candidate held the resumed reply for ${held} ms`);
+  assert.ok(
+    held < CANDIDATE_PACE_MS,
+    `a candidate held the resumed reply for ${held} ms`,
+  );
 });

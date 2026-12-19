@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
 // The layout a phone reader sees (ADR 002, Decision 2 and the Markdown rules in app.css). Each check reads a
@@ -6,20 +7,29 @@ import { createBdd } from "playwright-bdd";
 // these checks depend on; the scenario is `@integration-exempt` for that reason.
 const { Then } = createBdd();
 
+const HALF = 0.5;
+// The wide table fixture has at least eight columns.
+const MIN_WIDE_TABLE_COLUMNS = 8;
+
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A wide Codex diagram uses the width of a desktop column
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: Codex reply tables, task lists, links and images keep their layout
 // @scenario specs/apps/bnest/app-fe/behaviours/chat.feature: A Codex reply does not overflow the phone width
 
-const PHONE_VIEWPORT = { width: 390, height: 844 };
+const PHONE_VIEWPORT = { height: 844, width: 390 };
 
 function latestReply(page: Page): Locator {
   return page.locator("[data-role=assistant-message]").last();
 }
 
-async function requireBox(locator: Locator, label: string) {
+async function requireBox(
+  locator: Locator,
+  label: string,
+): Promise<{ height: number; width: number; x: number; y: number }> {
   const box = await locator.boundingBox();
 
-  if (box === null) throw new Error(`${label} has no box.`);
+  if (box === null) {
+    throw new Error(`${label} has no box.`);
+  }
 
   return box;
 }
@@ -43,8 +53,8 @@ async function expectWideTableScrollsInside(
   expect(measure.width).toBeLessThanOrEqual(bubbleWidth);
 
   const pageWidth = await page.evaluate(() => ({
-    scroll: document.documentElement.scrollWidth,
     client: document.documentElement.clientWidth,
+    scroll: document.documentElement.scrollWidth,
   }));
 
   expect(pageWidth.scroll).toBeLessThanOrEqual(pageWidth.client);
@@ -61,10 +71,10 @@ async function expectTaskBesideItsText(reply: Locator): Promise<void> {
     requireBox(task.locator("> p"), "The task text"),
   ]);
 
-  const boxCentre = box.y + box.height / 2;
-  const textCentre = text.y + text.height / 2;
+  const boxCentre = box.y + box.height * HALF;
+  const textCentre = text.y + text.height * HALF;
 
-  expect(Math.abs(boxCentre - textCentre)).toBeLessThan(text.height / 2);
+  expect(Math.abs(boxCentre - textCentre)).toBeLessThan(text.height * HALF);
 }
 
 // Only the first paragraph of a task item sits beside its checkbox; a later paragraph of the same item stays a block.
@@ -93,8 +103,8 @@ async function expectImageInsideBubble(
   const image = reply.locator("img").first();
 
   await expect
-    .poll(() =>
-      image.evaluate((element) => (element as HTMLImageElement).naturalWidth),
+    .poll(async () =>
+      image.evaluate((element: HTMLImageElement) => element.naturalWidth),
     )
     .toBeGreaterThan(0);
   await expect(image).toHaveCSS("max-height", "448px");
@@ -128,10 +138,10 @@ Then(
   "the latest Codex reply holds a wide table and an image",
   async ({ page }) => {
     await expect
-      .poll(() => latestReply(page).locator("table th").count(), {
+      .poll(async () => latestReply(page).locator("table th").count(), {
         timeout: 15_000,
       })
-      .toBeGreaterThanOrEqual(8);
+      .toBeGreaterThanOrEqual(MIN_WIDE_TABLE_COLUMNS);
     await expect(latestReply(page).locator("img").first()).toBeAttached();
   },
 );
@@ -145,28 +155,26 @@ Then(
     // A picture has no width to overflow with until it has decoded, so each one must have loaded before the measure.
     await expect
       .poll(
-        () =>
+        async () =>
           latestReply(page)
             .locator("img")
             .evaluateAll(
-              (images) =>
+              (images: readonly HTMLImageElement[]) =>
                 images.length > 0 &&
-                images.every(
-                  (image) => (image as HTMLImageElement).naturalWidth > 0,
-                ),
+                images.every((image) => image.naturalWidth > 0),
             ),
         { timeout: 15_000 },
       )
       .toBe(true);
 
     const pageWidth = await page.evaluate(() => ({
-      scroll: document.documentElement.scrollWidth,
       client: document.documentElement.clientWidth,
+      scroll: document.documentElement.scrollWidth,
     }));
     const bubble = latestReply(page).locator("xpath=ancestor::article[1]");
     const bubbleWidth = await bubble.evaluate((element) => ({
-      scroll: element.scrollWidth,
       client: element.clientWidth,
+      scroll: element.scrollWidth,
     }));
 
     expect(pageWidth.scroll).toBeLessThanOrEqual(pageWidth.client);

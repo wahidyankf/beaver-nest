@@ -7,9 +7,10 @@ import {
 } from "./secondary-environment.mts";
 
 const instanceId = "a1b2c3d4e5f6g7h8";
-const secret = "b".repeat(64);
+const SECRET_LENGTH = 64;
+const secret = "b".repeat(SECRET_LENGTH);
 
-test("a secondary process gets its instance's paths and the test layer, and never the control secret", () => {
+await test("a secondary process gets its instance's paths and the test layer, and never the control secret", () => {
   const environment = secondaryEnvironment(
     {
       BNEST_RUNTIME_ROOT: "/stale/root",
@@ -36,7 +37,7 @@ test("a secondary process gets its instance's paths and the test layer, and neve
   });
 });
 
-test("the secondary filter agrees with the browser filter, and does not change its input", () => {
+await test("the secondary filter agrees with the browser filter, and does not change its input", () => {
   const inherited = {
     BNEST_TEST_CONTROL_SECRET: secret,
     HOME: "/synthetic/e2e-runner",

@@ -1,12 +1,13 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { waitForRoomReady } from "../support/family-chat-resume";
 import {
   gateRoomSocket,
   recordCatchUps,
   watchSubscriptions,
-  type SocketGate,
 } from "../support/family-chat-socket";
+import type { SocketGate } from "../support/family-chat-socket";
 import {
   asAnotherMember,
   focusedMessageId,
@@ -32,6 +33,16 @@ import {
 // in `family-chat-reply-keyboard.steps.ts`.
 
 const { Given, Then, When } = createBdd();
+
+// Filler that pushes a message out of the newest page, and two pages up.
+const FILLER_PAST_NEWEST_PAGE = 55;
+const FILLER_TWO_PAGES_UP = 110;
+// Long enough for a live push to have landed, had there been a socket.
+const LIVE_PUSH_WAIT_MS = 1500;
+// The first socket and the one opened after it dropped.
+const SOCKETS_AFTER_REOPEN = 2;
+// The start of a quoted message that its quote shows.
+const QUOTED_PREFIX_LENGTH = 40;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A reply carries its quote through each arrival path
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Highlighting respects reduced motion
@@ -75,8 +86,8 @@ When(
     // Push the reply out of the newest page, then walk back to it the way a
     // reader would -- through the room's own "load older" path, not by
     // re-querying for it.
-    await asAnotherMember(browser, requireIdentity(), (other) =>
-      postFiller(other, 55, "Filler"),
+    await asAnotherMember(browser, requireIdentity(), async (other) =>
+      postFiller(other, FILLER_PAST_NEWEST_PAGE, "Filler"),
     );
     await page.reload();
     await waitForRoomReady(page);
@@ -97,6 +108,8 @@ When(
  * Reopens the room with its socket routed through a gate, and cuts that
  * socket once the room is subscribed on it -- a socket the room was really
  * receiving on, not its first connect.
+ * @param {Page} page - The Family Chat page.
+ * @returns {Promise<SocketGate>} The gate that holds the room's socket.
  */
 async function openThenDropSubscribedSocket(page: Page): Promise<SocketGate> {
   const gate = await gateRoomSocket(page);
@@ -125,14 +138,14 @@ When(
       scenario.targetId,
     );
     // Long enough for a live push to have landed, had there been a socket.
-    await page.waitForTimeout(1_500);
+    await page.waitForTimeout(LIVE_PUSH_WAIT_MS);
     expect(await messageById(page, scenario.replyId).count()).toBe(0);
     expect(gate.openedAt).toHaveLength(1);
 
     gate.restore();
     await waitForMessage(page, scenario.replyId);
     // It arrived in a catch-up page, asked for after a new socket opened.
-    expect(gate.openedAt.length).toBeGreaterThanOrEqual(2);
+    expect(gate.openedAt.length).toBeGreaterThanOrEqual(SOCKETS_AFTER_REOPEN);
     const reopenedAt = gate.openedAt[1] ?? Number.POSITIVE_INFINITY;
     // Polled: the recorder notes a page once it has read the response body,
     // which can land a moment after the room has already drawn the reply.
@@ -162,7 +175,7 @@ Then(
 Then("the quote shows the original message text", async ({ page }) => {
   await expect(
     messageById(page, scenario.replyId).locator(QUOTE),
-  ).toContainText(scenario.targetBody.slice(0, 40));
+  ).toContainText(scenario.targetBody.slice(0, QUOTED_PREFIX_LENGTH));
 });
 
 // --- Jumping to the original ---------------------------------------------
@@ -192,8 +205,8 @@ Given(
     await ensureRoomOpen(page);
     scenario.targetBody = uniqueBody("Distant original");
     scenario.targetId = await postMessage(page, scenario.targetBody);
-    await asAnotherMember(browser, requireIdentity(), (other) =>
-      postFiller(other, 110, "Distance"),
+    await asAnotherMember(browser, requireIdentity(), async (other) =>
+      postFiller(other, FILLER_TWO_PAGES_UP, "Distance"),
     );
     scenario.replyBody = uniqueBody("Distant reply");
     scenario.replyId = await replyAsAnotherMember(
@@ -226,7 +239,7 @@ Then("that message is highlighted", async ({ page }) => {
 });
 
 Then("keyboard focus moves to it", async ({ page }) => {
-  await expect.poll(() => focusedMessageId(page)).toBe(scenario.targetId);
+  await expect.poll(async () => focusedMessageId(page)).toBe(scenario.targetId);
 });
 
 Then(

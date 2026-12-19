@@ -16,8 +16,15 @@ const port = process.env["BNEST_E2E_PORT"] ?? "4010";
 // The integration layer (tools/run-integration.mts) has no reverse proxy: the primary server serves the public port
 // itself, so its backend port is the public port. The E2E layer keeps the Caddy topology.
 const integrationLayer = process.env["BNEST_E2E_LAYER"] === "integration";
-const backendPort = integrationLayer ? port : String(Number(port) + 100);
-const caddyAdminPort = String(Number(port) + 200);
+// The backend and the Caddy admin API listen at fixed offsets above the public port.
+const BACKEND_PORT_OFFSET = 100;
+const CADDY_ADMIN_PORT_OFFSET = 200;
+const backendPort = integrationLayer
+  ? port
+  : String(Number(port) + BACKEND_PORT_OFFSET);
+const caddyAdminPort = String(Number(port) + CADDY_ADMIN_PORT_OFFSET);
+// Any non-empty CI value marks a CI run.
+const inCi = Boolean(process.env["CI"]);
 const baseURL = `http://localhost:${port}`;
 process.env["BNEST_E2E_BACKEND_PORT"] = backendPort;
 process.env["BNEST_E2E_CADDY_ADMIN_PORT"] = caddyAdminPort;
@@ -89,20 +96,54 @@ const sqliteStorageScenario =
   /A connected user keeps their state across a compatible release|Two members prove draft, offline queue, and exact-once catch-up on the promoted candidate/u;
 
 export default defineConfig({
-  testDir,
-  fullyParallel: false,
-  timeout: 120_000,
-  workers: 1,
   // The scheduled end-to-end legs run in CI with one retry: a failed test is re-run once with a trace, and a test that
   // passes on the retry is reported as flaky and still fails the run, so nothing is hidden. The integration layer (the
   // pull-request gate) and local runs keep retries 0.
-  retries: process.env["CI"] && !integrationLayer ? 1 : 0,
-  failOnFlakyTests: Boolean(process.env["CI"]) && !integrationLayer,
+  failOnFlakyTests: inCi && !integrationLayer,
+  fullyParallel: false,
+  globalTeardown: path.resolve(
+    import.meta.dirname,
+    "tests/support/global-teardown.ts",
+  ),
+  projects: [
+    {
+      grep: setupScenario,
+      name: "one-time-setup",
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      dependencies: ["one-time-setup"],
+      grepInvert: setupScenario,
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      dependencies: ["one-time-setup"],
+      grepInvert: new RegExp(
+        `${setupScenario.source}|${desktopOnlyLoadScenario.source}|${sqliteStorageScenario.source}`,
+        "u",
+      ),
+      name: "tablet-chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { height: 1024, width: 768 },
+      },
+    },
+    {
+      dependencies: ["one-time-setup"],
+      grepInvert: new RegExp(
+        `${setupScenario.source}|${desktopOnlyLoadScenario.source}|${sqliteStorageScenario.source}|${finePointerScenario.source}`,
+        "u",
+      ),
+      name: "mobile-chromium",
+      use: { ...devices["Pixel 5"] },
+    },
+  ],
   // The console reporter keeps the job log readable. The JSON summary is written at run end, after Playwright has
   // cleared its output directory, and the failure step reads it (scripts/e2e-failure-summary.mjs). The HTML report
   // is the browsable record of a failed run; the scheduled workflow uploads it with the traces and screenshots.
   reporter: [
-    [process.env["CI"] ? "dot" : "list"],
+    [inCi ? "dot" : "list"],
     [
       "html",
       {
@@ -121,10 +162,10 @@ export default defineConfig({
       },
     ],
   ],
-  globalTeardown: path.resolve(
-    import.meta.dirname,
-    "tests/support/global-teardown.ts",
-  ),
+  // One retry in the scheduled CI legs only, as failOnFlakyTests explains.
+  retries: inCi && !integrationLayer ? 1 : 0,
+  testDir,
+  timeout: 120_000,
   use: {
     baseURL,
     // Browsers get no test-control secret; the servers and the test steps keep it.
@@ -132,8 +173,8 @@ export default defineConfig({
     // A trace of every passing test costs about 30 percent of the run time (55 chromium tests: 131 s against 102 s with
     // the trace off), and one project needs about 22 minutes without it. The retry gives a trace of a failure at no cost
     // to a green run. The screenshot is cheap and is kept for a failed test only, which bounds the uploaded artifact.
-    trace: "on-first-retry",
     screenshot: "only-on-failure",
+    trace: "on-first-retry",
   },
   webServer: [
     {
@@ -141,10 +182,10 @@ export default defineConfig({
       cwd: appDirectory,
       env: {
         ...process.env,
+        BNEST_BACKUP_CONFIG: runStorage.backupConfig,
         BNEST_CODEX_MODELS_RUNNER: codexModelsRunner,
         BNEST_CODEX_RUNNER: codexRunner,
         BNEST_DEPLOY_SLOT: "blue",
-        BNEST_BACKUP_CONFIG: runStorage.backupConfig,
         BNEST_RELEASE_REVISION: "e2e-blue",
         BNEST_RUNTIME_ROOT: runtime.path,
         BNEST_STORAGE_CONFIG: runStorage.storageConfig,
@@ -154,9 +195,9 @@ export default defineConfig({
         PHX_SERVER: "true",
         PORT: backendPort,
       },
-      url: `http://127.0.0.1:${backendPort}`,
       reuseExistingServer: false,
       timeout: 120_000,
+      url: `http://127.0.0.1:${backendPort}`,
     },
     ...(integrationLayer
       ? []
@@ -172,44 +213,11 @@ export default defineConfig({
               BNEST_E2E_CADDY_ADMIN_PORT: caddyAdminPort,
               BNEST_E2E_PORT: port,
             },
-            url: baseURL,
             reuseExistingServer: false,
             timeout: 30_000,
+            url: baseURL,
           },
         ]),
   ],
-  projects: [
-    {
-      name: "one-time-setup",
-      grep: setupScenario,
-      use: { ...devices["Desktop Chrome"] },
-    },
-    {
-      name: "chromium",
-      dependencies: ["one-time-setup"],
-      grepInvert: setupScenario,
-      use: { ...devices["Desktop Chrome"] },
-    },
-    {
-      name: "tablet-chromium",
-      dependencies: ["one-time-setup"],
-      grepInvert: new RegExp(
-        `${setupScenario.source}|${desktopOnlyLoadScenario.source}|${sqliteStorageScenario.source}`,
-        "u",
-      ),
-      use: {
-        ...devices["Desktop Chrome"],
-        viewport: { width: 768, height: 1024 },
-      },
-    },
-    {
-      name: "mobile-chromium",
-      dependencies: ["one-time-setup"],
-      grepInvert: new RegExp(
-        `${setupScenario.source}|${desktopOnlyLoadScenario.source}|${sqliteStorageScenario.source}|${finePointerScenario.source}`,
-        "u",
-      ),
-      use: { ...devices["Pixel 5"] },
-    },
-  ],
+  workers: 1,
 });

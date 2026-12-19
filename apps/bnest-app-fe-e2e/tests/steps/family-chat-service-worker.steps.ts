@@ -1,16 +1,15 @@
 import { expect } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
-import { ROOM_ROUTE } from "../support/family-chat";
+import { ROOM_ROUTE, sendAsAnotherMember } from "../support/family-chat";
 import {
   expectCommitted,
   sendThroughComposer,
 } from "../support/family-chat-delivery";
 import { waitForRoomReady } from "../support/family-chat-resume";
 import { uniqueBody } from "../support/family-chat-reply";
-import { sendAsAnotherMember } from "../support/family-chat";
 import { instanceIdentities } from "../support/instance-identities";
 
-// family_chat.feature, Rule "Release candidate proof" neighbours: the service worker's Cache Storage in a real browser,
+// Steps for family_chat.feature, Rule "Release candidate proof" neighbours: the service worker's Cache Storage in a real browser,
 // after a visitor opens the room and the room exchanges messages.
 
 const { Given, Then, When } = createBdd();
@@ -49,17 +48,27 @@ Given(
 
 When("the service worker's Cache Storage is inspected", async ({ page }) => {
   // The worker installs and activates after registration; wait for it before reading the cache.
-  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.evaluate(async () => navigator.serviceWorker.ready);
   await expect
-    .poll(() => page.evaluate(async () => (await caches.keys()).length), {
-      timeout: 15_000,
-    })
+    .poll(
+      async () =>
+        page.evaluate(async () => {
+          const names = await caches.keys();
+          return names.length;
+        }),
+      {
+        timeout: 15_000,
+      },
+    )
     .toBeGreaterThan(0);
   cacheEntries = await page.evaluate(async () => {
+    const names = await caches.keys();
     const openCaches = await Promise.all(
-      (await caches.keys()).map((name) => caches.open(name)),
+      names.map(async (name) => caches.open(name)),
     );
-    const requests = await Promise.all(openCaches.map((cache) => cache.keys()));
+    const requests = await Promise.all(
+      openCaches.map(async (cache) => cache.keys()),
+    );
     return requests.flat().map((request) => new URL(request.url).pathname);
   });
 });

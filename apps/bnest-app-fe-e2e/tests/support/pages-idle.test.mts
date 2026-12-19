@@ -1,61 +1,72 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { waitForPagesIdle, type IdlePage } from "./pages-idle.mts";
+import { waitForPagesIdle } from "./pages-idle.mts";
+import type { IdlePage } from "./pages-idle.mts";
+
+const TIMEOUT_MS = 7000;
 
 function fakePage(
-  options: { closed?: boolean; fails?: boolean; timesOut?: boolean } = {},
-) {
-  const calls: Array<{ state: string; timeout: number }> = [];
+  options: Readonly<{
+    closed?: boolean;
+    fails?: boolean;
+    timesOut?: boolean;
+  }> = {},
+): { calls: { state: string; timeout: number }[]; page: IdlePage } {
+  const calls: { state: string; timeout: number }[] = [];
   const page: IdlePage = {
     isClosed: () => options.closed === true,
-    waitForLoadState: (state, loadOptions) => {
+    waitForLoadState: async (state, loadOptions) => {
       calls.push({ state, timeout: loadOptions.timeout });
       if (options.timesOut === true) {
         const timeout = new Error("page.waitForLoadState: Timeout exceeded");
         timeout.name = "TimeoutError";
-        return Promise.reject(timeout);
+        throw timeout;
       }
-      return options.fails === true
-        ? Promise.reject(new Error("still busy"))
-        : Promise.resolve();
+      if (options.fails === true) {
+        throw new Error("still busy");
+      }
     },
   };
-  return { page, calls };
+  return { calls, page };
 }
 
-test("waits for network idle on every open page with the given timeout", async () => {
+await test("waits for network idle on every open page with the given timeout", async () => {
   const first = fakePage();
   const second = fakePage();
 
-  await waitForPagesIdle([first.page, second.page], 7000);
+  await waitForPagesIdle([first.page, second.page], TIMEOUT_MS);
 
-  assert.deepEqual(first.calls, [{ state: "networkidle", timeout: 7000 }]);
-  assert.deepEqual(second.calls, [{ state: "networkidle", timeout: 7000 }]);
+  assert.deepEqual(first.calls, [
+    { state: "networkidle", timeout: TIMEOUT_MS },
+  ]);
+  assert.deepEqual(second.calls, [
+    { state: "networkidle", timeout: TIMEOUT_MS },
+  ]);
 });
 
-test("does not wait on a page that is already closed", async () => {
+await test("does not wait on a page that is already closed", async () => {
   const closed = fakePage({ closed: true });
 
-  await waitForPagesIdle([closed.page], 7000);
+  await waitForPagesIdle([closed.page], TIMEOUT_MS);
 
   assert.deepEqual(closed.calls, []);
 });
 
-test("lets the scenario go on when a page holds a request until the timeout", async () => {
+await test("lets the scenario go on when a page holds a request until the timeout", async () => {
   const held = fakePage({ timesOut: true });
   const idle = fakePage();
 
-  await waitForPagesIdle([held.page, idle.page], 7000);
+  await waitForPagesIdle([held.page, idle.page], TIMEOUT_MS);
 
   assert.equal(idle.calls.length, 1);
 });
 
-test("rejects on any other failure, after every page was waited on", async () => {
+await test("rejects on any other failure, after every page was waited on", async () => {
   const busy = fakePage({ fails: true });
   const idle = fakePage();
 
   await assert.rejects(
-    waitForPagesIdle([busy.page, idle.page], 7000),
+    waitForPagesIdle([busy.page, idle.page], TIMEOUT_MS),
     /still busy/u,
   );
 

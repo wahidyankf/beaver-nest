@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 
 // Family Chat bindings for the message box keys and the phone layout budget of family_chat.feature (ADR 005). The
@@ -8,6 +9,8 @@ import { createBdd } from "playwright-bdd";
 import { measureFamilyBudget, settle } from "../support/chat-ui-steps";
 
 const { Then, When } = createBdd();
+
+const PERCENT_SCALE = 100;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A held Enter sends one message in Family Chat
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Enter and Shift+Enter follow the pointer in Family Chat
@@ -47,7 +50,7 @@ Then(
       return;
     }
     await expect
-      .poll(() => page.locator(MESSAGE).count(), { timeout: 10_000 })
+      .poll(async () => page.locator(MESSAGE).count(), { timeout: 10_000 })
       .toBe(sentBefore + sends);
   },
 );
@@ -79,8 +82,8 @@ When(
     if (composition === "standard") {
       // A key press that confirms an IME composition carries isComposing, and the room must not send on it.
       await page.locator(COMPOSER_INPUT).dispatchEvent("keydown", {
-        key: "Enter",
         isComposing: true,
+        key: "Enter",
       });
     } else if (composition === "Safari") {
       // Safari's composition Enter: keyCode 229 with isComposing false. The keyboard API cannot set keyCode, so the event
@@ -137,7 +140,7 @@ Then(
     expect(
       measure.conversation,
       `the history is ${measure.conversation} px of ${measure.height} px`,
-    ).toBeGreaterThanOrEqual((percent / 100) * measure.height);
+    ).toBeGreaterThanOrEqual((percent / PERCENT_SCALE) * measure.height);
   },
 );
 

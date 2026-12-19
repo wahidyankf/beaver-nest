@@ -21,9 +21,35 @@ Object.defineProperty(Navigator.prototype, "onLine", {
 `;
 
 export function networkDenied(
-  environment: NodeJS.ProcessEnv = process.env,
+  environment: Readonly<NodeJS.ProcessEnv> = process.env,
 ): boolean {
   return environment[networkDeniedVariable] === "1";
+}
+
+async function reportOnlineInContext(context: BrowserContext): Promise<void> {
+  await context.addInitScript(reportOnlineScript);
+  const setOffline = context.setOffline.bind(context);
+  let offline = false;
+  context.setOffline = async (value: boolean): Promise<void> => {
+    await setOffline(value);
+    if (value === offline) {
+      return;
+    }
+    offline = value;
+    // Documents loaded later read this value before their own scripts run.
+    await context.addInitScript(`globalThis.bnestEmulatedOffline = ${value};`);
+    // Open pages get the new state now. A page closed in the meantime has nothing to tell, so its error is ignored.
+    await Promise.all(
+      context.pages().map(async (page) =>
+        page
+          .evaluate((state: boolean) => {
+            Reflect.set(globalThis, "bnestEmulatedOffline", state);
+            globalThis.dispatchEvent(new Event(state ? "offline" : "online"));
+          }, value)
+          .catch(() => null),
+      ),
+    );
+  };
 }
 
 // Makes every context of `browser` report navigator.onLine true under denial. Outside denial it changes nothing.
@@ -45,32 +71,4 @@ export function reportLoopbackOnline(browser: Browser): Browser {
     return context;
   };
   return browser;
-}
-
-async function reportOnlineInContext(context: BrowserContext): Promise<void> {
-  await context.addInitScript(reportOnlineScript);
-  const setOffline = context.setOffline.bind(context);
-  let offline = false;
-  context.setOffline = async (value: boolean): Promise<void> => {
-    await setOffline(value);
-    if (value === offline) {
-      return;
-    }
-    offline = value;
-    // Documents loaded later read this value before their own scripts run.
-    await context.addInitScript(`globalThis.bnestEmulatedOffline = ${value};`);
-    // Open pages get the new state now. A page closed in the meantime has nothing to tell, so its error is ignored.
-    await Promise.all(
-      context.pages().map((page) =>
-        page
-          .evaluate((state: boolean) => {
-            (
-              globalThis as { bnestEmulatedOffline?: boolean }
-            ).bnestEmulatedOffline = state;
-            globalThis.dispatchEvent(new Event(state ? "offline" : "online"));
-          }, value)
-          .catch(() => null),
-      ),
-    );
-  };
 }

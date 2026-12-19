@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { currentInstance, instanceLifecycle } from "../support/active-instance";
 import { login } from "../support/authentication";
@@ -27,15 +28,17 @@ const { Given, When, Then } = createBdd();
 
 function flatInstanceRoot(): string {
   const runtimeRoot = process.env["BNEST_E2E_RUNTIME_ROOT"] ?? "";
-  if (runtimeRoot === "") throw new Error("Missing marked E2E runtime root");
+  if (runtimeRoot === "") {
+    throw new Error("Missing marked E2E runtime root");
+  }
   const derived = deriveTestInstancePaths({
     flatRunRoot: runtimeRoot,
-    sqliteRunRoot: runConfigPaths({
-      runId,
-      home: process.env["HOME"] ?? "",
-    }).sqliteRunRoot,
-    runId,
     instanceId: currentInstance().instanceId,
+    runId,
+    sqliteRunRoot: runConfigPaths({
+      home: process.env["HOME"] ?? "",
+      runId,
+    }).sqliteRunRoot,
   });
   if (!derived.ok) {
     throw new Error(`the instance paths are invalid: ${derived.error}`);
@@ -62,14 +65,14 @@ function removeMalformedSource(): void {
 }
 
 async function openStorageAsAdmin(page: Page): Promise<void> {
-  const admin = instanceIdentities().admin;
+  const { admin } = instanceIdentities();
   await page.context().clearCookies();
   await login(page, admin);
   await page.goto("/storage");
   await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
 }
 
-function statusSection(page: Page) {
+function statusSection(page: Page): Locator {
   return page.locator("section[aria-label='Migration status']");
 }
 
@@ -94,9 +97,9 @@ Given(
       // SQLite-primary: swap the scenario's flat-primary instance for one. The
       // When opens the page on the replacement.
       await instanceLifecycle().replace({
+        accounts: accountPlan,
         label: `${scenarioLabel($testInfo.title)}-active`,
         phase: "sqlite_primary",
-        accounts: accountPlan,
       });
     } else if (setup !== "fresh flat-primary") {
       throw new Error(`unknown storage setup: ${setup}`);
@@ -104,7 +107,7 @@ Given(
   },
 );
 
-When("the administrator opens \\/storage", async ({ page }) => {
+When(String.raw`the administrator opens \/storage`, async ({ page }) => {
   await openStorageAsAdmin(page);
 });
 

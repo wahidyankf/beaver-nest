@@ -25,7 +25,7 @@ import {
 } from "../support/family-chat-session";
 import { instanceIdentities } from "../support/instance-identities";
 
-// family_chat.feature's "Rule: Auth expiry pause and logout isolation" in a
+// Steps for family_chat.feature's "Rule: Auth expiry pause and logout isolation" in a
 // real browser: one device, its one IndexedDB, and the sessions that come
 // and go on it.
 
@@ -36,7 +36,7 @@ const { Given, Then, When } = createBdd();
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Logging out turns off push notifications for this device session
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: The room shows that notifications are blocked
 
-const QUIET_WINDOW_MS = 4_000;
+const QUIET_WINDOW_MS = 4000;
 
 let visitorUserId = "";
 let visitorToken = "";
@@ -162,10 +162,9 @@ When("the visitor logs out", async ({ page }) => {
 
   await page.goto("/");
   await stopInterfering(page);
+  const storedRows = await storedOutboxRows(page);
   expect(
-    (await storedOutboxRows(page)).some((row) =>
-      row.namespace.startsWith(`${visitorUserId}:`),
-    ),
+    storedRows.some((row) => row.namespace.startsWith(`${visitorUserId}:`)),
   ).toBe(true);
   await Promise.all([
     page.waitForURL("**/login", { timeout: 15_000 }),
@@ -202,7 +201,7 @@ Then("the room shows the control {string}", async ({ page }, text: string) => {
   // The control's accessible name: its full text before the compact header,
   // its aria-label after it. Either way the named control is what the
   // member finds.
-  const control = page.getByRole("button", { name: text, exact: true });
+  const control = page.getByRole("button", { exact: true, name: text });
   await expect(control).toBeVisible();
   // Informational: nothing to press, and nothing to turn off.
   await expect(control).toBeDisabled();

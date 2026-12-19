@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { setTargetMessage, targetIdOf } from "../support/family-chat-markdown";
 import { asAnotherMember, postMessage } from "../support/family-chat-reply";
@@ -25,11 +26,14 @@ import {
   WIDE_BODIES,
 } from "../support/family-chat-keyboard";
 
-// family_chat.feature's "Keyboard reach of message content" rule, in Chromium at the served origin. Keys are real
+// Steps for family_chat.feature's "Keyboard reach of message content" rule, in Chromium at the served origin. Keys are real
 // presses, and focus, overflow, scroll, the focus ring and the link's popup are measured in the page. The unit adapter
 // (`family_chat_keyboard.steps.ts`) reads the same steps against a stand-in browser.
 
 const { Given, Then, When } = createBdd();
+
+// Key presses allowed before keyboard focus must have reached the named place.
+const MAX_KEY_PRESSES = 8;
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A diagram in an older message can be reached from the keyboard on a phone
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A diagram in another message adds no tab stop to the history
@@ -37,13 +41,16 @@ const { Given, Then, When } = createBdd();
 
 function requireTarget(page: Page): string {
   const id = targetIdOf(page);
-  if (!id) throw new Error("no message was named for this step");
+  if (id === undefined || id === "") {
+    throw new Error("no message was named for this step");
+  }
   return id;
 }
 
 function requireKind(name: string): string {
-  if (KIND_SELECTOR[name] === undefined)
+  if (KIND_SELECTOR[name] === undefined) {
     throw new Error(`no content kind named ${name}`);
+  }
   return name;
 }
 
@@ -69,15 +76,24 @@ Given(
   "{word} has sent a wide {string} message",
   async ({ page, browser }, _sender: string, kind: string) => {
     const body = WIDE_BODIES[kind];
-    if (body === undefined) throw new Error(`no wide body for ${kind}`);
-    const id = await asAnotherMember(browser, instanceIdentities(), (other) =>
-      postMessage(other, body),
+    if (body === undefined) {
+      throw new Error(`no wide body for ${kind}`);
+    }
+    const id = await asAnotherMember(
+      browser,
+      instanceIdentities(),
+      async (other) => postMessage(other, body),
     );
     setTargetMessage(page, id);
   },
 );
 
-/** Opens the room and checks the named region of the target message against its box, once the message is drawn. */
+/**
+ * Opens the room and checks the named region of the target message against its box, once the message is drawn.
+ * @param {Page} page - The Family Chat page.
+ * @param {string} name - The region of the target message.
+ * @param {boolean} wider - Whether the region is wider than its box.
+ */
 async function checkTargetRegion(
   page: Page,
   name: string,
@@ -87,9 +103,11 @@ async function checkTargetRegion(
   await ensureRoomOpen(page);
   const id = requireTarget(page);
   await waitForCommitted(page, id);
-  if (name === "diagram") await settleDiagrams(page);
+  if (name === "diagram") {
+    await settleDiagrams(page);
+  }
   await expect
-    .poll(() => measuredRegion(page, name, id), { timeout: 15_000 })
+    .poll(async () => measuredRegion(page, name, id), { timeout: 15_000 })
     .toEqual(expect.objectContaining({ found: true, overflows: wider }));
 }
 
@@ -116,9 +134,11 @@ When("the visitor presses {string}", async ({ page }, key: string) => {
 When(
   "the visitor presses {string} until keyboard focus is on {string}",
   async ({ page }, key: string, name: string) => {
-    for (let press = 0; press < 8; press += 1) {
+    for (let press = 0; press < MAX_KEY_PRESSES; press += 1) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- each press is judged before the next.
-      if (await focusIsOn(page, name)) return;
+      if (await focusIsOn(page, name)) {
+        return;
+      }
       // oxlint-disable-next-line eslint/no-await-in-loop -- same.
       await pressKeyboard(page, key);
     }
@@ -134,7 +154,7 @@ When(
 Then("keyboard focus is on {string}", async ({ page }, name: string) => {
   await expect
     .poll(async () =>
-      (await focusIsOn(page, name)) ? "" : await describeFocus(page),
+      (await focusIsOn(page, name)) ? "" : describeFocus(page),
     )
     .toBe("");
 });
@@ -144,7 +164,7 @@ Then(
   async ({ page }, text: string) => {
     await expect
       .poll(async () =>
-        (await focusIsOnMessage(page, text)) ? "" : await describeFocus(page),
+        (await focusIsOnMessage(page, text)) ? "" : describeFocus(page),
       )
       .toBe("");
   },
@@ -153,7 +173,7 @@ Then(
 Then("keyboard focus is outside the history", async ({ page }) => {
   await expect
     .poll(async () =>
-      (await focusIsOutsideHistory(page)) ? "" : await describeFocus(page),
+      (await focusIsOutsideHistory(page)) ? "" : describeFocus(page),
     )
     .toBe("");
 });
@@ -162,13 +182,13 @@ Then(
   "the message {string} is the keyboard stop",
   async ({ page }, text: string) => {
     await expect
-      .poll(() => stopBodies(page))
+      .poll(async () => stopBodies(page))
       .toEqual([expect.stringContaining(text)]);
   },
 );
 
 Then("exactly one link in the history is a tab stop", async ({ page }) => {
-  await expect.poll(() => linkStopCount(page)).toBe(1);
+  await expect.poll(async () => linkStopCount(page)).toBe(1);
 });
 
 Then(
@@ -192,7 +212,10 @@ Then(
     requireKind(name);
     const id = requireTarget(page);
     await expect
-      .poll(async () => (await measuredRegion(page, name, id)).scrollLeft)
+      .poll(async () => {
+        const { scrollLeft } = await measuredRegion(page, name, id);
+        return scrollLeft;
+      })
       .toBeGreaterThan(0);
   },
 );
@@ -238,7 +261,6 @@ Then("the diagram message adds no tab stop", async ({ page }) => {
   const inHistory = await page.evaluate((message) => {
     const items = [...document.querySelectorAll<HTMLElement>(message)];
     return {
-      messageStops: items.filter((item) => item.tabIndex === 0).length,
       insideMessages: items.flatMap((item) =>
         [
           ...item.querySelectorAll<HTMLElement>(
@@ -246,6 +268,7 @@ Then("the diagram message adds no tab stop", async ({ page }) => {
           ),
         ].filter((element) => element.tabIndex >= 0),
       ).length,
+      messageStops: items.filter((item) => item.tabIndex === 0).length,
     };
   }, MESSAGE);
   expect(inHistory.messageStops, "messages holding the single tab stop").toBe(

@@ -1,45 +1,65 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { register } from "node:module";
+import { registerHooks } from "node:module";
 import path from "node:path";
-import type { Page } from "@playwright/test";
+import type {
+  WirePage,
+  WireResponse,
+  WireRoute,
+  WireSocket,
+} from "./family-chat-previous-revision.ts";
 
 // The harness for the earlier-revision wire tests, which drive the wire without a browser: the page is a fake whose route
 // handlers are captured, so the socket and HTTP handlers run against scripted frames.
 
-// The wire imports extensionless TypeScript siblings, and this package is commonjs, so node --test needs a loader that
-// resolves those names and loads the app's TypeScript as modules. The judge test has the narrower form of this hook.
-const TS_MODULE_HOOK = `export async function resolve(specifier, context, nextResolve) {
-  try {
-    return await nextResolve(specifier, context);
-  } catch (error) {
-    if (error.code !== "ERR_MODULE_NOT_FOUND" || !specifier.startsWith(".")) throw error;
-    for (const extension of [".ts", ".mts"]) {
-      try {
-        return await nextResolve(specifier + extension, context);
-      } catch {
-        // Not this extension: try the next one.
-      }
-    }
-    throw error;
-  }
+// The wire imports extensionless TypeScript siblings, and this package is commonjs, so node --test needs hooks that
+// resolve those names and load the app's TypeScript as modules. The judge test has the narrower form of these hooks.
+function isModuleNotFound(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "ERR_MODULE_NOT_FOUND"
+  );
 }
-export async function load(url, context, nextLoad) {
-  if (/\\/apps\\/bnest-app-fe-e2e\\/.*\\.m?ts$/u.test(url))
-    return nextLoad(url, { ...context, format: "module-typescript" });
-  return nextLoad(url, context);
-}`;
-register(`data:text/javascript,${encodeURIComponent(TS_MODULE_HOOK)}`);
+
+registerHooks({
+  load(url, context, nextLoad) {
+    if (/\/apps\/bnest-app-fe-e2e\/.*\.m?ts$/u.test(url)) {
+      return nextLoad(url, { ...context, format: "module-typescript" });
+    }
+    return nextLoad(url, context);
+  },
+  resolve(specifier, context, nextResolve) {
+    try {
+      return nextResolve(specifier, context);
+    } catch (error) {
+      if (!isModuleNotFound(error) || !specifier.startsWith(".")) {
+        throw error;
+      }
+      for (const extension of [".ts", ".mts"]) {
+        try {
+          return nextResolve(specifier + extension, context);
+        } catch {
+          // Not this extension: try the next one.
+        }
+      }
+      throw error;
+    }
+  },
+});
 export const wire = await import("./family-chat-previous-revision.ts");
+const { previousRevisionFixture } =
+  await import("./family-chat-previous-revision-judge.ts");
 
 // The frozen previous bundle's documents: the wire replays these in place of what the page sends.
 const FIXTURE = path.resolve(
   import.meta.dirname,
   "../../../bnest-app/assets/test/support/family_chat_previous_revision.json",
 );
-const fixture = JSON.parse(readFileSync(FIXTURE, "utf8")) as {
-  previousClient: { documents: Record<string, { document: string }> };
-};
+const fixture = previousRevisionFixture(
+  JSON.parse(readFileSync(FIXTURE, "utf8")),
+);
 export const documentOf = (operation: string): string => {
   const entry = fixture.previousClient.documents[operation];
   assert.ok(entry, `the frozen bundle has no ${operation} document`);
@@ -48,19 +68,33 @@ export const documentOf = (operation: string): string => {
 
 export const CONTROL_TOPIC = "__absinthe__:control";
 export const ROOM = "ruang-keluarga";
-export const frame = (...parts: unknown[]): string => JSON.stringify(parts);
+export const frame = (...parts: readonly unknown[]): string =>
+  JSON.stringify(parts);
 
 export type Message = string | Buffer;
 type Handler = (message: Message) => void;
 
-/** A socket the wire takes over: its page side, and the server side it connects to. */
-export function fakeSocket() {
+export type FakeWebSocket = WireSocket;
+
+/** A socket double: the page side the wire takes over, the messages each side was sent, and its handlers. */
+export interface FakeSocket {
+  readonly fromPage: (message: Message) => void;
+  readonly fromServer: (message: Message) => void;
+  readonly sent: { readonly toPage: Message[]; readonly toServer: Message[] };
+  readonly socket: FakeWebSocket;
+}
+
+/**
+ * A socket the wire takes over: its page side, and the server side it connects to.
+ *
+ * @returns {FakeSocket} The socket, the messages sent through it, and the way to deliver messages to its handlers.
+ */
+export function fakeSocket(): FakeSocket {
   const handlers: { fromPage?: Handler; fromServer?: Handler } = {};
-  const sent = { toServer: [] as Message[], toPage: [] as Message[] };
-  const socket = {
-    onMessage: (handler: Handler) => {
-      handlers.fromPage = handler;
-    },
+  const toPage: Message[] = [];
+  const toServer: Message[] = [];
+  const sent = { toPage, toServer };
+  const socket: FakeWebSocket = {
     connectToServer: () => ({
       onMessage: (handler: Handler) => {
         handlers.fromServer = handler;
@@ -69,56 +103,69 @@ export function fakeSocket() {
         sent.toServer.push(message);
       },
     }),
+    onMessage: (handler: Handler) => {
+      handlers.fromPage = handler;
+    },
     send: (message: Message) => {
       sent.toPage.push(message);
     },
   };
   return {
-    socket,
+    fromPage: (message: Message) => {
+      handlers.fromPage?.(message);
+    },
+    fromServer: (message: Message) => {
+      handlers.fromServer?.(message);
+    },
     sent,
-    fromPage: (message: Message) => handlers.fromPage?.(message),
-    fromServer: (message: Message) => handlers.fromServer?.(message),
+    socket,
   };
 }
-export type FakeWebSocket = ReturnType<typeof fakeSocket>["socket"];
+export type FakeLive = WireResponse;
+export type FakeRoute = WireRoute<FakeLive>;
 
-export type FakeLive = {
-  ok(): boolean;
-  status(): number;
-  text(): Promise<string>;
-};
-export type FakeRoute = {
-  request(): { postData(): string };
-  fetch(options: { postData: string }): Promise<FakeLive>;
-  fulfill(options: { response: FakeLive }): string;
-  continue(options?: { postData: string }): string;
-  abort(): string;
-};
+/** The handlers the wire registered on a fake page, for a test to call as the browser would. */
+export interface FakeRoutes {
+  http?: (route: FakeRoute) => unknown;
+  socket?: (socket: FakeWebSocket) => unknown;
+}
 
-/** A page that keeps the handlers the wire registers, so a test can call them as the browser would. */
-export function fakePage() {
-  const routes: {
-    http?: (route: FakeRoute) => unknown;
-    socket?: (socket: FakeWebSocket) => unknown;
-  } = {};
-  const page = {
-    route: (_pattern: string, handler: (route: FakeRoute) => unknown) => {
+/** A fake page and the handlers the wire registered on it. */
+export interface FakePage {
+  readonly page: WirePage<FakeLive>;
+  readonly routes: FakeRoutes;
+}
+
+/**
+ * A page that keeps the handlers the wire registers, so a test can call them as the browser would.
+ *
+ * @returns {FakePage} The page, and the handlers registered on it.
+ */
+export function fakePage(): FakePage {
+  const routes: FakeRoutes = {};
+  const page: WirePage<FakeLive> = {
+    route: async (_pattern, handler): Promise<void> => {
       routes.http = handler;
-      return Promise.resolve();
     },
-    routeWebSocket: (
-      _pattern: RegExp,
-      handler: (socket: FakeWebSocket) => unknown,
-    ) => {
+    routeWebSocket: async (_pattern, handler): Promise<void> => {
       routes.socket = handler;
-      return Promise.resolve();
     },
   };
-  return { page: page as unknown as Page, routes };
+  return { page, routes };
 }
 
-/** A page armed as the rollback floor arms it: the previous bundle's documents replayed, and every document judged. */
-export async function armedPage() {
+/** A page armed as the rollback floor arms it, with the socket the wire took over. */
+export interface ArmedPage {
+  readonly routes: FakeRoutes;
+  readonly ws: FakeSocket;
+}
+
+/**
+ * A page armed as the rollback floor arms it: the previous bundle's documents replayed, and every document judged.
+ *
+ * @returns {Promise<ArmedPage>} The page's handlers, and the socket the wire took over.
+ */
+export async function armedPage(): Promise<ArmedPage> {
   const { page, routes } = fakePage();
   await wire.sendPreviousBundleDocuments(page);
   wire.judgeAgainstRolledBackSlot(page);

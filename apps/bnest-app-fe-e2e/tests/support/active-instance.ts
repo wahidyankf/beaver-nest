@@ -8,8 +8,8 @@ import type { SpawnedInstance } from "./testing-control-records.mts";
 import {
   createInstanceLifecycle,
   instanceEnvironment,
-  type InstanceLifecycle,
 } from "./test-instance-lifecycle.mts";
+import type { InstanceLifecycle } from "./test-instance-lifecycle.mts";
 import { waitForPagesIdle } from "./pages-idle.mts";
 import {
   backendOrigin,
@@ -23,9 +23,12 @@ export function instanceLifecycle(): InstanceLifecycle {
   if (lifecycle === undefined) {
     const runId = process.env["BNEST_E2E_RUN_ID"] ?? "";
     const port = process.env["BNEST_E2E_BACKEND_PORT"];
-    if (runId === "") throw new Error("BNEST_E2E_RUN_ID is not set");
-    if (port === undefined)
+    if (runId === "") {
+      throw new Error("BNEST_E2E_RUN_ID is not set");
+    }
+    if (port === undefined) {
       throw new Error("BNEST_E2E_BACKEND_PORT is not set");
+    }
     lifecycle = createInstanceLifecycle({
       client: createTestingControlClient({ origin: backendOrigin(port) }),
       runId,
@@ -50,7 +53,9 @@ export function currentInstanceEnvironment(): Record<string, string> {
 // Deletes a leftover instance when a scenario's After hook never deleted it. Creates nothing when no
 // scenario has run.
 export async function reapLeftoverInstance(): Promise<void> {
-  if (lifecycle === undefined) return;
+  if (lifecycle === undefined) {
+    return;
+  }
   await lifecycle.reap();
 }
 
@@ -71,10 +76,11 @@ export async function closeBrowserContexts(browser: Browser): Promise<void> {
     ),
   ]);
   const results = await Promise.allSettled(
-    contexts.map((context) => context.close()),
+    contexts.map(async (context) => context.close()),
   );
-  const failed = [idle, ...results].find(
-    (result): result is PromiseRejectedResult => result.status === "rejected",
-  );
-  if (failed !== undefined) throw failed.reason;
+  for (const result of [idle, ...results]) {
+    if (result.status === "rejected") {
+      throw result.reason;
+    }
+  }
 }

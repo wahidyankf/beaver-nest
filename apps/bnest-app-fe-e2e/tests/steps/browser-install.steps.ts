@@ -16,32 +16,29 @@ Then("Beaver Nest is ready to install as an app", async ({ page }) => {
     "/manifest.webmanifest",
   );
 
-  const manifest = await page.evaluate(async () => {
+  const manifest = await page.evaluate(async (): Promise<unknown> => {
     const response = await fetch("/manifest.webmanifest");
-    return response.json() as Promise<{
-      name: string;
-      display: string;
-      icons: Array<{ src: string; sizes: string }>;
-    }>;
+    const body: unknown = await response.json();
+    return body;
   });
 
-  expect(manifest.name).toBe("Beaver Nest");
-  expect(manifest.display).toBe("standalone");
-  expect(manifest.icons).toEqual(
-    expect.arrayContaining([
+  expect(manifest).toMatchObject({
+    display: "standalone",
+    icons: expect.arrayContaining([
       expect.objectContaining({
-        src: "/images/beaver-nest-192.png",
         sizes: "192x192",
+        src: "/images/beaver-nest-192.png",
       }),
       expect.objectContaining({
-        src: "/images/beaver-nest-512.png",
         sizes: "512x512",
+        src: "/images/beaver-nest-512.png",
       }),
     ]),
-  );
+    name: "Beaver Nest",
+  });
 
   await expect
-    .poll(() =>
+    .poll(async () =>
       page.evaluate(async () => {
         const registration = await navigator.serviceWorker.ready;
         return registration.active?.scriptURL ?? "";

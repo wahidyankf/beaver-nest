@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { composerInput } from "../support/family-chat";
 import {
@@ -31,6 +32,31 @@ import {
 // bound.
 
 const { Given, Then, When } = createBdd();
+
+// The filler alternates a family emoji and an accented letter.
+const FILLER_PATTERN_LENGTH = 2;
+const MAX_PREVIEW_GRAPHEMES = 160;
+// The start of a quoted message that its quote shows.
+const QUOTED_PREFIX_LENGTH = 40;
+// More filler than the jump bound's pages hold.
+const EXTRA_FILLER_MESSAGES = 20;
+
+// The `beforeId` variable of a GraphQL request body, or undefined when it has none.
+function beforeIdOf(postData: string): unknown {
+  const body: unknown = JSON.parse(postData);
+  if (typeof body !== "object" || body === null || !("variables" in body)) {
+    return undefined;
+  }
+  const { variables } = body;
+  if (
+    typeof variables !== "object" ||
+    variables === null ||
+    !("beforeId" in variables)
+  ) {
+    return undefined;
+  }
+  return variables.beforeId;
+}
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A long quoted message is shortened in the strip
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A reply to a reply shows only one level of quote
@@ -67,7 +93,7 @@ Given(
     const head = graphemes(uniqueBody("Long"));
     const filler = Array.from(
       { length: length - head.length },
-      (_unused, index) => (index % 2 === 0 ? "👩‍👩‍👧" : "é"),
+      (_unused, index) => (index % FILLER_PATTERN_LENGTH === 0 ? "👩‍👩‍👧" : "é"),
     );
     scenario.targetBody = [...head, ...filler].join("");
     expect(graphemes(scenario.targetBody)).toHaveLength(length);
@@ -86,7 +112,7 @@ Then(
     const shown = (await page.locator(STRIP_PREVIEW).textContent()) ?? "";
     const kept = graphemes(shown.replace(/…$/u, ""));
     expect(kept.length).toBeGreaterThan(0);
-    expect(kept.length).toBeLessThanOrEqual(160);
+    expect(kept.length).toBeLessThanOrEqual(MAX_PREVIEW_GRAPHEMES);
     expect(scenario.targetBody.startsWith(kept.join("").trimEnd())).toBe(true);
   },
 );
@@ -149,9 +175,11 @@ Then(
   "a moment later keyboard focus is still in the message input",
   async ({ page }) => {
     await page.evaluate(
-      () =>
+      async () =>
         new Promise<void>((resolve) => {
-          setTimeout(resolve, 1_000);
+          // The callback runs in the page, so its wait is declared here.
+          const settleMs = 1000;
+          setTimeout(resolve, settleMs);
         }),
     );
     await expect(composerInput(page)).toBeFocused();
@@ -212,7 +240,7 @@ When("a reply to B is rendered", async ({ page }) => {
 Then("that reply shows a quote of B", async ({ page }) => {
   await expect(
     messageById(page, scenario.replyId).locator(QUOTE).first(),
-  ).toContainText(scenario.replyBody.slice(0, 40));
+  ).toContainText(scenario.replyBody.slice(0, QUOTED_PREFIX_LENGTH));
 });
 
 Then("that quote shows no quote of its own", async ({ page }) => {
@@ -234,7 +262,7 @@ Given(
     await postAsAnotherMember(
       browser,
       requireIdentity(),
-      (JUMP_PAGE_BOUND + 1) * MESSAGES_PER_PAGE + 20,
+      (JUMP_PAGE_BOUND + 1) * MESSAGES_PER_PAGE + EXTRA_FILLER_MESSAGES,
       "Far filler",
     );
     scenario.replyBody = uniqueBody("Far reply");
@@ -250,11 +278,12 @@ Given(
     olderPageRequests = 0;
     page.on("request", (request) => {
       const postData = request.postData() ?? "";
-      if (!postData.includes("FamilyChatMessages")) return;
-      const { variables } = JSON.parse(postData) as {
-        variables?: { beforeId?: string | null };
-      };
-      if (typeof variables?.beforeId === "string") olderPageRequests += 1;
+      if (!postData.includes("FamilyChatMessages")) {
+        return;
+      }
+      if (typeof beforeIdOf(postData) === "string") {
+        olderPageRequests += 1;
+      }
     });
   },
 );

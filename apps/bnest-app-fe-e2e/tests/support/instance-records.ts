@@ -2,9 +2,8 @@ import { runLiveMix } from "./routed-rollout";
 import {
   parseRecordState,
   recordReadExpression,
-  type RecordKind,
-  type RecordState,
 } from "./instance-record-read.mts";
+import type { RecordKind, RecordState } from "./instance-record-read.mts";
 
 // Reads one of the current instance's records through production code, in a secondary `mix run -e` process that
 // takes its environment from the instance (ADR 001, section 2). The record is read from the instance's database, so

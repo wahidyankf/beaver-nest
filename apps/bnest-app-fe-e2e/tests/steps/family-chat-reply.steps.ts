@@ -35,6 +35,9 @@ import {
 
 const { Given, Then, When } = createBdd();
 
+// The start of a quoted message that the reply strip shows.
+const QUOTED_PREFIX_LENGTH = 40;
+
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A committed message offers both actions
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A fine-pointer Enter send keeps keyboard focus in the Family composer
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: Choosing Reply puts the target above the message input
@@ -95,7 +98,7 @@ Then("the message action menu opens for that message", async ({ page }) => {
 
 Then("keyboard focus is inside the menu", async ({ page }) => {
   await expect
-    .poll(() =>
+    .poll(async () =>
       page.evaluate(
         (selector) =>
           document.querySelector(selector)?.contains(document.activeElement) ??
@@ -129,7 +132,7 @@ Then("the menu closes", async ({ page }) => {
 });
 
 Then("keyboard focus is on that same message", async ({ page }) => {
-  await expect.poll(() => focusedMessageId(page)).toBe(scenario.targetId);
+  await expect.poll(async () => focusedMessageId(page)).toBe(scenario.targetId);
 });
 
 // --- One menu at a time ---------------------------------------------------
@@ -216,18 +219,20 @@ Then(
 Then("the strip shows the text of that message", async ({ page }) => {
   await expect(
     page.locator('[data-role="family-chat-reply-strip-preview"]'),
-  ).toContainText(scenario.targetBody.slice(0, 40));
+  ).toContainText(scenario.targetBody.slice(0, QUOTED_PREFIX_LENGTH));
 });
 
 Then("keyboard focus is in the message input", async ({ page }) => {
-  await expect.poll(() => focusedRole(page)).toBe("family-chat-message-input");
+  await expect
+    .poll(async () => focusedRole(page))
+    .toBe("family-chat-message-input");
 });
 
 Then(
   "the room announces that the visitor is replying to {string}",
   async ({ page }, _name: string) => {
     await expect
-      .poll(() => liveRegionText(page))
+      .poll(async () => liveRegionText(page))
       .toContain(`Replying to ${scenario.targetSender}`);
   },
 );

@@ -5,13 +5,13 @@
 // A page that never goes idle is not a failure: a scenario may hold a request on purpose with a Playwright route, and
 // that request never reaches the server. Such a wait ends at the timeout and the scenario goes on.
 
-export type IdlePage = {
-  isClosed(): boolean;
-  waitForLoadState(
+export interface IdlePage {
+  readonly isClosed: () => boolean;
+  readonly waitForLoadState: (
     state: "networkidle",
-    options: { timeout: number },
-  ): Promise<void>;
-};
+    options: Readonly<{ timeout: number }>,
+  ) => Promise<void>;
+}
 
 function isTimeout(error: unknown): boolean {
   return error instanceof Error && error.name === "TimeoutError";
@@ -26,13 +26,13 @@ export async function waitForPagesIdle(
   const results = await Promise.allSettled(
     pages
       .filter((page) => !page.isClosed())
-      .map((page) =>
+      .map(async (page) =>
         page.waitForLoadState("networkidle", { timeout: timeoutMs }),
       ),
   );
-  const failed = results.find(
-    (result): result is PromiseRejectedResult =>
-      result.status === "rejected" && !isTimeout(result.reason),
-  );
-  if (failed !== undefined) throw failed.reason;
+  for (const result of results) {
+    if (result.status === "rejected" && !isTimeout(result.reason)) {
+      throw result.reason;
+    }
+  }
 }

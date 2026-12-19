@@ -10,7 +10,8 @@ import {
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { runBaseLeaks, type TestRuntime } from "./test-runtime.mts";
+import { runBaseLeaks } from "./test-runtime.mts";
+import type { TestRuntime } from "./test-runtime.mts";
 
 const instanceId = "a1b2c3d4e5f6g7h8";
 
@@ -23,12 +24,14 @@ function temporaryRuntime(): { runtime: TestRuntime; cleanup: () => void } {
   mkdirSync(sqlitePath, { recursive: true });
 
   return {
-    runtime: { path: runtimePath, sqlitePath, runId: "unit-run-1" },
-    cleanup: () => rmSync(base, { recursive: true, force: true }),
+    cleanup: () => {
+      rmSync(base, { force: true, recursive: true });
+    },
+    runtime: { path: runtimePath, runId: "unit-run-1", sqlitePath },
   };
 }
 
-test("finds SQLite files and sidecars at any depth under either root", () => {
+await test("finds SQLite files and sidecars at any depth under either root", () => {
   const { runtime, cleanup } = temporaryRuntime();
 
   try {
@@ -52,7 +55,7 @@ test("finds SQLite files and sidecars at any depth under either root", () => {
   }
 });
 
-test("ignores SQLite files inside an instances directory at any depth", () => {
+await test("ignores SQLite files inside an instances directory at any depth", () => {
   const { runtime, cleanup } = temporaryRuntime();
 
   try {
@@ -89,7 +92,7 @@ test("ignores SQLite files inside an instances directory at any depth", () => {
   }
 });
 
-test("lists a symlink named like a database and never follows a symlinked directory", () => {
+await test("lists a symlink named like a database and never follows a symlinked directory", () => {
   const { runtime, cleanup } = temporaryRuntime();
   const outside = mkdtempSync(
     path.join(os.tmpdir(), "bnest-runtime-leak-out-"),
@@ -113,6 +116,6 @@ test("lists a symlink named like a database and never follows a symlinked direct
     );
   } finally {
     cleanup();
-    rmSync(outside, { recursive: true, force: true });
+    rmSync(outside, { force: true, recursive: true });
   }
 });

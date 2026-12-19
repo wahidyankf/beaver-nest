@@ -1,5 +1,15 @@
 import { spawn } from "node:child_process";
 
+const HIGHEST_TCP_PORT = 65_535;
+
+function requiredPort(name: string): number {
+  const value = Number(process.env[name]);
+  if (!Number.isInteger(value) || value < 1 || value > HIGHEST_TCP_PORT) {
+    throw new Error(`${name} must be a valid TCP port`);
+  }
+  return value;
+}
+
 const publicPort = requiredPort("BNEST_E2E_PORT");
 const backendPort = requiredPort("BNEST_E2E_BACKEND_PORT");
 const adminPort = requiredPort("BNEST_E2E_CADDY_ADMIN_PORT");
@@ -12,29 +22,6 @@ const child = spawn(
     stdio: ["pipe", "inherit", "inherit"],
   },
 );
-
-child.stdin.end(caddyfile(publicPort, backendPort, adminPort));
-
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => child.kill(signal));
-}
-
-child.once("error", (error) => {
-  throw error;
-});
-
-child.once("exit", (code, signal) => {
-  if (signal === null) process.exit(code ?? 1);
-  else process.kill(process.pid, signal);
-});
-
-function requiredPort(name: string): number {
-  const value = Number(process.env[name]);
-  if (!Number.isInteger(value) || value < 1 || value > 65_535) {
-    throw new Error(`${name} must be a valid TCP port`);
-  }
-  return value;
-}
 
 function caddyfile(
   listenerPort: number,
@@ -51,3 +38,23 @@ http://127.0.0.1:${listenerPort}, http://localhost:${listenerPort} {
 }
 `;
 }
+
+child.stdin.end(caddyfile(publicPort, backendPort, adminPort));
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    child.kill(signal);
+  });
+}
+
+child.once("error", (error: unknown) => {
+  throw error;
+});
+
+child.once("exit", (code, signal) => {
+  if (signal === null) {
+    process.exitCode = code ?? 1;
+  } else {
+    process.kill(process.pid, signal);
+  }
+});

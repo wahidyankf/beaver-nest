@@ -1,14 +1,11 @@
-import {
-  expect,
-  type Page,
-  type Request as BrowserRequest,
-} from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Page, Request as BrowserRequest } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import {
   login,
   submitInitialAccountsWithSafetyChecks,
-  type InitialAccount,
 } from "../support/authentication";
+import type { InitialAccount } from "../support/authentication";
 import { ensureCandidate } from "../support/candidate-pool";
 import { instanceIdentities } from "../support/instance-identities";
 import { candidatePort } from "../support/routed-rollout-env";
@@ -23,6 +20,9 @@ import { restorePrimaryRoute } from "../support/routed-rollout";
 // setup-card scenarios live in authentication-cards.steps.ts.
 
 const { After, Given, Then, When } = createBdd();
+
+const HTTP_OK = 200;
+const HTTP_NOT_FOUND = 404;
 
 // E2E bindings for the phase-8 FE ADD rows about authentication hardening:
 // @scenario specs/apps/bnest/app-fe/behaviours/authentication.feature: A login return path stays on this site
@@ -61,7 +61,7 @@ Given("a visitor has no authenticated Bnest session", async ({ page }) => {
 // user data is read or written through the GraphQL API, a chat or family chat page, or a chat image.
 const routeRequests = new WeakMap<Page, BrowserRequest[]>();
 const userDataPath =
-  /^\/(api\/graphql|chat\/(generated-)?images\/|family-chat\/)/u;
+  /^\/(?:api\/graphql|chat\/(?:generated-)?images\/|family-chat\/)/u;
 
 When(
   "the visitor opens the protected route {string}",
@@ -107,7 +107,7 @@ Then("Bnest does not read or write user data", ({ page }) => {
 
 Given("Bnest has not been set up yet", async ({ page }) => {
   const response = await page.goto("/setup");
-  expect(response?.status()).toBe(200);
+  expect(response?.status()).toBe(HTTP_OK);
   await expect(
     page.getByRole("heading", { name: "Create the first family accounts" }),
   ).toBeVisible();
@@ -118,9 +118,9 @@ When(
   async ({ page }) => {
     const identities = instanceIdentities();
     const accounts: InitialAccount[] = [
-      { ...identities.admin, role: "Parents", admin: true },
-      { ...identities.child, role: "Children", admin: false },
-      { ...identities.parent, role: "Parents", admin: false },
+      { ...identities.admin, admin: true, role: "Parents" },
+      { ...identities.child, admin: false, role: "Children" },
+      { ...identities.parent, admin: false, role: "Parents" },
     ];
     setupSafetyChecks = await submitInitialAccountsWithSafetyChecks(
       page,
@@ -131,8 +131,7 @@ When(
 
 Then(
   "Bnest warns that later account management and password recovery are unavailable",
-  ({ page }) => {
-    void page;
+  ({ page: _page }) => {
     expect(setupSafetyChecks.sawIrreversibleWarning).toBe(true);
   },
 );
@@ -140,8 +139,10 @@ Then(
 Then(
   "setup and public registration are unavailable afterward",
   async ({ page }) => {
-    expect((await page.request.get("/setup")).status()).toBe(404);
-    expect((await page.request.get("/register")).status()).toBe(404);
+    const setupResponse = await page.request.get("/setup");
+    expect(setupResponse.status()).toBe(HTTP_NOT_FOUND);
+    const registerResponse = await page.request.get("/register");
+    expect(registerResponse.status()).toBe(HTTP_NOT_FOUND);
   },
 );
 
@@ -208,7 +209,7 @@ Then("the user lands on {string}", async ({ page }, path: string) => {
 // --- Wrong logins (BN-HTTP-07, BN-AUTH-03) ---------------------------------------
 
 async function attemptLogin(
-  page: import("@playwright/test").Page,
+  page: Page,
   username: string,
   password: string,
 ): Promise<void> {
