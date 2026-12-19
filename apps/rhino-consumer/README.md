@@ -30,16 +30,16 @@ and takes about a second; every run after that resolves from the cache in tens o
 Run from the repository root:
 
 ```console
-$ npm exec -- nx run rhino-consumer:test:repo
-$ npm exec -- nx run rhino-consumer:test:integration
-$ npm exec -- nx run rhino-consumer:test:behaviour:coverage
+$ pnpm exec nx run rhino-consumer:test:repo
+$ pnpm exec nx run rhino-consumer:test:integration
+$ pnpm exec nx run rhino-consumer:test:behaviour:coverage
 ```
 
 Heavy or repeated local runs go through the
 [HIPPO guard](../../repo-governance/development/resource-aware-development.md):
 
 ```console
-$ ./hippo run --class ephemeral --resource-tier standard --disk-path . -- npm exec -- nx run rhino-consumer:test:repo
+$ ./hippo run --class ephemeral --resource-tier standard --disk-path . -- pnpm exec nx run rhino-consumer:test:repo
 ```
 
 ### `test:repo`

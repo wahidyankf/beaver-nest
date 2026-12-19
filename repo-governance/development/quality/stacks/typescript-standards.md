@@ -79,9 +79,9 @@ unit test, never integration evidence. Whether coverage has a floor is recorded 
 
 ## Illustrative Example
 
-As an illustration only: `typescript-eslint`'s type-checked configuration enforces `no-explicit-any`, the `no-unsafe-*`
-rules, `no-non-null-assertion`, and `no-floating-promises`; Prettier formats, with `eslint-config-prettier` disabling
-overlapping rules; and `tsc --noEmit` is the type check.
+As an illustration only: oxlint's type-aware TypeScript rules enforce `no-explicit-any`, the `no-unsafe-*` rules,
+`no-non-null-assertion`, and `no-floating-promises`; oxfmt formats, and no lint rule asks for another layout; and
+`tsc --noEmit` is the type check.
 
 ## Enforcement
 

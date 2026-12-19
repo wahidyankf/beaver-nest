@@ -10,7 +10,7 @@ strictDepBuilds: true
 # `pnpm run` refuses to start on a stale node_modules.
 verifyDepsBeforeRun: error
 allowBuilds:
-  # The Nx postinstall step, which npm ran before the migration; Nx runs every task target in this repository.
+  # The Nx postinstall step, which the earlier installs also ran; Nx runs every task target in this repository.
   nx: true
   # Builds the file watcher from source only when no prebuilt binary matches; the Tailwind CLI uses it.
   "@parcel/watcher": true

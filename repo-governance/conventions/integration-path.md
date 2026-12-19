@@ -12,7 +12,7 @@ pushes, and branch deletion for every actor, including the repository owner.
 - Do the work on a branch dedicated to it, in a Git worktree created under `worktrees/<name>/` at the repository root.
   That directory is ignored apart from its placeholder, so a worktree never enters history.
 - Initialize a new worktree from its own root, before any Git mutation or Nx target runs in it, with
-  `./hippo run --class transactional --resource-tier standard --disk-path . -- npm install`. That installs the
+  `./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install`. That installs the
   checkout's dependencies, activates its Husky hooks, and
   [generates its agent adapters](coding-harness-contract/002-machine-local-adapters.md#generation-hooks); a worktree
   whose hooks were never activated pushes unverified work.

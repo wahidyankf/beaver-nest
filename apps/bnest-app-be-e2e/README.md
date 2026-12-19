@@ -24,10 +24,10 @@ Install the repository dependencies and Playwright's Chromium browser, then run 
 through the workspace [HIPPO](../../repo-governance/development/resource-aware-development.md):
 
 ```sh
-npm install
-npm exec -- playwright install chromium
+pnpm install
+pnpm exec playwright install chromium
 ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p bnest-app-be-e2e -t test:quick
+  pnpm exec nx run -p bnest-app-be-e2e -t test:quick
 ```
 
 `test:quick` owns and runs these fail-fast checks in order, without depending on the application's complete quick gate:
@@ -51,8 +51,8 @@ measures complete feature-to-binding coverage without collecting numeric TypeScr
 browser. `test:e2e` is intentionally excluded from `test:quick` because browser tests are slow by nature.
 
 `test:e2e` runs in the scheduled job `bnest-test-e2e-be`, which has a 40-minute timeout. The timeout rests on a measured
-figure: the suite's 124 tests took 167 s of wall time on the test host, and 40 minutes leaves room for setup (npm ci,
-mix deps, Playwright, and Caddy), which is estimated at 10 to 15 minutes.
+figure: the suite's 124 tests took 167 s of wall time on the test host, and 40 minutes leaves room for setup
+(pnpm install, mix deps, Playwright, and Caddy), which is estimated at 10 to 15 minutes.
 
 ## Authoring Behaviours
 

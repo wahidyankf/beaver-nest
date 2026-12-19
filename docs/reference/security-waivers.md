@@ -7,18 +7,17 @@ recorded the minimum-age and date-cutoff exception for retriever v0.4.2 and the 
 exceptions require the owner's authorization. Ages are counted on 2026-12-12. The absinthe,
 phoenix_live_view and retriever rows count on 2026-12-18.
 
-| Package               | Locked  | Released   | Age (days) | Reason                                 |
-| --------------------- | ------- | ---------- | ---------- | -------------------------------------- |
-| phoenix               | 1.8.18  | 2026-12-10 | 2          | Closes 3 advisories of 1.8.11          |
-| phoenix_live_view     | 1.2.17  | 2026-12-14 | 4          | Closes 3 advisories of 1.2.16          |
-| absinthe              | 1.14.2  | 2026-12-11 | 7          | Closes 9 advisories of 1.12.0          |
-| hpax                  | 1.1.1   | 2026-12-11 | 1          | Closes 3 advisories of 1.0.4           |
-| yaml_elixir           | 2.13.0  | 2026-12-03 | 9          | Closes 1 advisory of 2.12.2            |
-| mdex                  | 0.15.1  | 2026-12-04 | 8          | Closes 10 advisories of 0.14.6         |
-| mdex_native           | 0.3.6   | 2026-12-04 | 8          | Required by mdex 0.15.1                |
-| mint                  | 1.12.0  | 2026-12-12 | 0          | Closes 5 advisories of 1.10.2          |
-| minimatch (lint tool) | 11.0.12 | 2026-12-08 | 4          | Owner direction; no advisory closed    |
-| retriever (CLI tool)  | v0.4.2  | 2026-12-17 | 1          | `--text -`, `--confirm`, address check |
+| Package              | Locked | Released   | Age (days) | Reason                                 |
+| -------------------- | ------ | ---------- | ---------- | -------------------------------------- |
+| phoenix              | 1.8.18 | 2026-12-10 | 2          | Closes 3 advisories of 1.8.11          |
+| phoenix_live_view    | 1.2.17 | 2026-12-14 | 4          | Closes 3 advisories of 1.2.16          |
+| absinthe             | 1.14.2 | 2026-12-11 | 7          | Closes 9 advisories of 1.12.0          |
+| hpax                 | 1.1.1  | 2026-12-11 | 1          | Closes 3 advisories of 1.0.4           |
+| yaml_elixir          | 2.13.0 | 2026-12-03 | 9          | Closes 1 advisory of 2.12.2            |
+| mdex                 | 0.15.1 | 2026-12-04 | 8          | Closes 10 advisories of 0.14.6         |
+| mdex_native          | 0.3.6  | 2026-12-04 | 8          | Required by mdex 0.15.1                |
+| mint                 | 1.12.0 | 2026-12-12 | 0          | Closes 5 advisories of 1.10.2          |
+| retriever (CLI tool) | v0.4.2 | 2026-12-17 | 1          | `--text -`, `--confirm`, address check |
 
 ## Advisory IDs
 
@@ -48,13 +47,22 @@ phoenix_live_view and retriever rows count on 2026-12-18.
   SHA256SUMS. The repository's `./retriever` wrapper is a local integration with additional cache-directory ownership
   checks and refusal of local-file commands. Its lint and wrapper-test gate verify those safeguards; the binary is
   pinned separately.
-- minimatch 11.0.12 is kept on the owner's direction. The 10.x line has two advisories, and 11.0.11 is clean.
+- minimatch 11.0.12 was kept for the ESLint lint tool on the owner's direction. That tool is gone with the move to
+  oxlint, so the row is retired. The pnpm tree lifts minimatch 7.x to 10.x through an override to 11.0.10 (18 days),
+  which `pnpm audit` reports clean.
+- The pnpm migration (2026-12-19) bumps nx to 23.3.0 (72 days), happy-dom to 21.0.4 (59 days), and vitest and
+  @vitest/coverage-v8 to 5.0.5 (64 days), and sets `@types/node` to 24.19.2 (71 days). Overrides in
+  `pnpm-workspace.yaml` lift transitive packages to the lowest release that closes every advisory `pnpm audit`
+  reported: dompurify 3.5.0 (26 days), fast-uri 3.1.9 (60), js-yaml 4.3.2 (114), katex 0.18.2 (132), minimatch 11.0.10
+  (18), semver 7.8.6 (46), source-map-js 1.2.2 (79), undici 7.30.1 (64), vite 8.3.7 (39), and ws 8.23.0 (36). Ages are
+  counted on 2026-12-19; each is at least 14 days old, so none needs a waiver.
 - cross-spawn 7.1.1 was published on 2026-11-28 at 23:09 UTC. The owner's date rule accepts it, but by clock time it is
   about 13.5 days old on 2026-12-12, which is the closest case. The owner can ask for 7.1.0 instead.
 - Packages that need no waiver: swoosh 1.30.0 (24 days, the oldest release that accepts idna 8.x), idna 8.0.0 (30 days),
-  websock 0.5.3 (2023), acorn 8.19.0, brace-expansion 5.1.0, eslint-scope 9.1.2, flatted 3.4.4.
+  websock 0.5.3 (2023). acorn 8.19.0, brace-expansion 5.1.0, eslint-scope 9.1.2, and flatted 3.4.4 were the ESLint
+  lint tool's and left with it.
 
 ## Proof
 
-`mix hex.audit --check-unused-ignores` and `mix deps.audit` run in `lint` for the app. `npm audit` on the lint tool
-reports no vulnerabilities.
+`mix hex.audit --check-unused-ignores` and `mix deps.audit` run in `lint` for the app.
+`pnpm audit --audit-level=moderate` on the root tree reports no known vulnerabilities.

@@ -19,7 +19,7 @@ Use this workflow to evaluate whether the harnesses `repo-config.yml` declares c
 Record `git status --short` and resolve the project configuration:
 
 ```sh
-npm exec -- nx show project rhino-consumer --json
+pnpm exec nx show project rhino-consumer --json
 ```
 
 Confirm that `test:repo` runs `./rhino gate run --surface pre-push`, which reaches the `public-safety-range` gate entry
@@ -35,7 +35,7 @@ Confirm the intended sources and adapters before interpreting the gate:
 - every `agents/<name>.md`, its selected native adapters (generated on each machine, so generate before reading them),
   and canonical main-session routes; and
 - shared `.mcp.json` (also read natively by Command Code) and `opencode.json` declarations for the credential-free
-  `npx nx mcp` capability; the `.codex/config.toml` entry is outside the reconciled roster.
+  `pnpm exec nx mcp` capability; the `.codex/config.toml` entry is outside the reconciled roster.
 
 Do not infer parity from matching names or counts. Content digests, canonical routes, native permissions, denies,
 constraints, and executable behaviour remain authoritative.
@@ -60,7 +60,7 @@ bootstrap that resolves it:
 
 ```sh
 ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p rhino-consumer -t test:integration
+  pnpm exec nx run -p rhino-consumer -t test:integration
 ```
 
 RHINO's own unit, integration, and process-level proof runs in [its repository](https://github.com/wahidyankf/rhino)

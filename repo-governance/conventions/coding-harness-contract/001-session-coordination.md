@@ -8,7 +8,7 @@ when_to_use: Use when changing the Command Code profile, its native agent select
 The [coding-harness contract](../coding-harness-contract.md) remains authoritative for parity.
 
 Command Code reads root `AGENTS.md`, `.agents/skills/`, and the shared `.mcp.json` natively. The existing `nx-mcp`
-entry supplies the credential-free `npx nx mcp` capability; create no duplicate instruction, skill, or MCP bridge.
+entry supplies the credential-free `pnpm exec nx mcp` capability; create no duplicate instruction, skill, or MCP bridge.
 
 Select every canonical leaf for `.commandcode/agents/`, excluding exactly roles declaring `subagent` or nonempty
 `dispatches`. The main-session role here is `swe-orchestrator`: read its complete canonical definition there and follow

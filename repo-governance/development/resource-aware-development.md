@@ -9,7 +9,7 @@ invocations. A dispatched payload's one guard sits on the target host, never loc
 Give local compute exactly one guard with a disk path:
 
 ```sh
-./hippo run --class ephemeral --resource-tier standard --disk-path . -- npm exec -- nx run -p <project> -t <target>
+./hippo run --class ephemeral --resource-tier standard --disk-path . -- pnpm exec nx run -p <project> -t <target>
 ```
 
 Targets owning a service or port lease own the guard; callers never wrap them again. Recovery and status stay direct.

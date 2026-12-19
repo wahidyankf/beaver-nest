@@ -16,13 +16,13 @@ Use this workflow to expose the stable loopback Caddy proxy privately through a 
 
 ## Procedure
 
-1. Install and verify Caddy through `npm exec -- nx run -p bnest-app -t proxy:install`; it listens on loopback port
+1. Install and verify Caddy through `pnpm exec nx run -p bnest-app -t proxy:install`; it listens on loopback port
    `4100` and owns the active Phoenix upstream.
-2. Run `BNEST_TAILNET_BACKEND_PORT=4100 npm run tailnet:up` once to create or refresh the background HTTPS root proxy.
-3. Run `npm run tailnet:status` and confirm it forwards HTTPS to loopback port `4100`.
+2. Run `BNEST_TAILNET_BACKEND_PORT=4100 pnpm run tailnet:up` once to create or refresh the background HTTPS root proxy.
+3. Run `pnpm run tailnet:status` and confirm it forwards HTTPS to loopback port `4100`.
 4. Start, prepare, promote, or retire Phoenix independently through the Nx deployment targets. A backend change must not
    stop or reconfigure the Tailnet proxy.
-5. Run `npm run tailnet:down` only when tailnet access should be removed. The target must remove the repository-owned
+5. Run `pnpm run tailnet:down` only when tailnet access should be removed. The target must remove the repository-owned
    root mount without resetting unrelated Tailscale Serve configuration.
 
 The first `tailnet:up` may require interactive tailnet approval to enable HTTPS certificates. Complete that approval
@@ -37,5 +37,5 @@ before retrying the target.
 - During an interruption-tolerant app restart, confirm the proxy configuration remains present and the HTTPS endpoint
   recovers after the local server returns.
 
-If HTTPS returns a proxy error, inspect `npm run tailnet:status` and the app-server pane separately. Repair only the
+If HTTPS returns a proxy error, inspect `pnpm run tailnet:status` and the app-server pane separately. Repair only the
 failed lifecycle.

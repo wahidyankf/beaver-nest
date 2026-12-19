@@ -29,10 +29,10 @@ Install the repository dependencies and Playwright's Chromium browser, then run 
 through the workspace [HIPPO](../../repo-governance/development/resource-aware-development.md):
 
 ```sh
-npm install
-npm exec -- playwright install chromium
+pnpm install
+pnpm exec playwright install chromium
 ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  npm exec -- nx run -p bnest-app-fe-e2e -t test:quick
+  pnpm exec nx run -p bnest-app-fe-e2e -t test:quick
 ```
 
 `test:quick` owns and runs these fail-fast checks in order, without depending on the application's complete quick gate:
@@ -74,9 +74,9 @@ entries `test-e2e-fe-chromium`, `test-e2e-fe-tablet-chromium` and `test-e2e-fe-m
 `--project` to the target, so together they cover every project. A single serial run of all three took about 51 minutes
 of suite time (1475 tests), too close to a 60-minute limit. The projects are independent of one another, so each runs in
 its own job with a 40-minute timeout. The timeout rests on measured figures: on the test host one project needs 22 to 25
-minutes of test time (chromium 25, tablet-chromium 22, mobile-chromium 22), and setup (npm ci, mix deps, Playwright, and
-Caddy) takes about 6 minutes. Each run also runs the one-time setup scenario. A single worker is required inside one
-run, because the server, the SQLite state and the Caddy candidate slots are shared.
+minutes of test time (chromium 25, tablet-chromium 22, mobile-chromium 22), and setup (pnpm install, mix deps,
+Playwright, and Caddy) takes about 6 minutes. Each run also runs the one-time setup scenario. A single worker is
+required inside one run, because the server, the SQLite state and the Caddy candidate slots are shared.
 
 RHINO discards the output of a failing child gate. So `tools/run-e2e.mts` also writes the whole Playwright output to
 `test-results/e2e-output.log` in this directory, and the config adds an HTML report in `playwright-report/` and keeps a
@@ -105,8 +105,8 @@ During development, follow the [end-to-end testing standard](../../repo-governan
 and run only cases plausibly affected by the change. Pass a scenario-title or tag `--grep` filter through the Nx target:
 
 ```sh
-npm exec -- nx run -p bnest-app-fe-e2e -t test:e2e -- --grep "An automatic LiveView reconnect"
-npm exec -- nx run -p bnest-app-fe-e2e -t test:e2e -- --project chromium \
+pnpm exec nx run -p bnest-app-fe-e2e -t test:e2e -- --grep "An automatic LiveView reconnect"
+pnpm exec nx run -p bnest-app-fe-e2e -t test:e2e -- --project chromium \
   --grep "Ten synthetic visitors preserve recoverable state"
 ```
 

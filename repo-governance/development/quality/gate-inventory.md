@@ -10,8 +10,8 @@ because it includes the static behaviour check.
 
 | Gate                          | Surface        | Scope         | Command [6]                      | Tests            |
 | ----------------------------- | -------------- | ------------- | -------------------------------- | ---------------- |
-| `format-staged`               | `pre-commit`   | changed files | `prettier --write` [1]           | none             |
-| `format-staged`               | `pull-request` | changed files | `prettier --write` [2]           | none             |
+| `format-staged`               | `pre-commit`   | changed files | `oxfmt --write` [1]              | none             |
+| `format-staged`               | `pull-request` | changed files | `oxfmt --write` [2]              | none             |
 | `tracked-paths`               | `pre-commit`   | global        | `check-tracked-paths.sh` [8]     | none             |
 | `tracked-paths`               | `pull-request` | global        | `check-tracked-paths.sh` [8]     | none             |
 | `commit-message`              | `commit-msg`   | changed files | `check-commit-message.sh`        | none             |
@@ -36,7 +36,7 @@ because it includes the static behaviour check.
 | `internal-links`              | `pull-request` | global        | `md internal-link validate`      | none             |
 | `mermaid`                     | `pull-request` | global        | `md mermaid validate`            | none             |
 | `markdownlint`                | `pull-request` | global        | `markdownlint-cli2`              | none             |
-| `prettier-check`              | `pull-request` | global        | `prettier --check`               | none             |
+| `format-check`                | `pull-request` | global        | `oxfmt --check`                  | none             |
 | `format-elixir`               | `pull-request` | project       | `bnest-app` `format`             | none             |
 | `commit-history`              | `pull-request` | changed files | `commitlint` over range          | none             |
 | `behaviour-coverage`          | `pull-request` | global        | `behaviour coverage validate`    | none, static     |
@@ -59,7 +59,7 @@ because it includes the static behaviour check.
 3. Over the explicit pull-request range.
 4. The `governance` commands run as `./rhino governance <name> validate`.
 5. Then the hook tests `.commandcode/hooks/policy-hooks.test.sh` and `.muse/hooks/run-policy-hook.test.sh`.
-6. Command shows `<project> <target>`, which runs `npm exec --no -- nx run -p <project> -t <target>`. The
+6. Command shows `<project> <target>`, which runs `pnpm exec nx run -p <project> -t <target>`. The
    `test-integration` row runs `scripts/run-integration-sequential.sh`, which runs one `nx run -p <project> -t
    test:integration` after another so the wall-clock gates never share the CPU. Each `test-e2e-fe-*` row adds
    `-- --workers=1 --project=<name>`; it

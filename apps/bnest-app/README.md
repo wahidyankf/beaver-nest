@@ -58,68 +58,68 @@ NIF from source with a Rust toolchain on a platform that has no precompiled file
 Run project tasks from the repository root:
 
 - **Build browser assets for tests**
-  - Command: `npm exec -- nx run -p bnest-app -t assets:build`
+  - Command: `pnpm exec nx run -p bnest-app -t assets:build`
 - **Start the stable development server**
-  - Command: `npm exec -- nx run -p bnest-app -t serve`
+  - Command: `pnpm exec nx run -p bnest-app -t serve`
 - **Install the stable local Caddy proxy**
-  - Command: `npm exec -- nx run -p bnest-app -t proxy:install`
+  - Command: `pnpm exec nx run -p bnest-app -t proxy:install`
 - **Inspect deployment routing**
-  - Command: `npm exec -- nx run -p bnest-app -t proxy:status`
+  - Command: `pnpm exec nx run -p bnest-app -t proxy:status`
 - **Build an immutable candidate release**
-  - Command: `npm exec -- nx run -p bnest-app -t release:build`
+  - Command: `pnpm exec nx run -p bnest-app -t release:build`
 - **Test the release transaction**
-  - Command: `npm exec -- nx run -p bnest-app -t release:test`
+  - Command: `pnpm exec nx run -p bnest-app -t release:test`
   - Runs inside `test:unit`, except the dev-server integration test `development commands integration: start serves
     the app on its loopback port`. That test runs the real `./hippo` and `mix`, so only `release:integration` runs it.
     The other integration-named tests put doubles for Caddy, Homebrew, `launchctl`, `systemctl` and `curl` first on
     `PATH`; none of them binds the Caddy admin port (2019).
   - `release:integration` runs only the integration-named tests, selected by name, including the excluded test.
 - **Run one deterministic release**
-  - Command: `npm exec -- nx run -p bnest-app -t release:run -- --revision <sha>`
+  - Command: `pnpm exec nx run -p bnest-app -t release:run -- --revision <sha>`
 - **Start an inactive release slot**
-  - Command: `npm exec -- nx run -p bnest-app -t deploy:prepare -- --slot green --revision <sha>`
+  - Command: `pnpm exec nx run -p bnest-app -t deploy:prepare -- --slot green --revision <sha>`
 - **Gracefully promote a release slot**
-  - Command: `npm exec -- nx run -p bnest-app -t deploy:promote -- --slot green`
+  - Command: `pnpm exec nx run -p bnest-app -t deploy:promote -- --slot green`
 - **Route back to the previous slot**
-  - Command: `npm exec -- nx run -p bnest-app -t deploy:rollback`
+  - Command: `pnpm exec nx run -p bnest-app -t deploy:rollback`
 - **Stop a drained inactive slot**
-  - Command: `npm exec -- nx run -p bnest-app -t deploy:retire -- --slot blue`
+  - Command: `pnpm exec nx run -p bnest-app -t deploy:retire -- --slot blue`
 - **Enable persistent tailnet HTTPS**
-  - Command: `npm exec -- nx run -p bnest-app -t tailnet:up`
+  - Command: `pnpm exec nx run -p bnest-app -t tailnet:up`
 - **Inspect the tailnet proxy**
-  - Command: `npm exec -- nx run -p bnest-app -t tailnet:status`
+  - Command: `pnpm exec nx run -p bnest-app -t tailnet:status`
 - **Disable the tailnet proxy**
-  - Command: `npm exec -- nx run -p bnest-app -t tailnet:down`
+  - Command: `pnpm exec nx run -p bnest-app -t tailnet:down`
 - **Run the complete quick suite**
-  - Command: `npm exec -- nx run -p bnest-app -t test:quick`
+  - Command: `pnpm exec nx run -p bnest-app -t test:quick`
 - **Run unit scenarios with coverage**
-  - Command: `npm exec -- nx run -p bnest-app -t test:unit`
+  - Command: `pnpm exec nx run -p bnest-app -t test:unit`
 - **Run integration scenarios and the layering scan**
-  - Command: `npm exec -- nx run -p bnest-app -t test:integration`
+  - Command: `pnpm exec nx run -p bnest-app -t test:integration`
 - **Prove real Codex consumption (dev only)**
-  - Command: `npm exec -- nx run -p bnest-app -t test:live`
+  - Command: `pnpm exec nx run -p bnest-app -t test:live`
 - **Run the behaviour binding checks**
-  - Command: `npm exec -- nx run -p bnest-app -t test:behaviour:verify`
+  - Command: `pnpm exec nx run -p bnest-app -t test:behaviour:verify`
 - **Check the behaviour corpus statically**
-  - Command: `npm exec -- nx run -p bnest-app -t test:behaviour:coverage`
+  - Command: `pnpm exec nx run -p bnest-app -t test:behaviour:coverage`
 - **Run type and module-boundary checks**
-  - Command: `npm exec -- nx run -p bnest-app -t typecheck`
+  - Command: `pnpm exec nx run -p bnest-app -t typecheck`
 - **Run all linters**
-  - Command: `npm exec -- nx run -p bnest-app -t lint`
+  - Command: `pnpm exec nx run -p bnest-app -t lint`
 - **Check Elixir and HEEx formatting**
-  - Command: `npm exec -- nx run -p bnest-app -t format`
+  - Command: `pnpm exec nx run -p bnest-app -t format`
 - **Audit runtime schemas without values**
-  - Command: `npm exec -- nx run -p bnest-app -t schema:audit`
+  - Command: `pnpm exec nx run -p bnest-app -t schema:audit`
 - **Benchmark the password verifier**
-  - Command: `npm exec -- nx run -p bnest-app -t identity:benchmark`
+  - Command: `pnpm exec nx run -p bnest-app -t identity:benchmark`
 - **Relocate authoritative SQLite data**
-  - Command: `npm exec -- nx run -p bnest-app -t storage:relocate`
+  - Command: `pnpm exec nx run -p bnest-app -t storage:relocate`
 - **Retire verified legacy storage**
-  - Command: `npm exec -- nx run -p bnest-app -t storage:retire -- --root <root> --generation <generation>`
+  - Command: `pnpm exec nx run -p bnest-app -t storage:retire -- --root <root> --generation <generation>`
 - **Purge legacy production test records**
-  - Command: `npm exec -- nx run -p bnest-app -t storage:purge-test-data -- --generation <generation>`
+  - Command: `pnpm exec nx run -p bnest-app -t storage:purge-test-data -- --generation <generation>`
 - **Clean stale isolated test data**
-  - Command: `npm exec -- nx run -p bnest-app -t test-data:cleanup`
+  - Command: `pnpm exec nx run -p bnest-app -t test-data:cleanup`
 
 Run compute-bearing rows through `./hippo run --class ephemeral --resource-tier standard --disk-path . -- <command>` and
 the repository [HIPPO](../../repo-governance/development/resource-aware-development.md); `serve`, managed release, and
@@ -138,7 +138,7 @@ CLI on PATH and never runs in CI — its tests carry the `ci-exempt` tag, the PR
 `test:integration` excludes the tag — so run it by hand from the repository root before trusting a Codex-related change:
 
 ```sh
-rtk ./hippo run --class ephemeral --resource-tier standard --disk-path . -- npm exec -- nx run -p bnest-app -t test:live
+rtk ./hippo run --class ephemeral --resource-tier standard --disk-path . -- pnpm exec nx run -p bnest-app -t test:live
 ```
 
 When resolving the host CLI, Bnest deliberately ignores `codex` binaries found inside `node_modules`, because that shim
@@ -148,7 +148,7 @@ Dependabot raises one grouped `@openai/codex*` bump a week so the pinned SDK fal
 merges only through the normal PR quality gate. Browser E2E never catches a Codex contract change — the E2E servers
 deliberately fail closed to the fixture runner and session — so drift is caught locally by the integration contract
 tests in `test/integration/bnest_app/codex_chat/chat_instructions_test.exs` and the `ci-exempt` live suite; before
-merging a Codex-bump PR, run that contract file through the integration layer and `npm run test:live` locally.
+merging a Codex-bump PR, run that contract file through the integration layer and `pnpm run test:live` locally.
 
 The deployment targets require machine-local `BNEST_DEPLOY_ROOT`, `BNEST_RUNTIME_ROOT`, `BNEST_DEPLOY_COOKIE_FILE`,
 `BNEST_DEPLOY_SECRET_KEY_BASE_FILE`, and a bare-HTTPS `BNEST_PRODUCTION_ORIGIN` outside this repository; the managed

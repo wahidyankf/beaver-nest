@@ -57,13 +57,13 @@ Use this workflow to promote a verified Bnest Phoenix release without requiring 
 Use package-manager-prefixed Nx targets.
 
 ```sh
-npm exec -- nx run -p bnest-app -t proxy:status
-npm exec -- nx run -p bnest-app -t release:test
-npm exec -- nx run -p bnest-app -t release:run -- --revision <sha>
-npm exec -- nx run -p bnest-app -t release:build
-npm exec -- nx run -p bnest-app -t deploy:prepare -- --slot <inactive-slot> --revision <sha>
-npm exec -- nx run -p bnest-app -t deploy:promote -- --slot <inactive-slot>
-npm exec -- nx run -p bnest-app -t proxy:status
+pnpm exec nx run -p bnest-app -t proxy:status
+pnpm exec nx run -p bnest-app -t release:test
+pnpm exec nx run -p bnest-app -t release:run -- --revision <sha>
+pnpm exec nx run -p bnest-app -t release:build
+pnpm exec nx run -p bnest-app -t deploy:prepare -- --slot <inactive-slot> --revision <sha>
+pnpm exec nx run -p bnest-app -t deploy:promote -- --slot <inactive-slot>
+pnpm exec nx run -p bnest-app -t proxy:status
 ```
 
 ## Recovery

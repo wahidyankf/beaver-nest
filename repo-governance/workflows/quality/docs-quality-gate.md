@@ -26,7 +26,7 @@ The checker reports none of these properties. The entry and exit checks run thei
 
 | Property                   | Owned by                  | This repository runs                      |
 | -------------------------- | ------------------------- | ----------------------------------------- |
-| Markdown formatting        | the formatter             | `prettier --check`                        |
+| Markdown formatting        | the formatter             | `oxfmt --check`                           |
 | Internal links and anchors | the link validator        | `rhino md internal-link validate`         |
 | Word budgets               | the word-budget validator | `rhino governance word-budget validate`   |
 | Directory maps             | the map validator         | `rhino governance directory-map validate` |
