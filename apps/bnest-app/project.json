@@ -214,6 +214,10 @@
           {
             "command": "pnpm exec tsc --project ../../scripts/tsconfig.json --noEmit",
             "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec tsc --project ../../tsconfig.json --noEmit",
+            "forwardAllArgs": false
           }
         ],
         "cwd": "apps/bnest-app",

@@ -1,0 +1,26 @@
+{
+  "$comment": "Type scope for the policy copies synced from ose-rules: they keep ose-rules' compiler options, with bundler resolution because this package is not an ES module package, and the bnest-app typecheck target runs tsc -p over this file. scripts/tsconfig.json covers the repository's own scripts.",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "allowImportingTsExtensions": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "skipLibCheck": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true
+  },
+  "include": [
+    "scripts/agent-policy-*.mjs",
+    "scripts/agent-policy-client.ts",
+    "scripts/agent-secret-guard.mjs",
+    ".opencode/plugins/**/*",
+    ".pi/extensions/**/*"
+  ]
+}

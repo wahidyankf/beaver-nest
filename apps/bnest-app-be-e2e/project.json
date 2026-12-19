@@ -32,7 +32,7 @@
         "{projectRoot}/**/*",
         "{workspaceRoot}/specs/apps/bnest/app-be/behaviours/**/*.feature",
         "{workspaceRoot}/package.json",
-        "{workspaceRoot}/package-lock.json"
+        "{workspaceRoot}/pnpm-lock.yaml"
       ],
       "outputs": ["{projectRoot}/.features-gen"],
       "options": {

@@ -51,7 +51,7 @@ phoenix_live_view and retriever rows count on 2026-12-18.
   oxlint, so the row is retired. The pnpm tree lifts minimatch 7.x to 10.x through an override to 11.0.10 (18 days),
   which `pnpm audit` reports clean.
 - The pnpm migration (2026-12-19) bumps nx to 23.3.0 (72 days), happy-dom to 21.0.4 (59 days), and vitest and
-  @vitest/coverage-v8 to 5.0.5 (64 days), and sets `@types/node` to 24.19.2 (71 days). Overrides in
+  @vitest/coverage-v8 to 5.0.5 (64 days), and sets `@types/node` to 26.6.5 (71 days). Overrides in
   `pnpm-workspace.yaml` lift transitive packages to the lowest release that closes every advisory `pnpm audit`
   reported: dompurify 3.5.0 (26 days), fast-uri 3.1.9 (60), js-yaml 4.3.2 (114), katex 0.18.2 (132), minimatch 11.0.10
   (18), semver 7.8.6 (46), source-map-js 1.2.2 (79), undici 7.30.1 (64), vite 8.3.7 (39), and ws 8.23.0 (36). Ages are

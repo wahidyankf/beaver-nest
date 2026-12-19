@@ -1,4 +1,5 @@
 {
   "extends": "../apps/bnest-app/tools/tsconfig.json",
-  "include": ["*.mjs", "../.agents/skills/monitor-ci/scripts/*.mjs"]
+  "include": ["*.mjs", "../.agents/skills/monitor-ci/scripts/*.mjs"],
+  "exclude": ["agent-policy-*.mjs", "agent-secret-guard.mjs"]
 }
