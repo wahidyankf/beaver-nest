@@ -78,8 +78,8 @@ longer shows is unfinished work.
 Archival is one transaction, in this order:
 
 1. confirm the recorded execution verdict permits it;
-2. confirm the project's Design Documents and the affected `specs/` architecture files match the result, per
-   [Project Pages](010-project-pages.md);
+2. confirm the affected Design Documents, collection System Landscape, and `specs/` architecture files match the
+   result, per [Project Pages](010-project-pages.md);
 3. set the TP's status line to `Status: Done`; and
 4. correct every live statement that still describes the plan as active.
 

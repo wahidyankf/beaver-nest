@@ -44,7 +44,9 @@ accepted record changes.
   the reference. Extends 002 Decision 2 and 003 Decision 4. No code changed yet.
 - [008. Single-stage release with no family-chat flags](008-single-stage-release-no-family-chat-flags.md)
   (Accepted) removes `BNEST_FAMILY_CHAT_ENABLED`, `BNEST_FAMILY_CHAT_REPLY_ENABLED`, the room gate, and the
-  entire experience release stage: every release ships the room and its replies live from first promotion.
+  entire experience release stage: every release ships the room and its replies live from first promotion. Supersedes
+  the release procedures of historical tech-docs 007/009 and the release-stage flag posture brief. Those records remain
+  as history.
 - [009. Codex image attachments, stored as files beside the database](009-codex-image-attachments.md) (Accepted) lets a
   visitor attach up to four PNG, JPEG, GIF or WebP photos, from the photo library or the camera, to a Codex message. The
   server checks each photo's bytes and size, keeps the files beside the database with no table or migration, serves them

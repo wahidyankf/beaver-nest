@@ -13,7 +13,7 @@ performed by [`plan-execution-check`](../../workflows/plan/plan-execution-check.
 | 4   | gates              | did every declared gate run and return a terminal result?                            |
 | 5   | cleanup            | are task-owned artifacts gone, and is their absence proven?                          |
 | 6   | knowledge capture  | is every learning promoted to a durable owner or discarded with a reason?            |
-| 7   | Design Documents   | do the Design Documents and architecture specs describe the system the work left?    |
+| 7   | Design Documents   | do the required wiki pages and architecture specs reflect the result?                |
 
 The order is fixed because each step assumes the previous one held. Checking evidence before checking scope produces
 findings about work that should not have been done — technically correct, and useless. Checking cleanup before checking
@@ -25,13 +25,14 @@ Reordering does not merely change the sequence of findings; it changes which fin
 
 The review records one terminal verdict. Archival proceeds only on a verdict that permits it.
 
-An unresolved acceptance criterion, an unproven cleanup, an unrouted learning, or a Design Document that does not match
+An unresolved acceptance criterion, an unproven cleanup, an unrouted learning, or an affected Design Document or System
+Landscape that does not match
 the delivered system blocks archival. The remedy is to
 resolve the item and re-run the review — never to archive with a note explaining what was left open.
 
 ## Why Review and Archival Are Separate Steps
 
-Archival is mechanical: confirm the Design Documents match, set `Status: Done`, and record the ledger row. It is the
+Archival is mechanical: confirm the affected pages match, set `Status: Done`, and record the ledger row. It is the
 kind of step that gets done quickly and without much thought, which is exactly why the thinking has to happen before it
 and be recorded as a verdict.
 

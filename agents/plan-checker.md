@@ -26,9 +26,9 @@ Audits a frozen plan draft and reports. It changes nothing.
 
 1. Read the Technical Plan through `./retriever` at the revision number the gate froze, per [Revisions and
    Ledger](../repo-governance/conventions/technical-plan/011-revisions-and-ledger.md). A moving draft cannot be audited.
-2. Check the TP's status line and the parts the
-   [Technical Plan Convention](../repo-governance/conventions/technical-plan.md#parts-of-a-tp) requires, and report
-   each gap as found. No plan structural validator exists, so this check is its own.
+2. Check the TP's status line, required parts, numbered technical companions, executor labels and deterministic
+   checklist proofs, per the [Technical Plan Convention](../repo-governance/conventions/technical-plan.md). Report
+   each structural gap; the checker owns this audit.
 3. Review what structure cannot reach: whether the acceptance criteria are testable and sufficient, whether
    `delivery.md` is executable by someone who was not present, whether the technical shape matches the work, and whether
    the six documents each answer their own question — for a bug-fix plan, whether its root cause carries checkable

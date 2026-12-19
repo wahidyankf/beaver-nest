@@ -64,4 +64,5 @@ archival](technical-plan/006-knowledge-capture-and-archival.md).
 
 A TP may propose architecture and behaviour, but `specs/` remains as-built truth. Execution updates every affected
 specification with the implementation under [specification maintenance](../development/specification-maintenance.md),
-and the project's wiki Design Documents to match, per [Project Pages](technical-plan/010-project-pages.md).
+and the affected wiki Design Documents and collection System Landscape to match, per
+[Project Pages](technical-plan/010-project-pages.md).

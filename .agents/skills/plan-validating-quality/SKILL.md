@@ -1,8 +1,7 @@
 ---
 name: plan-validating-quality
 description: >-
-  Guides judging whether a plan draft is complete, clear, and executable, beyond its structure: the Technical Plan's
-  status line and required parts.
+  Guides judging whether a Technical Plan draft has its required structure, is complete, clear, and executable.
 when_to_use: >-
   Use when auditing a plan draft before execution, or when extending the methodology a plan checker follows.
 compatibility: Requires read access to the repositories the plan will touch.
@@ -10,10 +9,9 @@ compatibility: Requires read access to the repositories the plan will touch.
 
 # Validating Plan Quality
 
-Structure is the TP's status line and the parts the
-[Technical Plan Convention](../../../repo-governance/conventions/technical-plan.md) requires, checked against the TP
-read at its frozen revision. This is about the part that is not: whether a structurally valid plan is actually a good
-one.
+Check the status line, required parts, numbered technical companions, executor labels and deterministic checklist
+proofs defined by the [Technical Plan Convention](../../../repo-governance/conventions/technical-plan.md) against
+the TP at its frozen revision. Then judge whether the structurally valid plan is executable and correct.
 
 ## Executable by Someone Who Was Not There
 

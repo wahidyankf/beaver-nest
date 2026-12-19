@@ -25,7 +25,8 @@ Audits what execution actually produced, against what the plan said it would.
 Read the Technical Plan through `./retriever` at the revision number the check froze, per [Revisions and
 Ledger](../repo-governance/conventions/technical-plan/011-revisions-and-ledger.md). Evaluate in this fixed order —
 scope, requirements, checklist evidence, gates, cleanup, knowledge capture, Design Documents — and return one terminal
-verdict, which the caller records in the [Technical Plan Ledger](../docs/reference/technical-plan-ledger.md).
+verdict, which the execution orchestrator records in the
+[Technical Plan Ledger](../docs/reference/technical-plan-ledger.md).
 
 The order is not stylistic. Each step assumes the previous held; checking evidence before scope produces correct
 findings about work that should not have been done.
@@ -39,9 +40,9 @@ An audit that reads only `delivery.md` confirms that the plan is consistent with
 
 ## Blocking Is the Default
 
-An unresolved acceptance criterion, an unproven cleanup, an unrouted learning, or a project Design Document that does
-not yet match the result blocks archival. Design Documents are the latest snapshot of the system, so a TP is set to
-`Status: Done` only after they match it, together with the affected `specs/apps/` `architecture.md` as-built files,
+An unresolved acceptance criterion, an unproven cleanup, an unrouted learning, or an affected Design Document or
+System Landscape that does not yet match the result blocks archival. A TP is set to `Status: Done` only after they
+match it, including required retired marks, together with the affected `specs/apps/` `architecture.md` as-built files,
 per [Project Pages](../repo-governance/conventions/technical-plan/010-project-pages.md). The verdict says so plainly
 rather than passing with a caveat.
 

@@ -3,8 +3,8 @@
 Archival of a Technical Plan (TP) means setting `Status: Done`, per the
 [Technical Plan Convention](../../conventions/technical-plan.md#status).
 
-1. Before the check, bring the project's Design Documents (the wiki pages `Context`, `Container`, and `Component`)
-   and the affected `specs/apps/**/architecture.md` files in line with the result, or record in the Delivery section
+1. Before the check, bring the affected Design Documents, including Deployment, the collection's System Landscape,
+   and `specs/apps/**/architecture.md` files in line with the result, or record in the Delivery section
    that none needed a change, per [Project Pages](../../conventions/technical-plan/010-project-pages.md).
 2. Run the [execution check](plan-execution-check.md) once every substantive item is terminal and require its verdict to
    permit `Status: Done`. Never re-run the quality gate here. Reconcile all items, criteria, learnings, specifications,
