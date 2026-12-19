@@ -42,7 +42,7 @@ await test("development commands: each Nx target runs the checks it names, in or
       [
         "mix format --check-formatted",
         "mix credo --strict",
-        "cd ../.. && pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware apps/bnest-app",
+        "cd ../.. && pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware --report-unused-disable-directives apps/bnest-app",
         "mix deps.unlock --check-unused",
         "mix hex.audit --check-unused-ignores",
         "node --test tools/hex-audit-waivers.test.mjs",

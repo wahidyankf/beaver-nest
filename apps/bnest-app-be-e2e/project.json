@@ -19,7 +19,7 @@
       }
     },
     "lint": {
-      "command": "pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware apps/bnest-app-be-e2e"
+      "command": "pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware --report-unused-disable-directives apps/bnest-app-be-e2e"
     },
     "test:behaviour:verify": {
       "executor": "nx:run-commands",

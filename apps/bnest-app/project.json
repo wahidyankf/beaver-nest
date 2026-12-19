@@ -252,7 +252,7 @@
             "forwardAllArgs": false
           },
           {
-            "command": "cd ../.. && pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware apps/bnest-app",
+            "command": "cd ../.. && pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware --report-unused-disable-directives apps/bnest-app",
             "forwardAllArgs": false
           },
           {

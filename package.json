@@ -12,7 +12,7 @@
     "tailnet:status": "pnpm exec nx run -p bnest-app -t tailnet:status",
     "tailnet:down": "pnpm exec nx run -p bnest-app -t tailnet:down",
     "format": "oxfmt --write .",
-    "lint": "./hippo run --class ephemeral --resource-tier standard --disk-path . -- oxlint -c .oxlintrc.json --deny-warnings --type-aware .",
+    "lint": "./hippo run --class ephemeral --resource-tier standard --disk-path . -- oxlint -c .oxlintrc.json --deny-warnings --type-aware --report-unused-disable-directives .",
     "test": "./hippo run --class ephemeral --resource-tier standard --disk-path . -- pnpm exec nx run -p bnest-app -t test:unit",
     "test:live": "./hippo run --class ephemeral --resource-tier standard --disk-path . -- pnpm exec nx run -p bnest-app -t test:live",
     "test:e2e:be": "./hippo run --class ephemeral --resource-tier standard --disk-path . -- pnpm exec nx run -p bnest-app-be-e2e -t test:e2e",

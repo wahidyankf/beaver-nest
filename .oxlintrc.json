@@ -1,7 +1,7 @@
 {
   // Canonical oxlint configuration for wkf projects. Every category runs at error; the rules below are the only
   // exception catalog. A rule is off only under one of the class headings (a) to (f), each with a one-line reason.
-  // Run as: oxlint -c .oxlintrc.json --deny-warnings --type-aware <paths>
+  // Run as: oxlint -c .oxlintrc.json --deny-warnings --type-aware --report-unused-disable-directives <paths>
   // Port gap: oxlint 1.97 has no naming-convention rule for type-like names (PascalCase).
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "node", "jsdoc"],

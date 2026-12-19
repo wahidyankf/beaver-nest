@@ -1061,6 +1061,7 @@ gates:
           - { literal: .oxlintrc.json }
           - { literal: --deny-warnings }
           - { literal: --type-aware }
+          - { literal: --report-unused-disable-directives }
           - { literal: . }
       run-on:
         pull-request:
