@@ -50,7 +50,7 @@ function expectedServer(serverValue: string): string {
 
 Given(
   "PORT is {string} and PHX_SERVER is {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, portValue: string, serverValue: string) => {
     carried = { portValue, serverValue };
   },
@@ -65,7 +65,7 @@ When("the runtime settings are derived", async () => {
 
 Then(
   "the HTTP port is {int} and the server is {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   async ({}, port: number, server: string) => {
     const portValue = required(carried.portValue, "PORT value");
     const serverValue = required(carried.serverValue, "PHX_SERVER value");

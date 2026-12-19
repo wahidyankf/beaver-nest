@@ -39,7 +39,7 @@ Given(
   async ({ browser }, _sender: string, count: number) => {
     await asAnotherMember(browser, instanceIdentities(), async (other) => {
       for (let index = 0; index < count; index += 1) {
-        // eslint-disable-next-line no-await-in-loop -- each message is posted after the one before it, so the order is the history's order.
+        // oxlint-disable-next-line eslint/no-await-in-loop -- each message is posted after the one before it, so the order is the history's order.
         await postMessage(other, `Later note ${index}`);
       }
     });
@@ -67,7 +67,7 @@ When(
   async ({ page }, key: string, text: string) => {
     for (let press = 0; press < 40; press += 1) {
       // Each check reads the focus after the key before it, so the presses run one after another.
-      // eslint-disable-next-line no-await-in-loop -- the stop is read after each press, so the checks cannot overlap.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- the stop is read after each press, so the checks cannot overlap.
       const stopped = await page.evaluate((body) => {
         const stops = [
           ...document.querySelectorAll<HTMLElement>(
@@ -79,7 +79,7 @@ When(
         );
       }, text);
       if (stopped) return;
-      // eslint-disable-next-line no-await-in-loop -- one key press at a time, each after the stop has been read.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one key press at a time, each after the stop has been read.
       await page.keyboard.press(key);
     }
     throw new Error(`the keyboard stop never reached ${JSON.stringify(text)}`);

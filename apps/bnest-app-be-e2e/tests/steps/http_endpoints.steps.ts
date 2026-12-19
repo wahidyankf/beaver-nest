@@ -72,7 +72,7 @@ function storedTheme(): string {
 
 Given(
   "the release names revision {string} and slot {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, revision: string, slot: string) => {
     carried.release = { revision, slot };
   },
@@ -84,7 +84,7 @@ When("a visitor fetches the liveness probe", async () => {
 
 Then(
   "the probe answers live with revision {string} from slot {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, reported: string, reportedSlot: string) => {
     const live = required(carried.live, "liveness answer");
     const release = required(carried.release, "release naming");
@@ -101,7 +101,7 @@ Then(
 
 Then(
   "the revision header carries {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, reported: string) => {
     const live = required(carried.live, "liveness answer");
     const release = required(carried.release, "release naming");
@@ -134,7 +134,7 @@ When("the visitor saves theme {string}", async ({ page }, theme: string) => {
 
 Then(
   "the theme answer is {int} with body {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, status: number, body: string) => {
     const answer = required(carried.themeAnswer, "theme answer");
     expect(answer.status).toBe(status);
@@ -144,7 +144,7 @@ Then(
 
 Then(
   "the stored theme is {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, stored: string) => {
     expect(storedTheme()).toBe(stored);
   },
@@ -170,7 +170,7 @@ When("the visitor fetches {string}", async ({ request }, path: string) => {
 
 Then(
   "the file answers 200 with its own {string} content",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, media: string) => {
     expect(carried.staticStatus).toBe(200);
     expect(required(carried.staticMedia, "content type")).toContain(media);
@@ -189,7 +189,7 @@ Then(
 
 Given(
   "a visitor asking for {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, media: string) => {
     carried.media = media;
   },
@@ -213,7 +213,7 @@ When("the visitor opens the unknown path", async ({ page, request }) => {
 
 Then(
   "the unknown path answers 404 as {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, format: string) => {
     expect(carried.unknownStatus).toBe(404);
     expect(format).toBe(
@@ -224,7 +224,7 @@ Then(
 
 Then(
   "the not found detail is {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, detail: string) => {
     if (required(carried.media, "asked media").includes("json")) {
       const body = required(carried.unknownJson, "JSON not found body") as {

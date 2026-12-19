@@ -69,12 +69,12 @@ Then(
     // Keyboard focus reaches the toggle by Tab, so the painted focus ring is the one a keyboard user sees.
     const toggle = page.locator(".own-raw-toggle").first();
     for (let press = 0; press < 60; press += 1) {
-      // eslint-disable-next-line no-await-in-loop -- each Tab press must land before the focus is read.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each Tab press must land before the focus is read.
       const focused = await toggle.evaluate(
         (element) => element === document.activeElement,
       );
       if (focused) break;
-      // eslint-disable-next-line no-await-in-loop -- the same reason.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- the same reason.
       await page.keyboard.press("Tab");
     }
     const ring = await toggle.evaluate((element) => ({

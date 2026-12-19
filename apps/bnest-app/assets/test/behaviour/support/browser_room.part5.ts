@@ -33,7 +33,7 @@ function inheritedGetter(
   ) {
     const descriptor = Object.getOwnPropertyDescriptor(node, measure);
     if (descriptor?.get)
-      // eslint-disable-next-line @typescript-eslint/unbound-method -- the getter is returned unbound; the caller binds it to each element it measures
+      // oxlint-disable-next-line typescript/unbound-method -- the getter is returned unbound; the caller binds it to each element it measures
       return asDouble<(this: Element) => number>(descriptor.get);
   }
   return undefined;
@@ -88,7 +88,9 @@ export function installLayout(page: Page): void {
   Object.defineProperty(history, "scrollTop", {
     configurable: true,
     get: () => layout.scrollTop,
-    set: (value: number) => setScrollTop(layout, value),
+    set: (value: number): void => {
+      setScrollTop(layout, value);
+    },
   });
   Object.defineProperty(history, "scrollHeight", {
     configurable: true,

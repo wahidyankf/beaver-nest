@@ -77,7 +77,7 @@ When(
   "the visitor presses {string} {int} times",
   async ({ page }, key: string, count: number) => {
     for (let press = 0; press < count; press += 1) {
-      // eslint-disable-next-line no-await-in-loop -- each press moves focus before the next one is judged.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each press moves focus before the next one is judged.
       await page.keyboard.press(key);
     }
   },

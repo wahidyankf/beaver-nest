@@ -15,7 +15,7 @@ export function instanceOf<T>(
   type: abstract new (...args: never[]) => T,
   message: string,
 ): T {
-  if (!(value instanceof type)) throw new Error(message);
+  if (!(value instanceof type)) throw new TypeError(message);
   return value;
 }
 

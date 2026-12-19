@@ -132,7 +132,7 @@ describe("createOutbox: an auth pause", () => {
       userId,
       roomSlug,
       clock,
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       transport: async () => ({ ok: false, authExpired: true }),
       onAuthExpired: () => {
         authExpiredCalls += 1;
@@ -159,7 +159,7 @@ describe("createOutbox: an expired session", () => {
       userId,
       roomSlug,
       clock,
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       transport: async () => {
         attempts += 1;
         return nthReply(

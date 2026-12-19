@@ -46,7 +46,7 @@ function expectedRoot(raw: string, cwd: string): string {
 
 Given(
   "BNEST_RUNTIME_ROOT is {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, raw: string) => {
     carried = { raw };
   },
@@ -54,7 +54,7 @@ Given(
 
 When(
   "the runtime root is derived with {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   async ({}, cwd: string) => {
     // The runner sets the run-scoped root: the helper throws when it is missing.
     const runRoot = liveRuntimeRoot();
@@ -77,7 +77,7 @@ When(
 
 Then(
   "the runtime root is {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, resolved: string) => {
     expect(
       expectedRoot(

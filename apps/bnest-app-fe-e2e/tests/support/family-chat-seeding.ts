@@ -33,7 +33,7 @@ function postMessages(
       }
     `;
       for (let index = 0; index < batch.count; index += 1) {
-        // eslint-disable-next-line no-await-in-loop -- sequential posting is what makes the resulting message order deterministic.
+        // oxlint-disable-next-line eslint/no-await-in-loop -- sequential posting is what makes the resulting message order deterministic.
         await fetch("/api/graphql", {
           method: "POST",
           credentials: "same-origin",

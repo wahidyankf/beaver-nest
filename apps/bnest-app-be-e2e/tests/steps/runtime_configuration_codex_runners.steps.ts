@@ -69,7 +69,7 @@ function expectedSession(runner: string, modelsRunner: string): string {
 
 Given(
   "BNEST_CODEX_RUNNER is {string} and BNEST_CODEX_MODELS_RUNNER is {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, runner: string, modelsRunner: string) => {
     carried = { runner, modelsRunner };
   },
@@ -102,7 +102,7 @@ When("the Codex runners are derived", async () => {
 
 Then(
   "the chat runner is {string} and the models runner is {string} and the test profile selects {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, chat: string, models: string, session: string) => {
     const runner = required(carried.runner, "runner value");
     const modelsRunner = required(carried.modelsRunner, "models runner value");

@@ -8,7 +8,7 @@ import { reapLeftoverInstance } from "./active-instance.mts";
 export const test = base.extend<object, { reapTestInstance: void }>({
   reapTestInstance: [
     // Playwright requires the object pattern for a fixture; this worker fixture needs no other fixture.
-    // eslint-disable-next-line no-empty-pattern
+    // oxlint-disable-next-line eslint/no-empty-pattern
     async ({}, use) => {
       await use();
       await reapLeftoverInstance();

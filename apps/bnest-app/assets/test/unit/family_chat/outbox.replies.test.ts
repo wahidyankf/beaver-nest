@@ -47,7 +47,7 @@ describe("queuing a reply: carrying the target", () => {
       userId,
       roomSlug,
       clock,
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       transport: async (message) => {
         seen.push(message.replyToMessageId);
         return { ok: true, message: { id: "server-1" } };
@@ -67,7 +67,7 @@ describe("queuing a reply: surviving a round trip", () => {
     const clock = createFakeClock();
     const rows = new Map<string, Record<string, unknown>>();
     const persistence: Persistence = {
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       loadAll: async () => asDouble<never>(Array.from(rows.values())),
       save: (_ns, message) => {
         rows.set(message.clientMessageId, { ...message });
@@ -106,7 +106,7 @@ describe("queuing a reply: a legacy row", () => {
     const legacy = legacyRow(clock.now());
 
     const persistence = {
-      // eslint-disable-next-line @typescript-eslint/require-await -- the persistence contract returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the persistence contract returns a Promise
       loadAll: async () => [legacy],
       save: () => {},
       remove: () => {},
@@ -122,13 +122,10 @@ describe("queuing a reply: a legacy row", () => {
       roomSlug,
       clock,
       persistence,
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
-      transport: async (message: {
-        body: string;
-        replyToMessageId?: string;
-      }) => {
+      // The contract this function implements returns a Promise.
+      transport: (message: { body: string; replyToMessageId?: string }) => {
         seen.push(message);
-        return { ok: true, message: { id: "server-legacy" } };
+        return Promise.resolve({ ok: true, message: { id: "server-legacy" } });
       },
     });
 

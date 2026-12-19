@@ -144,7 +144,7 @@ async function prepareRecoveryClients(
   try {
     for (const [index, identity] of identities.entries()) {
       clients.push(
-        // eslint-disable-next-line no-await-in-loop -- serial login avoids saturating Argon2 while concurrency remains under test during rollout.
+        // oxlint-disable-next-line eslint/no-await-in-loop -- serial login avoids saturating Argon2 while concurrency remains under test during rollout.
         await createRecoveryClient(
           browser,
           new URL(baseURL).origin,

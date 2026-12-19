@@ -83,7 +83,7 @@ function sizeAndEngineAvailabilitySteps(): StepDefinition[] {
         });
       }
       if (!(figure instanceof HTMLElement))
-        throw new Error("the latest figure is not an element");
+        throw new TypeError("the latest figure is not an element");
       setFocusable(figure, true);
       expect(canvas?.getAttribute("tabindex")).toBe("0");
       expect(img?.getAttribute("width")).not.toBeNull();

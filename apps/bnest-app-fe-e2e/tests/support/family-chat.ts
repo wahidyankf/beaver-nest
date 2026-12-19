@@ -97,7 +97,7 @@ async function expectPriorSlotWarmAndUnrouted(
   expect(prior.status(), "the prior slot is still ready").toBe(200);
   expect(prior.headers()["x-bnest-revision"]).toBe(rollout.previousRevision);
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    // eslint-disable-next-line no-await-in-loop -- each routed request is observed on its own, after the one before it.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each routed request is observed on its own, after the one before it.
     const routed = await page.request.get("/health/ready");
     expect(routed.headers()["x-bnest-revision"]).toBe(rollout.revision);
   }
@@ -183,7 +183,7 @@ export async function seedFamilyChatMessages(
       }
     `;
     for (let index = 0; index < messageCount; index += 1) {
-      // eslint-disable-next-line no-await-in-loop -- sequential seeding keeps message order deterministic and stays under the same session as the viewer.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- sequential seeding keeps message order deterministic and stays under the same session as the viewer.
       await fetch("/api/graphql", {
         method: "POST",
         credentials: "same-origin",

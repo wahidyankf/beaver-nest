@@ -78,7 +78,7 @@ When(
 
 Then(
   "the response has HTTP status {int} and a safe {string} error",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, status: number, code: string) => {
     const answer = refusedAnswer();
     expect(answer.status).toBe(status);

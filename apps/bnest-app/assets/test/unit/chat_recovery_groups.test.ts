@@ -38,10 +38,10 @@ const doubles = vi.hoisted(() => {
   };
 });
 
-// eslint-disable-next-line @typescript-eslint/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
+// oxlint-disable-next-line typescript/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
 vi.mock("phoenix", () => ({ Socket: doubles.Socket }));
 vi.mock("phoenix_html", () => ({}));
-// eslint-disable-next-line @typescript-eslint/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
+// oxlint-disable-next-line typescript/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
 vi.mock("phoenix_live_view", () => ({ LiveSocket: doubles.LiveSocket }));
 vi.mock("phoenix-colocated/bnest_app", () => ({
   hooks: doubles.colocatedHooks,
@@ -86,7 +86,7 @@ function reconnectParams(): Record<string, unknown> {
     last?.[2],
   );
   if (typeof options?.params !== "function")
-    throw new Error("the LiveSocket has no reconnect params");
+    throw new TypeError("the LiveSocket has no reconnect params");
   return options.params();
 }
 

@@ -58,11 +58,11 @@ async function pressUntil(
   limit: number,
 ): Promise<void> {
   for (let presses = 0; presses < limit; presses += 1) {
-    // eslint-disable-next-line no-await-in-loop -- each press is judged before the next.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each press is judged before the next.
     if (await reached()) return;
-    // eslint-disable-next-line no-await-in-loop -- same.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- same.
     await page.keyboard.press(key);
-    // eslint-disable-next-line no-await-in-loop -- same.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- same.
     expect(await inoperableFocus(page), `after ${key}`).toBeNull();
   }
   expect(await reached(), `${key} never got there`).toBe(true);

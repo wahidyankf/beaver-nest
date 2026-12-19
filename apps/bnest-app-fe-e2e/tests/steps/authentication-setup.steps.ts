@@ -231,7 +231,7 @@ Then(
 Then("every password field is empty", async ({ page }) => {
   for (const label of ["Password", "Confirm password"]) {
     for (const index of [0, 1]) {
-      // eslint-disable-next-line no-await-in-loop -- two cards read in order so a failure names its field.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- two cards read in order so a failure names its field.
       await expect(
         page.getByLabel(label, { exact: true }).nth(index),
       ).toHaveValue("");

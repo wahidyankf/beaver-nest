@@ -204,7 +204,7 @@ export async function postFiller(
   prefix: string,
 ): Promise<void> {
   for (let index = 0; index < count; index += 1) {
-    // eslint-disable-next-line no-await-in-loop -- see this function's own comment.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- see this function's own comment.
     await postMessage(page, uniqueBody(`${prefix} ${index}`));
   }
 }
@@ -221,7 +221,7 @@ export async function loadOlderUntilRendered(
 ): Promise<void> {
   const loadOlder = page.locator('[data-role="family-chat-load-older"]');
   for (let page_index = 0; page_index < maxPages; page_index += 1) {
-    // eslint-disable-next-line no-await-in-loop -- each page must be rendered before the next request is decided.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each page must be rendered before the next request is decided.
     if ((await messageById(page, messageId).count()) > 0) return;
     // The room disables this control twice over: while a page is in flight,
     // and permanently once nothing older remains. Settling first is what
@@ -230,20 +230,20 @@ export async function loadOlderUntilRendered(
     // into the previous page's own disabled window and reports that as a
     // paging failure.
     let exhausted = false;
-    // eslint-disable-next-line no-await-in-loop -- the control's settled state after the previous page is what decides this.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the control's settled state after the previous page is what decides this.
     await expect(loadOlder)
       .toBeEnabled({ timeout: 10_000 })
       .catch(() => {
         exhausted = true;
       });
     if (exhausted) break;
-    // eslint-disable-next-line no-await-in-loop -- the newly prepended page moves this control; a stale position is what the bubbles intercept.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the newly prepended page moves this control; a stale position is what the bubbles intercept.
     await loadOlder.scrollIntoViewIfNeeded();
-    // eslint-disable-next-line no-await-in-loop -- one page per iteration is the behaviour under test.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one page per iteration is the behaviour under test.
     const before = await page.locator(MESSAGE).count();
-    // eslint-disable-next-line no-await-in-loop -- same.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- same.
     await loadOlder.click({ timeout: 10_000 });
-    // eslint-disable-next-line no-await-in-loop -- awaiting the page that was just requested, not a batch.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- awaiting the page that was just requested, not a batch.
     await expect
       .poll(() => page.locator(MESSAGE).count(), { timeout: 10_000 })
       .toBeGreaterThan(before);

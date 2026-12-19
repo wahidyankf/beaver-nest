@@ -58,7 +58,7 @@ When(
 
 Then(
   "each Web Push subscription operation answers a safe {string} error reading {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, code: string, message: string) => {
     expect(visitorAnswers).toHaveLength(3);
     for (const answer of visitorAnswers) {

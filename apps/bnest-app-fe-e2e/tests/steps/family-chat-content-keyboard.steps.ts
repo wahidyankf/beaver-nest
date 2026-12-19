@@ -55,7 +55,7 @@ Given(
     // Numbered from 0, so the newest message is "Note {count - 1}", the one the room's single stop lands on.
     await asAnotherMember(browser, instanceIdentities(), async (other) => {
       for (let index = 0; index < count; index += 1) {
-        // eslint-disable-next-line no-await-in-loop -- each message is posted after the one before it, so the order is the history's order.
+        // oxlint-disable-next-line eslint/no-await-in-loop -- each message is posted after the one before it, so the order is the history's order.
         await postMessage(
           other,
           `Note ${index} [link ${index}](https://example.test/${index})`,
@@ -117,9 +117,9 @@ When(
   "the visitor presses {string} until keyboard focus is on {string}",
   async ({ page }, key: string, name: string) => {
     for (let press = 0; press < 8; press += 1) {
-      // eslint-disable-next-line no-await-in-loop -- each press is judged before the next.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each press is judged before the next.
       if (await focusIsOn(page, name)) return;
-      // eslint-disable-next-line no-await-in-loop -- same.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- same.
       await pressKeyboard(page, key);
     }
     expect(

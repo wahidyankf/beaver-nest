@@ -258,19 +258,11 @@
             "forwardAllArgs": false
           },
           {
-            "command": "cd ../.. && pnpm exec oxlint -c apps/bnest-app/tools/oxlintrc.tools.json --deny-warnings --report-unused-disable-directives scripts/*.mjs .agents/skills/monitor-ci/scripts/*.mjs apps/bnest-app-fe-e2e/tools/*.mts apps/bnest-app-be-e2e/tools/*.mts",
+            "command": "cd ../.. && pnpm exec oxlint -c apps/bnest-app/tools/oxlintrc.tools.json --deny-warnings --report-unused-disable-directives --ignore-pattern 'scripts/agent-policy-*' --ignore-pattern scripts/agent-secret-guard.mjs scripts/*.mjs .agents/skills/monitor-ci/scripts/*.mjs apps/bnest-app-fe-e2e/tools/*.mts apps/bnest-app-be-e2e/tools/*.mts",
             "forwardAllArgs": false
           },
           {
-            "command": "npm ci --prefix tools/lint --no-audit --no-fund",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "tools/lint/node_modules/.bin/eslint --config tools/lint/eslint.config.mjs assets/js assets/test",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "tools/lint/node_modules/.bin/tsc --project tools/lint/tsconfig.json --noEmit",
+            "command": "pnpm exec oxlint -c tools/oxlintrc.typed.json --type-aware --deny-warnings assets/js assets/test",
             "forwardAllArgs": false
           },
           {

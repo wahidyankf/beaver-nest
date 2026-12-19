@@ -16,6 +16,14 @@ import { createRealStore } from "../../../js/family_chat/real_store.js";
 
 const QUOTE = '[data-role="family-chat-message-quote"]';
 
+function quoteText(): string | null {
+  return (
+    document.querySelector(
+      `${QUOTE} [data-role="family-chat-message-quote-preview"]`,
+    )?.textContent ?? null
+  );
+}
+
 const AYAH_QUOTE = {
   id: "1042",
   senderKind: "user",
@@ -192,13 +200,6 @@ describe("every window path renders the same quote: the initial, older and resum
       currentUserId: "u-me",
     });
   }
-  function quoteText(): string | null {
-    return (
-      document.querySelector(
-        `${QUOTE} [data-role="family-chat-message-quote-preview"]`,
-      )?.textContent ?? null
-    );
-  }
   it("renders the quote on the initial page", () => {
     store().renderInitial([reply()], false);
 
@@ -229,13 +230,6 @@ describe("every window path renders the same quote: newer pages and live arrival
         asDouble<Parameters<typeof createRealStore>[0]["elements"]>(elements),
       currentUserId: "u-me",
     });
-  }
-  function quoteText(): string | null {
-    return (
-      document.querySelector(
-        `${QUOTE} [data-role="family-chat-message-quote-preview"]`,
-      )?.textContent ?? null
-    );
   }
   it("renders the quote on a resumed window", () => {
     store().renderResumed({
@@ -269,13 +263,6 @@ describe("every window path renders the same quote: reconciled sends", () => {
         asDouble<Parameters<typeof createRealStore>[0]["elements"]>(elements),
       currentUserId: "u-me",
     });
-  }
-  function quoteText(): string | null {
-    return (
-      document.querySelector(
-        `${QUOTE} [data-role="family-chat-message-quote-preview"]`,
-      )?.textContent ?? null
-    );
   }
   it("renders the quote when the visitor's own send is reconciled", () => {
     const real = store();

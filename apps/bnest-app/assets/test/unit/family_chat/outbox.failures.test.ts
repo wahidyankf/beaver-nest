@@ -33,7 +33,7 @@ async function failedMessage(
     roomSlug,
     clock,
     persistence: {
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       loadAll: async () => [],
       save: (_ns, message) => {
         rows.set(message.clientMessageId, { ...message });
@@ -43,7 +43,7 @@ async function failedMessage(
       },
       clear: () => rows.clear(),
     },
-    // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+    // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
     transport: async ({ clientMessageId }) => {
       sent.push(clientMessageId);
       return outcome.ok
@@ -94,7 +94,7 @@ describe("a message that couldn't send: a transport that throws", () => {
       userId,
       roomSlug,
       clock,
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       transport: async () => {
         throw new Error("network down");
       },

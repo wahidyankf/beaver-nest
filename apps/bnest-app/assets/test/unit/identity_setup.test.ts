@@ -54,8 +54,8 @@ function renderShell(): {
     <div id="account-cards"></div>`;
   const add = document.querySelector("[data-add-account]");
   const cards = document.querySelector("#account-cards");
-  if (!(add instanceof HTMLButtonElement)) throw new Error("no add button");
-  if (!(cards instanceof HTMLElement)) throw new Error("no cards");
+  if (!(add instanceof HTMLButtonElement)) throw new TypeError("no add button");
+  if (!(cards instanceof HTMLElement)) throw new TypeError("no cards");
   return { add, cards };
 }
 

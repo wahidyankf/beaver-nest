@@ -52,7 +52,7 @@ When(
 
 Then(
   "the response returns the committed message with {int} attachment",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, count: number) => {
     expect(sentMessage()?.attachmentIds).toHaveLength(count);
   },
@@ -134,7 +134,7 @@ When(
 
 Then(
   "the response returns the committed message quoting {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, preview: string) => {
     expect(sentMessage()?.replyTo?.bodyPreview).toBe(preview);
   },

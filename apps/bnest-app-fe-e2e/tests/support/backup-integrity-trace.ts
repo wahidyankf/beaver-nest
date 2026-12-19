@@ -114,16 +114,16 @@ export async function walkTabStops(page: Page): Promise<TabWalk> {
     press < domOrder.length * segmentsPerControl;
     press += 1
   ) {
-    // eslint-disable-next-line no-await-in-loop -- each press moves focus from where the last one left it.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each press moves focus from where the last one left it.
     await page.keyboard.press("Tab");
-    // eslint-disable-next-line no-await-in-loop -- the stop is read before the next press moves it.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the stop is read before the next press moves it.
     const control = await focusedControl(page);
     if (control !== -1 && control === previous) continue;
     previous = control;
-    // eslint-disable-next-line no-await-in-loop -- same.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- same.
     const current = await focusDescriptor(page);
     stops.push(current);
-    // eslint-disable-next-line no-await-in-loop -- same.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- same.
     if (await focusIsInsideLabel(page)) insideLabel.push(current);
   }
   return { domOrder, insideLabel, stops };

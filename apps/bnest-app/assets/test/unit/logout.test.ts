@@ -27,7 +27,7 @@ function trackSubmit(form: HTMLFormElement, events: string[]): void {
   };
 }
 
-// eslint-disable-next-line @typescript-eslint/require-await -- the declared return type is a Promise
+// oxlint-disable-next-line typescript/require-await -- the declared return type is a Promise
 async function submit(form: HTMLFormElement): Promise<boolean> {
   const event = new Event("submit", { bubbles: true, cancelable: true });
   form.dispatchEvent(event);
@@ -80,7 +80,7 @@ describe("wireLogoutQueueClearing: clearing before the request", () => {
     trackSubmit(form, events);
     wireLogoutQueueClearing({
       persistence: {
-        // eslint-disable-next-line @typescript-eslint/require-await -- the persistence contract returns a Promise; the double must reject, not throw synchronously
+        // oxlint-disable-next-line typescript/require-await -- the persistence contract returns a Promise; the double must reject, not throw synchronously
         clearUser: async () => {
           throw new Error("storage unavailable");
         },
@@ -136,7 +136,7 @@ describe("wireLogoutQueueClearing: forms and pages", () => {
     let cleared = false;
     wireLogoutQueueClearing({
       persistence: {
-        // eslint-disable-next-line @typescript-eslint/require-await -- the persistence contract returns a Promise; the double must reject, not throw synchronously
+        // oxlint-disable-next-line typescript/require-await -- the persistence contract returns a Promise; the double must reject, not throw synchronously
         clearUser: async () => {
           cleared = true;
         },

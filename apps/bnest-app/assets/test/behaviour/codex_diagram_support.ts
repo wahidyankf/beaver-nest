@@ -119,7 +119,7 @@ function dependencies(state: Scene): RendererDeps {
     },
   };
   return {
-    // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+    // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
     importEngine: async () => {
       state.importCount += 1;
       if (!state.engineAvailable)

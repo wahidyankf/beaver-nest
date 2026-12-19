@@ -49,9 +49,9 @@ Given(
     await interfereWithSends(page, "abort");
     expiredBodies = [uniqueBody("Old retry"), uniqueBody("Old discard")];
     for (const body of expiredBodies) {
-      // eslint-disable-next-line no-await-in-loop -- composed one after another, as a member would.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- composed one after another, as a member would.
       await sendThroughComposer(page, body);
-      // eslint-disable-next-line no-await-in-loop -- each must be written through before the session ends.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each must be written through before the session ends.
       await expectStored(page, body);
     }
     await page.goto("about:blank");
@@ -72,7 +72,7 @@ Then("the message is not automatically retried", async ({ page }) => {
   await page.waitForTimeout(QUIET_WINDOW_MS);
   for (const [index, body] of expiredBodies.entries()) {
     expect(attemptsFor(page, body)).toHaveLength(attemptsAtReopen[index] ?? -1);
-    // eslint-disable-next-line no-await-in-loop -- each row is read on its own.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each row is read on its own.
     await expect(pendingRow(page, body)).toHaveAttribute(
       "data-delivery-state",
       "Couldn't send",

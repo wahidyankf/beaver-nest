@@ -29,7 +29,7 @@ function matchMedia(reduce: boolean): void {
 function shell(): HTMLElement {
   document.body.innerHTML = `<div id="sifat-celebrations"></div>`;
   const container = document.querySelector("#sifat-celebrations");
-  if (!(container instanceof HTMLElement)) throw new Error("no shell");
+  if (!(container instanceof HTMLElement)) throw new TypeError("no shell");
   return container;
 }
 

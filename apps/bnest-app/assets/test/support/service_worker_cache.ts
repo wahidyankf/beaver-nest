@@ -35,7 +35,7 @@ function openCache(
   }
   const cache = entries;
   return {
-    // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
+    // oxlint-disable-next-line typescript/require-await -- the cache double implements the Promise-returning CacheStorage contract
     async put(request: Input, response: Response) {
       store(cache, pathnameOf(request), response);
     },
@@ -46,15 +46,15 @@ function openCache(
         store(cache, pathnameOf(request), response);
       }
     },
-    // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
+    // oxlint-disable-next-line typescript/require-await -- the cache double implements the Promise-returning CacheStorage contract
     async match(request: Input) {
       return cache.get(pathnameOf(request))?.clone();
     },
-    // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
+    // oxlint-disable-next-line typescript/require-await -- the cache double implements the Promise-returning CacheStorage contract
     async keys() {
       return [...cache.keys()].map((key) => new Request(`${ORIGIN}${key}`));
     },
-    // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
+    // oxlint-disable-next-line typescript/require-await -- the cache double implements the Promise-returning CacheStorage contract
     async delete(request: Input) {
       if (faults.cacheDelete) throw new Error("injected delete failure");
       return cache.delete(pathnameOf(request));
@@ -79,13 +79,13 @@ export function createCacheStorage(
   match: (request: Input) => Promise<Response | undefined>;
 } {
   return {
-    // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
+    // oxlint-disable-next-line typescript/require-await -- the cache double implements the Promise-returning CacheStorage contract
     open: async (name: string) => openCache(stored, network, faults, name),
-    // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
+    // oxlint-disable-next-line typescript/require-await -- the cache double implements the Promise-returning CacheStorage contract
     keys: async () => [...stored.keys()],
-    // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
+    // oxlint-disable-next-line typescript/require-await -- the cache double implements the Promise-returning CacheStorage contract
     delete: async (name: string) => stored.delete(name),
-    // eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
+    // oxlint-disable-next-line typescript/require-await -- the cache double implements the Promise-returning CacheStorage contract
     match: async (request: Input) => {
       const hit = [...stored.values()]
         .map((entries) => entries.get(pathnameOf(request)))

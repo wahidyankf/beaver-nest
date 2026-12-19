@@ -90,7 +90,7 @@ function serverResponse(
  * worker version left it on the device.
  */
 /** The worker's network call: records the request, then answers from the fixture server or fails offline. */
-// eslint-disable-next-line @typescript-eslint/require-await -- the cache double implements the Promise-returning CacheStorage contract
+// oxlint-disable-next-line typescript/require-await -- the cache double implements the Promise-returning CacheStorage contract
 async function workerNetwork(
   harness: WorkerHarness,
   input: Input,
@@ -111,15 +111,23 @@ function runWorkerScript(
   const source = readFileSync(WORKER_PATH, "utf8");
   // A classic worker script reads these as globals; handing them in as
   // parameters is the same thing without touching this process's own.
-  /* eslint-disable @typescript-eslint/no-implied-eval, @typescript-eslint/no-unsafe-call -- a classic worker script runs as a function body; the browser evaluates it the same way */
-  new Function("self", "caches", "fetch", "Request", "Response", source)(
+  // oxlint-disable-next-line typescript/no-implied-eval -- a classic worker script runs as a function body; the browser evaluates it the same way
+  const workerBody = new Function(
+    "self",
+    "caches",
+    "fetch",
+    "Request",
+    "Response",
+    source,
+  );
+  // Reflect.apply calls the untyped function body through a typed signature.
+  Reflect.apply(workerBody, undefined, [
     self,
     createCacheStorage(stored, network, faults),
     network,
     Request,
     Response,
-  );
-  /* eslint-enable @typescript-eslint/no-implied-eval, @typescript-eslint/no-unsafe-call */
+  ]);
 }
 
 async function dispatchLifecycle(

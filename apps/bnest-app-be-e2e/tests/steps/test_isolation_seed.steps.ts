@@ -195,7 +195,7 @@ When(
 
 Then(
   "the response is a 409 answer with the code {string}",
-  // eslint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line eslint/no-empty-pattern
   ({}, code: string) => {
     const answer = required(carried.conflict, "conflicting request");
     expect({ status: answer.status, code: answer.code }).toEqual({

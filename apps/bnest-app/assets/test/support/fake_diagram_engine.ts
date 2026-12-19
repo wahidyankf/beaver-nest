@@ -8,7 +8,7 @@ import { asDouble } from "./boundary";
 export const ENGINE_API = 1;
 
 /** A flowchart line that ends in an arrow is a syntax error here, as a dangling edge is for Mermaid. */
-// eslint-disable-next-line @typescript-eslint/require-await -- the declared return type is a Promise
+// oxlint-disable-next-line typescript/require-await -- the declared return type is a Promise
 export async function renderDiagram(source: string): Promise<{ svg: string }> {
   const lines = source.trimEnd().split("\n");
   if ((lines.at(-1) ?? "").trimEnd().endsWith("-->")) {

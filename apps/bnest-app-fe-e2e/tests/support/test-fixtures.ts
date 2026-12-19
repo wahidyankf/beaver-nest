@@ -19,7 +19,7 @@ export const test = base.extend<
   { heldPage: HeldPage },
   { reapTestInstance: void; browser: Browser }
 >({
-  // eslint-disable-next-line no-empty-pattern -- Playwright requires the object pattern for a fixture, and this one needs no other fixture.
+  // oxlint-disable-next-line eslint/no-empty-pattern -- Playwright requires the object pattern for a fixture, and this one needs no other fixture.
   heldPage: async ({}, use) => {
     await use({ rolledBack: false, judgedBeforeRollback: new Map() });
   },
@@ -31,7 +31,7 @@ export const test = base.extend<
     { scope: "worker" },
   ],
   reapTestInstance: [
-    // eslint-disable-next-line no-empty-pattern -- Playwright requires the object pattern for a fixture, and this worker fixture needs no other fixture.
+    // oxlint-disable-next-line eslint/no-empty-pattern -- Playwright requires the object pattern for a fixture, and this worker fixture needs no other fixture.
     async ({}, use) => {
       await use();
       await reapLeftoverInstance();

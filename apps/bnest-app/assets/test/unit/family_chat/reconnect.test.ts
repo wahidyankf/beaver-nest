@@ -49,16 +49,16 @@ describe("createReconnect / promoteSlot: bound callbacks", () => {
     });
 
     reconnect.bindBrowserCallbacks({
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       resubscribe: async () => {
         calls.push("resubscribe");
       },
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       fetchMissed: async (afterId: unknown) => {
         calls.push(`fetchMissed:${asDouble<string>(afterId)}`);
         return [{ id: "server-1" }, { id: "server-2" }];
       },
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       mergeMessages: async (messages: unknown[]) => {
         calls.push(`mergeMessages:${messages.length}`);
       },
@@ -86,9 +86,9 @@ describe("createReconnect / promoteSlot: catch-up and committed ids", () => {
     let mergeCalls = 0;
 
     reconnect.bindBrowserCallbacks({
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       fetchMissed: async () => [],
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       mergeMessages: async () => {
         mergeCalls += 1;
       },
@@ -102,7 +102,7 @@ describe("createReconnect / promoteSlot: catch-up and committed ids", () => {
     let fetchMissedArg: unknown;
 
     reconnect.bindBrowserCallbacks({
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       fetchMissed: async (afterId: unknown) => {
         fetchMissedArg = afterId;
         return [];
@@ -135,7 +135,7 @@ describe("createReconnect / promoteSlot: stale results", () => {
         new Promise<unknown[]>((resolve) => {
           pending.resolve = resolve;
         }),
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       mergeMessages: async (messages: unknown[]) => {
         merged.push(messages);
       },

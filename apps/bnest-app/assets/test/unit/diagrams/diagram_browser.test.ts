@@ -21,7 +21,7 @@ function engineModule(): {
 } {
   return {
     ENGINE_API: 1,
-    // eslint-disable-next-line @typescript-eslint/require-await -- the engine contract returns Promises
+    // oxlint-disable-next-line typescript/require-await -- the engine contract returns Promises
     loadEngine: async () => ({ renderDiagram: async () => ({ svg: "" }) }),
   };
 }
@@ -31,7 +31,7 @@ describe("createEngineImporter: importing", () => {
     const requested: string[] = [];
     const importer = createEngineImporter({
       readUrl: () => ENGINE_URL,
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       importModule: async (address) => {
         requested.push(address);
         return engineModule();
@@ -55,7 +55,7 @@ describe("createEngineImporter: failures and a missing address", () => {
     const requested: string[] = [];
     const importer = createEngineImporter({
       readUrl: () => ENGINE_URL,
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       importModule: async (address) => {
         requested.push(address);
         failFirstImport(requested);
@@ -72,7 +72,7 @@ describe("createEngineImporter: failures and a missing address", () => {
   it("refuses to draw when the engine address is missing", async () => {
     const importer = createEngineImporter({
       readUrl: () => {},
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       importModule: async () => {
         throw new Error("no import is expected without an address");
       },

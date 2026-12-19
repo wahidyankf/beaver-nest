@@ -40,7 +40,7 @@ export function environment(): Environment {
 export function numberOf(value: string | undefined, label: string): number {
   const parsed = lengthPx(resolveVars(value ?? ""), environment());
   if (Number.isNaN(parsed))
-    throw new Error(`${label} is not a length: ${JSON.stringify(value)}`);
+    throw new TypeError(`${label} is not a length: ${JSON.stringify(value)}`);
   return parsed;
 }
 
@@ -74,6 +74,6 @@ export function composerHeight(): number {
   // oxlint-disable-next-line unicorn/prefer-number-coercion -- parseFloat reads the number in a CSS length such as "12px"; Number would reject the unit
   const height = Number.parseFloat(activePage().elements.input.style.height);
   if (!Number.isFinite(height))
-    throw new Error("the composer has no height set by the page");
+    throw new TypeError("the composer has no height set by the page");
   return height;
 }

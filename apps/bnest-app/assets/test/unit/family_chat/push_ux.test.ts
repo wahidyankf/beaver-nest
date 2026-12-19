@@ -19,7 +19,7 @@ const CONFIG = {
 };
 
 function requestFor(responses: Record<string, unknown>) {
-  // eslint-disable-next-line @typescript-eslint/require-await -- the GraphQL request contract returns a Promise
+  // oxlint-disable-next-line typescript/require-await -- the GraphQL request contract returns a Promise
   return async (query: string) => {
     if (query.includes("webPushConfiguration")) return CONFIG;
     if (query.includes("currentWebPushSubscription")) {

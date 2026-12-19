@@ -82,7 +82,7 @@ export function pixels(
 ): number {
   const parsed = lengthPx(resolveVars(value ?? ""), env);
   if (Number.isNaN(parsed))
-    throw new Error(`${label} is not a length: ${JSON.stringify(value)}`);
+    throw new TypeError(`${label} is not a length: ${JSON.stringify(value)}`);
   return parsed;
 }
 

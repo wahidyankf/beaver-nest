@@ -39,7 +39,7 @@ function composerWith(sendResult: string | null): ComposerWithResult {
   const replyTarget = createReplyTarget();
   const composer = createComposer({
     outbox: {
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       send: async (body: string, opts: { replyToMessageId?: string } = {}) => {
         sent.push({ body, ...opts });
         return sendResult;
@@ -196,7 +196,7 @@ describe("composing a reply: keeping it when refused", () => {
     const state = { remediationMessage: asDouble<string | null>(null) };
     const replyTarget = createReplyTarget();
     const composer = createComposer({
-      // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
       outbox: { send: async () => "client-id" },
       state,
       replyTarget,
@@ -218,13 +218,13 @@ describe("composing a reply: no target wired", () => {
     const sent: { body: string; replyToMessageId?: string }[] = [];
     const composer = createComposer({
       outbox: {
-        // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
-        send: async (
+        // The contract this function implements returns a Promise.
+        send: (
           body: string,
           opts: { replyToMessageId?: string } = {},
-        ) => {
+        ): Promise<string> => {
           sent.push({ body, ...opts });
-          return "client-id";
+          return Promise.resolve("client-id");
         },
       },
       state,

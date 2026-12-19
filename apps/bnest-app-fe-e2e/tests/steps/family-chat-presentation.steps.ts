@@ -138,9 +138,9 @@ function roomTabOrder(page: Page): Promise<string[]> {
 async function tabThroughPage(page: Page): Promise<TabStop[]> {
   const stops: TabStop[] = [];
   for (let presses = 0; presses < MAX_TAB_STOPS; presses += 1) {
-    // eslint-disable-next-line no-await-in-loop -- each stop is read where the previous press left focus.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each stop is read where the previous press left focus.
     await page.keyboard.press("Tab");
-    // eslint-disable-next-line no-await-in-loop -- same.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- same.
     const stop = await currentStop(page);
     if (stop === null || stops.some((seen) => seen.key === stop.key)) break;
     stops.push(stop);

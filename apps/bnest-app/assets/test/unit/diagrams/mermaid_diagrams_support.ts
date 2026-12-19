@@ -128,11 +128,11 @@ export function harness({
 
   const renderDiagram = vi.fn<
     (source: string, theme: Record<string, string>) => Promise<{ svg: string }>
-    // eslint-disable-next-line @typescript-eslint/require-await -- the renderer contract returns a Promise
+    // oxlint-disable-next-line typescript/require-await -- the renderer contract returns a Promise
   >(async () => ({ svg: OK_SVG }));
   const discard = vi.fn<() => void>();
   const engine = { ENGINE_API: 1, renderDiagram, discard };
-  // eslint-disable-next-line @typescript-eslint/require-await -- the importer contract returns a Promise
+  // oxlint-disable-next-line typescript/require-await -- the importer contract returns a Promise
   const importEngine = vi.fn<() => Promise<unknown>>(async () => engine);
   const yieldTurn = vi.fn<() => Promise<void>>(async () => {});
   const clock = { now: 0 };

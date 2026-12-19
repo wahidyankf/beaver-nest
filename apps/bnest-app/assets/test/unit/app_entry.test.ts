@@ -35,10 +35,10 @@ const doubles = vi.hoisted(() => {
   };
 });
 
-// eslint-disable-next-line @typescript-eslint/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
+// oxlint-disable-next-line typescript/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
 vi.mock("phoenix", () => ({ Socket: doubles.Socket }));
 vi.mock("phoenix_html", () => ({}));
-// eslint-disable-next-line @typescript-eslint/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
+// oxlint-disable-next-line typescript/unbound-method -- vitest hands the constructor double to `new`, which never reads a `this` from the mock factory
 vi.mock("phoenix_live_view", () => ({ LiveSocket: doubles.LiveSocket }));
 vi.mock("phoenix-colocated/bnest_app", () => ({
   hooks: doubles.colocatedHooks,
@@ -50,7 +50,8 @@ function liveParams(): () => Record<string, unknown> {
   const options = asDouble<{ params?: () => Record<string, unknown> }>(
     last?.[2],
   );
-  if (typeof options?.params !== "function") throw new Error("no live params");
+  if (typeof options?.params !== "function")
+    throw new TypeError("no live params");
   return options.params;
 }
 
@@ -145,7 +146,7 @@ function patchHooks(last: unknown[] | undefined): PatchHooks {
   const options = asDouble<{ dom?: PatchHooks }>(last?.[2]);
   const dom = options?.dom;
   if (typeof dom?.onBeforeElUpdated !== "function")
-    throw new Error("no dom hook");
+    throw new TypeError("no dom hook");
   return dom;
 }
 

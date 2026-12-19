@@ -26,7 +26,7 @@ type ClientOverResult = {
 
 function clientOver(socket: FakeSocket): ClientOverResult {
   return createSubscriptionClient({
-    // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+    // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
     connectSocket: async () => asDouble<never>(socket),
   });
 }

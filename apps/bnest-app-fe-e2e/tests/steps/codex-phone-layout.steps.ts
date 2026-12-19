@@ -33,7 +33,7 @@ const { Given, Then, When } = createBdd();
 Given("a Codex conversation holds three short messages", async ({ page }) => {
   await openChatAsAdmin(page);
   for (const text of ["Short one", "Short two", "Short three"]) {
-    // eslint-disable-next-line no-await-in-loop -- each reply must finish before the next message is sent.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each reply must finish before the next message is sent.
     await sendAndWaitForReply(page, text);
   }
 });
@@ -93,9 +93,9 @@ Then("the Codex header has at most two rows", async ({ page }) => {
   const count = await controls.count();
   const centres: number[] = [];
   for (let index = 0; index < count; index += 1) {
-    // eslint-disable-next-line no-await-in-loop -- each control is measured in turn, in the page's layout order.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each control is measured in turn, in the page's layout order.
     if (!(await controls.nth(index).isVisible())) continue;
-    // eslint-disable-next-line no-await-in-loop -- see above.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- see above.
     const box = await boxOf(controls.nth(index), `header control ${index}`);
     centres.push(box.y + box.height / 2);
   }
@@ -122,7 +122,7 @@ Then(
     );
     const middle = brand.y + brand.height / 2;
     for (const x of [brand.x + brand.width / 2, brand.x + 4]) {
-      // eslint-disable-next-line no-await-in-loop -- two points, checked in turn.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- two points, checked in turn.
       const covered = await page.evaluate(
         ({ pointX, pointY }) =>
           !document

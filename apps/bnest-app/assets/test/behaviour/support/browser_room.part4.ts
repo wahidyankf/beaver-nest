@@ -139,6 +139,27 @@ export function setScrollTop(layout: Layout, value: number): void {
   }, 0);
 }
 
+// Scrolls the history so the row sits where the browser would place it for the given block.
+function scrollIntoView(this: HTMLElement, options?: { block?: string }): void {
+  const layout = layouts.get(this.ownerDocument);
+  if (!layout) return;
+  const row = rowOf(layout, this);
+  if (!row) return;
+  layout.page.scrolledTo.push(
+    asDom<HTMLElement>(row).dataset["messageId"] ?? "",
+  );
+  const offset = rowOffset(layout, row);
+  const height = heightOfRow(row);
+  const block = options?.block ?? "start";
+  const target =
+    block === "center"
+      ? offset + height / 2 - HISTORY_HEIGHT_PX / 2
+      : block === "end"
+        ? offset + height - HISTORY_HEIGHT_PX
+        : offset;
+  setScrollTop(layout, target);
+}
+
 export function patchLayoutPrototype(win: Window): void {
   const prototype = asDouble<{
     HTMLElement: { prototype: Record<string, unknown> };
@@ -154,28 +175,7 @@ export function patchLayoutPrototype(win: Window): void {
     const layout = layouts.get(this.ownerDocument);
     return (layout && layoutRect(layout, this)) ?? original.call(this);
   };
-  prototype["scrollIntoView"] = function scrollIntoView(
-    this: HTMLElement,
-    options?: { block?: string },
-  ): void {
-    const layout = layouts.get(this.ownerDocument);
-    if (!layout) return;
-    const row = rowOf(layout, this);
-    if (!row) return;
-    layout.page.scrolledTo.push(
-      asDom<HTMLElement>(row).dataset["messageId"] ?? "",
-    );
-    const offset = rowOffset(layout, row);
-    const height = heightOfRow(row);
-    const block = options?.block ?? "start";
-    const target =
-      block === "center"
-        ? offset + height / 2 - HISTORY_HEIGHT_PX / 2
-        : block === "end"
-          ? offset + height - HISTORY_HEIGHT_PX
-          : offset;
-    setScrollTop(layout, target);
-  };
+  prototype["scrollIntoView"] = scrollIntoView;
 }
 
 export const patchedScrollPrototypes = new WeakSet<object>();

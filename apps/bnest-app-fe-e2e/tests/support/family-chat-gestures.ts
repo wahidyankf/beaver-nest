@@ -33,9 +33,9 @@ async function settledBoundingBox(
 ): Promise<{ height: number; width: number; x: number; y: number }> {
   let previous = await locator.boundingBox();
   for (let attempt = 0; attempt < 40; attempt += 1) {
-    // eslint-disable-next-line no-await-in-loop -- each read must follow the one it is compared against.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each read must follow the one it is compared against.
     await locator.page().waitForTimeout(50);
-    // eslint-disable-next-line no-await-in-loop -- same.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- same.
     const current = await locator.boundingBox();
     if (
       previous &&

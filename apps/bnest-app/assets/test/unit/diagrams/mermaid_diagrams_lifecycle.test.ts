@@ -48,7 +48,7 @@ describe("a timed-out engine", () => {
 
   it("is kept when a draw fails for another reason", async () => {
     const page = harness();
-    // eslint-disable-next-line @typescript-eslint/require-await -- the contract this function implements returns a Promise
+    // oxlint-disable-next-line typescript/require-await -- the contract this function implements returns a Promise
     page.renderDiagram.mockImplementationOnce(async () => {
       throw new Error("the render broke");
     });

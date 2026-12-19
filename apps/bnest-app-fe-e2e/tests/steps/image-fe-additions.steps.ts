@@ -53,7 +53,7 @@ Then("each manifest icon loads", async ({ page }) => {
   const manifest = (await response.json()) as { icons: { src: string }[] };
   expect(manifest.icons).toHaveLength(2);
   for (const icon of manifest.icons) {
-    // eslint-disable-next-line no-await-in-loop -- two small icon fetches run in order so a failure names its icon.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- two small icon fetches run in order so a failure names its icon.
     const iconResponse = await page.request.get(icon.src);
     expect(iconResponse.status()).toBe(200);
   }

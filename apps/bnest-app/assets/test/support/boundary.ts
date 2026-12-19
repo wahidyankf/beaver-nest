@@ -5,17 +5,17 @@
 
 /** Stands a partial test double, or a test value the test's own setup defines, in for `T`. */
 export function asDouble<T>(value?: unknown): T {
-  return value as T; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- the one boundary cast for partial test doubles
+  return value as T; // oxlint-disable-line typescript/consistent-type-assertions -- the one boundary cast for partial test doubles
 }
 
 /** Types the result of a DOM accessor, which the platform declares as `Element`, as the element the test drives. */
 export function asDom<T>(value: unknown): T {
-  return value as T; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- DOM accessors return wider types than the elements a test drives
+  return value as T; // oxlint-disable-line typescript/consistent-type-assertions -- DOM accessors return wider types than the elements a test drives
 }
 
 /** Types the result of `JSON.parse` as the fixture shape the test reads. The fixtures are committed, not generated at run time. */
 export function fromJson<T>(text: string): T {
-  return JSON.parse(text) as T; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- JSON.parse returns any; the committed fixture defines the shape
+  return JSON.parse(text) as T; // oxlint-disable-line typescript/consistent-type-assertions -- JSON.parse returns any; the committed fixture defines the shape
 }
 
 /** Returns a value the test has just arranged, failing the test with `what` when it is missing. */

@@ -65,9 +65,9 @@ export async function waitForRoutedReads(
 export async function reloadRoutedRoom(page: Page): Promise<void> {
   const room = page.locator('[data-role="family-chat-room"]');
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    // eslint-disable-next-line no-await-in-loop -- each reload is judged on its own result.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each reload is judged on its own result.
     await page.reload();
-    // eslint-disable-next-line no-await-in-loop -- see above.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- see above.
     const loaded = await room
       .waitFor({ state: "attached", timeout: 5_000 })
       .then(() => true)

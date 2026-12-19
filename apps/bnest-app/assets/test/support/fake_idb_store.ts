@@ -29,7 +29,7 @@ export class FakeStore {
       matches: (namespace: string) => boolean;
     }) => FakeRequest;
   } {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the index methods are object-literal methods with their own this, so the store is captured for them
+    // oxlint-disable-next-line typescript/no-this-alias -- the index methods are object-literal methods with their own this, so the store is captured for them
     const store = this; // oxlint-disable-line unicorn/no-this-assignment -- the index methods are object-literal methods with their own this, so the store is captured for them
     return {
       getAll(namespace: string): FakeRequest {

@@ -132,7 +132,7 @@ describe("indexeddb persistence: choosing a persistence", () => {
   it("resolves an injected persistence without touching indexeddb", async () => {
     const loaded: string[] = [];
     const injected = {
-      // eslint-disable-next-line @typescript-eslint/require-await -- the persistence contract returns a Promise
+      // oxlint-disable-next-line typescript/require-await -- the persistence contract returns a Promise
       loadAll: async (namespace: string) => {
         loaded.push(namespace);
         return [];

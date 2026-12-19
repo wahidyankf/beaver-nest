@@ -96,7 +96,7 @@ Given(
     await interfereWithSends(page, "abort");
     const prefix = uniqueBody("Queued");
     for (let index = 0; index < count; index += 1) {
-      // eslint-disable-next-line no-await-in-loop -- each message is composed and sent before the next, as a member would.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each message is composed and sent before the next, as a member would.
       await sendThroughComposer(page, `${prefix} ${index}`);
     }
     const namespace = roomNamespace(await currentUserId(page));

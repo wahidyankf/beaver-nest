@@ -48,7 +48,7 @@ When(
   async ({ page }, number: number) => {
     await waitForLiveView(page);
     for (let reached = 1; reached < number; reached += 1) {
-      // eslint-disable-next-line no-await-in-loop -- each continue reads the question the one before it showed.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each continue reads the question the one before it showed.
       await continueQuizQuestion(page);
     }
   },
