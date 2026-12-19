@@ -449,10 +449,16 @@
     },
     {
       "files": ["apps/bnest-app/assets/js/app.js"],
-      // (c) it bans the platform the code runs on, scoped here to the Phoenix bundle entry file.
+      // (d) a layout, declaration-form, ordering, length, or description style rule: a contested style choice (rule 13).
       "rules": {
         // The Phoenix entry file wires every hook and module of the bundle, so it imports more than ten.
-        "import/max-dependencies": "off",
+        "import/max-dependencies": "off"
+      }
+    },
+    {
+      "files": ["apps/bnest-app/assets/js/app.js"],
+      // (c) it bans the platform the code runs on, scoped here to the Phoenix bundle entry file.
+      "rules": {
         // The entry file imports the stylesheet and topbar for their side effects, as the Phoenix bundle requires.
         "import/no-unassigned-import": "off",
         // esbuild replaces process.env.NODE_ENV in the entry file at build time.
