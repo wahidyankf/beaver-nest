@@ -150,7 +150,7 @@ async function buildRefusesExisting() {
   assert.equal(printed, `${revision}\n`);
   assert.deepEqual(
     runs.map(({ command }) => command),
-    ["npm", "mix", "mix", "mix", "mix"],
+    ["pnpm", "mix", "mix", "mix", "mix"],
   );
   assert.deepEqual(serviceCalls, [
     [

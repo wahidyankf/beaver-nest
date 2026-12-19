@@ -22,14 +22,16 @@ test("installs both lock-bound dependency sets before compiling an artifact", ()
     "deployment-slots.mjs",
     "deployment-release.mjs",
   );
-  const npmInstall = source.indexOf('run("npm", ["ci"]');
+  const nodeInstall = source.indexOf(
+    'run("pnpm", ["install", "--frozen-lockfile"]',
+  );
   const mixInstall = source.indexOf(
     'run("mix", ["deps.get", "--only", "prod", "--check-locked"]',
   );
   const compile = source.indexOf('run("mix", ["compile"]');
 
-  assert.ok(npmInstall >= 0);
-  assert.ok(mixInstall > npmInstall);
+  assert.ok(nodeInstall >= 0);
+  assert.ok(mixInstall > nodeInstall);
   assert.ok(compile > mixInstall);
 });
 

@@ -14,7 +14,7 @@ defmodule BnestAppWeb.CodexRenderedRepliesTest do
       BNEST_REGENERATE_PINS=1 BNEST_TEST_LAYER=integration MIX_ENV=test \\
         mix test test/integration/bnest_app_web/codex_rendered_replies_test.exs
 
-  then format the file with `npm exec -- prettier --write assets/test/support/codex_rendered_replies.json`
+  then format the file with `pnpm exec oxfmt assets/test/support/codex_rendered_replies.json`
   from the repository root.
   """
   use ExUnit.Case, async: true

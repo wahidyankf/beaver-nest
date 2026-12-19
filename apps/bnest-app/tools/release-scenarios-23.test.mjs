@@ -25,7 +25,7 @@ beforeEach(() => writeFileSync(systemdLog, ""));
 
 // BN-REL-06 integration: migrate and converge run against a fake
 // bin/bnest_app in a temp release that records its argv and environment.
-// (A real build is npm ci plus mix release of the whole application.)
+// (A real build is pnpm install plus mix release of the whole application.)
 // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: release:build, release:migrate, and release:converge each run one step against the immutable artifact
 // oxlint-disable-next-line eslint/max-lines-per-function -- one integration scenario runs real child processes and checks the state each step leaves, so the sequence stays in one body
 test("deployment integration: migrate and converge run the artifact binary with the production environment", () => {

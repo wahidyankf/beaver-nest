@@ -40,7 +40,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsTest do
 
   # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-  # @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: npm start serves the development app on its loopback port
+  # @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: pnpm start serves the development app on its loopback port
   test "the start command leases its own port for the development owner" do
     for {dev_port, port} <- [{nil, 4020}, {"4025", 4025}] do
       lease =
@@ -71,7 +71,7 @@ defmodule BnestApp.Behaviour.DevelopmentCommandsTest do
 
   # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.
   # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-  # @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: Each npm test command runs its Nx target under a HIPPO admission
+  # @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: Each pnpm test command runs its Nx target under a HIPPO admission
   test "test chains run in order and stop after a failure" do
     assert Model.run_chain("be-e2e then fe-e2e", "be-e2e") == {["be-e2e"], ["fe-e2e"]}
     assert Model.run_chain("test:unit", "test:unit") == {["test:unit"], []}

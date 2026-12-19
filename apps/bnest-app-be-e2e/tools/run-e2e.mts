@@ -19,10 +19,9 @@ const port = Number(process.env["BNEST_BE_E2E_PORT"] ?? "4030");
 
 try {
   const result = spawnSync(
-    "npm",
+    "pnpm",
     [
       "exec",
-      "--",
       "playwright",
       "test",
       "--config",

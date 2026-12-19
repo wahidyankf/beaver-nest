@@ -126,7 +126,7 @@ export const gateManifest = [
 export function runGates(host, revision, manifest) {
   for (const gate of manifest) {
     host.assertReleaseSource(revision);
-    host.run("npm", ["exec", "--", "nx", ...gate.arguments], {
+    host.run("pnpm", ["exec", "nx", ...gate.arguments], {
       cwd: repositoryRoot,
       category: "gate",
       env: boundedReleaseEnvironment(host.environment),

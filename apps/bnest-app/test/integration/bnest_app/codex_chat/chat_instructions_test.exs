@@ -14,14 +14,15 @@ defmodule BnestApp.CodexChat.ChatInstructionsTest do
 
   @workspace Path.expand("../../../../../..", __DIR__)
   @instructions_module Path.join(@workspace, "apps/bnest-app/priv/codex/chat_instructions.mjs")
-  # The npm entry point of the pinned `@openai/codex` package. It starts the native binary the SDK runs.
-  @codex_entry Path.join(@workspace, "node_modules/@openai/codex/bin/codex.js")
+  @sdk_manifest Path.join(@workspace, "node_modules/@openai/codex-sdk/package.json")
   @logo "apps/bnest-app/priv/static/images/beaver-nest-logo.png"
 
   test "the developer instruction reaches the model as a verbatim developer message" do
-    # A checkout without `npm ci` fails here, loudly, rather than skipping the contract.
-    assert File.exists?(@codex_entry),
-           "the pinned Codex CLI is not installed at #{@codex_entry}; run npm ci first"
+    # A checkout without `pnpm install` fails here, loudly, rather than skipping the contract.
+    assert File.exists?(@sdk_manifest),
+           "the pinned Codex SDK is not installed at #{@sdk_manifest}; run pnpm install first"
+
+    codex_entry = codex_entry()
 
     {instructions, override} = load_instruction()
     codex_home = temporary_codex_home()
@@ -29,7 +30,7 @@ defmodule BnestApp.CodexChat.ChatInstructionsTest do
     {output, status} =
       System.cmd(
         node!(),
-        [@codex_entry, "debug", "prompt-input", "-c", override, "Contract probe"],
+        [codex_entry, "debug", "prompt-input", "-c", override, "Contract probe"],
         env: [{"CODEX_HOME", codex_home}, {"HOME", codex_home}],
         stderr_to_stdout: false
       )
@@ -290,5 +291,19 @@ defmodule BnestApp.CodexChat.ChatInstructionsTest do
 
   defp node! do
     System.find_executable("node") || raise "node is required to run the Codex contract test"
+  end
+
+  # The entry point of the `@openai/codex` package the pinned SDK depends on. It starts the native
+  # binary the SDK runs. pnpm keeps that package beside the SDK's real directory rather than at the
+  # top of node_modules, so Node resolves it from the SDK, the way the SDK itself does.
+  defp codex_entry do
+    script = """
+    const { realpathSync } = require("node:fs");
+    const { createRequire } = require("node:module");
+    process.stdout.write(createRequire(realpathSync(process.argv[1])).resolve("@openai/codex/bin/codex.js"));
+    """
+
+    {path, 0} = System.cmd(node!(), ["-e", script, @sdk_manifest])
+    path
   end
 end

@@ -14,7 +14,7 @@ const playwrightConfig = "apps/bnest-app-be-e2e/playwright.config.mts";
 const directSpecPattern = /\.spec\.(?:[cm]?[jt]s)$/u;
 
 function runBddgen(args: string[]): string {
-  const result = spawnSync("npm", ["exec", "--", "bddgen", ...args], {
+  const result = spawnSync("pnpm", ["exec", "bddgen", ...args], {
     cwd: workspaceRoot,
     encoding: "utf8",
     env: { ...process.env, FORCE_COLOR: "0" },

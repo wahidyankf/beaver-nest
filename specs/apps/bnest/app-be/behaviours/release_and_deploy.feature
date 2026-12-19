@@ -64,7 +64,7 @@ Feature: Bnest release and deploy
 
     Examples:
       | command          | artifact | worktree        | calls                                               | prints                                   | failure                                                      |
-      | release:build    | missing  | isolated        | npm ci, mix release steps, copy artifact            | 0123456789abcdef0123456789abcdef01234567 | none                                                         |
+      | release:build    | missing  | isolated        | pnpm install, mix release steps, copy artifact            | 0123456789abcdef0123456789abcdef01234567 | none                                                         |
       | release:build    | present  | isolated        | (none)                                              | (none)                                   | Release 0123456789abcdef0123456789abcdef01234567 already exists; refuse to overwrite an immutable artifact. |
       | release:build    | missing  | inside checkout | (none)                                              | (none)                                   | BNEST_DEPLOY_WORKTREE must be an isolated Git worktree.      |
       | release:migrate  | present  | (none)          | migration eval with the production environment      | (none)                                   | none                                                         |

@@ -64,10 +64,10 @@ test("development commands: each server keeps to its own loopback port range", (
   assert.match(feE2e, /--lease-max 4019/u);
 });
 
-// BN-CLI-01 (+BN-CFG-02): npm start serves the development app on its
+// BN-CLI-01 (+BN-CFG-02): pnpm start serves the development app on its
 // loopback port, defaulting to 4020 and following BNEST_DEV_PORT.
-// @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: npm start serves the development app on its loopback port
-test("development commands: npm start serves the development app on its loopback port", () => {
+// @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: pnpm start serves the development app on its loopback port
+test("development commands: pnpm start serves the development app on its loopback port", () => {
   for (const [devPort, port] of [
     [undefined, "4020"],
     ["4025", "4025"],

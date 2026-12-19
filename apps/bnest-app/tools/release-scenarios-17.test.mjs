@@ -15,7 +15,7 @@ beforeEach(() => writeFileSync(systemdLog, ""));
 // command, then the endpoint config is read back for the port and loopback
 // ip. The fake mix records it received phx.server; the config read-back runs
 // the real Mix config for the dev profile under a HIPPO admission.
-// @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: npm start serves the development app on its loopback port
+// @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: pnpm start serves the development app on its loopback port
 // oxlint-disable-next-line eslint/max-lines-per-function -- one integration scenario runs real child processes and checks the state each step leaves, so the sequence stays in one body
 test("development commands integration: start serves the app on its loopback port", () => {
   const bin = mkdtempSync(join(tmpdir(), "bnest-start-int-bin-"));

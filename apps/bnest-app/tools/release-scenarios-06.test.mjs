@@ -243,19 +243,19 @@ test("systemd caddy: a failed validation leaves the live Caddyfile and no tempor
 });
 
 // The release build must not run in the checkout the release tool runs from:
-// npm ci and the Mix build write into the tree, and a dirty source makes
-// release:run refuse. A stub npm records any build command that starts.
+// pnpm install and the Mix build write into the tree, and a dirty source makes
+// release:run refuse. A stub pnpm records any build command that starts.
 test("release build: refuses the release checkout itself as its worktree before any build command", () => {
   const home = join(systemdRoot, "build-guard-home");
   const deployment = join(systemdRoot, "build-guard-deployment");
   const bin = join(systemdRoot, "build-guard-bin");
-  const npmLog = join(systemdRoot, "build-guard-npm.log");
+  const pnpmLog = join(systemdRoot, "build-guard-pnpm.log");
   mkdirSync(home, { recursive: true });
   mkdirSync(deployment, { recursive: true });
   mkdirSync(bin, { recursive: true });
   writeFileSync(
-    join(bin, "npm"),
-    `#!/bin/sh\necho "$@" >> "${npmLog}"\nexit 1\n`,
+    join(bin, "pnpm"),
+    `#!/bin/sh\necho "$@" >> "${pnpmLog}"\nexit 1\n`,
     { mode: 0o755 },
   );
   const checkout = resolve(import.meta.dirname, "../../..");
@@ -280,5 +280,5 @@ test("release build: refuses the release checkout itself as its worktree before 
     result.stderr,
     /BNEST_DEPLOY_WORKTREE must be an isolated Git worktree/u,
   );
-  assert.equal(existsSync(npmLog), false);
+  assert.equal(existsSync(pnpmLog), false);
 });

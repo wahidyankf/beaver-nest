@@ -61,7 +61,10 @@ export function buildRelease(ctx) {
       `Release ${revision} already exists; refuse to overwrite an immutable artifact.`,
     );
 
-  ctx.run("npm", ["ci"], { cwd: worktree, env: process.env });
+  ctx.run("pnpm", ["install", "--frozen-lockfile"], {
+    cwd: worktree,
+    env: process.env,
+  });
   ctx.run("mix", ["deps.get", "--only", "prod", "--check-locked"], {
     cwd: source,
     env: { ...process.env, MIX_ENV: "prod", MIX_BUILD_PATH: buildPath },

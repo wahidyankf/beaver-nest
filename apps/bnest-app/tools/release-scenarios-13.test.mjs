@@ -21,7 +21,7 @@ beforeEach(() => writeFileSync(systemdLog, ""));
  * @param {string} root
  */
 /**
- * The build step fails at npm ci: the worktree is still removed.
+ * The build step fails at pnpm install: the worktree is still removed.
  * @param {string} root
  * @returns {Promise<{ host: import("./release.mjs").MachineHost, calls: string[][], evidenceIds: string[] }>}
  */
@@ -34,7 +34,7 @@ async function failedBuildScenario(root) {
   Object.assign(host, { assertReleaseSource: () => {} });
   /** @type {string[][]} */
   const calls = [];
-  // The build step fails at npm ci: the worktree is still removed.
+  // The build step fails at pnpm install: the worktree is still removed.
   Object.assign(host, {
     /**
      * @param {string} command
@@ -47,12 +47,15 @@ async function failedBuildScenario(root) {
   });
   Object.assign(host, {
     deployment: () => {
-      throw new Error("npm ci failed");
+      throw new Error("pnpm install failed");
     },
   });
   /** @type {string[]} */
   const evidenceIds = [];
-  await assert.rejects(host.build(revision, evidenceIds), /npm ci failed/u);
+  await assert.rejects(
+    host.build(revision, evidenceIds),
+    /pnpm install failed/u,
+  );
   assert.equal(calls.at(0)?.[0], "git");
   assert.deepEqual(calls[0]?.slice(1, 4), ["worktree", "add", "--detach"]);
   assert.equal(
@@ -144,7 +147,7 @@ test("release: the build runs in a detached worktree and removes it afterwards",
 });
 
 /**
- * A temp git repository proves the worktree list afterwards equals the list before, while the real build fails fast at npm ci inside the worktree.
+ * A temp git repository proves the worktree list afterwards equals the list before, while the real build fails fast at pnpm install inside the worktree.
  * @param {string} container
  * @param {string} repo
  * @param {(...args: string[]) => import("node:child_process").SpawnSyncReturns<string>} git
@@ -154,7 +157,7 @@ test("release: the build runs in a detached worktree and removes it afterwards",
 function worktreeIntegrationScenario(container, repo, git, head, before) {
   // Everything runs for real except the checkout hygiene check (the temp
   // repo is not origin/main) and the git working directory, which the
-  // double retargets from the tool checkout to the temp repo. npm ci then
+  // double retargets from the tool checkout to the temp repo. pnpm install then
   // fails fast on the lockless package.json, and the worktree is removed.
   const script = `
 const { MachineHost } = await import(${JSON.stringify(fileURLToPath(new URL("./release.mjs", import.meta.url)))});
@@ -200,7 +203,7 @@ process.stdout.write("CALLS: " + JSON.stringify(calls.map(([command, ...rest]) =
 
 // BN-REL-13 integration: a temp git repository proves the worktree list
 // afterwards equals the list before, while the real build fails fast at
-// npm ci inside the worktree.
+// pnpm install inside the worktree.
 // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: The release builds in a detached worktree and removes it afterwards, also when the build fails
 test("release integration: the build uses a detached worktree and removes it", () => {
   const container = deploymentTempRoot("rel-worktree-int");

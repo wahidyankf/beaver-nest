@@ -34,13 +34,13 @@ import { asText } from "./release-test-values.mjs";
 // that an earlier test made.
 beforeEach(() => writeFileSync(systemdLog, ""));
 
-// BN-CLI-02 (+BN-CLI-03): each npm test command runs its Nx target under a
+// BN-CLI-02 (+BN-CLI-03): each pnpm test command runs its Nx target under a
 // HIPPO admission. The recording ./hippo double captures the whole downstream
-// command without executing it; the recording npm double proves the e2e chain
+// command without executing it; the recording pnpm double proves the e2e chain
 // stops after a failing be run through real shell && semantics.
-// @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: Each npm test command runs its Nx target under a HIPPO admission
+// @scenario specs/apps/bnest/app-be/behaviours/development_commands.feature: Each pnpm test command runs its Nx target under a HIPPO admission
 // oxlint-disable-next-line eslint/max-lines-per-function -- one scenario builds fixtures and checks the state each command leaves, so the sequence stays in one body
-test("development commands: each npm test command runs its Nx target under a HIPPO admission", () => {
+test("development commands: each pnpm test command runs its Nx target under a HIPPO admission", () => {
   const bin = mkdtempSync(join(tmpdir(), "bnest-testadm-bin-"));
   const hippoLog = join(bin, "hippo.log");
   writeFileSync(
@@ -48,10 +48,10 @@ test("development commands: each npm test command runs its Nx target under a HIP
     `#!/bin/sh\necho "$@" >> "${hippoLog}"\nexit 0\n`,
     { mode: 0o755 },
   );
-  const npmLog = join(bin, "npm.log");
+  const pnpmLog = join(bin, "pnpm.log");
   writeFileSync(
-    join(bin, "npm"),
-    `#!/bin/sh\necho "$@" >> "${npmLog}"\nexit 0\n`,
+    join(bin, "pnpm"),
+    `#!/bin/sh\necho "$@" >> "${pnpmLog}"\nexit 0\n`,
     { mode: 0o755 },
   );
   const scripts = readRepoJson("package.json").scripts;
@@ -89,33 +89,33 @@ test("development commands: each npm test command runs its Nx target under a HIP
 
     // The e2e chain runs be then fe and stops after a failing be run.
     writeFileSync(
-      join(bin, "npm"),
-      `#!/bin/sh\necho "$@" >> "${npmLog}"\nif [ "$2" = "test:e2e:be" ] && [ -n "$FAIL_NPM_BE" ]; then exit 1; fi\nexit 0\n`,
+      join(bin, "pnpm"),
+      `#!/bin/sh\necho "$@" >> "${pnpmLog}"\nif [ "$2" = "test:e2e:be" ] && [ -n "$FAIL_PNPM_BE" ]; then exit 1; fi\nexit 0\n`,
       { mode: 0o755 },
     );
-    writeFileSync(npmLog, "");
+    writeFileSync(pnpmLog, "");
     const chained = spawnSync("sh", ["-c", scripts["test:e2e"]], {
       cwd: worktreeRoot,
       encoding: "utf8",
       env: { ...process.env, PATH: `${bin}:${process.env["PATH"]}` },
     });
     assert.equal(chained.status, 0);
-    assert.deepEqual(readFileSync(npmLog, "utf8").trim().split("\n"), [
+    assert.deepEqual(readFileSync(pnpmLog, "utf8").trim().split("\n"), [
       "run test:e2e:be",
       "run test:e2e:fe",
     ]);
-    writeFileSync(npmLog, "");
+    writeFileSync(pnpmLog, "");
     const failing = spawnSync("sh", ["-c", scripts["test:e2e"]], {
       cwd: worktreeRoot,
       encoding: "utf8",
       env: {
         ...process.env,
         PATH: `${bin}:${process.env["PATH"]}`,
-        FAIL_NPM_BE: "1",
+        FAIL_PNPM_BE: "1",
       },
     });
     assert.notEqual(failing.status, 0);
-    assert.deepEqual(readFileSync(npmLog, "utf8").trim().split("\n"), [
+    assert.deepEqual(readFileSync(pnpmLog, "utf8").trim().split("\n"), [
       "run test:e2e:be",
     ]);
   } finally {

@@ -41,10 +41,9 @@ const runPlaywright = (env: NodeJS.ProcessEnv): Promise<number> =>
     mkdirSync(path.dirname(outputLogPath), { recursive: true });
     const outputLog = createWriteStream(outputLogPath);
     const child = spawn(
-      "npm",
+      "pnpm",
       [
         "exec",
-        "--",
         "playwright",
         "test",
         "--config",
