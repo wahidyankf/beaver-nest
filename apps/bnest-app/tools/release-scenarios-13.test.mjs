@@ -4,7 +4,7 @@ import { MachineHost } from "./release.mjs";
 import assert from "node:assert/strict";
 import { systemdLog } from "./release-test-support-05.mjs";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
@@ -15,6 +15,10 @@ import { failure } from "./release-test-values.mjs";
 // Every test starts with an empty call log, so no assertion can pass on a call
 // that an earlier test made.
 beforeEach(() => writeFileSync(systemdLog, ""));
+
+// The git arguments that open and close the build worktree.
+const worktreeAdd = ["worktree", "add", "--detach"];
+const worktreeRemove = ["git", "worktree", "remove", "--force"];
 
 /**
  * The release builds in a detached worktree and removes it afterwards.
@@ -31,14 +35,19 @@ async function failedBuildScenario(root) {
     BNEST_PRODUCTION_ORIGIN: "https://service.example",
     HIPPO_BIN: "/bin/true",
   });
-  Object.assign(host, { assertReleaseSource: () => {} });
+  Object.assign(host, {
+    assertReleaseSource: () => {
+      // The source check passes: the scenario builds a synthetic revision.
+    },
+  });
   /** @type {string[][]} */
   const calls = [];
   // The build step fails at pnpm install: the worktree is still removed.
   Object.assign(host, {
     /**
      * @param {string} command
-     * @param {string[]} args
+     * @param {readonly string[]} args
+     * @returns {string}
      */
     run: (command, args) => {
       calls.push([command, ...args]);
@@ -57,20 +66,18 @@ async function failedBuildScenario(root) {
     /pnpm install failed/u,
   );
   assert.equal(calls.at(0)?.[0], "git");
-  assert.deepEqual(calls[0]?.slice(1, 4), ["worktree", "add", "--detach"]);
+  assert.deepEqual(calls[0]?.slice(1, 1 + worktreeAdd.length), worktreeAdd);
   assert.equal(
     calls.at(0)?.[4]?.startsWith(`${tmpdir()}/bnest-release-`),
     true,
   );
   assert.equal(calls.at(0)?.[5], revision);
-  assert.deepEqual(calls.at(-1)?.slice(0, 4), [
-    "git",
-    "worktree",
-    "remove",
-    "--force",
-  ]);
+  assert.deepEqual(
+    calls.at(-1)?.slice(0, worktreeRemove.length),
+    worktreeRemove,
+  );
   assert.equal(calls.at(-1)?.[4], calls.at(0)?.[4]);
-  return { host, calls, evidenceIds };
+  return { calls, evidenceIds, host };
 }
 
 /**
@@ -87,7 +94,8 @@ async function successfulBuildScenario(host, root, calls, evidenceIds) {
   Object.assign(host, {
     /**
      * @param {string} command
-     * @param {string[]} args
+     * @param {readonly string[]} args
+     * @returns {string}
      */
     run: (command, args) => {
       success.push([command, ...args]);
@@ -97,7 +105,7 @@ async function successfulBuildScenario(host, root, calls, evidenceIds) {
   Object.assign(host, {
     deployment: () => ({ status: 0, stdout: `${revision}\n` }),
   });
-  mkdirSync(join(root, "releases", revision), { recursive: true });
+  mkdirSync(path.join(root, "releases", revision), { recursive: true });
   try {
     await host.build(revision, evidenceIds);
   } catch (error) {
@@ -107,13 +115,11 @@ async function successfulBuildScenario(host, root, calls, evidenceIds) {
     );
   }
   assert.equal(success.at(0)?.[0], "git");
-  assert.deepEqual(success[0]?.slice(1, 4), ["worktree", "add", "--detach"]);
-  assert.deepEqual(success.at(-1)?.slice(0, 4), [
-    "git",
-    "worktree",
-    "remove",
-    "--force",
-  ]);
+  assert.deepEqual(success[0]?.slice(1, 1 + worktreeAdd.length), worktreeAdd);
+  assert.deepEqual(
+    success.at(-1)?.slice(0, worktreeRemove.length),
+    worktreeRemove,
+  );
   assert.equal(success.at(-1)?.[4], success.at(0)?.[4]);
   // A failed build leaves no worktree behind under the temp directory.
   assert.equal(
@@ -137,12 +143,12 @@ async function worktreeScenario(root) {
 // worktree add, the build, and worktree remove with a run double; remove
 // still runs when the build double throws.
 // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: The release builds in a detached worktree and removes it afterwards, also when the build fails
-test("release: the build runs in a detached worktree and removes it afterwards", async () => {
+await test("release: the build runs in a detached worktree and removes it afterwards", async () => {
   const root = deploymentTempRoot("rel-worktree");
   try {
     await worktreeScenario(root);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });
 
@@ -150,7 +156,7 @@ test("release: the build runs in a detached worktree and removes it afterwards",
  * A temp git repository proves the worktree list afterwards equals the list before, while the real build fails fast at pnpm install inside the worktree.
  * @param {string} container
  * @param {string} repo
- * @param {(...args: string[]) => import("node:child_process").SpawnSyncReturns<string>} git
+ * @param {(...args: readonly string[]) => import("node:child_process").SpawnSyncReturns<string>} git
  * @param {string} head
  * @param {string} before
  */
@@ -160,9 +166,9 @@ function worktreeIntegrationScenario(container, repo, git, head, before) {
   // double retargets from the tool checkout to the temp repo. pnpm install then
   // fails fast on the lockless package.json, and the worktree is removed.
   const script = `
-const { MachineHost } = await import(${JSON.stringify(fileURLToPath(new URL("./release.mjs", import.meta.url)))});
+const { MachineHost } = await import(${JSON.stringify(fileURLToPath(new URL("release.mjs", import.meta.url)))});
 const host = new MachineHost({
-BNEST_DEPLOY_ROOT: ${JSON.stringify(join(container, "deploy"))},
+BNEST_DEPLOY_ROOT: ${JSON.stringify(path.join(container, "deploy"))},
 BNEST_PRODUCTION_ORIGIN: "https://service.example",
 HIPPO_BIN: "/bin/true",
 });
@@ -190,8 +196,11 @@ process.stdout.write("CALLS: " + JSON.stringify(calls.map(([command, ...rest]) =
     ["--input-type=module", "--eval", script],
     {
       encoding: "utf8",
-      env: { ...process.env, BNEST_DEPLOY_ROOT: join(container, "deploy") },
-      timeout: 120000,
+      env: {
+        ...process.env,
+        BNEST_DEPLOY_ROOT: path.join(container, "deploy"),
+      },
+      timeout: 120_000,
     },
   );
   assert.match(result.stdout, /BUILD-STATUS: failed/u);
@@ -205,11 +214,11 @@ process.stdout.write("CALLS: " + JSON.stringify(calls.map(([command, ...rest]) =
 // afterwards equals the list before, while the real build fails fast at
 // pnpm install inside the worktree.
 // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: The release builds in a detached worktree and removes it afterwards, also when the build fails
-test("release integration: the build uses a detached worktree and removes it", () => {
+await test("release integration: the build uses a detached worktree and removes it", () => {
   const container = deploymentTempRoot("rel-worktree-int");
-  const repo = join(container, "repo");
+  const repo = path.join(container, "repo");
   mkdirSync(repo, { recursive: true });
-  /** @type {(...args: string[]) => import("node:child_process").SpawnSyncReturns<string>} */
+  /** @type {(...args: readonly string[]) => import("node:child_process").SpawnSyncReturns<string>} */
   const git = (...args) =>
     spawnSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], {
       cwd: repo,
@@ -217,7 +226,7 @@ test("release integration: the build uses a detached worktree and removes it", (
     });
   assert.equal(git("init", "--quiet").status, 0);
   writeFileSync(
-    join(repo, "package.json"),
+    path.join(repo, "package.json"),
     `${JSON.stringify({ name: "wt", version: "0.0.0" })}\n`,
   );
   assert.equal(git("add", ".").status, 0);
@@ -227,6 +236,6 @@ test("release integration: the build uses a detached worktree and removes it", (
   try {
     worktreeIntegrationScenario(container, repo, git, head, before);
   } finally {
-    rmSync(container, { recursive: true, force: true });
+    rmSync(container, { force: true, recursive: true });
   }
 });

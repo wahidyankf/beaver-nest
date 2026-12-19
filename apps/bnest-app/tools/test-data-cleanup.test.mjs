@@ -13,7 +13,7 @@ import test from "node:test";
 import { cleanupStaleTestData } from "./test-data-cleanup.mjs";
 import { now, markedRun } from "./test-data-cleanup-support.mjs";
 
-test("removes only stale marked direct children", () => {
+await test("removes only stale marked direct children", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "bnest-cleanup-test-"));
 
   try {
@@ -22,23 +22,25 @@ test("removes only stale marked direct children", () => {
     mkdirSync(path.join(root, "unmarked"));
 
     const result = cleanupStaleTestData({
-      roots: [root],
       legacyParents: [],
-      olderThanHours: 24,
       now,
+      olderThanHours: 24,
+      roots: [root],
     });
 
     assert.equal(result.removed, 1);
-    assert.equal(result.retained, 2);
+    // The recent run and the unmarked directory stay.
+    const expectedRetained = 2;
+    assert.equal(result.retained, expectedRetained);
     assert.equal(path.dirname(old), root);
     assert.equal(existsSync(old), false);
     assert.equal(existsSync(recent), true);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });
 
-test("retains a stale run while its owner process is alive", () => {
+await test("retains a stale run while its owner process is alive", () => {
   const root = mkdtempSync(
     path.join(os.tmpdir(), "bnest-cleanup-active-test-"),
   );
@@ -50,20 +52,20 @@ test("retains a stale run while its owner process is alive", () => {
     });
 
     const result = cleanupStaleTestData({
-      roots: [root],
       legacyParents: [],
-      olderThanHours: 0,
       now,
+      olderThanHours: 0,
+      roots: [root],
     });
 
     assert.deepEqual(result, { removed: 0, retained: 1 });
     assert.equal(existsSync(active), true);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });
 
-test("retains a stale run whose owner pid exists under another user", () => {
+await test("retains a stale run whose owner pid exists under another user", () => {
   // Pid 1 is alive for every user. For a user who cannot signal it, kill(2)
   // answers EPERM, which means alive, not dead.
   const root = mkdtempSync(path.join(os.tmpdir(), "bnest-cleanup-eperm-test-"));
@@ -80,20 +82,20 @@ test("retains a stale run whose owner pid exists under another user", () => {
     );
 
     const result = cleanupStaleTestData({
-      roots: [root],
       legacyParents: [],
-      olderThanHours: 0,
       now,
+      olderThanHours: 0,
+      roots: [root],
     });
 
     assert.deepEqual(result, { removed: 0, retained: 1 });
     assert.equal(existsSync(foreign), true);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });
 
-test("matches short and fully qualified forms of the local hostname", () => {
+await test("matches short and fully qualified forms of the local hostname", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "bnest-cleanup-host-test-"));
 
   try {
@@ -108,20 +110,20 @@ test("matches short and fully qualified forms of the local hostname", () => {
     );
 
     const result = cleanupStaleTestData({
-      roots: [root],
       legacyParents: [],
-      olderThanHours: 0,
       now,
+      olderThanHours: 0,
+      roots: [root],
     });
 
     assert.deepEqual(result, { removed: 0, retained: 1 });
     assert.equal(existsSync(active), true);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });
 
-test("cleans an inactive legacy marker with an unavailable hostname", () => {
+await test("cleans an inactive legacy marker with an unavailable hostname", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "bnest-cleanup-local-test-"));
 
   try {
@@ -131,20 +133,20 @@ test("cleans an inactive legacy marker with an unavailable hostname", () => {
     });
 
     const result = cleanupStaleTestData({
-      roots: [root],
       legacyParents: [],
-      olderThanHours: 0,
       now,
+      olderThanHours: 0,
+      roots: [root],
     });
 
     assert.deepEqual(result, { removed: 1, retained: 0 });
     assert.equal(existsSync(stale), false);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });
 
-test("never follows a symlinked run directory", () => {
+await test("never follows a symlinked run directory", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "bnest-cleanup-link-test-"));
   const outside = mkdtempSync(
     path.join(os.tmpdir(), "bnest-cleanup-outside-test-"),
@@ -155,21 +157,21 @@ test("never follows a symlinked run directory", () => {
     symlinkSync(outside, path.join(root, "linked"));
 
     const result = cleanupStaleTestData({
-      roots: [root],
       legacyParents: [],
-      olderThanHours: 0,
       now,
+      olderThanHours: 0,
+      roots: [root],
     });
 
     assert.deepEqual(result, { removed: 0, retained: 0 });
     assert.equal(existsSync(path.join(outside, "sentinel")), true);
   } finally {
-    rmSync(root, { recursive: true, force: true });
-    rmSync(outside, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
+    rmSync(outside, { force: true, recursive: true });
   }
 });
 
-test("removes a stale run together with its test instances", () => {
+await test("removes a stale run together with its test instances", () => {
   const root = mkdtempSync(
     path.join(os.tmpdir(), "bnest-cleanup-instance-test-"),
   );
@@ -191,31 +193,31 @@ test("removes a stale run together with its test instances", () => {
     writeFileSync(
       path.join(instance, ".bnest-test-instance.json"),
       JSON.stringify({
-        schemaVersion: 1,
-        recordType: "bnest-test-instance",
-        runId: "stale-with-instance",
+        createdAt: "2026-01-01T00:00:00.000Z",
         instanceId,
         owner: "bnest-test-harness",
-        createdAt: "2026-01-01T00:00:00.000Z",
+        recordType: "bnest-test-instance",
+        runId: "stale-with-instance",
+        schemaVersion: 1,
       }),
     );
 
     const result = cleanupStaleTestData({
-      roots: [root],
       legacyParents: [],
-      olderThanHours: 24,
       now,
+      olderThanHours: 24,
+      roots: [root],
     });
 
     assert.deepEqual(result, { removed: 1, retained: 0 });
     assert.equal(existsSync(instance), false);
     assert.equal(existsSync(run), false);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });
 
-test("retains a stale run with instances while its owner process is alive", () => {
+await test("retains a stale run with instances while its owner process is alive", () => {
   const root = mkdtempSync(
     path.join(os.tmpdir(), "bnest-cleanup-live-instance-test-"),
   );
@@ -234,15 +236,15 @@ test("retains a stale run with instances while its owner process is alive", () =
     mkdirSync(instance, { recursive: true });
 
     const result = cleanupStaleTestData({
-      roots: [root],
       legacyParents: [],
-      olderThanHours: 24,
       now,
+      olderThanHours: 24,
+      roots: [root],
     });
 
     assert.deepEqual(result, { removed: 0, retained: 1 });
     assert.equal(existsSync(instance), true);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });

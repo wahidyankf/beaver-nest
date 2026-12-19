@@ -1,5 +1,5 @@
 import { writeFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
-import { join, resolve } from "node:path";
+import path from "node:path";
 import { revision } from "./release-test-support-01.mjs";
 import {
   systemdDeployment,
@@ -14,17 +14,17 @@ import { secretFiles, systemdEnvironment } from "./release-test-support-06.mjs";
 
 export function slotOptions(overrides = {}) {
   return {
-    release: join(systemdDeployment, "releases", revision),
-    runtimeRoot: join(systemdDeployment, "runtime"),
     cookieFile: secretFiles.cookie,
-    secretKeyBaseFile: secretFiles.secretKeyBase,
-    webPushPublicKeyFile: secretFiles.webPushPublic,
-    webPushPrivateKeyFile: secretFiles.webPushPrivate,
-    webPushSubject: "mailto:synthetic@example.test",
+    errorPath: path.join(systemdDeployment, "logs", "blue.error.log"),
+    logPath: path.join(systemdDeployment, "logs", "blue.log"),
     productionHost: "service.example",
+    release: path.join(systemdDeployment, "releases", revision),
     revision,
-    logPath: join(systemdDeployment, "logs", "blue.log"),
-    errorPath: join(systemdDeployment, "logs", "blue.error.log"),
+    runtimeRoot: path.join(systemdDeployment, "runtime"),
+    secretKeyBaseFile: secretFiles.secretKeyBase,
+    webPushPrivateKeyFile: secretFiles.webPushPrivate,
+    webPushPublicKeyFile: secretFiles.webPushPublic,
+    webPushSubject: "mailto:synthetic@example.test",
     ...overrides,
   };
 }
@@ -34,7 +34,7 @@ export function slotOptions(overrides = {}) {
  * @returns {string}
  */
 export function unitFile(name) {
-  return join(systemdHome, ".config", "systemd", "user", name);
+  return path.join(systemdHome, ".config", "systemd", "user", name);
 }
 
 export function systemctlCalls() {
@@ -45,6 +45,7 @@ export function systemctlCalls() {
 /**
  * @param {string} unit
  * @param {string} name
+ * @returns {string[]}
  */
 export function unitSection(unit, name) {
   const section = unit
@@ -56,6 +57,7 @@ export function unitSection(unit, name) {
 /**
  * @param {string} flag
  * @param {() => unknown} body
+ * @returns {Promise<unknown>}
  */
 export async function withStubFlag(flag, body) {
   writeFileSync(flag, "");
@@ -83,14 +85,20 @@ export function unescapeXml(text) {
  * @returns {Record<string, string>}
  */
 export function launchdVariables(plist) {
-  const dictionaryMatch = plist.match(
-    /<key>EnvironmentVariables<\/key><dict>(.*?)<\/dict>/su,
-  );
-  const dictionary = asText(dictionaryMatch?.[1]);
+  const dictionaryMatch =
+    /<key>EnvironmentVariables<\/key><dict>(?<entries>.*?)<\/dict>/su.exec(
+      plist,
+    );
+  const dictionary = asText(dictionaryMatch?.groups?.["entries"]);
   return Object.fromEntries(
     [
-      ...dictionary.matchAll(/<key>([^<]+)<\/key><string>([^<]*)<\/string>/gu),
-    ].map(([, key, value]) => [key, unescapeXml(value ?? "")]),
+      ...dictionary.matchAll(
+        /<key>(?<key>[^<]+)<\/key><string>(?<value>[^<]*)<\/string>/gu,
+      ),
+    ].map(({ groups }) => [
+      asText(groups?.["key"]),
+      unescapeXml(groups?.["value"] ?? ""),
+    ]),
   );
 }
 
@@ -101,10 +109,10 @@ export function launchdVariables(plist) {
  */
 export function unitVariables(unit) {
   return Object.fromEntries(
-    [...unit.matchAll(/^Environment="(.*)"$/gmu)].map(([, quoted]) => {
-      const text = (quoted ?? "")
+    [...unit.matchAll(/^Environment="(?<quoted>.*)"$/gmu)].map(({ groups }) => {
+      const text = (groups?.["quoted"] ?? "")
         .replaceAll("%%", "%")
-        .replaceAll(/\\(.)/gu, "$1");
+        .replaceAll(/\\(?<escaped>.)/gu, "$<escaped>");
       const separator = text.indexOf("=");
       return [text.slice(0, separator), text.slice(separator + 1)];
     }),
@@ -117,18 +125,21 @@ export function unitVariables(unit) {
 // stub caddy that records each configuration path it is given, a stub curl
 // that reports the candidate revision as ready, and a private TMPDIR, so any
 // temporary file left behind is visible.
-export const promotionBin = join(systemdRoot, "promotion-bin");
+export const promotionBin = path.join(systemdRoot, "promotion-bin");
 
-export const promotionCaddyLog = join(systemdRoot, "promotion-caddy.log");
+export const promotionCaddyLog = path.join(systemdRoot, "promotion-caddy.log");
 
-export const promotionInvalid = join(systemdRoot, "promotion-caddy-invalid");
+export const promotionInvalid = path.join(
+  systemdRoot,
+  "promotion-caddy-invalid",
+);
 
-export const promotionPreload = join(systemdRoot, "report-linux.cjs");
+export const promotionPreload = path.join(systemdRoot, "report-linux.cjs");
 
 mkdirSync(promotionBin, { recursive: true });
 
 writeFileSync(
-  join(promotionBin, "curl"),
+  path.join(promotionBin, "curl"),
   `#!/bin/sh
 case " $* " in
   *" -w "*) printf '200' ;;
@@ -145,23 +156,24 @@ writeFileSync(
 
 /**
  * @param {string} name
+ * @returns {{ caddyDirectory: string, deployment: string, home: string, temporary: string }}
  */
 export function preparePromotion(name) {
-  const home = join(systemdRoot, `${name}-home`);
-  const deployment = join(systemdRoot, `${name}-deployment`);
-  const temporary = join(systemdRoot, `${name}-tmp`);
-  const caddyDirectory = join(deployment, "caddy");
-  mkdirSync(join(deployment, "slots"), { recursive: true });
+  const home = path.join(systemdRoot, `${name}-home`);
+  const deployment = path.join(systemdRoot, `${name}-deployment`);
+  const temporary = path.join(systemdRoot, `${name}-tmp`);
+  const caddyDirectory = path.join(deployment, "caddy");
+  mkdirSync(path.join(deployment, "slots"), { recursive: true });
   mkdirSync(caddyDirectory, { recursive: true });
   mkdirSync(temporary, { recursive: true });
   writeFileSync(
-    join(deployment, "slots", "green.json"),
+    path.join(deployment, "slots", "green.json"),
     `${JSON.stringify({ revision })}\n`,
   );
-  const caddy = join(home, ".local", "bin");
+  const caddy = path.join(home, ".local", "bin");
   mkdirSync(caddy, { recursive: true });
   writeFileSync(
-    join(caddy, "caddy"),
+    path.join(caddy, "caddy"),
     `#!/bin/sh
 echo "$@" >> "${promotionCaddyLog}"
 if [ "$1" = "validate" ] && [ -e "${promotionInvalid}" ]; then exit 1; fi
@@ -175,6 +187,7 @@ exit 0
 
 /**
  * @param {{ deployment: string, home: string, temporary: string }} options
+ * @returns {import("node:child_process").SpawnSyncReturns<string>}
  */
 export function promoteGreen({ deployment, home, temporary }) {
   return spawnSync(
@@ -182,7 +195,7 @@ export function promoteGreen({ deployment, home, temporary }) {
     [
       "--require",
       promotionPreload,
-      fileURLToPath(new URL("./deployment.mjs", import.meta.url)),
+      fileURLToPath(new URL("deployment.mjs", import.meta.url)),
       "deploy:promote",
       "--slot",
       "green",
@@ -207,13 +220,18 @@ process.env["BNEST_DEPLOY_ROOT"] ??= systemdDeployment;
 
 export const { createDeploymentTool } = await import("./deployment.mjs");
 
-export const worktreeRoot = resolve(import.meta.dirname, "../../..");
+export const worktreeRoot = path.resolve(import.meta.dirname, "../../..");
 
 /**
  * @param {string} relativePath
+ * @returns {unknown}
  */
 export function readRepoJson(relativePath) {
-  return JSON.parse(readFileSync(join(worktreeRoot, relativePath), "utf8"));
+  /** @type {unknown} */
+  const parsed = JSON.parse(
+    readFileSync(path.join(worktreeRoot, relativePath), "utf8"),
+  );
+  return parsed;
 }
 
 // Captures everything a command writes to stdout while it runs.
@@ -224,7 +242,7 @@ export function readRepoJson(relativePath) {
 export function captureStdout(body) {
   /** @type {string[]} */
   const written = [];
-  const original = process.stdout.write;
+  const original = process.stdout.write.bind(process.stdout);
   process.stdout.write = (chunk) => {
     written.push(String(chunk));
     return true;

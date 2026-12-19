@@ -12,7 +12,7 @@ import {
 import { fakeHost } from "./release-test-support-09.mjs";
 import { systemdLog } from "./release-test-support-05.mjs";
 import { mkdtempSync, rmSync, existsSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import path from "node:path";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { ReleaseError, executeRelease, gateManifest } from "./release.mjs";
@@ -25,29 +25,29 @@ import { present } from "./release-test-values.mjs";
 // that an earlier test made.
 beforeEach(() => writeFileSync(systemdLog, ""));
 
-test("auditBuiltArtifact passes a clean artifact without logging", async () => {
+await test("auditBuiltArtifact passes a clean artifact without logging", async () => {
   const { auditBuiltArtifact } = await loadRelease();
-  const parent = mkdtempSync(join(tmpdir(), "bnest-build-clean-"));
+  const parent = mkdtempSync(path.join(tmpdir(), "bnest-build-clean-"));
   /** @type {string[]} */
   const logged = [];
 
   try {
-    const clean = syntheticRelease(join(parent, "clean"));
+    const clean = syntheticRelease(path.join(parent, "clean"));
     assert.deepEqual(
       auditBuiltArtifact(clean, (message) => logged.push(message)),
-      { ebins: 1, beams: 2 },
+      { beams: 2, ebins: 1 },
     );
     assert.deepEqual(logged, []);
   } finally {
-    rmSync(parent, { recursive: true, force: true });
+    rmSync(parent, { force: true, recursive: true });
   }
 });
 
-test("build rejects a dirty artifact before it writes the manifest", async () => {
-  const deploymentRoot = mkdtempSync(join(tmpdir(), "bnest-build-dirty-"));
+await test("build rejects a dirty artifact before it writes the manifest", async () => {
+  const deploymentRoot = mkdtempSync(path.join(tmpdir(), "bnest-build-dirty-"));
 
   try {
-    syntheticRelease(join(deploymentRoot, "releases", revision), {
+    syntheticRelease(path.join(deploymentRoot, "releases", revision), {
       beams: {
         "Elixir.BnestApp.TestInstance.beam": syntheticBeam({
           atoms: ["Elixir.BnestApp.TestInstance"],
@@ -62,37 +62,39 @@ test("build rejects a dirty artifact before it writes the manifest", async () =>
       (error) => error instanceof ReleaseError && error.category === "artifact",
     );
     assert.equal(
-      existsSync(join(deploymentRoot, "manifests", `${revision}.json`)),
+      existsSync(path.join(deploymentRoot, "manifests", `${revision}.json`)),
       false,
     );
   } finally {
-    rmSync(deploymentRoot, { recursive: true, force: true });
+    rmSync(deploymentRoot, { force: true, recursive: true });
   }
 });
 
-test("build records the manifest for a clean artifact", async () => {
-  const deploymentRoot = mkdtempSync(join(tmpdir(), "bnest-build-clean-host-"));
+await test("build records the manifest for a clean artifact", async () => {
+  const deploymentRoot = mkdtempSync(
+    path.join(tmpdir(), "bnest-build-clean-host-"),
+  );
 
   try {
-    syntheticRelease(join(deploymentRoot, "releases", revision));
+    syntheticRelease(path.join(deploymentRoot, "releases", revision));
     const host = await buildHostFor(deploymentRoot);
 
     await host.build(revision, ["bnest-quick"]);
     assert.equal(
-      existsSync(join(deploymentRoot, "manifests", `${revision}.json`)),
+      existsSync(path.join(deploymentRoot, "manifests", `${revision}.json`)),
       true,
     );
   } finally {
-    rmSync(deploymentRoot, { recursive: true, force: true });
+    rmSync(deploymentRoot, { force: true, recursive: true });
   }
 });
 
-test("the audit command audits a release directory and exits nonzero on a violation", () => {
+await test("the audit command audits a release directory and exits nonzero on a violation", () => {
   const cli = fileURLToPath(
-    new URL("./release-artifact-audit.mjs", import.meta.url),
+    new URL("release-artifact-audit.mjs", import.meta.url),
   );
-  const clean = mkdtempSync(join(tmpdir(), "bnest-artifact-audit-cli-"));
-  const dirty = mkdtempSync(join(tmpdir(), "bnest-artifact-audit-cli-"));
+  const clean = mkdtempSync(path.join(tmpdir(), "bnest-artifact-audit-cli-"));
+  const dirty = mkdtempSync(path.join(tmpdir(), "bnest-artifact-audit-cli-"));
   try {
     syntheticRelease(clean);
     syntheticRelease(dirty, {
@@ -109,16 +111,18 @@ test("the audit command audits a release directory and exits nonzero on a violat
     });
     assert.equal(failed.status, 1);
     assert.match(failed.stderr, /Elixir\.BnestApp\.TestInstance\.beam/u);
+    // A call without a release directory is a usage error, which exits 2.
+    const usageExitCode = 2;
     const usage = spawnSync(process.execPath, [cli], { encoding: "utf8" });
-    assert.equal(usage.status, 2);
+    assert.equal(usage.status, usageExitCode);
   } finally {
-    rmSync(clean, { recursive: true, force: true });
-    rmSync(dirty, { recursive: true, force: true });
+    rmSync(clean, { force: true, recursive: true });
+    rmSync(dirty, { force: true, recursive: true });
   }
 });
 
 // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: release refuses a built artifact that carries test-only code
-test("runs the artifact audit right after release:build and records artifact-audit before the manifest", async () => {
+await test("runs the artifact audit right after release:build and records artifact-audit before the manifest", async () => {
   const source = toolSource(...releaseModules);
   // The calls inside `build`, not the function definitions above them.
   const build = source.indexOf("buildInWorktree(host, revision);");
@@ -132,18 +136,18 @@ test("runs the artifact audit right after release:build and records artifact-aud
     source,
     /import \{\s*auditReleaseArtifact,\s*ReleaseArtifactAuditError,?\s*\} from "\.\/release-artifact-audit\.mjs";/u,
   );
-  assert.ok(build >= 0);
+  assert.ok(build !== -1);
   assert.ok(audit > build);
   assert.ok(manifest > audit);
 
   const host = fakeHost();
   const result = await executeRelease(host, { drainMs: 0 });
   const position = result.evidenceIds.indexOf("artifact-audit");
-  assert.ok(position >= 0);
+  assert.ok(position !== -1);
   assert.equal(result.evidenceIds[position + 1], "artifact-manifest");
 });
 
-test("launches every deployment slot through one shared RELEASE_DISTRIBUTION=none path", () => {
+await test("launches every deployment slot through one shared RELEASE_DISTRIBUTION=none path", () => {
   // Both Blue and Green are started through the same `launchAgent` function
   // (a single call site parameterized by `slot`), so this one assertion
   // structurally covers both slots at once -- there is no second,
@@ -170,7 +174,7 @@ test("launches every deployment slot through one shared RELEASE_DISTRIBUTION=non
   assert.match(source, /RELEASE_DISTRIBUTION: "none"/u);
 });
 
-test("proves the two-member draft/offline/exact-once candidate before promotion", () => {
+await test("proves the two-member draft/offline/exact-once candidate before promotion", () => {
   // The single-stage release keeps the two-`test-user-`-context
   // draft/offline-queue/reconnect/exact-once proof as an ordinary gate: the
   // same grep the removed second-stage manifest ran, now against the ordinary
@@ -181,14 +185,18 @@ test("proves the two-member draft/offline/exact-once candidate before promotion"
     commandArguments.includes(grep),
   );
   assert.equal(carriers.length, 1);
-  const gate = carriers[0];
+  const [gate] = carriers;
   assert.equal(present(gate).id, "release-family-chat-e2e");
   assert.ok(present(gate).arguments.includes("--skip-nx-cache"));
   assert.equal(present(gate).arguments[2], "bnest-app-fe-e2e");
-  assert.deepEqual(present(gate).arguments.slice(-2), ["--grep", grep]);
+  const grepArguments = ["--grep", grep];
+  assert.deepEqual(
+    present(gate).arguments.slice(-grepArguments.length),
+    grepArguments,
+  );
 });
 
-test("runs one ordered transaction and releases the lock", async () => {
+await test("runs one ordered transaction and releases the lock", async () => {
   const host = fakeHost();
   const result = await executeRelease(host, { drainMs: 0 });
   assert.equal(result.outcome, "passed");
@@ -221,12 +229,12 @@ test("runs one ordered transaction and releases the lock", async () => {
   assert.ok(result.evidenceIds.includes("convergence"));
 });
 
-test("coalesces a revision that is already active", async () => {
+await test("coalesces a revision that is already active", async () => {
   const host = fakeHost({
     preflight: () =>
       settled(() => {
         host.calls.push("preflight");
-        return { revision, activeSlot: "blue", alreadyActive: true };
+        return { activeSlot: "blue", alreadyActive: true, revision };
       }),
   });
   const result = await executeRelease(host);

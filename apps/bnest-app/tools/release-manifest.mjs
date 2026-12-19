@@ -1,11 +1,11 @@
 // The migration proof: the manifest's migration set is checked against the approved adapters and
 // the immutable persistent-schedules identity before the release applies anything.
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import path from "node:path";
 
 import { persistentSchedulesMigration } from "./release-config.mjs";
 import { ReleaseError } from "./release-errors.mjs";
-import { readPrivateJson } from "./release-json.mjs";
+import { isRecord, readPrivateJson } from "./release-json.mjs";
 
 // Expand-migrate-verify adapters approved to appear in a release manifest's
 // migrations set. Each preserves the previous reader until its own explicit
@@ -17,28 +17,49 @@ const APPROVED_MIGRATION_ADAPTERS = new Set([
   "bnest-persistent-schedules-v1",
 ]);
 
+/** @typedef {{ migrations: { id: string }[], migrationSetChecksum: string }} MigrationManifest */
+
 /**
- * @param {{ migrations: { id: string }[], migrationSetChecksum: string }} manifest
+ * @param {unknown} value
+ * @returns {value is MigrationManifest}
+ */
+function isMigrationManifest(value) {
+  return (
+    isRecord(value) &&
+    typeof value["migrationSetChecksum"] === "string" &&
+    Array.isArray(value["migrations"]) &&
+    value["migrations"].every(
+      (migration) => isRecord(migration) && typeof migration["id"] === "string",
+    )
+  );
+}
+
+/**
+ * @param {MigrationManifest} manifest
  * @returns {string}
  */
 export function verifyMigrationManifest(manifest) {
   const checksum = createHash("sha256")
     .update(JSON.stringify(manifest.migrations))
     .digest("hex");
-  if (checksum !== manifest.migrationSetChecksum)
+  if (checksum !== manifest.migrationSetChecksum) {
     throw new ReleaseError(
       "migration",
       "Migration manifest checksum does not match",
     );
-  if (manifest.migrations.length === 0) return "not-required";
+  }
+  if (manifest.migrations.length === 0) {
+    return "not-required";
+  }
   const undeclared = manifest.migrations.filter(
     (migration) => !APPROVED_MIGRATION_ADAPTERS.has(migration.id),
   );
-  if (undeclared.length > 0)
+  if (undeclared.length > 0) {
     throw new ReleaseError(
       "migration",
       "Concrete migrations require an approved migration adapter",
     );
+  }
 
   const persistentScheduleEntries = manifest.migrations.filter(
     (migration) => migration.id === persistentSchedulesMigration.id,
@@ -48,11 +69,12 @@ export function verifyMigrationManifest(manifest) {
     (persistentScheduleEntries.length === 1 &&
       JSON.stringify(persistentScheduleEntries[0]) !==
         JSON.stringify(persistentSchedulesMigration))
-  )
+  ) {
     throw new ReleaseError(
       "migration",
       "Persistent schedules migration identity does not match the immutable adapter",
     );
+  }
   return "declared";
 }
 
@@ -63,8 +85,11 @@ export function verifyMigrationManifest(manifest) {
  */
 export function proveMigration(host, revision) {
   const manifest = readPrivateJson(
-    join(host.manifestsPath, `${revision}.json`),
+    path.join(host.manifestsPath, `${revision}.json`),
   );
+  if (!isMigrationManifest(manifest)) {
+    throw new ReleaseError("migration", "Migration manifest is malformed");
+  }
   const migrationState = verifyMigrationManifest(manifest);
   if (migrationState === "declared") {
     host.deployment("release:migrate", ["--revision", revision]);

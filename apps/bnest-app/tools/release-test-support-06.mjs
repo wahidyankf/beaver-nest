@@ -1,5 +1,5 @@
 import { writeFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import {
   systemdBin,
   systemdDeployment,
@@ -7,22 +7,26 @@ import {
 } from "./release-test-support-05.mjs";
 
 // The macOS adapter runs in one test, so its launchctl calls need a stub too.
-writeFileSync(join(systemdBin, "launchctl"), "#!/bin/sh\nexit 0\n", {
+writeFileSync(nodePath.join(systemdBin, "launchctl"), "#!/bin/sh\nexit 0\n", {
   mode: 0o755,
 });
 
-mkdirSync(join(systemdDeployment, "secrets"), { recursive: true, mode: 0o700 });
+mkdirSync(nodePath.join(systemdDeployment, "secrets"), {
+  mode: 0o700,
+  recursive: true,
+});
 
-mkdirSync(join(systemdDeployment, "logs"), { recursive: true });
+mkdirSync(nodePath.join(systemdDeployment, "logs"), { recursive: true });
 
 mkdirSync(systemdHome, { recursive: true });
 
 /**
  * @param {string} name
  * @param {string} value
+ * @returns {string}
  */
 export function writeSecret(name, value) {
-  const path = join(systemdDeployment, "secrets", name);
+  const path = nodePath.join(systemdDeployment, "secrets", name);
   writeFileSync(path, `${value}\n`, { mode: 0o600 });
   return path;
 }
@@ -35,8 +39,8 @@ export const syntheticSecrets = {
 export const secretFiles = {
   cookie: writeSecret("release.cookie", syntheticSecrets.cookie),
   secretKeyBase: writeSecret("secret_key_base", syntheticSecrets.secretKeyBase),
-  webPushPublic: writeSecret("web_push_public_key", "synthetic-public-key"),
   webPushPrivate: writeSecret("web_push_private_key", "synthetic-private-key"),
+  webPushPublic: writeSecret("web_push_public_key", "synthetic-public-key"),
 };
 
 export function systemdEnvironment(overrides = {}) {
@@ -51,6 +55,7 @@ export function systemdEnvironment(overrides = {}) {
 /**
  * @param {Record<string, string | undefined>} variables
  * @param {() => unknown} body
+ * @returns {Promise<unknown>}
  */
 export async function withEnvironment(variables, body) {
   const saved = Object.fromEntries(
@@ -61,8 +66,11 @@ export async function withEnvironment(variables, body) {
     return await body();
   } finally {
     for (const [key, value] of Object.entries(saved)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
+      if (value === undefined) {
+        Reflect.deleteProperty(process.env, key);
+      } else {
+        process.env[key] = value;
+      }
     }
   }
 }

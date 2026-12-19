@@ -10,7 +10,6 @@ import {
 
 export const gateManifest = [
   {
-    id: "bnest-quick",
     arguments: [
       "run",
       "-p",
@@ -19,9 +18,9 @@ export const gateManifest = [
       "test:quick",
       "--skip-nx-cache",
     ],
+    id: "bnest-quick",
   },
   {
-    id: "bnest-integration",
     arguments: [
       "run",
       "-p",
@@ -30,9 +29,9 @@ export const gateManifest = [
       "test:integration",
       "--skip-nx-cache",
     ],
+    id: "bnest-integration",
   },
   {
-    id: "be-e2e-quick",
     arguments: [
       "run",
       "-p",
@@ -41,9 +40,9 @@ export const gateManifest = [
       "test:release-quick",
       "--skip-nx-cache",
     ],
+    id: "be-e2e-quick",
   },
   {
-    id: "fe-e2e-quick",
     arguments: [
       "run",
       "-p",
@@ -52,9 +51,9 @@ export const gateManifest = [
       "test:release-quick",
       "--skip-nx-cache",
     ],
+    id: "fe-e2e-quick",
   },
   {
-    id: "release-recovery-e2e",
     arguments: [
       "run",
       "-p",
@@ -68,9 +67,9 @@ export const gateManifest = [
       "--grep",
       "An automatic LiveView reconnect",
     ],
+    id: "release-recovery-e2e",
   },
   {
-    id: "release-load-e2e",
     arguments: [
       "run",
       "-p",
@@ -86,9 +85,9 @@ export const gateManifest = [
       "--grep",
       "Ten synthetic visitors preserve recoverable state",
     ],
+    id: "release-load-e2e",
   },
   {
-    id: "release-family-chat-e2e",
     arguments: [
       "run",
       "-p",
@@ -102,9 +101,9 @@ export const gateManifest = [
       "--grep",
       "Two members prove draft, offline queue, and exact-once catch-up on the promoted candidate",
     ],
+    id: "release-family-chat-e2e",
   },
   {
-    id: "repository",
     arguments: [
       "run",
       "-p",
@@ -113,6 +112,7 @@ export const gateManifest = [
       "test:repo",
       "--skip-nx-cache",
     ],
+    id: "repository",
   },
 ];
 
@@ -127,8 +127,8 @@ export function runGates(host, revision, manifest) {
   for (const gate of manifest) {
     host.assertReleaseSource(revision);
     host.run("pnpm", ["exec", "nx", ...gate.arguments], {
-      cwd: repositoryRoot,
       category: "gate",
+      cwd: repositoryRoot,
       env: boundedReleaseEnvironment(host.environment),
     });
     host.assertReleaseSource(revision);

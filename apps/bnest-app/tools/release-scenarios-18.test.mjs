@@ -9,7 +9,7 @@ import { ReleaseError, refuseRemovedMode } from "./release.mjs";
 // that an earlier test made.
 beforeEach(() => writeFileSync(systemdLog, ""));
 
-test("deploy:prepare accepts no family-chat flag key", () => {
+await test("deploy:prepare accepts no family-chat flag key", () => {
   // The room and its replies ship in every slot, so there is no flag to
   // thread: neither the orchestrator nor either service adapter may parse,
   // forward, or emit a family-chat environment key.
@@ -26,7 +26,7 @@ test("deploy:prepare accepts no family-chat flag key", () => {
   assert.doesNotMatch(source, /BNEST_FAMILY_CHAT/u);
 });
 
-test("refuses the removed --mode flag before any host is built", () => {
+await test("refuses the removed --mode flag before any host is built", () => {
   assert.doesNotThrow(() => refuseRemovedMode(["--revision", revision]));
   assert.throws(
     () => refuseRemovedMode(["--mode", "compatibility"]),
@@ -37,7 +37,7 @@ test("refuses the removed --mode flag before any host is built", () => {
   );
 });
 
-test("refuses every spelling of the removed --mode flag, including the = form", () => {
+await test("refuses every spelling of the removed --mode flag, including the = form", () => {
   for (const argv of [
     ["--mode"],
     ["--mode=experience"],

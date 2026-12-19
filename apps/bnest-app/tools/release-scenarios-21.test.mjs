@@ -17,7 +17,7 @@ import {
   existsSync,
   readdirSync,
 } from "node:fs";
-import { join } from "node:path";
+import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createDeploymentTool } from "./release-test-support-02.mjs";
@@ -34,7 +34,7 @@ beforeEach(() => writeFileSync(systemdLog, ""));
 // win32 and freebsd stop with the fixed line and exit 1 before any command
 // runs or any file is written.
 // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: The release tool picks the service manager for the platform and stops on any other platform
-test("deployment: the release tool picks the service manager for the platform", async () => {
+await test("deployment: the release tool picks the service manager for the platform", async () => {
   const { serviceAdapter } = await import("./service-adapter.mjs");
   assert.equal(serviceAdapter("darwin"), await import("./launchd.mjs"));
   assert.equal(serviceAdapter("linux"), await import("./systemd.mjs"));
@@ -53,18 +53,18 @@ test("deployment: the release tool picks the service manager for the platform", 
 // this host without injecting code, so the launchd and systemd rows above
 // are the proof there.)
 // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: The release tool picks the service manager for the platform and stops on any other platform
-test("deployment integration: the release tool accepts the host platform", () => {
+await test("deployment integration: the release tool accepts the host platform", () => {
   const root = deploymentTempRoot("deploy-platform-int");
-  const bin = join(root, "bin");
-  const callLog = join(root, "service-calls.log");
+  const bin = path.join(root, "bin");
+  const callLog = path.join(root, "service-calls.log");
   mkdirSync(bin, { recursive: true });
-  // curl reports no listener. A real Caddy, launchctl, systemctl or brew call is recorded and fails.
-  writeFileSync(join(bin, "curl"), "#!/bin/sh\necho 000\nexit 7\n", {
+  // `curl` reports no listener. A real Caddy, launchctl, systemctl or brew call is recorded and fails.
+  writeFileSync(path.join(bin, "curl"), "#!/bin/sh\necho 000\nexit 7\n", {
     mode: 0o755,
   });
   for (const name of ["caddy", "launchctl", "systemctl", "brew"]) {
     writeFileSync(
-      join(bin, name),
+      path.join(bin, name),
       `#!/bin/sh\necho "${name} $@" >> "${callLog}"\nexit 1\n`,
       { mode: 0o755 },
     );
@@ -73,7 +73,7 @@ test("deployment integration: the release tool accepts the host platform", () =>
     const result = spawnSync(
       process.execPath,
       [
-        fileURLToPath(new URL("./deployment.mjs", import.meta.url)),
+        fileURLToPath(new URL("deployment.mjs", import.meta.url)),
         "proxy:status",
       ],
       {
@@ -94,7 +94,7 @@ test("deployment integration: the release tool accepts the host platform", () =>
       "no real service manager or proxy was reached",
     );
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });
 
@@ -102,7 +102,7 @@ test("deployment integration: the release tool accepts the host platform", () =>
 // Each prints bnest deployment: <message> on stderr and exits 1 with no side
 // effect, through the exported dispatcher.
 // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: A missing revision or an unknown deployment command is refused
-test("deployment: a missing revision or an unknown deployment command is refused", async () => {
+await test("deployment: a missing revision or an unknown deployment command is refused", async () => {
   /** @type {[string[], string][]} */
   const table1 = [
     [
@@ -118,10 +118,10 @@ test("deployment: a missing revision or an unknown deployment command is refused
     const root = deploymentTempRoot("deploy-dispatch");
     const tool = createDeploymentTool({
       commandArguments: args,
-      paths: makeDeploymentPaths(root),
       deploymentRoot: root,
-      service: recordingService([]),
+      paths: makeDeploymentPaths(root),
       run: () => ({ status: 0, stdout: "" }),
+      service: recordingService([]),
     });
     // oxlint-disable-next-line eslint/no-await-in-loop -- withEnvironment swaps process.env, so each case must run alone
     const stderr = await withEnvironment(
@@ -132,20 +132,18 @@ test("deployment: a missing revision or an unknown deployment command is refused
         ),
     );
     assert.equal(stderr, `bnest deployment: ${message}\n`);
-    assert.equal(existsSync(join(root, "state.json")), false);
-    assert.equal(existsSync(join(root, "caddy", "Caddyfile")), false);
-    assert.deepEqual(readdirSync(join(root, "slots")), []);
-    rmSync(root, { recursive: true, force: true });
+    assert.equal(existsSync(path.join(root, "state.json")), false);
+    assert.equal(existsSync(path.join(root, "caddy", "Caddyfile")), false);
+    assert.deepEqual(readdirSync(path.join(root, "slots")), []);
+    rmSync(root, { force: true, recursive: true });
   }
 });
 
 // BN-REL-11 integration: the same refusals as child processes with a temp
 // deploy root.
 // @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: A missing revision or an unknown deployment command is refused
-test("deployment integration: a missing revision or an unknown deployment command is refused", () => {
-  const deployment = fileURLToPath(
-    new URL("./deployment.mjs", import.meta.url),
-  );
+await test("deployment integration: a missing revision or an unknown deployment command is refused", () => {
+  const deployment = fileURLToPath(new URL("deployment.mjs", import.meta.url));
   /** @type {[string[], string][]} */
   const table2 = [
     [
@@ -167,6 +165,6 @@ test("deployment integration: a missing revision or an unknown deployment comman
     // The refusal line comes first; node then reports the uncaught throw.
     assert.ok(result.stderr.startsWith(`bnest deployment: ${message}\n`));
     assert.deepEqual(readdirSync(root, { recursive: true }), []);
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });

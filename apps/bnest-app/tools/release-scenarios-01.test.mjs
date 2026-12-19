@@ -16,7 +16,7 @@ import { slotOf } from "./release-test-values.mjs";
 // that an earlier test made.
 beforeEach(() => writeFileSync(systemdLog, ""));
 
-test("installs both lock-bound dependency sets before compiling an artifact", () => {
+await test("installs both lock-bound dependency sets before compiling an artifact", () => {
   const source = toolSource(
     "deployment.mjs",
     "deployment-slots.mjs",
@@ -30,13 +30,12 @@ test("installs both lock-bound dependency sets before compiling an artifact", ()
   );
   const compile = source.indexOf('run("mix", ["compile"]');
 
-  assert.ok(nodeInstall >= 0);
+  assert.ok(nodeInstall !== -1);
   assert.ok(mixInstall > nodeInstall);
   assert.ok(compile > mixInstall);
 });
 
-// oxlint-disable-next-line eslint/max-lines-per-function -- the manifest test asserts every gate field in one body, so the whole manifest is checked together
-test("owns one fixed uncached gate manifest without duplicate application quick work", () => {
+await test("owns one fixed uncached gate manifest without duplicate application quick work", () => {
   assert.deepEqual(
     gateManifest.map(({ id }) => id),
     [
@@ -74,35 +73,42 @@ test("owns one fixed uncached gate manifest without duplicate application quick 
       "rhino-consumer",
     ],
   );
+  // A quick gate names its Nx target second to last.
+  const targetFromEnd = -2;
   assert.equal(
-    gateManifest.find(({ id }) => id === "be-e2e-quick")?.arguments.at(-2),
+    gateManifest
+      .find(({ id }) => id === "be-e2e-quick")
+      ?.arguments.at(targetFromEnd),
     "test:release-quick",
   );
   assert.equal(
-    gateManifest.find(({ id }) => id === "fe-e2e-quick")?.arguments.at(-2),
+    gateManifest
+      .find(({ id }) => id === "fe-e2e-quick")
+      ?.arguments.at(targetFromEnd),
     "test:release-quick",
   );
+  const recoveryGrep = ["--grep", "An automatic LiveView reconnect"];
   assert.deepEqual(
     gateManifest
       .find(({ id }) => id === "release-recovery-e2e")
-      ?.arguments.slice(-2),
-    ["--grep", "An automatic LiveView reconnect"],
+      ?.arguments.slice(-recoveryGrep.length),
+    recoveryGrep,
   );
 });
 
-test("isolates release gates from production runtime configuration", () => {
+await test("isolates release gates from production runtime configuration", () => {
   const environment = boundedReleaseEnvironment({
-    BNEST_DEPLOY_ROOT: "/synthetic/deployment",
-    BNEST_RUNTIME_ROOT: "/synthetic/production-data",
     BNEST_DEPLOY_COOKIE_FILE: "/synthetic/cookie",
+    BNEST_DEPLOY_ROOT: "/synthetic/deployment",
     BNEST_DEPLOY_SECRET_KEY_BASE_FILE: "/synthetic/key-base",
     BNEST_DEPLOY_WORKTREE: "/synthetic/worktree",
     BNEST_PRODUCTION_ORIGIN: "https://service.example",
-    RELEASE_COOKIE: "synthetic-cookie",
-    SECRET_KEY_BASE: "synthetic-key-base",
+    BNEST_RUNTIME_ROOT: "/synthetic/production-data",
+    PATH: "/synthetic/bin",
     PHX_HOST: "service.example",
     PORT: "4001",
-    PATH: "/synthetic/bin",
+    RELEASE_COOKIE: "synthetic-cookie",
+    SECRET_KEY_BASE: "synthetic-key-base",
   });
 
   assert.equal(environment["ERL_FLAGS"], "+S 4:4");
@@ -118,11 +124,12 @@ test("isolates release gates from production runtime configuration", () => {
     "SECRET_KEY_BASE",
     "PHX_HOST",
     "PORT",
-  ])
+  ]) {
     assert.equal(environment[name], undefined);
+  }
 });
 
-test("passes explicit health inputs to the release monitor", () => {
+await test("passes explicit health inputs to the release monitor", () => {
   const source = toolSource(...releaseModules);
   assert.match(source, /"release",\s*"monitor"/u);
   assert.match(
@@ -130,15 +137,17 @@ test("passes explicit health inputs to the release monitor", () => {
     /"--health-url",\s*"http:\/\/127\.0\.0\.1:4100\/health\/ready"/u,
   );
   assert.match(source, /"--routed-origin",\s*host\.productionOrigin/u);
-  for (const port of ["4000", "4001", "4100"])
+  for (const port of ["4000", "4001", "4100"]) {
     assert.match(source, new RegExp(`"--service-port",\\s*"${port}"`, "u"));
+  }
+  assert.match(source, /const capacityExitStatus = 75;/u);
   assert.match(
     source,
-    /assessment\.status === 75 \? "capacity" : "continuity"/u,
+    /assessment\.status === capacityExitStatus\s*\?\s*"capacity"\s*:\s*"continuity"/u,
   );
 });
 
-test("enables account identity cutover in every managed slot", () => {
+await test("enables account identity cutover in every managed slot", () => {
   const source = toolSource(
     "deployment.mjs",
     "deployment-slots.mjs",
@@ -148,7 +157,7 @@ test("enables account identity cutover in every managed slot", () => {
   assert.match(source, /BNEST_IDENTITY_CUTOVER: "true"/u);
 });
 
-test("passes the existing runtime VAPID values to every managed slot", () => {
+await test("passes the existing runtime VAPID values to every managed slot", () => {
   // Deployment passes the existing runtime VAPID values to both slots
   // unconditionally, since `config/runtime.exs` raises in `:prod` on every
   // boot when these are absent -- a candidate that launchd starts without
@@ -181,7 +190,7 @@ test("passes the existing runtime VAPID values to every managed slot", () => {
   assert.match(source, /BNEST_WEB_PUSH_SUBJECT: webPushSubject/u);
 });
 
-test("converges the backup schedule and push retention once after old-slot drain", () => {
+await test("converges the backup schedule and push retention once after old-slot drain", () => {
   // Tech-doc 009 ("Backup Schedule Migration"): "After the compatibility
   // revision is routed and every runnable slot supports the new Backup
   // service, managed release calls a public Scheduler operation that
@@ -194,7 +203,7 @@ test("converges the backup schedule and push retention once after old-slot drain
   const releaseSource = toolSource(...releaseModules);
   const drainIndex = releaseSource.indexOf("await host.drainAndCleanup(");
   const convergeIndex = releaseSource.indexOf("await host.convergeAfterDrain(");
-  assert.ok(drainIndex >= 0);
+  assert.ok(drainIndex !== -1);
   assert.ok(convergeIndex > drainIndex);
   assert.match(
     releaseSource,
@@ -213,7 +222,7 @@ test("converges the backup schedule and push retention once after old-slot drain
   );
 });
 
-test("never configures a nonzero Caddy stream-close delay while keeping the shutdown grace period", () => {
+await test("never configures a nonzero Caddy stream-close delay while keeping the shutdown grace period", () => {
   // Family Chat plan requirement (tech-doc 007/009): a nonzero
   // `stream_close_delay` would keep a browser's WebSocket bound to the
   // unloaded prior proxy config for the whole delay, defeating the
@@ -223,7 +232,7 @@ test("never configures a nonzero Caddy stream-close delay while keeping the shut
   // server shutdown during Caddy config changes/process stop) and must stay.
   // The deployment tool writes the configuration `caddy-config.mjs` builds.
   const source = readFileSync(
-    new URL("./caddy-config.mjs", import.meta.url),
+    new URL("caddy-config.mjs", import.meta.url),
     "utf8",
   );
   const deploymentSource = toolSource(
@@ -240,23 +249,23 @@ test("never configures a nonzero Caddy stream-close delay while keeping the shut
   assert.match(source, /grace_period 5m/u);
 });
 
-test("routes a replacement handshake only to the promoted slot's port, never the prior slot's", () => {
+await test("routes a replacement handshake only to the promoted slot's port, never the prior slot's", () => {
   // The promoted slot's health-checked configuration names exactly one upstream: the promoted
   // slot's own port. The prior slot stays warm but receives no routed handshake, so its port
   // must not appear anywhere in the configuration.
   for (const promoted of Object.keys(slots)) {
     const prior = Object.keys(slots).find((slot) => slot !== promoted);
     const config = caddyfile(slotOf(promoted), true);
-    const upstreams = [...config.matchAll(/reverse_proxy\s+(\S+)/gu)].map(
-      (match) => match[1],
-    );
+    const upstreams = [
+      ...config.matchAll(/reverse_proxy\s+(?<upstream>\S+)/gu),
+    ].map((match) => match.groups?.["upstream"]);
 
     assert.deepEqual(upstreams, [`127.0.0.1:${slots[slotOf(promoted)]}`]);
     assert.doesNotMatch(config, new RegExp(`:${slots[slotOf(prior)]}\\b`, "u"));
   }
 });
 
-test("denies the testing control path and strips its header in every generated Caddyfile", () => {
+await test("denies the testing control path and strips its header in every generated Caddyfile", () => {
   // ADR 001 section 2, second layer: the compile-time gate already answers 404,
   // and Caddy also refuses `/__bnest_testing` and `/__bnest_testing/*` with 404
   // and removes the `x-bnest-testing` header before the request reaches the
@@ -271,7 +280,7 @@ test("denies the testing control path and strips its header in every generated C
         `${slot} ${healthChecked}: matcher`,
       );
       const deny = config.indexOf("\trespond @bnest_testing 404\n");
-      assert.ok(deny >= 0 && deny < proxy, `${slot}: 404 before the proxy`);
+      assert.ok(deny !== -1 && deny < proxy, `${slot}: 404 before the proxy`);
       const strip = config.indexOf("\t\theader_up -X-Bnest-Testing\n");
       assert.ok(strip > proxy, `${slot}: header stripped inside the proxy`);
     }

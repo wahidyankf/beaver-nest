@@ -7,39 +7,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import nodePath from "node:path";
 
 import { slots } from "./caddy-config.mjs";
 
-// Shared by the orchestrator and both service adapters. Reads its roots from
-// the environment when it loads, so every importer runs under BNEST_DEPLOY_ROOT.
-export const repositoryRoot = resolve(import.meta.dirname, "../../..");
-export const deploymentRoot = requiredEnvironment("BNEST_DEPLOY_ROOT");
-export const paths = {
-  config: join(deploymentRoot, "caddy", "Caddyfile"),
-  state: join(deploymentRoot, "state.json"),
-  // macOS only; read by the launchd adapter.
-  launchAgents: join(homedir(), "Library", "LaunchAgents"),
-  logs: join(deploymentRoot, "logs"),
-  releases: join(deploymentRoot, "releases"),
-  slots: join(deploymentRoot, "slots"),
-};
-
-/**
- * @param {string} parent
- * @param {string} child
- */
-export function inside(parent, child) {
-  const path = relative(parent, child);
-  return path === "" || (!path.startsWith("..") && !path.startsWith("/"));
-}
-
-/** @param {string} name */
-export function requiredEnvironment(name) {
-  const value = process.env[name];
-  if (!value) fail(`${name} must point to machine-local deployment state.`);
-  return resolve(value);
-}
+/** @typedef {import("./deployment-context.mjs").DeploymentState} DeploymentState */
 
 /**
  * @param {string} message
@@ -52,8 +24,45 @@ export function fail(message) {
 }
 
 /**
+ * @param {string} name
+ * @returns {string}
+ */
+export function requiredEnvironment(name) {
+  const value = process.env[name];
+  if (!value) {
+    fail(`${name} must point to machine-local deployment state.`);
+  }
+  return nodePath.resolve(value);
+}
+
+// Shared by the orchestrator and both service adapters. Reads its roots from
+// the environment when it loads, so every importer runs under BNEST_DEPLOY_ROOT.
+export const repositoryRoot = nodePath.resolve(import.meta.dirname, "../../..");
+export const deploymentRoot = requiredEnvironment("BNEST_DEPLOY_ROOT");
+export const paths = {
+  config: nodePath.join(deploymentRoot, "caddy", "Caddyfile"),
+  // Used on macOS only; read by the launchd adapter.
+  launchAgents: nodePath.join(homedir(), "Library", "LaunchAgents"),
+  logs: nodePath.join(deploymentRoot, "logs"),
+  releases: nodePath.join(deploymentRoot, "releases"),
+  slots: nodePath.join(deploymentRoot, "slots"),
+  state: nodePath.join(deploymentRoot, "state.json"),
+};
+
+/**
+ * @param {string} parent
+ * @param {string} child
+ * @returns {boolean}
+ */
+export function inside(parent, child) {
+  const path = nodePath.relative(parent, child);
+  return path === "" || (!path.startsWith("..") && !path.startsWith("/"));
+}
+
+/**
  * @param {string} program
- * @param {string[]} args
+ * @param {readonly string[]} args
+ * @param {import("./deployment-context.mjs").RunOptions} [options]
  */
 export function run(program, args, options = {}) {
   const result = spawnSync(program, args, {
@@ -61,13 +70,19 @@ export function run(program, args, options = {}) {
     stdio: "inherit",
     ...options,
   });
-  if (result.error) throw result.error;
-  if (result.status !== 0) fail(`${program} exited with ${result.status}.`);
+  if (result.error) {
+    throw result.error;
+  }
+  if (result.status !== 0) {
+    fail(`${program} exited with ${result.status}.`);
+  }
 }
 
 /**
  * @param {string} program
- * @param {string[]} args
+ * @param {readonly string[]} args
+ * @param {Omit<import("node:child_process").ExecFileSyncOptions, "encoding">} [options]
+ * @returns {string}
  */
 export function output(program, args, options = {}) {
   return execFileSync(program, args, { encoding: "utf8", ...options }).trim();
@@ -78,31 +93,112 @@ export function output(program, args, options = {}) {
  * @param {string} contents
  */
 export function writeAtomic(path, contents) {
-  mkdirSync(dirname(path), { recursive: true });
-  const temporary = join(dirname(path), `.${Date.now()}-${process.pid}.tmp`);
+  mkdirSync(nodePath.dirname(path), { recursive: true });
+  const temporary = nodePath.join(
+    nodePath.dirname(path),
+    `.${Date.now()}-${process.pid}.tmp`,
+  );
   writeFileSync(temporary, contents, { encoding: "utf8", mode: 0o600 });
   renameSync(temporary, path);
 }
 
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+export function isRecord(value) {
+  return typeof value === "object" && value !== null;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is import("./caddy-config.mjs").Slot}
+ */
+function isSlot(value) {
+  return typeof value === "string" && Object.hasOwn(slots, value);
+}
+
+/**
+ * A state field the file may omit: absent takes the default, and a present
+ * value must pass its check.
+ * @template T The type of the field.
+ * @param {Record<string, unknown>} record
+ * @param {string} key
+ * @param {(value: unknown) => value is T} check
+ * @param {T} fallback
+ * @returns {T}
+ */
+function optionalField(record, key, check, fallback) {
+  const value = record[key];
+  if (value === undefined) {
+    return fallback;
+  }
+  if (!check(value)) {
+    throw new Error(`invalid ${key}`);
+  }
+  return value;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is string | null}
+ */
+function isTextOrNull(value) {
+  return value === null || typeof value === "string";
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is import("./caddy-config.mjs").Slot | null}
+ */
+function isSlotOrNull(value) {
+  return value === null || isSlot(value);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is boolean}
+ */
+function isBoolean(value) {
+  return typeof value === "boolean";
+}
+
+/**
+ * @returns {DeploymentState}
+ */
 export function state() {
-  if (!existsSync(paths.state))
+  if (!existsSync(paths.state)) {
     return {
-      activeSlot: "blue",
       activeRevision: null,
-      previousSlot: null,
-      previousRevision: null,
+      activeSlot: "blue",
       healthChecked: false,
+      previousRevision: null,
+      previousSlot: null,
     };
+  }
 
   try {
+    /** @type {unknown} */
     const parsed = JSON.parse(readFileSync(paths.state, "utf8"));
-    if (!(parsed.activeSlot in slots)) throw new Error("invalid active slot");
+    if (!isRecord(parsed) || !isSlot(parsed["activeSlot"])) {
+      throw new Error("invalid active slot");
+    }
     return {
-      activeRevision: null,
-      healthChecked: false,
-      previousRevision: null,
-      previousSlot: null,
-      ...parsed,
+      activeRevision: optionalField(
+        parsed,
+        "activeRevision",
+        isTextOrNull,
+        null,
+      ),
+      activeSlot: parsed["activeSlot"],
+      healthChecked: optionalField(parsed, "healthChecked", isBoolean, false),
+      previousRevision: optionalField(
+        parsed,
+        "previousRevision",
+        isTextOrNull,
+        null,
+      ),
+      previousSlot: optionalField(parsed, "previousSlot", isSlotOrNull, null),
     };
   } catch {
     fail("Deployment state is unreadable; refuse to route traffic blindly.");

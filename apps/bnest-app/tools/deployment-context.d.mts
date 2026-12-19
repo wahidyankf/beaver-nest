@@ -2,18 +2,17 @@
 // resolves, the bound service adapter, and the state each command reads. Each
 // command module takes it as its first argument and reads only what it uses.
 
-import type { SpawnSyncOptionsWithStringEncoding } from "node:child_process";
 import type { Slot } from "./caddy-config.mjs";
 
-export type DeploymentState = {
+export interface DeploymentState {
   activeSlot: Slot;
   activeRevision: string | null;
   previousSlot: Slot | null;
   previousRevision: string | null;
   healthChecked: boolean;
-};
+}
 
-export type SlotServiceOptions = {
+export interface SlotServiceOptions {
   release: string;
   runtimeRoot: string;
   cookieFile: string;
@@ -25,30 +24,44 @@ export type SlotServiceOptions = {
   revision: string;
   logPath: string;
   errorPath: string;
-};
+}
 
+// The spawn seam reads text output, so every caller asks for UTF-8.
 export type SpawnFn = (
   command: string,
-  args: string[],
-  options: SpawnSyncOptionsWithStringEncoding,
+  args: readonly string[],
+  options: Readonly<{ encoding: "utf8" }>,
 ) => { status: number | null; stdout: string; error?: Error };
 
-export type ServiceAdapter = {
+export type RunOptions = Readonly<{
+  cwd?: string;
+  env?: Readonly<Record<string, string | undefined>>;
+  category?: string;
+}>;
+
+export interface ServiceAdapter {
   caddyBinary: () => string;
   ensureCaddy: () => void;
   installCaddyService: () => void;
-  installSlotService: (slot: Slot, options: SlotServiceOptions) => void;
+  installSlotService: (
+    slot: Slot,
+    options: Readonly<SlotServiceOptions>,
+  ) => void;
   copyRelease: (source: string, destination: string) => void;
   retireSlot: (slot: Slot) => void;
-};
+}
 
-export type DeploymentContext = {
-  commandArguments: string[];
+export interface DeploymentContext {
+  commandArguments: readonly string[];
   deploymentRoot: string;
   repositoryRoot: string;
   fail: (message: string) => never;
   now: () => number;
-  output: (command: string, args: string[], options?: object) => string;
+  output: (
+    command: string,
+    args: readonly string[],
+    options?: object,
+  ) => string;
   paths: {
     config: string;
     state: string;
@@ -59,18 +72,26 @@ export type DeploymentContext = {
   };
   readFileSync: (path: string, encoding: BufferEncoding) => string;
   requiredEnvironment: (name: string) => string;
-  run: (
-    command: string,
-    args: string[],
-    options?: {
-      cwd?: string;
-      env?: Record<string, string | undefined>;
-      category?: string;
-    },
-  ) => void;
+  run: (command: string, args: readonly string[], options?: RunOptions) => void;
   sleep: () => void;
   spawnSync: SpawnFn;
   state: () => DeploymentState;
   service: ServiceAdapter;
   caddyBinary: () => string;
-};
+}
+
+// The commands createDeploymentTool binds to one context.
+export interface DeploymentTool {
+  awaitReady: (slot: Slot, revision: string) => void;
+  buildRelease: () => void;
+  checkRoot: () => void;
+  convergeRelease: () => void;
+  dispatch: (command: string | undefined) => void;
+  installProxy: () => void;
+  migrateRelease: () => void;
+  prepareSlot: (slot: Slot) => void;
+  printStatus: () => void;
+  promoteSlot: (slot: Slot) => void;
+  requiredSlot: () => Slot;
+  rollback: () => void;
+}

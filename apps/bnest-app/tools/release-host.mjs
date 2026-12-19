@@ -2,7 +2,7 @@
 // owns its step, so the orchestration sees one interface and the step bodies sit beside their peers.
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
-import { join } from "node:path";
+import path from "node:path";
 
 import {
   applicationRoot,
@@ -11,7 +11,7 @@ import {
   requiredPath,
   requiredValue,
 } from "./release-config.mjs";
-import { ReleaseError } from "./release-errors.mjs";
+import { ReleaseError, settled } from "./release-errors.mjs";
 import {
   assertActiveHealth,
   assertCapacity,
@@ -25,7 +25,6 @@ import { preflight } from "./release-preflight.mjs";
 // oxlint-disable-next-line import/max-dependencies -- the scenario composes several doubles, and one import per double keeps each seam visible
 import { runGates } from "./release-gates.mjs";
 import { retainArtifacts } from "./release-retention.mjs";
-import { settled } from "./release-errors.mjs";
 import {
   convergeAfterDrain,
   drainAndCleanup,
@@ -45,6 +44,10 @@ import {
   verifyCandidateRevision,
 } from "./release-slots.mjs";
 
+// Command output is buffered up to this many mebibytes.
+const maxOutputMebibytes = 20;
+const mebibyte = 1_048_576;
+
 export class MachineHost {
   /**
    * @param {Record<string, string | undefined>} [environment]
@@ -60,13 +63,13 @@ export class MachineHost {
       "BNEST_PRODUCTION_ORIGIN",
     );
     /** @type {string} */
-    this.lockPath = join(this.deploymentRoot, "release.lock");
+    this.lockPath = path.join(this.deploymentRoot, "release.lock");
     /** @type {string} */
-    this.queuePath = join(this.deploymentRoot, "release-queue.json");
+    this.queuePath = path.join(this.deploymentRoot, "release-queue.json");
     /** @type {string} */
-    this.logsPath = join(this.deploymentRoot, "logs");
+    this.logsPath = path.join(this.deploymentRoot, "logs");
     /** @type {string} */
-    this.manifestsPath = join(this.deploymentRoot, "manifests");
+    this.manifestsPath = path.join(this.deploymentRoot, "manifests");
     /** @type {boolean} */
     this.lockOwned = false;
     /** @type {string | null} */
@@ -81,6 +84,7 @@ export class MachineHost {
 
   /**
    * @param {string | undefined} requestedRevision
+   * @returns {Promise<Awaited<ReturnType<typeof preflight>>>}
    */
   preflight(requestedRevision) {
     return settled(() => preflight(this, requestedRevision));
@@ -89,6 +93,7 @@ export class MachineHost {
   /**
    * @param {string} revision
    * @param {import("./release-gates.mjs").GateStep[]} manifest
+   * @returns {Promise<Awaited<ReturnType<typeof runGates>>>}
    */
   runGates(revision, manifest) {
     return settled(() => runGates(this, revision, manifest));
@@ -97,6 +102,7 @@ export class MachineHost {
   /**
    * @param {string} revision
    * @param {string[]} evidenceIds
+   * @returns {Promise<Awaited<ReturnType<typeof build>>>}
    */
   build(revision, evidenceIds) {
     return settled(() => build(this, revision, evidenceIds));
@@ -104,6 +110,7 @@ export class MachineHost {
 
   /**
    * @param {string} revision
+   * @returns {Promise<Awaited<ReturnType<typeof proveMigration>>>}
    */
   proveMigration(revision) {
     return settled(() => proveMigration(this, revision));
@@ -112,6 +119,7 @@ export class MachineHost {
   /**
    * @param {string} slot
    * @param {string} revision
+   * @returns {Promise<Awaited<ReturnType<typeof prepareCandidate>>>}
    */
   prepareCandidate(slot, revision) {
     return settled(() => prepareCandidate(this, slot, revision));
@@ -120,6 +128,7 @@ export class MachineHost {
   /**
    * @param {string} slot
    * @param {string} revision
+   * @returns {ReturnType<typeof verifyCandidateRevision>}
    */
   verifyCandidateRevision(slot, revision) {
     return verifyCandidateRevision(this, slot, revision);
@@ -127,6 +136,7 @@ export class MachineHost {
 
   /**
    * @param {string} slot
+   * @returns {Promise<Awaited<ReturnType<typeof activate>>>}
    */
   activate(slot) {
     return settled(() => activate(this, slot));
@@ -134,6 +144,7 @@ export class MachineHost {
 
   /**
    * @param {string} slot
+   * @returns {Promise<Awaited<ReturnType<typeof discardCandidate>>>}
    */
   discardCandidate(slot) {
     return settled(() => discardCandidate(this, slot));
@@ -141,6 +152,7 @@ export class MachineHost {
 
   /**
    * @param {string} revision
+   * @returns {Promise<Awaited<ReturnType<typeof discardArtifact>>>}
    */
   discardArtifact(revision) {
     return settled(() => discardArtifact(this, revision));
@@ -149,6 +161,7 @@ export class MachineHost {
   /**
    * @param {string} priorSlot
    * @param {string} candidateSlot
+   * @returns {ReturnType<typeof recoverActivation>}
    */
   recoverActivation(priorSlot, candidateSlot) {
     return recoverActivation(this, priorSlot, candidateSlot);
@@ -156,6 +169,7 @@ export class MachineHost {
 
   /**
    * @param {string} revision
+   * @returns {Promise<Awaited<ReturnType<typeof proveRouted>>>}
    */
   proveRouted(revision) {
     return settled(() => proveRouted(this, revision));
@@ -165,6 +179,7 @@ export class MachineHost {
    * @param {string} priorSlot
    * @param {string} revision
    * @param {number} [drainMs]
+   * @returns {ReturnType<typeof drainAndCleanup>}
    */
   drainAndCleanup(priorSlot, revision, drainMs) {
     return drainAndCleanup(this, priorSlot, revision, drainMs);
@@ -172,6 +187,7 @@ export class MachineHost {
 
   /**
    * @param {string} revision
+   * @returns {Promise<Awaited<ReturnType<typeof convergeAfterDrain>>>}
    */
   convergeAfterDrain(revision) {
     return settled(() => convergeAfterDrain(this, revision));
@@ -187,6 +203,7 @@ export class MachineHost {
 
   /**
    * @param {string} revision
+   * @returns {void}
    */
   startResourceMonitor(revision) {
     return startResourceMonitor(this, revision);
@@ -194,6 +211,7 @@ export class MachineHost {
 
   /**
    * @param {boolean} [required]
+   * @returns {ReturnType<typeof stopResourceMonitor>}
    */
   stopResourceMonitor(required = false) {
     return stopResourceMonitor(this, required);
@@ -201,6 +219,7 @@ export class MachineHost {
 
   /**
    * @param {string} revision
+   * @returns {boolean}
    */
   acquireLock(revision) {
     return acquireLock(this, revision);
@@ -210,11 +229,12 @@ export class MachineHost {
    * @param {string} command
    * @param {string[]} [commandArguments]
    * @param {Record<string, string>} [extraEnvironment]
+   * @returns {import("node:child_process").SpawnSyncReturns<string>}
    */
   deployment(command, commandArguments = [], extraEnvironment = {}) {
     return this.run("node", [deploymentTool, command, ...commandArguments], {
-      cwd: applicationRoot,
       category: "configuration",
+      cwd: applicationRoot,
       env: { ...this.environment, ...extraEnvironment },
     });
   }
@@ -224,23 +244,30 @@ export class MachineHost {
    * @param {string} command
    * @param {string[]} commandArguments
    * @param {{ cwd?: string, env?: Record<string, string | undefined>, category?: string }} [options]
+   * @returns {import("node:child_process").SpawnSyncReturns<string>}
    */
   run(command, commandArguments, options = {}) {
     const spawned = spawnSync(command, commandArguments, {
       cwd: options.cwd ?? applicationRoot,
-      env: options.env ?? this.environment,
       encoding: "utf8",
-      maxBuffer: 20 * 1024 * 1024,
+      env: options.env ?? this.environment,
+      maxBuffer: maxOutputMebibytes * mebibyte,
     });
+    // A command that cannot start has no output streams, so each one may be null.
+    /** @type {{ stdout: string | null, stderr: string | null }} */
+    const streams = spawned;
     this.log(
-      `${command} ${commandArguments.join(" ")}\n${spawned.stdout ?? ""}\n${spawned.stderr ?? ""}`,
+      `${command} ${commandArguments.join(" ")}\n${streams.stdout ?? ""}\n${streams.stderr ?? ""}`,
     );
-    if (spawned.error) throw spawned.error;
-    if (spawned.status !== 0)
+    if (spawned.error) {
+      throw spawned.error;
+    }
+    if (spawned.status !== 0) {
       throw new ReleaseError(
         options.category ?? "preflight",
         `${command} failed`,
       );
+    }
     return spawned;
   }
 
@@ -248,7 +275,9 @@ export class MachineHost {
    * @param {string} message
    */
   log(message) {
-    if (this.logPath) appendFileSync(this.logPath, `${message}\n`, "utf8");
+    if (this.logPath) {
+      appendFileSync(this.logPath, `${message}\n`, "utf8");
+    }
   }
 
   assertCapacity() {
@@ -257,7 +286,9 @@ export class MachineHost {
 
   /**
    * @param {string} activeSlot
+   * @returns {void}
    */
+  // oxlint-disable-next-line eslint/class-methods-use-this -- executeRelease calls the check through the host seam, and test hosts override it
   assertPorts(activeSlot) {
     return assertPorts(activeSlot);
   }
@@ -268,13 +299,16 @@ export class MachineHost {
 
   /**
    * @param {string} [expectedRevision]
+   * @returns {string}
    */
+  // oxlint-disable-next-line eslint/class-methods-use-this -- executeRelease calls the check through the host seam, and test hosts override it
   assertReleaseSource(expectedRevision) {
     return assertReleaseSource(expectedRevision);
   }
 
   /**
    * @param {string} activeRevision
+   * @returns {void}
    */
   retainArtifacts(activeRevision) {
     return retainArtifacts(this, activeRevision);

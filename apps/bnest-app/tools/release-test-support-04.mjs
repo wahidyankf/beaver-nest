@@ -1,31 +1,37 @@
-import { join } from "node:path";
+import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { worktreeRoot } from "./release-test-support-02.mjs";
 import { existsSync, readFileSync } from "node:fs";
 
 /**
  * @param {string} directory
+ * @returns {{ calls: string[], result: import("node:child_process").SpawnSyncReturns<string> }}
  */
 export function runDeniedSuite(directory) {
-  const log = join(directory, "calls.log");
+  const log = path.join(directory, "calls.log");
   const result = spawnSync(
     "/bin/bash",
-    [join(worktreeRoot, "apps/bnest-app/tools/test-integration-denied.sh")],
+    [
+      path.join(
+        worktreeRoot,
+        "apps/bnest-app/tools/test-integration-denied.sh",
+      ),
+    ],
     {
       encoding: "utf8",
-      env: { PATH: directory, FAKE_LOG: log },
+      env: { FAKE_LOG: log, PATH: directory },
       timeout: 30_000,
     },
   );
   const calls = existsSync(log)
     ? readFileSync(log, "utf8").split("\n").filter(Boolean)
     : [];
-  return { result, calls };
+  return { calls, result };
 }
 
-// scripts/log-gate-output.sh is repository-wide: the pull-request workflow wraps the integration entry with it. It has
+// `scripts/log-gate-output.sh` is repository-wide: the pull-request workflow wraps the integration entry with it. It has
 // no project home, so its test lives in this file with the other wrapper tests.
-export const gateOutputScript = join(
+export const gateOutputScript = path.join(
   worktreeRoot,
   "scripts/log-gate-output.sh",
 );
@@ -33,6 +39,7 @@ export const gateOutputScript = join(
 // A child that writes one line to each stream and exits with the given status.
 /**
  * @param {number} status
+ * @returns {string[]}
  */
 export const printingChild = (status) => [
   process.execPath,
@@ -44,6 +51,7 @@ export const printingChild = (status) => [
 /**
  * @param {string[]} command
  * @param {string} [logPath]
+ * @returns {import("node:child_process").SpawnSyncReturns<string>}
  */
 export function runGateOutput(command, logPath) {
   const env = { ...process.env };

@@ -21,14 +21,17 @@ import {
   systemdInactive,
   systemdLog,
 } from "./release-test-support-05.mjs";
-import { dirname, join } from "node:path";
-import { asText } from "./release-test-values.mjs";
+import path from "node:path";
+import { asText, permissionBits } from "./release-test-values.mjs";
+
+// Unit files and the secrets EnvironmentFile are readable by their owner only.
+const ownerOnlyMode = 0o600;
 
 // Every test starts with an empty call log, so no assertion can pass on a call
 // that an earlier test made.
 beforeEach(() => writeFileSync(systemdLog, ""));
 
-test("accepts only a bare HTTPS production origin", () => {
+await test("accepts only a bare HTTPS production origin", () => {
   assert.deepEqual(normalizeProductionOrigin("https://service.example"), {
     host: "service.example",
     origin: "https://service.example",
@@ -40,11 +43,12 @@ test("accepts only a bare HTTPS production origin", () => {
     "https://service.example?query=1",
     "https://service.example/#fragment",
     "not-an-origin",
-  ])
+  ]) {
     assert.throws(() => normalizeProductionOrigin(value), /HTTPS origin/u);
+  }
 });
 
-test("systemd unit: writes the slot unit with restart-always and the plist's open-file limits", async () => {
+await test("systemd unit: writes the slot unit with restart-always and the plist's open-file limits", async () => {
   await withEnvironment(systemdEnvironment(), async () => {
     const systemd = await import("./systemd.mjs");
     systemd.installSlotService("blue", slotOptions());
@@ -65,7 +69,7 @@ test("systemd unit: writes the slot unit with restart-always and the plist's ope
   });
 });
 
-test("systemd unit: still restarts a slot when reset-failed reports the unit unknown", async () => {
+await test("systemd unit: still restarts a slot when reset-failed reports the unit unknown", async () => {
   await withEnvironment(systemdEnvironment(), () =>
     withStubFlag(systemdUnknown, async () => {
       const systemd = await import("./systemd.mjs");
@@ -80,41 +84,43 @@ test("systemd unit: still restarts a slot when reset-failed reports the unit unk
   );
 });
 
-test("systemd unit: holds no secret value and reads the secrets from a mode 600 EnvironmentFile", async () => {
+await test("systemd unit: holds no secret value and reads the secrets from a mode 600 EnvironmentFile", async () => {
   await withEnvironment(systemdEnvironment(), async () => {
     const systemd = await import("./systemd.mjs");
     systemd.installSlotService("blue", slotOptions());
     const unit = readFileSync(unitFile(systemd.unitNames.blue), "utf8");
-    for (const value of Object.values(syntheticSecrets))
+    for (const value of Object.values(syntheticSecrets)) {
       assert.equal(unit.includes(value), false);
+    }
     assert.match(unit, /^EnvironmentFile=/mu);
-    const environmentFileMatch = unit.match(/^EnvironmentFile=(.+)$/mu);
-    const environmentFile = asText(environmentFileMatch?.[1]).replace(
-      /^"(.*)"$/u,
-      "$1",
-    );
+    const environmentFileMatch = /^EnvironmentFile=(?<file>.+)$/mu.exec(unit);
+    const environmentFile = asText(
+      environmentFileMatch?.groups?.["file"],
+    ).replace(/^"(?<unquoted>.*)"$/u, "$<unquoted>");
     const contents = readFileSync(environmentFile, "utf8");
     assert.match(contents, /RELEASE_COOKIE=/u);
     assert.ok(contents.includes(syntheticSecrets.cookie));
-    assert.equal(statSync(environmentFile).mode & 0o777, 0o600);
+    assert.equal(permissionBits(statSync(environmentFile).mode), ownerOnlyMode);
   });
 });
 
-test("systemd unit: puts a PATH that names node's directory in the unit", async () => {
+await test("systemd unit: puts a PATH that names node's directory in the unit", async () => {
   await withEnvironment(systemdEnvironment(), async () => {
     const systemd = await import("./systemd.mjs");
     systemd.installSlotService("blue", slotOptions());
     const unit = readFileSync(unitFile(systemd.unitNames.blue), "utf8");
-    const pathLine = unit.match(/^Environment="PATH=(.*)"$/mu);
+    const pathLine = /^Environment="PATH=(?<searchPath>.*)"$/mu.exec(unit);
     assert.ok(pathLine, "the unit carries an Environment PATH line");
     assert.ok(
-      (pathLine[1] ?? "").split(":").includes(dirname(process.execPath)),
+      (pathLine.groups?.["searchPath"] ?? "")
+        .split(":")
+        .includes(path.dirname(process.execPath)),
       "the PATH names the directory of the node that runs the tool",
     );
   });
 });
 
-test("systemd unit: carries no family-chat variable", async () => {
+await test("systemd unit: carries no family-chat variable", async () => {
   await withEnvironment(systemdEnvironment(), async () => {
     const systemd = await import("./systemd.mjs");
     systemd.installSlotService("green", slotOptions());
@@ -123,7 +129,7 @@ test("systemd unit: carries no family-chat variable", async () => {
   });
 });
 
-test("systemd unit: carries every launchd slot variable with the same value, except the secrets", async () => {
+await test("systemd unit: carries every launchd slot variable with the same value, except the secrets", async () => {
   await withEnvironment(systemdEnvironment(), async () => {
     const systemd = await import("./systemd.mjs");
     const launchd = await import("./launchd.mjs");
@@ -135,7 +141,7 @@ test("systemd unit: carries every launchd slot variable with the same value, exc
     systemd.installSlotService("green", options);
     const expected = launchdVariables(
       readFileSync(
-        join(paths.launchAgents, "com.bnest.app.green.plist"),
+        path.join(paths.launchAgents, "com.bnest.app.green.plist"),
         "utf8",
       ),
     );
@@ -148,41 +154,44 @@ test("systemd unit: carries every launchd slot variable with the same value, exc
       assert.equal(secret in actual, false, `the unit omits ${secret}`);
     }
     for (const [key, value] of Object.entries(expected)) {
-      if (secrets.includes(key)) continue;
+      if (secrets.includes(key)) {
+        continue;
+      }
       assert.ok(key in actual, `the systemd unit carries ${key}`);
       // Each adapter builds its own PATH; the PATH test above checks this one.
-      if (key !== "PATH")
+      if (key !== "PATH") {
         assert.equal(actual[key], value, `${key} has the launchd value`);
+      }
     }
   });
 });
 
-test("systemd unit: writes each production unit file at mode 600", async () => {
+await test("systemd unit: writes each production unit file at mode 600", async () => {
   await withEnvironment(systemdEnvironment(), async () => {
     const systemd = await import("./systemd.mjs");
     systemd.installSlotService("blue", slotOptions());
     const unitPath = unitFile(systemd.unitNames.blue);
-    assert.equal(statSync(unitPath).mode & 0o777, 0o600);
+    assert.equal(permissionBits(statSync(unitPath).mode), ownerOnlyMode);
   });
 });
 
-test("systemd unit: names the Caddy, blue, and green units for drop-ins", async () => {
+await test("systemd unit: names the Caddy, blue, and green units for drop-ins", async () => {
   await withEnvironment(systemdEnvironment(), async () => {
     const { unitNames } = await import("./systemd.mjs");
     assert.deepEqual(unitNames, {
-      caddy: "bnest-caddy.service",
       blue: "bnest-app-blue.service",
+      caddy: "bnest-caddy.service",
       green: "bnest-app-green.service",
     });
   });
 });
 
-test("systemd unit: writes the Caddy unit at mode 600 and reloads it through systemctl --user", async () => {
+await test("systemd unit: writes the Caddy unit at mode 600 and reloads it through systemctl --user", async () => {
   await withEnvironment(systemdEnvironment(), async () => {
     const systemd = await import("./systemd.mjs");
     systemd.installCaddyService();
     const unitPath = unitFile(systemd.unitNames.caddy);
-    assert.equal(statSync(unitPath).mode & 0o777, 0o600);
+    assert.equal(permissionBits(statSync(unitPath).mode), ownerOnlyMode);
     const unit = readFileSync(unitPath, "utf8");
     assert.match(unit, /^ExecStart=.* run --config .* --adapter caddyfile$/mu);
     assert.match(unit, /^Restart=always$/mu);
@@ -197,7 +206,7 @@ test("systemd unit: writes the Caddy unit at mode 600 and reloads it through sys
   });
 });
 
-test("systemd unit: starts a Caddy unit that is not active with enable --now", async () => {
+await test("systemd unit: starts a Caddy unit that is not active with enable --now", async () => {
   await withEnvironment(systemdEnvironment(), () =>
     withStubFlag(systemdInactive, async () => {
       const systemd = await import("./systemd.mjs");

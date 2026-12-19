@@ -1,7 +1,7 @@
 // The candidate and slot commands: prepare a candidate, activate it, retire a slot or an artifact,
 // recover a failed activation, and roll back.
 import { rmSync } from "node:fs";
-import { join } from "node:path";
+import path from "node:path";
 
 import { slots } from "./release-config.mjs";
 import { ReleaseError } from "./release-errors.mjs";
@@ -40,8 +40,11 @@ export function verifyCandidateRevision(host, slot, revision) {
     ],
     { category: "candidate" },
   );
-  if (!response.stdout.toLowerCase().includes(`x-bnest-revision: ${revision}`))
+  if (
+    !response.stdout.toLowerCase().includes(`x-bnest-revision: ${revision}`)
+  ) {
     throw new ReleaseError("candidate", "Candidate revision proof failed");
+  }
 }
 
 /**
@@ -67,9 +70,9 @@ export function discardCandidate(host, slot) {
  * @param {string} revision
  */
 export function discardArtifact(host, revision) {
-  for (const root of ["build", "manifests", "releases"])
+  for (const root of ["build", "manifests", "releases"]) {
     rmSync(
-      join(
+      path.join(
         host.deploymentRoot,
         root,
         root === "manifests" ? `${revision}.json` : revision,
@@ -79,6 +82,7 @@ export function discardArtifact(host, revision) {
         recursive: true,
       },
     );
+  }
   host.log(`artifact retired ${revision}`);
 }
 

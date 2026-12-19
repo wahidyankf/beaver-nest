@@ -10,6 +10,8 @@ export const now = Date.parse("2026-08-29T12:00:00.000Z");
  * @param {string} root
  * @param {string} runId
  * @param {string} createdAt
+ * @param {Record<string, unknown>} [extra]
+ * @returns {string}
  */
 export function markedRun(root, runId, createdAt, extra = {}) {
   const directory = path.join(root, runId);
@@ -17,11 +19,11 @@ export function markedRun(root, runId, createdAt, extra = {}) {
   writeFileSync(
     path.join(directory, ".bnest-test-run.json"),
     JSON.stringify({
-      schemaVersion: 1,
-      recordType: "bnest-test-run",
-      runId,
       createdAt,
       owner: "bnest-test-harness",
+      recordType: "bnest-test-run",
+      runId,
+      schemaVersion: 1,
       ...extra,
     }),
   );

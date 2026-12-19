@@ -13,7 +13,7 @@ import {
   writeFileSync,
   symlinkSync,
 } from "node:fs";
-import { join } from "node:path";
+import path from "node:path";
 import { tmpdir } from "node:os";
 import { violationsOf } from "./release-test-values.mjs";
 
@@ -21,15 +21,15 @@ import { violationsOf } from "./release-test-values.mjs";
 // that an earlier test made.
 beforeEach(() => writeFileSync(systemdLog, ""));
 
-test("audits a release whose beams carry no testing module or testing string", async () => {
+await test("audits a release whose beams carry no testing module or testing string", async () => {
   const { auditReleaseArtifact } = await loadArtifactAudit();
   assert.deepEqual(
     withTempRelease((root) => auditReleaseArtifact(root)),
-    { ebins: 1, beams: 2 },
+    { beams: 2, ebins: 1 },
   );
 });
 
-test("refuses a testing module beam in any ebin", async () => {
+await test("refuses a testing module beam in any ebin", async () => {
   const { auditReleaseArtifact } = await loadArtifactAudit();
   for (const name of [
     "Elixir.BnestApp.TestInstance.beam",
@@ -48,11 +48,11 @@ test("refuses a testing module beam in any ebin", async () => {
   }
 });
 
-test("refuses a router that names the testing path or a testing module", async () => {
+await test("refuses a router that names the testing path or a testing module", async () => {
   const { auditReleaseArtifact } = await loadArtifactAudit();
   const routers = {
-    "the testing path as a raw atom": syntheticBeam({
-      atoms: ["Elixir.BnestAppWeb.Router", "__bnest_testing"],
+    "a test instance module name": syntheticBeam({
+      atoms: ["Elixir.BnestAppWeb.Router", "Elixir.BnestApp.TestInstance"],
     }),
     "a testing control module name": syntheticBeam({
       atoms: [
@@ -60,8 +60,8 @@ test("refuses a router that names the testing path or a testing module", async (
         "Elixir.BnestAppWeb.TestingControl.Plug",
       ],
     }),
-    "a test instance module name": syntheticBeam({
-      atoms: ["Elixir.BnestAppWeb.Router", "Elixir.BnestApp.TestInstance"],
+    "the testing path as a raw atom": syntheticBeam({
+      atoms: ["Elixir.BnestAppWeb.Router", "__bnest_testing"],
     }),
   };
   for (const [label, router] of Object.entries(routers)) {
@@ -76,7 +76,7 @@ test("refuses a router that names the testing path or a testing module", async (
   }
 });
 
-test("refuses a testing path that only sits in a compressed literal table", async () => {
+await test("refuses a testing path that only sits in a compressed literal table", async () => {
   const { auditReleaseArtifact } = await loadArtifactAudit();
   const router = syntheticBeam({
     atoms: ["Elixir.BnestAppWeb.Router"],
@@ -93,7 +93,7 @@ test("refuses a testing path that only sits in a compressed literal table", asyn
   );
 });
 
-test("fails closed when the router beam or the ebin directories are missing", async () => {
+await test("fails closed when the router beam or the ebin directories are missing", async () => {
   const { auditReleaseArtifact } = await loadArtifactAudit();
   assert.throws(
     () =>
@@ -103,7 +103,7 @@ test("fails closed when the router beam or the ebin directories are missing", as
         violation.includes("Elixir.BnestAppWeb.Router.beam is missing"),
       ),
   );
-  const empty = mkdtempSync(join(tmpdir(), "bnest-artifact-audit-empty-"));
+  const empty = mkdtempSync(path.join(tmpdir(), "bnest-artifact-audit-empty-"));
   try {
     assert.throws(
       () => auditReleaseArtifact(empty),
@@ -111,25 +111,25 @@ test("fails closed when the router beam or the ebin directories are missing", as
         violationsOf(error).some((violation) => violation.includes("no ebin")),
     );
   } finally {
-    rmSync(empty, { recursive: true, force: true });
+    rmSync(empty, { force: true, recursive: true });
   }
 });
 
-test("reads a plain literal table, as newer OTP releases write it", async () => {
+await test("reads a plain literal table, as newer OTP releases write it", async () => {
   const { auditReleaseArtifact } = await loadArtifactAudit();
   const clean = syntheticBeam({
     atoms: ["Elixir.BnestAppWeb.Router"],
-    literals: "/health/ready",
     compressed: false,
+    literals: "/health/ready",
   });
   assert.deepEqual(
     withTempRelease((root) => auditReleaseArtifact(root), { router: clean }),
-    { ebins: 1, beams: 2 },
+    { beams: 2, ebins: 1 },
   );
   const testing = syntheticBeam({
     atoms: ["Elixir.BnestAppWeb.Router"],
-    literals: "/__bnest_testing/v1/state",
     compressed: false,
+    literals: "/__bnest_testing/v1/state",
   });
   assert.throws(
     () =>
@@ -143,18 +143,20 @@ test("reads a plain literal table, as newer OTP releases write it", async () => 
   );
 });
 
-test("refuses a symbolic link that could hide an ebin from the walk", async () => {
+await test("refuses a symbolic link that could hide an ebin from the walk", async () => {
   const { auditReleaseArtifact } = await loadArtifactAudit();
-  const hidden = mkdtempSync(join(tmpdir(), "bnest-artifact-audit-hidden-"));
+  const hidden = mkdtempSync(
+    path.join(tmpdir(), "bnest-artifact-audit-hidden-"),
+  );
   try {
-    const ebin = join(hidden, "ebin");
+    const ebin = path.join(hidden, "ebin");
     mkdirSync(ebin);
     writeFileSync(
-      join(ebin, "Elixir.BnestApp.TestInstance.beam"),
+      path.join(ebin, "Elixir.BnestApp.TestInstance.beam"),
       syntheticBeam({ atoms: ["Elixir.BnestApp.TestInstance"] }),
     );
     withTempRelease((root) => {
-      symlinkSync(hidden, join(root, "lib", "bnest_app-0.1.0", "linked"));
+      symlinkSync(hidden, path.join(root, "lib", "bnest_app-0.1.0", "linked"));
       assert.throws(
         () => auditReleaseArtifact(root),
         (error) =>
@@ -164,22 +166,22 @@ test("refuses a symbolic link that could hide an ebin from the walk", async () =
       );
     });
   } finally {
-    rmSync(hidden, { recursive: true, force: true });
+    rmSync(hidden, { force: true, recursive: true });
   }
 });
 
-test("reports an unreadable release as an audit violation, not a crash", async () => {
+await test("reports an unreadable release as an audit violation, not a crash", async () => {
   const { auditReleaseArtifact, ReleaseArtifactAuditError } =
     await loadArtifactAudit();
-  const parent = mkdtempSync(join(tmpdir(), "bnest-artifact-audit-file-"));
+  const parent = mkdtempSync(path.join(tmpdir(), "bnest-artifact-audit-file-"));
   try {
-    const file = join(parent, "not-a-directory");
+    const file = path.join(parent, "not-a-directory");
     writeFileSync(file, "synthetic");
     assert.throws(
       () => auditReleaseArtifact(file),
       (error) => error instanceof ReleaseArtifactAuditError,
     );
   } finally {
-    rmSync(parent, { recursive: true, force: true });
+    rmSync(parent, { force: true, recursive: true });
   }
 });

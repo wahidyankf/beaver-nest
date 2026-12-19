@@ -4,37 +4,13 @@ import { recorded, stopped } from "./release-result.mjs";
 
 /** @typedef {import("./release-result.mjs").ReleaseRunState} ReleaseRunState */
 /** @typedef {import("./release-errors.mjs").ReleaseError} ReleaseError */
-
-// Decides the failure outcome from how far the release got. The branches run in order, and each
-// one either returns a result or falls through to the next.
-/**
- * @param {import("./release-host.mjs").MachineHost} host
- * @param {ReleaseRunState} state
- * @param {ReleaseError} releaseError
- */
-export async function recoverFailure(host, state, releaseError) {
-  if (state.activationAttempted && !state.activated)
-    return recoverActivationFailure(host, state, releaseError);
-  if (
-    !state.activated &&
-    state.candidateSlot &&
-    state.fromState === "candidate-proof"
-  ) {
-    const discarded = await discardProposedCandidate(host, state);
-    if (discarded) return discarded;
-  }
-  if (state.activated && !state.routed)
-    return rollBackUnrouted(host, state, releaseError);
-  if (state.routed) return recoverRouted(host, state, releaseError);
-  const cleaned = await discardBuildArtifacts(host, state);
-  if (cleaned) return cleaned;
-  return stopWithOutcome(state, releaseError);
-}
+/** @typedef {import("./release-result.mjs").ReleaseResult} ReleaseResult */
 
 /**
  * @param {import("./release-host.mjs").MachineHost} host
  * @param {ReleaseRunState} state
  * @param {ReleaseError} releaseError
+ * @returns {Promise<ReleaseResult>}
  */
 async function recoverActivationFailure(host, state, releaseError) {
   try {
@@ -47,15 +23,15 @@ async function recoverActivationFailure(host, state, releaseError) {
     );
     state.evidenceIds.push(recovery, "artifact-cleanup");
     return stopped(state, {
-      outcome: recovery === "rollback" ? "rolled-back" : "failed",
-      nextTransition: "diagnose",
       errorCategory: releaseError.category,
+      nextTransition: "diagnose",
+      outcome: recovery === "rollback" ? "rolled-back" : "failed",
     });
   } catch {
     return stopped(state, {
-      outcome: "failed",
-      nextTransition: "recover-route",
       errorCategory: "rollback",
+      nextTransition: "recover-route",
+      outcome: "failed",
     });
   }
 }
@@ -64,6 +40,7 @@ async function recoverActivationFailure(host, state, releaseError) {
 /**
  * @param {import("./release-host.mjs").MachineHost} host
  * @param {ReleaseRunState} state
+ * @returns {Promise<ReleaseResult | null>}
  */
 async function discardProposedCandidate(host, state) {
   try {
@@ -74,9 +51,9 @@ async function discardProposedCandidate(host, state) {
     return null;
   } catch {
     return stopped(state, {
-      outcome: "failed",
-      nextTransition: "cleanup",
       errorCategory: "cleanup",
+      nextTransition: "cleanup",
+      outcome: "failed",
     });
   }
 }
@@ -85,6 +62,7 @@ async function discardProposedCandidate(host, state) {
  * @param {import("./release-host.mjs").MachineHost} host
  * @param {ReleaseRunState} state
  * @param {ReleaseError} releaseError
+ * @returns {Promise<ReleaseResult>}
  */
 async function rollBackUnrouted(host, state, releaseError) {
   try {
@@ -97,15 +75,15 @@ async function rollBackUnrouted(host, state, releaseError) {
     );
     state.evidenceIds.push("rollback");
     return stopped(state, {
-      outcome: "rolled-back",
-      nextTransition: "diagnose",
       errorCategory: releaseError.category,
+      nextTransition: "diagnose",
+      outcome: "rolled-back",
     });
   } catch {
     return stopped(state, {
-      outcome: "failed",
-      nextTransition: "recover-route",
       errorCategory: "rollback",
+      nextTransition: "recover-route",
+      outcome: "failed",
     });
   }
 }
@@ -116,6 +94,7 @@ async function rollBackUnrouted(host, state, releaseError) {
  * @param {import("./release-host.mjs").MachineHost} host
  * @param {ReleaseRunState} state
  * @param {ReleaseError} releaseError
+ * @returns {Promise<ReleaseResult>}
  */
 async function recoverRouted(host, state, releaseError) {
   if (["capacity", "continuity"].includes(releaseError.category)) {
@@ -129,23 +108,23 @@ async function recoverRouted(host, state, releaseError) {
       );
       state.evidenceIds.push("rollback");
       return stopped(state, {
-        outcome: "rolled-back",
-        nextTransition: "preflight",
         errorCategory: releaseError.category,
+        nextTransition: "preflight",
+        outcome: "rolled-back",
       });
     } catch {
       return stopped(state, {
-        outcome: "failed",
-        nextTransition: "recover-route",
         errorCategory: "rollback",
+        nextTransition: "recover-route",
+        outcome: "failed",
       });
     }
   }
 
   return stopped(state, {
-    outcome: "failed",
-    nextTransition: "cleanup",
     errorCategory: releaseError.category,
+    nextTransition: "cleanup",
+    outcome: "failed",
   });
 }
 
@@ -154,6 +133,7 @@ async function recoverRouted(host, state, releaseError) {
 /**
  * @param {import("./release-host.mjs").MachineHost} host
  * @param {ReleaseRunState} state
+ * @returns {Promise<ReleaseResult | null>}
  */
 async function discardBuildArtifacts(host, state) {
   if (
@@ -165,9 +145,9 @@ async function discardBuildArtifacts(host, state) {
       state.evidenceIds.push("artifact-cleanup");
     } catch {
       return stopped(state, {
-        outcome: "failed",
-        nextTransition: "cleanup",
         errorCategory: "cleanup",
+        nextTransition: "cleanup",
+        outcome: "failed",
       });
     }
   }
@@ -177,13 +157,49 @@ async function discardBuildArtifacts(host, state) {
 /**
  * @param {ReleaseRunState} state
  * @param {ReleaseError} releaseError
+ * @returns {ReleaseResult}
  */
 function stopWithOutcome(state, releaseError) {
   return stopped(state, {
-    outcome: releaseError.outcome,
+    errorCategory: releaseError.category,
     nextTransition: ["deferred", "queued"].includes(releaseError.outcome)
       ? "preflight"
       : "diagnose",
-    errorCategory: releaseError.category,
+    outcome: releaseError.outcome,
   });
+}
+
+// Decides the failure outcome from how far the release got. The branches run in order, and each
+// one either returns a result or falls through to the next.
+/**
+ * @param {import("./release-host.mjs").MachineHost} host
+ * @param {ReleaseRunState} state
+ * @param {ReleaseError} releaseError
+ * @returns {Promise<ReleaseResult>}
+ */
+export async function recoverFailure(host, state, releaseError) {
+  if (state.activationAttempted && !state.activated) {
+    return recoverActivationFailure(host, state, releaseError);
+  }
+  if (
+    !state.activated &&
+    state.candidateSlot &&
+    state.fromState === "candidate-proof"
+  ) {
+    const discarded = await discardProposedCandidate(host, state);
+    if (discarded) {
+      return discarded;
+    }
+  }
+  if (state.activated && !state.routed) {
+    return rollBackUnrouted(host, state, releaseError);
+  }
+  if (state.routed) {
+    return recoverRouted(host, state, releaseError);
+  }
+  const cleaned = await discardBuildArtifacts(host, state);
+  if (cleaned) {
+    return cleaned;
+  }
+  return stopWithOutcome(state, releaseError);
 }

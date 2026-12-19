@@ -9,7 +9,7 @@ import {
   rmSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import path from "node:path";
 import {
   deploymentRoot,
   paths,
@@ -17,22 +17,25 @@ import {
   writeAtomic,
 } from "./deployment-support.mjs";
 import {
-  unitNames,
   resetFailed,
-  unitPath,
-  systemctl,
   serviceActive,
-} from "./systemd.mjs";
+  systemctl,
+  unitNames,
+  unitPath,
+} from "./systemd-units.mjs";
 
 // The pin is the one in beaver-nest's scheduled quality gates; a test holds
 // this copy equal to that workflow.
 const caddyVersion = "2.11.4";
 
+// The installed binary is owner-writable and world-executable.
+const executableMode = 0o755;
+
 const caddySha512 =
   "8220d1f013b6f27510247b2360c9e0ca9f018feebd82515f07635318b34ff9777ccc8fd0b6e6f2486ce3a33fe389fbb7db12d05baa474f4587509fb4f5ebf1c9";
 
 export function caddyBinary() {
-  return join(homedir(), ".local", "bin", "caddy");
+  return path.join(homedir(), ".local", "bin", "caddy");
 }
 
 // Installs the pinned Caddy when it is missing. The architecture is checked
@@ -40,14 +43,17 @@ export function caddyBinary() {
 // or copied into place. The pin is the linux amd64 build only.
 export function ensureCaddy(architecture = process.arch) {
   const binary = caddyBinary();
-  if (existsSync(binary)) return;
-  if (architecture !== "x64")
+  if (existsSync(binary)) {
+    return;
+  }
+  if (architecture !== "x64") {
     throw new Error(
       `Caddy ${caddyVersion} is pinned for linux x64 only; this host is ${architecture}.`,
     );
-  const directory = mkdtempSync(join(tmpdir(), "bnest-caddy-"));
+  }
+  const directory = mkdtempSync(path.join(tmpdir(), "bnest-caddy-"));
   try {
-    const archive = join(directory, "caddy.tar.gz");
+    const archive = path.join(directory, "caddy.tar.gz");
     run("curl", [
       "--fail",
       "--silent",
@@ -60,8 +66,9 @@ export function ensureCaddy(architecture = process.arch) {
     const digest = createHash("sha512")
       .update(readFileSync(archive))
       .digest("hex");
-    if (digest !== caddySha512)
+    if (digest !== caddySha512) {
       throw new Error("Caddy archive does not match its pinned sha512.");
+    }
     run("tar", [
       "--extract",
       "--gzip",
@@ -71,23 +78,11 @@ export function ensureCaddy(architecture = process.arch) {
       directory,
       "caddy",
     ]);
-    mkdirSync(dirname(binary), { recursive: true });
-    copyFileSync(join(directory, "caddy"), binary);
-    chmodSync(binary, 0o755);
+    mkdirSync(path.dirname(binary), { recursive: true });
+    copyFileSync(path.join(directory, "caddy"), binary);
+    chmodSync(binary, executableMode);
   } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-}
-
-export function installCaddyService() {
-  const unit = unitNames.caddy;
-  writeAtomic(unitPath(unit), caddyUnit());
-  systemctl("daemon-reload");
-  if (serviceActive(unit)) {
-    systemctl("reload", unit);
-  } else {
-    resetFailed(unit);
-    systemctl("enable", "--now", unit);
+    rmSync(directory, { force: true, recursive: true });
   }
 }
 
@@ -99,6 +94,9 @@ export function installCaddyService() {
 // Both units start in the deployment root, which exists before either starts
 // and is never retired, unlike a release directory. Without it, a crash dump
 // lands in the user's home directory.
+/**
+ * @returns {string}
+ */
 function caddyUnit() {
   return [
     "[Unit]",
@@ -112,11 +110,23 @@ function caddyUnit() {
     `ExecReload=${caddyBinary()} reload --config ${paths.config} --adapter caddyfile`,
     "Restart=always",
     "RestartSec=5",
-    `StandardOutput=append:${join(paths.logs, "caddy.log")}`,
-    `StandardError=append:${join(paths.logs, "caddy.error.log")}`,
+    `StandardOutput=append:${path.join(paths.logs, "caddy.log")}`,
+    `StandardError=append:${path.join(paths.logs, "caddy.error.log")}`,
     "",
     "[Install]",
     "WantedBy=default.target",
     "",
   ].join("\n");
+}
+
+export function installCaddyService() {
+  const unit = unitNames.caddy;
+  writeAtomic(unitPath(unit), caddyUnit());
+  systemctl("daemon-reload");
+  if (serviceActive(unit)) {
+    systemctl("reload", unit);
+  } else {
+    resetFailed(unit);
+    systemctl("enable", "--now", unit);
+  }
 }

@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 
 import { auditBuiltArtifact, digestDirectory } from "./release-artifacts.mjs";
 import {
@@ -20,15 +20,15 @@ import { writePrivateJson } from "./release-json.mjs";
  * @param {string} revision
  */
 function buildInWorktree(host, revision) {
-  const worktree = mkdtempSync(join(tmpdir(), "bnest-release-"));
+  const worktree = mkdtempSync(path.join(tmpdir(), "bnest-release-"));
   let worktreeAdded = false;
 
   try {
     // A checkout with active hooks runs post-checkout inside the new worktree.
     // The marker keeps the local adapter generator out of the release.
     host.run("git", ["worktree", "add", "--detach", worktree, revision], {
-      cwd: repositoryRoot,
       category: "artifact",
+      cwd: repositoryRoot,
       env: { ...host.environment, BNEST_DEPLOY_WORKTREE: worktree },
     });
     worktreeAdded = true;
@@ -37,18 +37,21 @@ function buildInWorktree(host, revision) {
       ERL_FLAGS: "+S 4:4",
     });
     const builtRevision = buildRun.stdout.trim().split(/\r?\n/u).at(-1);
-    if (builtRevision !== revision)
+    if (builtRevision !== revision) {
       throw new ReleaseError(
         "artifact",
         "Built artifact revision does not match release revision",
       );
+    }
   } finally {
-    if (worktreeAdded)
+    if (worktreeAdded) {
       host.run("git", ["worktree", "remove", "--force", worktree], {
-        cwd: repositoryRoot,
         category: "cleanup",
+        cwd: repositoryRoot,
       });
-    else rmSync(worktree, { recursive: true });
+    } else {
+      rmSync(worktree, { recursive: true });
+    }
   }
 }
 
@@ -60,21 +63,21 @@ function buildInWorktree(host, revision) {
  * @param {string[]} evidenceIds
  */
 function recordManifest(host, revision, evidenceIds) {
-  const artifact = join(host.deploymentRoot, "releases", revision);
+  const artifact = path.join(host.deploymentRoot, "releases", revision);
   mkdirSync(host.manifestsPath, { recursive: true });
   const manifest = {
-    schemaVersion: 1,
-    releaseRevision: revision,
     artifactDigest: digestDirectory(artifact),
+    compatibleSchemaRange: { maximum: 2, minimum: 1 },
     gateEvidenceIds: evidenceIds,
-    compatibleSchemaRange: { minimum: 1, maximum: 2 },
-    migrations: [persistentSchedulesMigration],
     migrationSetChecksum: createHash("sha256")
       .update(JSON.stringify([persistentSchedulesMigration]))
       .digest("hex"),
+    migrations: [persistentSchedulesMigration],
     nodeVersion: process.version,
+    releaseRevision: revision,
+    schemaVersion: 1,
   };
-  writePrivateJson(join(host.manifestsPath, `${revision}.json`), manifest);
+  writePrivateJson(path.join(host.manifestsPath, `${revision}.json`), manifest);
   host.assertCapacity();
   host.log(`artifact recorded ${revision}`);
 }
@@ -88,9 +91,10 @@ export function build(host, revision, evidenceIds) {
   host.assertReleaseSource(revision);
   buildInWorktree(host, revision);
 
-  const artifact = join(host.deploymentRoot, "releases", revision);
-  if (!existsSync(artifact))
+  const artifact = path.join(host.deploymentRoot, "releases", revision);
+  if (!existsSync(artifact)) {
     throw new ReleaseError("artifact", "Release artifact is missing");
+  }
 
   auditBuiltArtifact(artifact, (message) => host.log(message));
   recordManifest(host, revision, evidenceIds);

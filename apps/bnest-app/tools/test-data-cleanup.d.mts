@@ -1,13 +1,15 @@
-export type CleanupOptions = {
-  roots?: string[];
-  legacyParents?: string[];
+export interface CleanupOptions {
+  roots?: readonly string[];
+  legacyParents?: readonly string[];
   olderThanHours?: number;
   now?: number;
-};
+}
 
-export function cleanupStaleTestData(options?: CleanupOptions): {
+export function cleanupStaleTestData(options?: Readonly<CleanupOptions>): {
   removed: number;
   retained: number;
 };
 
-export function parseOlderThanHours(commandArguments: string[]): number;
+export function parseOlderThanHours(
+  commandArguments: readonly string[],
+): number;

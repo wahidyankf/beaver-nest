@@ -17,8 +17,7 @@ import {
 } from "./test-data-cleanup.mjs";
 import { now, markedRun, ageDirectory } from "./test-data-cleanup-support.mjs";
 
-// oxlint-disable-next-line eslint/max-lines-per-function -- one scenario builds fixtures and checks the state each command leaves, so the sequence stays in one body
-test("sweeps only stale direct children of the three exact legacy parents", () => {
+await test("sweeps only stale direct children of the three exact legacy parents", () => {
   const home = mkdtempSync(path.join(os.tmpdir(), "bnest-legacy-test-"));
   const familyChat = path.join(home, "data", "test", "family-chat");
   const backupConfig = path.join(home, "data", "test", "backup-config");
@@ -60,10 +59,10 @@ test("sweeps only stale direct children of the three exact legacy parents", () =
     ageDirectory(unlisted, "2026-01-01T00:00:00.000Z");
 
     const result = cleanupStaleTestData({
-      roots: [],
       legacyParents: [familyChat, backupConfig, backupRepository],
-      olderThanHours: 24,
       now,
+      olderThanHours: 24,
+      roots: [],
     });
 
     assert.deepEqual(result, { removed: 3, retained: 2 });
@@ -75,11 +74,11 @@ test("sweeps only stale direct children of the three exact legacy parents", () =
     assert.equal(existsSync(prefixSibling), true);
     assert.equal(existsSync(unlisted), true);
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmSync(home, { force: true, recursive: true });
   }
 });
 
-test("skips a legacy child that a concurrent removal takes after it was listed", () => {
+await test("skips a legacy child that a concurrent removal takes after it was listed", () => {
   const home = mkdtempSync(path.join(os.tmpdir(), "bnest-legacy-race-test-"));
   const parent = path.join(home, "family-chat");
   const vanished = path.join(parent, "run-removed-concurrently");
@@ -107,10 +106,10 @@ test("skips a legacy child that a concurrent removal takes after it was listed",
     syncBuiltinESMExports();
 
     const result = cleanupStaleTestData({
-      roots: [],
       legacyParents: [parent],
-      olderThanHours: 24,
       now,
+      olderThanHours: 24,
+      roots: [],
     });
 
     assert.deepEqual(result, { removed: 1, retained: 0 });
@@ -118,12 +117,12 @@ test("skips a legacy child that a concurrent removal takes after it was listed",
   } finally {
     mock.restoreAll();
     syncBuiltinESMExports();
-    rmSync(home, { recursive: true, force: true });
+    rmSync(home, { force: true, recursive: true });
   }
 });
 
 // @scenario specs/apps/bnest/app-be/behaviours/operator_commands.feature: node tools/test-data-cleanup.mjs removes only stale marked test runs and reports the counts
-test("retains a stale run whose owner lives on another host", () => {
+await test("retains a stale run whose owner lives on another host", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "bnest-cleanup-host-test-"));
 
   try {
@@ -138,26 +137,31 @@ test("retains a stale run whose owner lives on another host", () => {
     );
 
     const result = cleanupStaleTestData({
-      roots: [root],
       legacyParents: [],
-      olderThanHours: 24,
       now,
+      olderThanHours: 24,
+      roots: [root],
     });
 
     assert.deepEqual(result, { removed: 0, retained: 1 });
     assert.equal(existsSync(foreign), true);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 });
 
 // @scenario specs/apps/bnest/app-be/behaviours/operator_commands.feature: Test-data cleanup refuses bad arguments and negative hours
-test("parseOlderThanHours defaults to 24 hours", () => {
-  assert.equal(parseOlderThanHours([]), 24);
-  assert.equal(parseOlderThanHours(["--older-than-hours", "48"]), 48);
+await test("parseOlderThanHours defaults to 24 hours", () => {
+  const defaultHours = 24;
+  const requestedHours = 48;
+  assert.equal(parseOlderThanHours([]), defaultHours);
+  assert.equal(
+    parseOlderThanHours(["--older-than-hours", String(requestedHours)]),
+    requestedHours,
+  );
 });
 
-test("parseOlderThanHours refuses bad arguments with its usage line", () => {
+await test("parseOlderThanHours refuses bad arguments with its usage line", () => {
   for (const commandArguments of [
     ["--unknown"],
     ["--older-than-hours"],
@@ -171,7 +175,7 @@ test("parseOlderThanHours refuses bad arguments with its usage line", () => {
   }
 });
 
-test("parseOlderThanHours refuses negative and non-numeric hours", () => {
+await test("parseOlderThanHours refuses negative and non-numeric hours", () => {
   for (const commandArguments of [
     ["--older-than-hours", "-1"],
     ["--older-than-hours", "lot"],
@@ -182,7 +186,7 @@ test("parseOlderThanHours refuses negative and non-numeric hours", () => {
   }
 });
 
-test("never follows a symlinked legacy parent or a symlinked legacy child", () => {
+await test("never follows a symlinked legacy parent or a symlinked legacy child", () => {
   const home = mkdtempSync(path.join(os.tmpdir(), "bnest-legacy-link-test-"));
   const outside = mkdtempSync(
     path.join(os.tmpdir(), "bnest-legacy-outside-test-"),
@@ -203,16 +207,16 @@ test("never follows a symlinked legacy parent or a symlinked legacy child", () =
     symlinkSync(outside, path.join(realParent, "linked"));
 
     const result = cleanupStaleTestData({
-      roots: [],
       legacyParents: [linkedParent, realParent],
-      olderThanHours: 24,
       now,
+      olderThanHours: 24,
+      roots: [],
     });
 
     assert.deepEqual(result, { removed: 0, retained: 1 });
     assert.equal(existsSync(outsideStale), true);
   } finally {
-    rmSync(home, { recursive: true, force: true });
-    rmSync(outside, { recursive: true, force: true });
+    rmSync(home, { force: true, recursive: true });
+    rmSync(outside, { force: true, recursive: true });
   }
 });
