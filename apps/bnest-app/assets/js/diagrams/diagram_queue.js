@@ -83,13 +83,12 @@ function focusReplacement(node) {
  */
 function copyFor(figure) {
   const node = figure.isConnected ? figure.cloneNode(true) : figure;
-  if (!(node instanceof HTMLElement)) {
-    return figure;
-  }
-  for (const details of node.querySelectorAll("details")) {
+  // A clone of an element is an element; the check only narrows the clone's type.
+  const copy = node instanceof HTMLElement ? node : figure;
+  for (const details of copy.querySelectorAll("details")) {
     details.open = false;
   }
-  return node;
+  return copy;
 }
 
 /**
@@ -149,9 +148,9 @@ export function place(session, pre, figure) {
  */
 function cacheSet(queue, key, figure) {
   queue.cache.set(key, figure);
-  while (queue.cache.size > LIMITS.cacheEntries) {
-    const oldest = queue.cache.keys().next().value;
-    if (oldest === undefined) {
+  // A Map keeps insertion order, so the first keys are the oldest entries.
+  for (const oldest of queue.cache.keys()) {
+    if (queue.cache.size <= LIMITS.cacheEntries) {
       break;
     }
     queue.cache.delete(oldest);

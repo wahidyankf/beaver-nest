@@ -8,6 +8,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   discardFamilyChatAttachment,
+  initRoom,
   uploadFamilyChatAttachment,
 } from "../../../js/family_chat.js";
 import { createRealTransport } from "../../../js/family_chat/transport.js";
@@ -97,6 +98,14 @@ describe("createRealTransport: rolled-back slot", () => {
   });
 });
 
+describe("initRoom off the family chat route", () => {
+  it("builds no room when the page has no family chat room", async () => {
+    document.body.innerHTML = "<main><p>Another page</p></main>";
+
+    await expect(initRoom("/family-chat/ruang-keluarga")).resolves.toBeNull();
+  });
+});
+
 describe("the default photo endpoints", () => {
   it("uploads a photo as multipart with the CSRF header", async () => {
     document.head.innerHTML = `<meta name="csrf-token" content="tok">`;
@@ -122,6 +131,18 @@ describe("the default photo endpoints", () => {
     vi.stubGlobal("fetch", async () => ({
       json: async () => ({}),
       ok: false,
+    }));
+    const file = new File(["x"], "photo.png", { type: "image/png" });
+    await expect(uploadFamilyChatAttachment(file)).rejects.toThrow(
+      "photo upload failed",
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it("fails the upload when the server answers without an attachment id", async () => {
+    vi.stubGlobal("fetch", async () => ({
+      json: async () => ({ name: "photo.png" }),
+      ok: true,
     }));
     const file = new File(["x"], "photo.png", { type: "image/png" });
     await expect(uploadFamilyChatAttachment(file)).rejects.toThrow(

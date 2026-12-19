@@ -109,6 +109,42 @@ describe("initializeIdentitySetup: cards", () => {
     expect(cards.querySelectorAll("[data-account-card]")).toHaveLength(0);
     expect(document.activeElement).toBe(add);
   });
+  it("adds nothing when the template holds no account card", () => {
+    const { add, cards } = renderShell();
+    const template = instanceOf(
+      document.querySelector("#account-card-template"),
+      HTMLTemplateElement,
+      "no template",
+    );
+    template.innerHTML = "<p>Not a card</p>";
+    initializeIdentitySetup();
+
+    add.click();
+
+    expect(cards.children).toHaveLength(0);
+  });
+  it("ignores clicks in the cards that are not on a card's remove button", () => {
+    const { add, cards } = renderShell();
+    initializeIdentitySetup();
+    add.click();
+    cards.insertAdjacentHTML(
+      "beforeend",
+      '<button type="button" data-remove-account>Loose</button>',
+    );
+    const loose = instanceOf(
+      cards.lastElementChild,
+      HTMLButtonElement,
+      "no loose button",
+    );
+    const text = document.createTextNode("text");
+    cards.append(text);
+
+    text.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    cards.querySelector("input")?.click();
+    loose.click();
+
+    expect(cards.querySelectorAll("[data-account-card]")).toHaveLength(1);
+  });
   it("stays inert when the setup shell is absent", () => {
     document.body.innerHTML = `<main><p>No setup here</p></main>`;
     expect(() => {

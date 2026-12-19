@@ -28,6 +28,7 @@ interface FakeIntersection {
   unobserve: (target: Element) => void;
   disconnect: () => void;
   intersect: (target: Element) => void;
+  leave: (target: Element) => void;
   observed: Set<Element>;
   disconnected: boolean;
 }
@@ -77,6 +78,9 @@ function fakeIntersectionObserver(intersection: boolean): {
       disconnected: false,
       intersect: (target) => {
         onIntersect([{ isIntersecting: true, target }]);
+      },
+      leave: (target) => {
+        onIntersect([{ isIntersecting: false, target }]);
       },
       observe: (target) => {
         observed.add(target);

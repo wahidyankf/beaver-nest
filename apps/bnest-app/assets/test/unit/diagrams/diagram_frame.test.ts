@@ -125,6 +125,12 @@ describe("removeEngineFrame", () => {
       removeEngineFrame({});
     }).not.toThrow();
   });
+
+  it("does nothing for a value that is not an object", () => {
+    expect(() => {
+      removeEngineFrame(null);
+    }).not.toThrow();
+  });
 });
 
 describe("loadEngineInFrame: the frame", () => {

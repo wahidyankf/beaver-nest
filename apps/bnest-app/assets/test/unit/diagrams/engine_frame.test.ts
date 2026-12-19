@@ -106,6 +106,27 @@ describe("engine.js in the page: the module and the frame", () => {
   });
 });
 
+describe("engine.js in the page: a hand-over that is not an engine", () => {
+  beforeEach(() => {
+    frame.loadEngineInFrame.mockReset();
+  });
+  afterEach(() => {
+    if (frameElementBefore) {
+      Object.defineProperty(globalThis, "frameElement", frameElementBefore);
+    } else {
+      Reflect.deleteProperty(globalThis, "frameElement");
+    }
+  });
+  it("refuses a frame that resolves with something other than an engine", async () => {
+    frame.loadEngineInFrame.mockResolvedValue({});
+    const engine = await importEngine(null);
+
+    await expect(engine.loadEngine()).rejects.toThrow(
+      "the diagram frame gave no engine",
+    );
+  });
+});
+
 describe("engine.js in the page: drawing through the frame", () => {
   beforeEach(() => {
     frame.loadEngineInFrame.mockReset();

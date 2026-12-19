@@ -120,6 +120,17 @@ describe("ChatComposer across a send: the box and teardown", () => {
 
     expect(box.value).toBe("Next question");
   });
+  it("refuses an element that is not a textarea", () => {
+    const misplaced = asDouble<Mounted>(
+      Object.assign(Object.create(ChatComposer), {
+        el: document.createElement("div"),
+      }),
+    );
+
+    expect(() => {
+      misplaced.beforeUpdate();
+    }).toThrow("the ChatComposer hook is mounted on a textarea only");
+  });
   it("stops listening to the form when it is destroyed", () => {
     hook.destroyed();
     box.value = "Keyboard send";

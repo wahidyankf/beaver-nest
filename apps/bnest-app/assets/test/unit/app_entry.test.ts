@@ -232,6 +232,13 @@ describe("app bundle entry: refusing to boot and persistence", () => {
 
     expect(liveParams()()["chat"]).toBe("");
     expect(liveParams()()["sifat_allah"]).toBe("");
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    const removeItem = vi.spyOn(Storage.prototype, "removeItem");
+    dispatchPersistEvents();
+    expect(setItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
+    removeItem.mockRestore();
   });
 });
 
