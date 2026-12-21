@@ -1048,7 +1048,7 @@ gates:
         args:
           - { literal: -c }
           - {
-              literal: "node scripts/check-js-toolchain.mjs && exec node --test scripts/check-js-toolchain.test.mjs",
+              literal: "node scripts/check-js-toolchain.mjs && exec node --test scripts/check-js-toolchain.test.mjs scripts/check-mise-node-health.test.mjs",
             }
       run-on:
         pull-request:
