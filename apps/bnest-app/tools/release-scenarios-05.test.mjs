@@ -17,6 +17,7 @@ import {
 } from "./release-test-support-06.mjs";
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import {
+  systemdDeployment,
   systemdUnknown,
   systemdInactive,
   systemdLog,
@@ -118,6 +119,62 @@ await test("systemd unit: puts a PATH that names node's directory in the unit", 
       "the PATH names the directory of the node that runs the tool",
     );
   });
+});
+
+await test("systemd unit: omits Volta paths while retaining pinned node and other absolute paths", async () => {
+  const inherited = [
+    "/opt/tools/bin",
+    "/synthetic/home/.volta/bin",
+    "/synthetic/home/.volta/tools/image/node/bin",
+    "/opt/.volta-cache/bin",
+    "relative/bin",
+    "/usr/bin",
+    "/opt/tools/bin",
+  ].join(":");
+  await withEnvironment(
+    { BNEST_DEPLOY_ROOT: systemdDeployment, PATH: inherited },
+    async () => {
+      const systemd = await import("./systemd.mjs");
+      const unit = systemd.slotUnit("blue", slotOptions());
+      const match = /^Environment="PATH=(?<searchPath>.*)"$/mu.exec(unit);
+      assert.ok(match, "the unit carries an Environment PATH line");
+      const actual = (match.groups?.["searchPath"] ?? "").split(":");
+      const expected = [
+        ...new Set([
+          path.dirname(process.execPath),
+          "/opt/tools/bin",
+          "/opt/.volta-cache/bin",
+          "/usr/bin",
+        ]),
+      ];
+      assert.deepEqual(actual, expected);
+    },
+  );
+});
+
+await test("systemd unit: refuses a Volta-owned node executable", async () => {
+  await withEnvironment(
+    { BNEST_DEPLOY_ROOT: systemdDeployment, PATH: "/usr/bin:/bin" },
+    async () => {
+      const systemd = await import("./systemd.mjs");
+      const descriptor = Object.getOwnPropertyDescriptor(process, "execPath");
+      assert.ok(descriptor);
+      const previousExitCode = process.exitCode;
+      try {
+        Object.defineProperty(process, "execPath", {
+          ...descriptor,
+          value: "/synthetic/home/.volta/bin/node",
+        });
+        assert.throws(
+          () => systemd.slotUnit("blue", slotOptions()),
+          /Refuse a Volta-owned node executable/u,
+        );
+      } finally {
+        Object.defineProperty(process, "execPath", descriptor);
+        process.exitCode = previousExitCode;
+      }
+    },
+  );
 });
 
 await test("systemd unit: carries no family-chat variable", async () => {

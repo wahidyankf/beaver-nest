@@ -61,9 +61,20 @@ function secretEnvironment(options) {
 const defaultSearchPath = "/usr/local/bin:/usr/bin:/bin";
 
 /**
+ * @param {string} entry
+ * @returns {boolean}
+ */
+function voltaOwnedPath(entry) {
+  return path.posix.normalize(entry).split("/").includes(".volta");
+}
+
+/**
  * @returns {string}
  */
 function servicePath() {
+  if (voltaOwnedPath(process.execPath)) {
+    fail("Refuse a Volta-owned node executable.");
+  }
   const inherited = process.env["PATH"];
   const searchPath =
     inherited === undefined || inherited === "" ? defaultSearchPath : inherited;
@@ -72,7 +83,11 @@ function servicePath() {
     ...searchPath.split(":"),
   ];
   return [
-    ...new Set(directories.filter((entry) => entry.startsWith("/"))),
+    ...new Set(
+      directories.filter(
+        (entry) => entry.startsWith("/") && !voltaOwnedPath(entry),
+      ),
+    ),
   ].join(":");
 }
 

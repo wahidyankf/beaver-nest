@@ -6,6 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { load } from "js-yaml";
 
 const root = path.resolve(import.meta.dirname, "..");
 const PNPM_PIN = /^pnpm@\d+\.\d+\.\d+$/u;
@@ -15,8 +16,8 @@ const MISE_PNPM_PIN = /^pnpm\s*=\s*"(?<version>\d+\.\d+\.\d+)"\s*$/mu;
 const MIN_RELEASE_AGE = /^minimumReleaseAge:\s*10080\s*$/mu;
 const DIRECTIVE = /(?:oxlint|eslint)-disable/u;
 const DIRECTIVE_FORM = /(?:oxlint|eslint)-disable-(?:next-)?line\s+[^\s,]+\s+--\s+\S/u;
-// A class heading is a comment line that opens with one of the six classes, and nothing else.
-const CLASS_HEADING = /^\s*\/\/\s*\((?<letter>[a-f])\)\s/u;
+// A class heading is a comment line that opens with one of the five classes, and nothing else.
+const CLASS_HEADING = /^\s*\/\/\s*\((?<letter>[a-e])\)\s/u;
 // Any comment line that opens with a parenthesised label, including one that names no class.
 const LABEL_HEADING = /^\s*\/\/\s*\([^)]*\)/u;
 const COMMENT = /^\s*\/\//u;
@@ -30,9 +31,16 @@ const SUPPRESSION_FILE = /(?:oxlint|eslint)[-.](?:suppressions?|baseline)/u;
 const FORMATTER_FILE =
   /^(?:\.prettierrc[^/]*|\.prettierignore|\.eslintrc[^/]*|\.eslintignore|eslint\.config\.[cm]?[jt]s|biome\.jsonc?)$/u;
 const FORMATTER_PACKAGE = /^(?:prettier|eslint|@biomejs\/biome)$/u;
-const FROM_IMAGE = /^\s*FROM\s+(?<image>\S+)/iu;
+const FROM_IMAGE = /^\s*FROM\s+(?:--platform=\S+\s+)?(?<image>\S+)(?:\s+AS\s+(?<stage>\S+))?/iu;
+// Docker permits the default HTTPS port to be named explicitly on an official registry host.
+const OFFICIAL_NODE_IMAGE =
+  /^(?:(?:docker\.io|index\.docker\.io|registry-1\.docker\.io)(?::0*443)?\/)?(?:library\/)?node(?=[:@]|$)/iu;
+// The image's Alpine and Debian variants retain the exact Node.js version, including the slim aliases.
+const NODE_IMAGE_TAG =
+  /^:(?<version>\d+\.\d+\.\d+)(?:-(?:alpine(?:\d+\.\d+)?|(?:bookworm|bullseye|trixie)(?:-slim)?|slim))?$/u;
+const IMAGE_DIGEST = /^sha256:[a-f\d]{64}$/u;
 const DOCKERFILE = /(?:^|\/)Dockerfile(?:\.[^/]*)?$/u;
-const WORKFLOW = /^\.github\/workflows\/.+\.ya?ml$/u;
+const WORKFLOW = /^\.github\/(?:workflows\/.+\.ya?ml|actions\/.+\/action\.ya?ml)$/u;
 const MAX_COLUMNS = 120;
 // The line above a reason comment: a second comment line there means the reason runs past one line.
 const REASON_GAP = 2;
@@ -184,22 +192,129 @@ function checkTypeCheck(files) {
 }
 
 /**
+ * @param {string} command
+ * @returns {string[][]} Shell command segments.
+ */
+function shellCommands(command) {
+  const tokens =
+    command.replaceAll(/\\\r?\n/gu, " ").match(/(?:[^\s;&|#"'\\]|\\.|"[^"]*"|'[^']*')+|&&|\|\||[;|\n]|#[^\n]*/gu) ?? [];
+  /** @type {string[][]} */
+  const parts = [[]];
+  for (const token of tokens) {
+    if (token.startsWith("#")) {
+      continue;
+    }
+    if (/^(?:&&|\|\||[;|\n])$/u.test(token)) {
+      parts.push([]);
+    } else {
+      parts.at(-1)?.push(token.replaceAll(/["']/gu, ""));
+    }
+  }
+  for (const part of parts) {
+    while (/^(?:env|command|if|then|elif|!|[A-Za-z_][A-Za-z0-9_]*=.*)$/u.test(part[0] ?? "")) {
+      part.shift();
+    }
+  }
+  return parts;
+}
+
+/** @param {string} command
+ * @param {string} where
+ */
+function checkInstallCommand(command, where) {
+  for (const part of shellCommands(command)) {
+    let index = 1;
+    const selectorWidth = 2;
+    while (/^(?:--dir(?:=.+)?|--filter(?:=.+)?|-C.*)$/u.test(part[index] ?? "")) {
+      index += ["--dir", "-C", "--filter"].includes(part[index] ?? "") ? selectorWidth : 1;
+    }
+    const install = part[0] === "pnpm" && ["install", "i"].includes(part[index] ?? "");
+    let frozen = false;
+    for (const option of part.slice(index + 1)) {
+      if (["--frozen-lockfile", "--frozen-lockfile=true"].includes(option)) {
+        frozen = true;
+      } else if (["--no-frozen-lockfile", "--frozen-lockfile=false"].includes(option)) {
+        frozen = false;
+      }
+    }
+    if (install && !frozen) {
+      fail("4", `${where} installs without --frozen-lockfile`);
+    }
+    if ((part[0] === "npm" && ["ci", "install", "i"].includes(part[1] ?? "")) || part[0] === "yarn") {
+      fail("4", `${where} runs npm or yarn`);
+    }
+  }
+}
+
+/** @param {unknown} value
+ * @returns {Record<string, unknown>} Mapping or an empty mapping.
+ */
+function mapping(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value))
+    : {};
+}
+
+/** @param {unknown} inputs
+ * @param {string} name
+ */
+function checkNodeInput(inputs, name) {
+  if (Object.hasOwn(mapping(inputs), "node-version")) {
+    fail("6", `${name} sets a Node.js version outside mise`);
+  }
+}
+
+/**
  * @param {readonly string[]} files
  */
 function checkWorkflows(files) {
   for (const name of files.filter((file) => WORKFLOW.test(file))) {
-    for (const [index, line] of read(name).split("\n").entries()) {
-      const where = `${name}:${index + 1}`;
-      if (/\bpnpm install\b/u.test(line) && !/--frozen-lockfile\b/u.test(line)) {
-        fail("4", `${where} installs without --frozen-lockfile`);
+    /** @type {unknown} */
+    let document;
+    try {
+      document = load(read(name));
+    } catch {
+      fail("4", `${name} has invalid YAML`);
+      continue;
+    }
+    const workflow = mapping(document);
+    const jobs = mapping(workflow.jobs);
+    const entries = name.startsWith(".github/actions/")
+      ? [mapping(workflow.runs)]
+      : Object.values(jobs).map((job) => mapping(job));
+    for (const entry of entries) {
+      checkNodeInput(entry.with, name);
+      if (!Array.isArray(entry.steps)) {
+        continue;
       }
-      if (/(?:^|[\s;&|])npm\s+(?:ci|install|i)\b|\byarn\b/u.test(line)) {
-        fail("4", `${where} runs npm or yarn`);
-      }
-      if (/\bnode-version\s*:/u.test(line)) {
-        fail("6", `${where} sets a Node.js version outside mise`);
+      for (const item of Object.values(entry.steps)) {
+        const step = mapping(item);
+        if (typeof step.run === "string") {
+          checkInstallCommand(step.run, name);
+        }
+        checkNodeInput(step.with, name);
       }
     }
+  }
+}
+
+/**
+ * @param {string} image
+ * @param {string | null} nodeVersion
+ * @param {string} where
+ */
+function checkNodeImage(image, nodeVersion, where) {
+  const official = OFFICIAL_NODE_IMAGE.exec(image);
+  if (official === null) {
+    return;
+  }
+  const [tag, digest, ...extra] = image.slice(official[0].length).split("@");
+  const version = NODE_IMAGE_TAG.exec(tag ?? "")?.groups?.version;
+  if (nodeVersion === null || version !== nodeVersion) {
+    fail("14", `${where} names ${image}, not the .mise.toml node version`);
+  }
+  if (digest !== undefined && (!IMAGE_DIGEST.test(digest) || extra.length > 0)) {
+    fail("14", `${where} has an invalid Node image SHA-256 digest`);
   }
 }
 
@@ -209,14 +324,34 @@ function checkWorkflows(files) {
  */
 function checkDockerfiles(files, nodeVersion) {
   for (const name of files.filter((file) => DOCKERFILE.test(file))) {
-    for (const [index, line] of read(name).split("\n").entries()) {
-      const image = FROM_IMAGE.exec(line)?.groups?.image;
-      if (image === undefined || !image.startsWith("node:")) {
-        continue;
+    /** @type {Set<string>} */
+    const stages = new Set();
+    const lines = read(name)
+      .replaceAll(/\\\r?\n/gu, " ")
+      .split("\n");
+    for (const [index, line] of lines.entries()) {
+      const run = /^\s*RUN\s+(?<command>.*)$/iu.exec(line);
+      for (const part of shellCommands(run?.groups?.command ?? "")) {
+        const command = part.join(" ");
+        if (/^apt(?:-get)?\s+(?:-[^\s]+\s+)*install\b.*?\snodejs(?=\s|[=:]|$)/iu.test(command)) {
+          fail("14", `${name}:${index + 1} installs Node.js through apt`);
+        }
+        if (
+          /^(?:curl|wget)\b.*https?:\/\/nodejs\.org\/dist\/[^\s]+\/node-v[^\s]+\.(?:tar\.(?:xz|gz)|zip|msi|exe)/iu.test(
+            command
+          ) ||
+          /^(?:(?:mise|volta)\s+install\s+node(?:@|\s|$)|nvm\s+install\s+(?:node|v?\d))/iu.test(command)
+        ) {
+          fail("14", `${name}:${index + 1} installs Node.js outside the official image`);
+        }
       }
-      const [reference] = image.split("@");
-      if (nodeVersion === null || reference !== `node:${nodeVersion}`) {
-        fail("14", `${name}:${index + 1} names ${reference}, not the .mise.toml node version`);
+      const from = FROM_IMAGE.exec(line)?.groups;
+      const image = from?.image;
+      if (image !== undefined && !stages.has(image.toLowerCase())) {
+        checkNodeImage(image, nodeVersion, `${name}:${index + 1}`);
+      }
+      if (from?.stage !== undefined) {
+        stages.add(from.stage.toLowerCase());
       }
     }
   }
@@ -305,7 +440,7 @@ function checkOxlintConfig(files) {
   for (const [index, line] of lines.entries()) {
     const label = LABEL_HEADING.exec(line);
     if (label !== null && !CLASS_HEADING.test(line)) {
-      fail("13", `.oxlintrc.json:${index + 1} opens a heading that is not one of the classes (a) to (f)`);
+      fail("13", `.oxlintrc.json:${index + 1} opens a heading that is not one of the classes (a) to (e)`);
     }
     if ([...line.matchAll(OFF_RULE)].length === 0) {
       continue;
@@ -348,5 +483,7 @@ if (failures.length > 0) {
   }
   process.exitCode = 1;
 } else {
-  process.stdout.write(`js-toolchain: rules 1-4, 6-9, 13, 14, and 15 hold over ${files.length} tracked files\n`);
+  process.stdout.write(
+    `js-toolchain: rules 1-4, 6-9, 14, and 15 hold, and rule 13's heading, reason, and scope checks hold, over ${files.length} tracked files\n`
+  );
 }
