@@ -395,6 +395,32 @@ function hippoPrefixWidth(part) {
 }
 
 /**
+ * GNU timeout executes a command after a duration, except for help and version modes.
+ * @param {readonly string[]} part
+ * @returns {number}
+ */
+function timeoutPrefixWidth(part) {
+  let index = 1;
+  const optionWidth = 2;
+  while (index < part.length) {
+    const token = part[index] ?? "";
+    if (token === "--") {
+      index += 1;
+      break;
+    }
+    if (/^(?:-s|-k|--signal|--kill-after)$/u.test(token)) {
+      index += optionWidth;
+    } else if (/^(?:-v|--verbose|--foreground|--preserve-status|-s.+|-k.+|--signal=.+|--kill-after=.+)$/u.test(token)) {
+      index += 1;
+    } else {
+      break;
+    }
+  }
+  const duration = part[index] ?? "";
+  return /^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)[smhd]?$/u.test(duration) && part[index + 1] !== undefined ? index + 1 : 0;
+}
+
+/**
  * The number of leading words consumed by a recognized command wrapper. Stop at options whose command position
  * is unknown, including sudo list/edit/validate modes, rather than search arbitrary arguments for command names.
  * @param {readonly string[]} part
@@ -412,10 +438,24 @@ function commandPrefixWidth(part) {
   if (first === "env") {
     return envPrefixWidth(part);
   }
+  if (first === "timeout") {
+    return timeoutPrefixWidth(part);
+  }
   if (first !== "sudo" && first !== "time" && first !== "command") {
     return 0;
   }
   return wrapperPrefixWidth(first, part);
+}
+
+/**
+ * @param {string} token
+ * @returns {string | null}
+ */
+function literalShellPayload(token) {
+  if (/^'[^']*'$/u.test(token) || /^"[^"$`\\]*"$/u.test(token)) {
+    return token.slice(1, -1);
+  }
+  return null;
 }
 
 /**
@@ -424,27 +464,41 @@ function commandPrefixWidth(part) {
  */
 function shellCommands(command) {
   const tokens =
-    command.replaceAll(/\\\r?\n/gu, " ").match(/(?:[^\s;&|#"'\\]|\\.|"[^"]*"|'[^']*')+|&&|\|\||[;|\n]|#[^\n]*/gu) ?? [];
+    command.replaceAll(/\\\r?\n/gu, " ").match(/(?:[^\s;&|#"'\\()]|\\.|"[^"]*"|'[^']*')+|&&|\|\||[;|\n()]|#[^\n]*/gu) ??
+    [];
   /** @type {string[][]} */
-  const parts = [[]];
+  const rawParts = [[]];
   for (const token of tokens) {
     if (token.startsWith("#")) {
       continue;
     }
-    if (/^(?:&&|\|\||[;|\n])$/u.test(token)) {
-      parts.push([]);
+    if (/^(?:&&|\|\||[;|\n()])$/u.test(token)) {
+      rawParts.push([]);
+    } else if ((token === "{" || token === "}") && rawParts.at(-1)?.length === 0) {
+      continue;
     } else {
-      parts.at(-1)?.push(token.replaceAll(/["']/gu, ""));
+      rawParts.at(-1)?.push(token);
     }
   }
-  for (const part of parts) {
+  /** @type {string[][]} */
+  const parts = [];
+  for (const rawPart of rawParts) {
+    const part = rawPart.map((token) => token.replaceAll(/["']/gu, ""));
     let width = commandPrefixWidth(part);
     while (width > 0) {
       part.splice(0, width);
+      rawPart.splice(0, width);
       width = commandPrefixWidth(part);
     }
     if (part[0] !== undefined) {
       part[0] = executableName(part[0]);
+    }
+    parts.push(part);
+    if ((part[0] === "sh" || part[0] === "bash") && part[1] === "-c" && rawPart[2] !== undefined) {
+      const payload = literalShellPayload(rawPart[2]);
+      if (payload !== null) {
+        parts.push(...shellCommands(payload));
+      }
     }
   }
   return parts;

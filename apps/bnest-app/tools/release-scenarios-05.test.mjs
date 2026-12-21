@@ -14,8 +14,9 @@ import {
   withEnvironment,
   syntheticSecrets,
   systemdEnvironment,
+  writeSecret,
 } from "./release-test-support-06.mjs";
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import {
   systemdDeployment,
   systemdUnknown,
@@ -175,6 +176,48 @@ await test("systemd unit: refuses a Volta-owned node executable", async () => {
       }
     },
   );
+});
+
+await test("systemd unit: refusing Volta leaves a retained slot untouched", async () => {
+  await withEnvironment(systemdEnvironment(), async () => {
+    const systemd = await import("./systemd.mjs");
+    const { paths } = await import("./deployment-support.mjs");
+    systemd.installSlotService("blue", slotOptions());
+    const environmentFile = path.join(paths.slots, "blue.env");
+    const unitPath = unitFile(systemd.unitNames.blue);
+    const metadataFile = path.join(paths.slots, "blue.json");
+    writeFileSync(metadataFile, '{"revision":"synthetic-retained"}\n');
+    const originalEnvironment = readFileSync(environmentFile);
+    const originalUnit = readFileSync(unitPath);
+    const originalMetadata = readFileSync(metadataFile);
+    const originalEntries = readdirSync(paths.slots).toSorted();
+    const rotated = slotOptions({
+      cookieFile: writeSecret("rotated.cookie", "synthetic-rotated-cookie"),
+      secretKeyBaseFile: writeSecret("rotated.key", "synthetic-rotated-key"),
+    });
+    writeFileSync(systemdLog, "");
+    const descriptor = Object.getOwnPropertyDescriptor(process, "execPath");
+    assert.ok(descriptor);
+    const previousExitCode = process.exitCode;
+    try {
+      Object.defineProperty(process, "execPath", {
+        ...descriptor,
+        value: "/synthetic/home/.volta/bin/node",
+      });
+      assert.throws(
+        () => systemd.installSlotService("blue", rotated),
+        /Refuse a Volta-owned node executable/u,
+      );
+      assert.deepEqual(readFileSync(environmentFile), originalEnvironment);
+      assert.deepEqual(readFileSync(unitPath), originalUnit);
+      assert.deepEqual(readFileSync(metadataFile), originalMetadata);
+      assert.deepEqual(readdirSync(paths.slots).toSorted(), originalEntries);
+      assert.deepEqual(systemctlCalls(), []);
+    } finally {
+      Object.defineProperty(process, "execPath", descriptor);
+      process.exitCode = previousExitCode;
+    }
+  });
 });
 
 await test("systemd unit: carries no family-chat variable", async () => {

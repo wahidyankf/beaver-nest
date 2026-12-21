@@ -70,6 +70,56 @@ function assertExceptionClassHeadings(fixture, env) {
   writeFileSync(config, original);
 }
 
+/**
+ * @param {(body: string) => void} writeWorkflow
+ * @param {string} fixture
+ * @param {NodeJS.ProcessEnv} env
+ */
+function assertShellExecutionCases(writeWorkflow, fixture, env) {
+  const shellExecutionCases = [
+    ["(pnpm install)", 1],
+    ["{ pnpm install; }", 1],
+    ["timeout 60 pnpm install", 1],
+    ["sudo timeout --signal TERM 60 pnpm install", 1],
+    ["bash -c 'pnpm install'", 1],
+    ["bash -c 'echo \"pnpm install\"'", 0],
+    ["bash -c 'timeout 60 pnpm install'", 1],
+    ["sh -c 'pnpm install --frozen-lockfile'", 0],
+    ["(pnpm install --frozen-lockfile)", 0],
+    ["{ pnpm install --frozen-lockfile; }", 0],
+    ["timeout 60 pnpm install --frozen-lockfile", 0],
+    ["echo '(pnpm install)'", 0],
+    ["printf '%s' 'bash -c pnpm install'", 0],
+    ["timeout --help pnpm install", 0],
+    ["timeout --version pnpm install", 0],
+    ["timeout --signal pnpm 60 echo install", 0],
+    ["echo '{ pnpm install; }'", 0],
+    ["echo 'timeout 60 pnpm install'", 0],
+  ];
+  const shellExecutionErrors = [];
+  for (const [command, expected] of shellExecutionCases) {
+    writeWorkflow(`steps:\n  - run: |\n      ${command}\n`);
+    const run = spawnSync(
+      process.execPath,
+      ["scripts/check-js-toolchain.mjs"],
+      {
+        cwd: fixture,
+        encoding: "utf8",
+        env,
+      },
+    );
+    if (
+      run.status !== expected ||
+      (expected === 1 && !/rule 4:/u.test(run.stderr))
+    ) {
+      shellExecutionErrors.push(
+        `${command}: expected ${expected}, got ${run.status}: ${run.stderr}`,
+      );
+    }
+  }
+  assert.deepEqual(shellExecutionErrors, []);
+}
+
 await test("workflow, composite, and Docker commands obey toolchain rules", () => {
   const fixture = mkdtempSync(path.join(os.tmpdir(), "toolchain-docker-"));
   const env = {
@@ -297,6 +347,7 @@ await test("workflow, composite, and Docker commands obey toolchain rules", () =
         `name: Test\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n${indented}`,
       );
     };
+    assertShellExecutionCases(writeWorkflow, fixture, env);
     const hippoRun =
       "./hippo run --class transactional --resource-tier standard --disk-path . --";
     for (const [command, expected] of [

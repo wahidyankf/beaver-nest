@@ -148,9 +148,10 @@ export function slotUnit(slot, options) {
 export function installSlotService(slot, options) {
   const unit = unitNames[slot];
   const environmentPath = path.join(paths.slots, `${slot}.env`);
+  const definition = slotUnit(slot, { ...options, environmentPath });
   // Secrets live only in this mode 600 file, never in the unit.
   writeAtomic(environmentPath, secretEnvironment(options));
-  writeAtomic(unitPath(unit), slotUnit(slot, { ...options, environmentPath }));
+  writeAtomic(unitPath(unit), definition);
   systemctl("daemon-reload");
   systemctl("enable", unit);
   resetFailed(unit);
