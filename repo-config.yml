@@ -1044,9 +1044,12 @@ gates:
     - id: js-toolchain
       type: check
       command:
-        executable: node
+        executable: bash
         args:
-          - { literal: scripts/check-js-toolchain.mjs }
+          - { literal: -c }
+          - {
+              literal: "node scripts/check-js-toolchain.mjs && exec node --test scripts/check-js-toolchain.test.mjs scripts/check-mise-node-health.test.mjs",
+            }
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
@@ -1084,7 +1087,7 @@ gates:
         executable: pnpm
         args:
           - { literal: audit }
-          - { literal: --audit-level=moderate }
+          - { literal: --audit-level=low }
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."

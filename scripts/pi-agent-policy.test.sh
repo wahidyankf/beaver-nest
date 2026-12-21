@@ -32,6 +32,7 @@ extension="$repo/.pi/extensions/agent-policy.js"
 cp "$extension" "$work/.pi/extensions/"
 
 node --input-type=module - "$work" <<'JS'
+import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -128,6 +129,58 @@ await expect("block", "bash", { command: "git check-ignore -q x; cat secrets/tok
 await expect("allow", "bash", { command: guarded });
 await expect("block", "powershell", { command: "cat .env" });
 await expect("block", "custom_reader", { path: ".env" });
+
+const { decide } = await import(pathToFileURL(join(root, "scripts/agent-secret-guard.mjs")).href);
+const literalInvocation = (command) => ({ tool_name: "Bash", tool_input: { command } });
+const fixturePolicy = {
+  allowed_paths: ["public.fixture"],
+  protected_paths: ["restricted.fixture", "public.fixture", String.raw`literal\name.fixture`],
+};
+const spelling = String.raw`re\stricted.fixture`;
+const args = spawnSync("/bin/sh", ["-c", `set -- ${spelling}; printf '%s' "$1"`], {
+  cwd: root,
+  encoding: "utf8",
+});
+assert.equal(args.status, 0, args.stderr);
+assert.equal(args.stdout, "restricted.fixture");
+for (const command of [
+  `cat ${spelling}`,
+  `TARGET=${spelling}`,
+  String.raw`cat 'literal\name.fixture'`,
+]) {
+  const result = decide(literalInvocation(command), fixturePolicy, root);
+  assert.equal(result?.hookSpecificOutput?.permissionDecision, "deny", command);
+}
+assert.equal(decide(literalInvocation(String.raw`cat pu\blic.fixture`), fixturePolicy, root), undefined);
+// Only syntactic shell line continuations can join a metadata command.
+const metadataPolicy = { protected_paths: ["sample.fixture"], allowed_paths: [] };
+const continuation = "\\\n";
+for (const [command, subcommand] of [
+  [`git status -- ${continuation} sample.fixture`, "status"],
+  [`git ls-files ${continuation} -- sample.fixture`, "ls-files"],
+  [`git ${continuation} status -- sample.fixture`, "status"],
+  [`git status -- "sam${continuation}ple.fixture"`, "status"],
+]) {
+  const args = spawnSync("/bin/sh", ["-c", `set -- ${command}; printf '%s\\0' "$@"`], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(args.status, 0, args.stderr);
+  assert.deepEqual(args.stdout.split("\0"), ["git", subcommand, "--", "sample.fixture", ""]);
+  assert.equal(decide(literalInvocation(command), metadataPolicy, root), undefined, command);
+}
+for (const command of [
+  "git status\n sample.fixture",
+  "git\nstatus -- sample.fixture",
+  "git status -- \\\\\n sample.fixture",
+  `git status -- '${continuation} sample.fixture'`,
+  `git status # comment${continuation} sample.fixture`,
+  `git status -- ${continuation} sample.fixture; true`,
+  `git status -- ${continuation} sample.fixture > output`,
+]) {
+  const result = decide(literalInvocation(command), metadataPolicy, root);
+  assert.equal(result?.hookSpecificOutput?.permissionDecision, "deny", command);
+}
 
 const endpoint = join(root, "scripts/agent-policy-hook.sh");
 writeFileSync(endpoint, "#!/usr/bin/env bash\nexit 1\n");

@@ -47,7 +47,7 @@ Followed when: the gate command includes `--check`, and its exit code decides th
 
 Violated when: the gate writes files instead of checking them.
 
-**13.** A rule may be turned off in the oxlint configuration only as an entry in the Exception Catalog, in one of six
+**13.** A rule may be turned off in the oxlint configuration only as an entry in the Exception Catalog, in one of five
 classes:
 
 - (a) it contradicts another enabled rule or oxfmt;
@@ -57,10 +57,7 @@ classes:
 - (d) a layout, declaration-form, ordering, length, or description style rule whose compliant form is a contested style
   choice with no defect-prevention value; a rule with a safe autofix is run and fixed, not exempted;
 - (e) it is a typed rule beyond the recommended typed set, on untyped JavaScript, where `tsc checkJs` owns type
-  soundness;
-- (f) it is a typed JavaScript rule that the oxlint type-aware pass cannot run, because it cannot resolve `@types/node`
-  in JavaScript. The repository's strict-lint harness, if any, runs the rule with real types until a tsgolint release
-  resolves those types.
+  soundness.
 
 Each disabled rule carries a one-line reason in the configuration comment under its class heading. An options
 relaxation, such as `capitalized-comments` with `ignoreConsecutiveComments`, is not an exemption: it carries a one-line
@@ -68,9 +65,9 @@ reason comment directly above the rule, as a disabled rule does.
 
 Reason: the strict profile stays strict, and each exception names why it is safe.
 
-Followed when: every rule turned off in the configuration appears under one of the six class headings with a one-line
+Followed when: every rule turned off in the configuration appears under one of the five class headings with a one-line
 reason, and each class (c) rule sits in an override scoped to platform paths.
 
-Violated when: a rule is off with no class, a heading names a class other than (a) to (f), a reason is missing or runs
+Violated when: a rule is off with no class, a heading names a class other than (a) to (e), a reason is missing or runs
 past one line, or a class (c) rule is off outside a scoped override, or a rule with a safe autofix is off under class
 (d).

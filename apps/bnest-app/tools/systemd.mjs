@@ -61,9 +61,20 @@ function secretEnvironment(options) {
 const defaultSearchPath = "/usr/local/bin:/usr/bin:/bin";
 
 /**
+ * @param {string} entry
+ * @returns {boolean}
+ */
+function voltaOwnedPath(entry) {
+  return path.posix.normalize(entry).split("/").includes(".volta");
+}
+
+/**
  * @returns {string}
  */
 function servicePath() {
+  if (voltaOwnedPath(process.execPath)) {
+    fail("Refuse a Volta-owned node executable.");
+  }
   const inherited = process.env["PATH"];
   const searchPath =
     inherited === undefined || inherited === "" ? defaultSearchPath : inherited;
@@ -72,7 +83,11 @@ function servicePath() {
     ...searchPath.split(":"),
   ];
   return [
-    ...new Set(directories.filter((entry) => entry.startsWith("/"))),
+    ...new Set(
+      directories.filter(
+        (entry) => entry.startsWith("/") && !voltaOwnedPath(entry),
+      ),
+    ),
   ].join(":");
 }
 
@@ -133,9 +148,10 @@ export function slotUnit(slot, options) {
 export function installSlotService(slot, options) {
   const unit = unitNames[slot];
   const environmentPath = path.join(paths.slots, `${slot}.env`);
+  const definition = slotUnit(slot, { ...options, environmentPath });
   // Secrets live only in this mode 600 file, never in the unit.
   writeAtomic(environmentPath, secretEnvironment(options));
-  writeAtomic(unitPath(unit), slotUnit(slot, { ...options, environmentPath }));
+  writeAtomic(unitPath(unit), definition);
   systemctl("daemon-reload");
   systemctl("enable", unit);
   resetFailed(unit);

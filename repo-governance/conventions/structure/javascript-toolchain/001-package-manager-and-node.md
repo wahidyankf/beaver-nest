@@ -47,7 +47,7 @@ Followed when: every CI install step runs that command.
 
 Violated when: a CI install step omits `--frozen-lockfile`, or runs `npm`, `yarn`, or a bare `pnpm install`.
 
-**5.** The pull-request gate runs `pnpm audit --audit-level=moderate`, and its exit code decides the gate.
+**5.** The pull-request gate runs `pnpm audit --audit-level=low`, and its exit code decides the gate.
 
 Reason: a known vulnerability in a dependency must stop a merge.
 

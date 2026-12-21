@@ -38,7 +38,7 @@ because it includes the static behaviour check.
 | `markdownlint`                | `pull-request` | global        | `markdownlint-cli2`              | none             |
 | `format-check`                | `pull-request` | global        | `oxfmt --check`                  | none             |
 | `format-elixir`               | `pull-request` | project       | `bnest-app` `format`             | none             |
-| `js-toolchain`                | `pull-request` | global        | `check-js-toolchain.mjs`         | none             |
+| `js-toolchain`                | `pull-request` | global        | `check-js-toolchain.mjs` [7]     | unit             |
 | `js-lint`                     | `pull-request` | global        | `oxlint --type-aware`            | none             |
 | `js-typecheck`                | `pull-request` | global        | `tsc -p tsconfig.json`           | none             |
 | `js-audit`                    | `pull-request` | global        | `pnpm audit`                     | none             |
