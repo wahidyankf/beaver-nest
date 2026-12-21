@@ -8,7 +8,8 @@ pnpm = "12.29.0"
 # Clear lowercase overrides before pnpm reads its configuration.
 [env]
 NPM_CONFIG_USERCONFIG = "/dev/null"
-NPM_CONFIG_GLOBALCONFIG = "/dev/null"
+# Distinct inert paths also let mise run the bundled npm health check at Node installation.
+NPM_CONFIG_GLOBALCONFIG = "/dev/null/global-config"
 NPM_CONFIG_REGISTRY = "https://registry.npmjs.org"
 npm_config_userconfig = false
 npm_config_globalconfig = false

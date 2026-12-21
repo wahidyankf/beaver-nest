@@ -1087,7 +1087,7 @@ gates:
         executable: pnpm
         args:
           - { literal: audit }
-          - { literal: --audit-level=moderate }
+          - { literal: --audit-level=low }
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."

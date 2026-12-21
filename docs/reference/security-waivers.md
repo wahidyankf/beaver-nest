@@ -65,4 +65,4 @@ phoenix_live_view and retriever rows count on 2026-12-18.
 ## Proof
 
 `mix hex.audit --check-unused-ignores` and `mix deps.audit` run in `lint` for the app.
-`pnpm audit --audit-level=moderate` on the root tree reports no known vulnerabilities.
+`pnpm audit --audit-level=low` on the root tree reports no known vulnerabilities.
