@@ -355,6 +355,45 @@ function executableName(token) {
   return slash !== -1 && /^[A-Za-z0-9_.-]+$/u.test(name) ? name : token;
 }
 
+const SHELL_PREFIX = /^(?:if|then|elif|!|[A-Za-z_][A-Za-z0-9_]*=.*)$/u;
+const HIPPO_VALUE_OPTION =
+  /^--(?:class|cwd|disk-path|reserve-cpu|reserve-memory-mib|resource-tier|source|label|tag|concurrency-env|wait-for-admission|lease-port|lease-owner|lease-min|lease-max|config|profile|color|output)$/u;
+
+/**
+ * HIPPO run requires a literal separator before the executable. Its documented value options may use a separate
+ * or attached argument; the CLI accepts them on either side of run. Help and unrecognized options stop resolution.
+ * @param {readonly string[]} part
+ * @returns {number}
+ */
+function hippoPrefixWidth(part) {
+  let index = 1;
+  let run = false;
+  const optionWidth = 2;
+  while (index < part.length) {
+    const token = part[index] ?? "";
+    if (token === "run" && !run) {
+      run = true;
+      index += 1;
+      continue;
+    }
+    if (token === "--") {
+      const child = part[index + 1];
+      // HIPPO executes its child directly; a shell prefix is not an executable.
+      return run && child !== undefined && !SHELL_PREFIX.test(child) ? index + 1 : 0;
+    }
+    if (/^(?:--help|-h)=(?:0|f|F|false|False|FALSE)$/u.test(token)) {
+      index += 1;
+      continue;
+    }
+    const [option = ""] = token.split("=");
+    if (!HIPPO_VALUE_OPTION.test(option)) {
+      return 0;
+    }
+    index += token.includes("=") ? 1 : optionWidth;
+  }
+  return 0;
+}
+
 /**
  * The number of leading words consumed by a recognized command wrapper. Stop at options whose command position
  * is unknown, including sudo list/edit/validate modes, rather than search arbitrary arguments for command names.
@@ -363,10 +402,13 @@ function executableName(token) {
  */
 function commandPrefixWidth(part) {
   const raw = part[0] ?? "";
-  if (/^(?:if|then|elif|!|[A-Za-z_][A-Za-z0-9_]*=.*)$/u.test(raw)) {
+  if (SHELL_PREFIX.test(raw)) {
     return 1;
   }
   const first = executableName(raw);
+  if (first === "hippo") {
+    return hippoPrefixWidth(part);
+  }
   if (first === "env") {
     return envPrefixWidth(part);
   }

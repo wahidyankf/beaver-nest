@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  readFileSync,
+  lstatSync,
+  renameSync,
+  unlinkSync,
   mkdtempSync,
   realpathSync,
   rmSync,
@@ -74,11 +78,92 @@ await test("workflow, composite, and Docker commands obey toolchain rules", () =
       cwd: fixture,
       env,
     });
+    const fixturePath = realpathSync(fixture);
+    const gitPath = path.join(fixturePath, ".git");
+    const rootIdentity = lstatSync(fixturePath);
+    const gitIdentity = lstatSync(gitPath);
     /** @param {string[]} args */
     const guardedGit = (args) => {
+      assert.equal(realpathSync(fixture), fixturePath);
+      const currentRoot = lstatSync(fixturePath);
+      const currentGit = lstatSync(gitPath);
+      assert.ok(currentRoot.isDirectory() && currentGit.isDirectory());
+      assert.equal(currentRoot.dev, rootIdentity.dev);
+      assert.equal(currentRoot.ino, rootIdentity.ino);
+      assert.equal(currentGit.dev, gitIdentity.dev);
+      assert.equal(currentGit.ino, gitIdentity.ino);
       assertFixture(fixture, env);
       execFileSync("git", args, { cwd: fixture, env });
     };
+    const other = mkdtempSync(path.join(os.tmpdir(), "toolchain-other-"));
+    try {
+      const otherEnv = { ...env, GIT_DIR: path.join(other, ".git") };
+      execFileSync("git", ["init", "--quiet", "--template=", other], {
+        env: otherEnv,
+      });
+      assert.throws(() => assertFixture(fixture, otherEnv));
+      const otherIndex = execFileSync("git", ["ls-files", "--stage"], {
+        cwd: other,
+        env: otherEnv,
+      });
+      renameSync(gitPath, `${gitPath}.saved`);
+      try {
+        symlinkSync(path.join(other, ".git"), gitPath);
+        assert.throws(() => guardedGit(["add", "-A"]));
+        assert.deepEqual(
+          execFileSync("git", ["ls-files", "--stage"], {
+            cwd: other,
+            env: otherEnv,
+          }),
+          otherIndex,
+        );
+      } finally {
+        unlinkSync(gitPath);
+        renameSync(`${gitPath}.saved`, gitPath);
+      }
+      renameSync(fixturePath, `${fixturePath}.saved`);
+      try {
+        mkdirSync(fixturePath);
+        assert.throws(() => guardedGit(["add", "-A"]));
+        assert.deepEqual(
+          execFileSync("git", ["ls-files", "--stage"], {
+            cwd: other,
+            env: otherEnv,
+          }),
+          otherIndex,
+        );
+      } finally {
+        rmSync(fixturePath, { recursive: true });
+        renameSync(`${fixturePath}.saved`, fixturePath);
+      }
+    } finally {
+      rmSync(other, { force: true, recursive: true });
+    }
+    assertFixture(fixture, env);
+
+    const config = path.join(fixture, ".oxlintrc.json");
+    const original = readFileSync(config, "utf8");
+    for (const [letter, expected] of [
+      ["a", 0],
+      ["e", 0],
+      ["f", 1],
+    ]) {
+      writeFileSync(config, `// (${letter}) regression fixture\n${original}`);
+      const run = spawnSync(
+        process.execPath,
+        ["scripts/check-js-toolchain.mjs"],
+        {
+          cwd: fixture,
+          encoding: "utf8",
+          env,
+        },
+      );
+      assert.equal(run.status, expected, run.stderr);
+      if (letter === "f") {
+        assert.match(run.stderr, /heading that is not one of the classes/u);
+      }
+    }
+    writeFileSync(config, original);
     const action = path.join(fixture, ".github/actions/setup-node/action.yml");
     mkdirSync(path.dirname(action), { recursive: true });
     const actionOriginal =
@@ -205,6 +290,158 @@ await test("workflow, composite, and Docker commands obey toolchain rules", () =
         `name: Test\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n${indented}`,
       );
     };
+    const hippoRun =
+      "./hippo run --class transactional --resource-tier standard --disk-path . --";
+    for (const [command, expected] of [
+      [`${hippoRun} pnpm install`, 1],
+      [`${hippoRun} npm ci`, 1],
+      [`${hippoRun} yarn install`, 1],
+      [`${hippoRun} pnpm install --frozen-lockfile --no-frozen-lockfile`, 1],
+      [`${hippoRun} pnpm install --frozen-lockfile`, 0],
+      [`${hippoRun} pnpm --filter=test install --frozen-lockfile`, 0],
+      [`sudo -n ${hippoRun} env CI=1 /usr/bin/pnpm install`, 1],
+      [`${hippoRun} /usr/bin/time -p npm ci`, 1],
+      [`${hippoRun} echo pnpm install`, 0],
+      [`echo "${hippoRun} npm ci"`, 0],
+      [`${hippoRun} CI=1 pnpm install`, 0],
+      [`CI=1 ${hippoRun} pnpm install`, 1],
+      ["hippo run -- pnpm install", 1],
+      ['"/tmp/dir space/hippo" run -- npm ci', 1],
+      ["./hippo --color never --output=json run -- pnpm install", 1],
+      ["./hippo --color=never --output json run -- pnpm install", 1],
+      [
+        "./hippo run --tag checkout=worktree --tag scope=tests -- pnpm install",
+        1,
+      ],
+      ["./hippo run --label 'pnpm install' -- echo ready", 0],
+      ["./hippo run --label='npm ci' -- echo ready", 0],
+      ["./hippo run --label= -- pnpm install", 1],
+      ["./hippo run --label -- pnpm install", 0],
+      ["./hippo run --class -- pnpm install", 0],
+      ["./hippo run --label 'run -- pnpm install'", 0],
+      ["./hippo run --label 'npm ci' pnpm install", 0],
+      ["./hippo run --hel -- pnpm install", 0],
+      ["./hippo run --lease -- pnpm install", 0],
+      ["./hippo run --unknown=flag -- pnpm install", 0],
+      ["./hippo run --unknown flag -- pnpm install", 0],
+      ["./hippo run -h -- pnpm install", 0],
+      ["./hippo run --help -- pnpm install", 0],
+      ["./hippo run --help=true -- pnpm install", 0],
+      ["./hippo --help run -- pnpm install", 0],
+      ["./hippo help run -- pnpm install", 0],
+      ["./hippo status -- pnpm install", 0],
+      ["./hippo run --help=false -- pnpm install", 1],
+      ["./hippo run -h=false -- pnpm install", 1],
+      ["./hippo run -- pnpm install --help --frozen-lockfile", 0],
+      ["./hippo run --color never pnpm install --", 0],
+      ["./hippo run --", 0],
+      ["./hippo --class transactional run -- pnpm install", 1],
+      ["./hippo --class=transactional run -- pnpm install", 1],
+    ]) {
+      writeWorkflow(`steps:\n  - run: |\n      ${command}\n`);
+      run = spawnSync(process.execPath, ["scripts/check-js-toolchain.mjs"], {
+        cwd: fixture,
+        encoding: "utf8",
+        env,
+      });
+      assert.equal(run.status, expected, `${command}: ${run.stderr}`);
+      if (expected === 1) {
+        assert.match(run.stderr, /rule 4:/u);
+      }
+    }
+    const hippoFlags = {
+      class: "transactional",
+      color: "never",
+      "concurrency-env": "JOBS",
+      config: "hippo.json",
+      cwd: ".",
+      "disk-path": ".",
+      label: "install",
+      "lease-max": "9000",
+      "lease-min": "8000",
+      "lease-owner": "fixture",
+      "lease-port": "8080",
+      output: "text",
+      profile: "balanced",
+      "reserve-cpu": "1",
+      "reserve-memory-mib": "2048",
+      "resource-tier": "standard",
+      source: "fixture",
+      tag: "checkout=worktree",
+      "wait-for-admission": "30s",
+    };
+    for (const [flag, value] of Object.entries(hippoFlags)) {
+      for (const separator of [" ", "="]) {
+        const command = `./hippo run --${flag}${separator}${value} -- pnpm install`;
+        writeWorkflow(`steps:\n  - run: |\n      ${command}\n`);
+        run = spawnSync(process.execPath, ["scripts/check-js-toolchain.mjs"], {
+          cwd: fixture,
+          encoding: "utf8",
+          env,
+        });
+        assert.equal(run.status, 1, command);
+        assert.match(run.stderr, /rule 4:/u);
+        writeWorkflow(
+          `steps:\n  - run: |\n      ${command} --frozen-lockfile\n`,
+        );
+        run = spawnSync(process.execPath, ["scripts/check-js-toolchain.mjs"], {
+          cwd: fixture,
+          encoding: "utf8",
+          env,
+        });
+        assert.equal(run.status, 0, `${command}: ${run.stderr}`);
+      }
+    }
+    writeWorkflow(
+      "steps:\n  - run: |\n      ./hippo run --class transactional \\\n        --resource-tier standard --disk-path . -- pnpm install\n",
+    );
+    run = spawnSync(process.execPath, ["scripts/check-js-toolchain.mjs"], {
+      cwd: fixture,
+      encoding: "utf8",
+      env,
+    });
+    assert.equal(run.status, 1, run.stderr);
+    assert.match(run.stderr, /rule 4:/u);
+    writeWorkflow(
+      "steps:\n  - run: >-\n      ./hippo run --class transactional\n      --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile\n",
+    );
+    run = spawnSync(process.execPath, ["scripts/check-js-toolchain.mjs"], {
+      cwd: fixture,
+      encoding: "utf8",
+      env,
+    });
+    assert.equal(run.status, 0, run.stderr);
+    writeFileSync(
+      action,
+      actionOriginal.replace(
+        "pnpm install --frozen-lockfile",
+        `${hippoRun} npm ci`,
+      ),
+    );
+    run = spawnSync(process.execPath, ["scripts/check-js-toolchain.mjs"], {
+      cwd: fixture,
+      encoding: "utf8",
+      env,
+    });
+    assert.equal(run.status, 1, run.stderr);
+    assert.match(
+      run.stderr,
+      /rule 4: \.github\/actions\/setup-node\/action.yml runs npm or yarn/u,
+    );
+    writeFileSync(
+      action,
+      actionOriginal.replace(
+        "pnpm install --frozen-lockfile",
+        `${hippoRun} pnpm install --frozen-lockfile`,
+      ),
+    );
+    run = spawnSync(process.execPath, ["scripts/check-js-toolchain.mjs"], {
+      cwd: fixture,
+      encoding: "utf8",
+      env,
+    });
+    assert.equal(run.status, 0, run.stderr);
+    writeFileSync(action, actionOriginal);
     writeWorkflow(
       "env:\n  node-version: harmless\nsteps:\n  - run: echo ready\n",
     );
