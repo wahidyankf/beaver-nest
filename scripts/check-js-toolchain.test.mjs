@@ -41,6 +41,35 @@ function assertFixture(fixture, env) {
   assert.equal(realpathSync(gitDir), realpathSync(path.join(fixture, ".git")));
 }
 
+/** @param {string} fixture
+ * @param {NodeJS.ProcessEnv} env
+ */
+function assertExceptionClassHeadings(fixture, env) {
+  const config = path.join(fixture, ".oxlintrc.json");
+  const original = readFileSync(config, "utf8");
+  for (const [letter, expected] of [
+    ["a", 0],
+    ["e", 0],
+    ["f", 1],
+  ]) {
+    writeFileSync(config, `// (${letter}) regression fixture\n${original}`);
+    const run = spawnSync(
+      process.execPath,
+      ["scripts/check-js-toolchain.mjs"],
+      {
+        cwd: fixture,
+        encoding: "utf8",
+        env,
+      },
+    );
+    assert.equal(run.status, expected, run.stderr);
+    if (letter === "f") {
+      assert.match(run.stderr, /heading that is not one of the classes/u);
+    }
+  }
+  writeFileSync(config, original);
+}
+
 await test("workflow, composite, and Docker commands obey toolchain rules", () => {
   const fixture = mkdtempSync(path.join(os.tmpdir(), "toolchain-docker-"));
   const env = {
@@ -141,29 +170,7 @@ await test("workflow, composite, and Docker commands obey toolchain rules", () =
     }
     assertFixture(fixture, env);
 
-    const config = path.join(fixture, ".oxlintrc.json");
-    const original = readFileSync(config, "utf8");
-    for (const [letter, expected] of [
-      ["a", 0],
-      ["e", 0],
-      ["f", 1],
-    ]) {
-      writeFileSync(config, `// (${letter}) regression fixture\n${original}`);
-      const run = spawnSync(
-        process.execPath,
-        ["scripts/check-js-toolchain.mjs"],
-        {
-          cwd: fixture,
-          encoding: "utf8",
-          env,
-        },
-      );
-      assert.equal(run.status, expected, run.stderr);
-      if (letter === "f") {
-        assert.match(run.stderr, /heading that is not one of the classes/u);
-      }
-    }
-    writeFileSync(config, original);
+    assertExceptionClassHeadings(fixture, env);
     const action = path.join(fixture, ".github/actions/setup-node/action.yml");
     mkdirSync(path.dirname(action), { recursive: true });
     const actionOriginal =
@@ -489,6 +496,157 @@ await test("workflow, composite, and Docker commands obey toolchain rules", () =
       assert.equal(run.status, 1, command);
     }
     for (const command of [
+      "pnpm -rC . install",
+      "pnpm --global-dir .generated-global install",
+      "pnpm --cache-dir .generated-cache install",
+      "pnpm --modules-dir .generated-modules install",
+      "pnpm --virtual-store-dir .generated-store install",
+      "pnpm --prefix . install",
+      "pnpm --store .generated-store install",
+      "pnpm --lockfile true install",
+      "pnpm pm install",
+      "pnpm with current install",
+      "pnpm recursive pm with current install",
+      "pnpm with -C . current install",
+      "pnpm -rC. install",
+      "pnpm -rC=. install",
+      "pnpm -rF fixture install",
+      "pnpm -rFfixture install",
+      "pnpm -rF=fixture install",
+      "pnpm --child-concurrency -1 install",
+      "pnpm --hoist-pattern fixture install",
+      "pnpm --local-address 127.0.0.1 install",
+      "pnpm --minimum-release-age 7 install",
+      "pnpm --minimum-release-age-exclude fixture install",
+      "pnpm --package-import-method copy install",
+      "pnpm --pm-on-fail ignore install",
+      "pnpm --public-hoist-pattern fixture install",
+      "pnpm --runtime-on-fail ignore install",
+      "pnpm --trust-policy no-downgrade install",
+      "pnpm --trust-policy-exclude fixture install",
+      "pnpm --trust-policy-ignore-after 7 install",
+      "pnpm --allow-unused-patches true install",
+      "pnpm --dangerously-allow-all-builds false install",
+      "pnpm --engine-strict TRUE install",
+      "pnpm --force-legacy-deploy 0 install",
+      "pnpm --hoist 1 install",
+      "pnpm --link-workspace-packages false install",
+      "pnpm --lockfile-include-tarball-url true install",
+      "pnpm --node-experimental-package-map false install",
+      "pnpm --optimistic-repeat-install true install",
+      "pnpm --prefer-workspace-packages false install",
+      "pnpm --save-workspace-protocol true install",
+      "pnpm --shamefully-hoist false install",
+      "pnpm --shared-workspace-lockfile true install",
+      "pnpm --side-effects-cache false install",
+      "pnpm --side-effects-cache-readonly true install",
+      "pnpm --strict-peer-dependencies false install",
+      "pnpm --strict-ssl true install",
+      "pnpm --unsafe-perm false install",
+      "pnpm --verify-store-integrity true install",
+      "pnpm --virtual-store-only false install",
+      "pnpm install --frozen-lockfile=0",
+      "pnpm install --frozen-lockfile --frozen-lockfile=FALSE",
+      "pnpm install --frozen-lockfile --no-frozen-lockfile=1",
+      "pnpm install --no-frozen-lockfile=false",
+      "pnpm install --frozen-lockfile --fix-lockfile",
+      "pnpm --fix-lockfile install --frozen-lockfile",
+      "pnpm install --fix-lockfile=true --frozen-lockfile",
+      "pnpm it --frozen-lockfile --fix-lockfile",
+      "pnpm it -rC. --frozen-lockfile",
+      "pnpm it -rC=. --frozen-lockfile",
+      "pnpm it -rFfixture --frozen-lockfile",
+      "pnpm it -rF=fixture --frozen-lockfile",
+      "pnpm it -rs --frozen-lockfile",
+      "pnpm it --no-production --help",
+      "pnpm it --if-present --help",
+      "pnpm it --cache-dir --help",
+      "pnpm it --minimum-release-age --help",
+      "pnpm it --minimum-release-age=nope --help",
+      "pnpm it --config.lockfile=maybe --help",
+      "pnpm it --offline true --help",
+      "pnpm it --resume-from fixture -- --help",
+    ]) {
+      writeWorkflow(`steps:\n  - run: |\n      ${command}\n`);
+      run = spawnSync(process.execPath, ["scripts/check-js-toolchain.mjs"], {
+        cwd: fixture,
+        encoding: "utf8",
+        env,
+      });
+      assert.equal(run.status, 1, command);
+    }
+    for (const command of [
+      "pnpm --help install",
+      "pnpm it -rC . --frozen-lockfile",
+      "pnpm it -rF fixture --frozen-lockfile",
+      "pnpm it -s --frozen-lockfile",
+      "pnpm it --resume-from fixture --help",
+      "pnpm it --report-summary --help",
+      "pnpm it --progress --help",
+      "pnpm it --no-reverse --help",
+      "pnpm it --bail --help",
+      "pnpm it --verify-deps-before-run-install --help",
+      "pnpm it --no-dry-run --help",
+      "pnpm it --no-prod --help",
+      "pnpm it --global-dir .generated-global --help",
+      "pnpm it --minimum-release-age 7 --help",
+      "pnpm it --engine-strict false --help",
+      "pnpm it --config.lockfile=true --help",
+      "pnpm it -rhC .",
+      "pnpm it --prefix . --help",
+      "pnpm pm with current it --help",
+      "pnpm with current pm recursive it --help",
+      "pnpm pm run install",
+      "pnpm with current run install",
+      "pnpm install --frozen-lockfile=1",
+      "pnpm install --frozen-lockfile --no-frozen-lockfile --no-frozen-lockfile=false",
+      "pnpm install --fix-lockfile --no-fix-lockfile --frozen-lockfile",
+      "pnpm install --frozen-lockfile --prefer-frozen-lockfile=false",
+      "pnpm install --frozen-lockfile --lockfile=false",
+      "pnpm install --frozen-lockfile --no-lockfile",
+      "pnpm it --frozen-lockfile example --fix-lockfile",
+      "pnpm ci",
+      "pnpm ci --no-frozen-lockfile",
+      "pnpm -h install",
+      "pnpm install --help",
+      "pnpm i -h",
+      "pnpm --version install",
+      "pnpm -v install",
+      "pnpm recursive --version install",
+      "pnpm m -h i",
+      "pnpm multi it --help",
+      "pnpm -r --help install",
+      "pnpm -rh install",
+      "pnpm -rv install",
+      "pn --help install",
+      "pn -v it",
+      "pnpm install other-package --help",
+      "pnpm install --reporter append-only --help",
+      "pnpm it --offline --help",
+      "pnpm it --filter foo --help",
+      "pnpm it --cpu arm64 x64 --help",
+      "pnpm it --os darwin linux --help",
+      "pnpm it --libc glibc musl --help",
+      "pnpm it --cpu arm64 example --frozen-lockfile",
+      "pnpm it -rPh",
+      "pnpm it --no-bail --help",
+      "pnpm it --silent --help",
+      "pnpm it --config.registry=https://registry.example --help",
+      "pnpm it --color=always --help",
+      "pnpm it --offline=true --help",
+      "pnpm install --no-frozen-lockfile=true --frozen-lockfile",
+      "pnpm it --frozen-lockfile example --no-frozen-lockfile",
+      "pnpm it --frozen-lockfile --unknown-test-flag --no-frozen-lockfile",
+    ]) {
+      writeWorkflow(`steps:\n  - run: |\n      ${command}\n`);
+      run = spawnSync(process.execPath, ["scripts/check-js-toolchain.mjs"], {
+        cwd: fixture,
+        encoding: "utf8",
+        env,
+      });
+      assert.equal(run.status, 0, command);
+    }
+    for (const command of [
       '"/tmp/dir space/pnpm" install',
       "/tmp/日本語//pnpm install",
       "$HOME/bin/pnpm install",
@@ -501,6 +659,54 @@ await test("workflow, composite, and Docker commands obey toolchain rules", () =
       "/usr/bin/sudo -n /usr/bin/env -i ./bin/pnpm install",
       "pnpm install --frozen-lockfile --no-frozen-lockfile",
       "pnpm i --no-frozen-lockfile",
+      "pnpm --frozen-lockfile install --no-frozen-lockfile",
+      "pnpm --frozen-lockfile install --no-frozen-lockfile=true",
+      "pnpm install --frozen-lockfile --no-frozen-lockfile=true",
+      "pnpm it --frozen-lockfile --no-frozen-lockfile=true",
+      "pnpm install -- --frozen-lockfile",
+      "pnpm install -- --help",
+      "pnpm install -- --version",
+      "pnpm install --lockfile-dir --help",
+      "pnpm install --lockfile-dir --version",
+      "pnpm it --version",
+      "pnpm it -v",
+      "pnpm it --version --help",
+      "pnpm it -- --help",
+      "pnpm it --cpu=arm64 x64 --help",
+      "pnpm it --cpu arm64 -- --help",
+      "pnpm install-test other-package --help",
+      "pnpm it --unknown-test-flag --help",
+      "pnpm it --silent=true --help",
+      "pnpm it --silent=false --help",
+      "pnpm it -C. --help",
+      "pnpm it -Ffixture --help",
+      "pnpm it example --frozen-lockfile",
+      "pnpm recursive it example --frozen-lockfile",
+      "pnpm it --unknown-test-flag --frozen-lockfile",
+      "pnpm it --version --frozen-lockfile",
+      "pnpm install --lockfile-dir --frozen-lockfile",
+      "pnpm --node-linker hoisted install",
+      "pnpm --fetch-timeout 100 install",
+      "pnpm --cpu arm64 install",
+      "pnpm --allow-build example install",
+      "pnpm install --frozen-lockfile other-package --no-frozen-lockfile",
+      "pn install",
+      "pnpm recursive --filter probe install --offline",
+      "pnpm multi install --offline",
+      "pnpm m i --offline",
+      "pnpm install-test --offline",
+      "pnpm it --offline",
+      "pnpm -F app install",
+      "pnpm --filter-prod app install",
+      "pnpm --registry https://registry.example install",
+      "pnpm --config.registry=https://registry.example install",
+      "pnpm --silent install",
+      "pnpm -w install",
+      "pnpm -r install",
+      "pnpm --recursive install",
+      "pnpm --reporter append-only install",
+      "pnpm --reporter=append-only i",
+      "pnpm --filter app -r --reporter append-only install",
       "pnpm --dir . install --no-frozen-lockfile",
       "pnpm -C . install --no-frozen-lockfile",
       "pnpm --filter test install --no-frozen-lockfile",
@@ -616,6 +822,18 @@ await test("workflow, composite, and Docker commands obey toolchain rules", () =
     });
     assert.equal(run.status, 0, run.stderr);
     for (const command of [
+      "pnpm install-test --frozen-lockfile",
+      "pnpm recursive it --frozen-lockfile",
+      "pnpm install --no-frozen-lockfile other-package --frozen-lockfile",
+      "pnpm --no-frozen-lockfile install --frozen-lockfile",
+      "pnpm --config.frozen-lockfile=false install --frozen-lockfile",
+      "pnpm recursive --filter app run install",
+      "pnpm exec install",
+      "pnpm run install",
+      "pnpm recursive --filter app install --frozen-lockfile",
+      "pnpm --frozen-lockfile install",
+      "pnpm --reporter install run build",
+      "pnpm --filter-prod app --recursive install --frozen-lockfile",
       "/usr/bin/sudo -n ./bin/pnpm install --frozen-lockfile",
       "/usr/bin/sudo -l npm ci",
       "/usr/bin/echo npm ci",
