@@ -56,9 +56,14 @@ jobs:
       - name: Set up Erlang and Elixir
         uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
-          otp-version: "29.1.2"
-          elixir-version: "1.20.4"
+          otp-version: "29.2"
+          elixir-version: "1.20.5"
           version-type: strict
+          install-hex: false
+          install-rebar: false
+
+      - name: Build the pinned Hex and Rebar tools
+        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- bash scripts/install-beam-tools.sh
 
       - name: Install Phoenix dependencies
         run: ./hippo run --class transactional --resource-tier standard --cwd apps/bnest-app --disk-path apps/bnest-app -- mix deps.get
@@ -179,9 +184,15 @@ jobs:
         if: matrix.project == 'bnest-app'
         uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
-          otp-version: "29.1.2"
-          elixir-version: "1.20.4"
+          otp-version: "29.2"
+          elixir-version: "1.20.5"
           version-type: strict
+          install-hex: false
+          install-rebar: false
+
+      - name: Build the pinned Hex and Rebar tools
+        if: matrix.project == 'bnest-app'
+        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- bash scripts/install-beam-tools.sh
 
       - name: Install Phoenix dependencies
         if: matrix.project == 'bnest-app'
@@ -195,9 +206,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/bnest-app/_build/test/*.plt*
-          key: plt-bnest-app-otp29.1.2-ex1.20.4-${{ hashFiles('apps/bnest-app/mix.lock') }}
+          key: plt-bnest-app-otp29.2-ex1.20.5-${{ hashFiles('apps/bnest-app/mix.lock') }}
           restore-keys: |
-            plt-bnest-app-otp29.1.2-ex1.20.4-
+            plt-bnest-app-otp29.2-ex1.20.5-
 
       # The fe-e2e unit target launches Chromium under the denial wrapper, as the
       # integration job does (see that job for the reason).
@@ -236,9 +247,14 @@ jobs:
 
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
-          otp-version: "29.1.2"
-          elixir-version: "1.20.4"
+          otp-version: "29.2"
+          elixir-version: "1.20.5"
           version-type: strict
+          install-hex: false
+          install-rebar: false
+
+      - name: Build the pinned Hex and Rebar tools
+        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- bash scripts/install-beam-tools.sh
 
       - name: Install Node dependencies
         run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
@@ -330,9 +346,14 @@ jobs:
 
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
-          otp-version: "29.1.2"
-          elixir-version: "1.20.4"
+          otp-version: "29.2"
+          elixir-version: "1.20.5"
           version-type: strict
+          install-hex: false
+          install-rebar: false
+
+      - name: Build the pinned Hex and Rebar tools
+        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- bash scripts/install-beam-tools.sh
 
       - name: Install Node dependencies
         run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile

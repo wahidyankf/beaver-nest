@@ -7,6 +7,22 @@ recorded the minimum-age and date-cutoff exception for retriever v0.4.2 and the 
 exceptions require the owner's authorization. Ages are counted on 2026-12-12. The absinthe,
 phoenix_live_view and retriever rows count on 2026-12-18.
 
+For the owner's pnpm and Oxc migration, including its BEAM security repairs (2026-12-21), the owner authorized a
+rolling minimum age of seven days with no known CVEs. The earlier dependency rule applies to unrelated additions
+and upgrades.
+
+The migration pins OTP 29.2 (2026-12-09), Elixir 1.20.5 (2026-10-29), Hex 2.8.0 (2026-12-07), and Rebar3 3.28.1
+(2026-12-07). The Rebar3 source build replaces its vendored `ssl_verify_fun` 1.1.6 with 1.1.8 (2026-10-30) to close
+CVE-2026-117666. The remaining vendored package graph is unchanged and audited. The local source-built OTP uses
+OpenSSL 3.5.10 (2026-12-01), since the vendor's macOS binary bundles vulnerable OpenSSL 3.5.8. The Ubuntu CI build
+links the OS-supplied `libcrypto.so.3`. The workflow verifies package ownership and installed version. All these
+pins meet the migration's seven-day requirement.
+
+The OSV EEF-CVE-2026-133565 record reports OTP 29.2 despite its published fix. The
+[upstream advisory](https://github.com/erlang/otp/security/advisories/GHSA-jg9p-6p65-g6mj) identifies 29.2 as patched,
+and its referenced fix commit is an ancestor of that exact tag. The built runtime passes a packet bounds regression
+check. No CVE waiver is introduced for these toolchain pins.
+
 | Package              | Locked | Released   | Age (days) | Reason                                 |
 | -------------------- | ------ | ---------- | ---------- | -------------------------------------- |
 | phoenix              | 1.8.18 | 2026-12-10 | 2          | Closes 3 advisories of 1.8.11          |

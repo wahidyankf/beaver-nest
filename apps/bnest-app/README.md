@@ -277,9 +277,13 @@ outside the denial, so precompiled NIFs can download. The shared details are in 
 
 ## Dependency audit
 
-`mix hex.audit --check-unused-ignores` runs in `lint` on the CI toolchain (Elixir 1.20.4, Hex 2.7). It fails on a
-retired locked package, on a locked version with a Hex security advisory, and on a waiver ID that matches nothing.
+`mix hex.audit --check-unused-ignores` runs in `lint` on the CI toolchain (OTP 29.2, Elixir 1.20.5, Hex 2.8.0).
+It fails on a retired locked package, on a locked version with a Hex security advisory, and on a waiver ID that matches
+nothing.
 `mix deps.audit` (mix_audit) runs in the same target and reports no vulnerabilities.
+
+CI builds Hex 2.8.0 and Rebar3 3.28.1 from checksum-pinned upstream sources. The Rebar build replaces its
+vendored `ssl_verify_fun` 1.1.6 with 1.1.8 to close CVE-2026-117666. The remaining vendored dependencies are unchanged.
 
 The audit waives no advisories: `hex: [ignore_advisories: []]` in `apps/bnest-app/mix.exs` is empty. Every advisory the
 audit found is closed by a locked release. The list stays in `mix.exs` so that a future waiver must name an ID, which
