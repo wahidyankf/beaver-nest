@@ -200,7 +200,7 @@ fake_exit() {
 reset_fixture() {
 	rm -rf -- "$fixture" "$cache" "$curl_record" "$curl_record.env" "$work/fake-exit" "$work/tmp"
 	mkdir -p -- "$fixture" "$cache" "$work/tmp"
-	chmod 0700 -- "$cache"
+	chmod -- 0700 "$cache"
 	cp -- "$repo/retriever" "$fixture/retriever"
 	chmod 0755 "$fixture/retriever"
 	pin_text v0.3.0 >"$fixture/retriever.lock"
@@ -676,16 +676,16 @@ reset_fixture
 pin_text v0.3.1 >"$fixture/retriever.lock"
 cached_dir="$cache/v0.3.1/$host/$(digest_of "$work/fake-$host")"
 mkdir -p -- "$cached_dir"
-chmod 0700 -- "$cache/v0.3.1" "$cache/v0.3.1/$host" "$cached_dir"
+chmod -- 0700 "$cache/v0.3.1" "$cache/v0.3.1/$host" "$cached_dir"
 cp -- "$work/fake-$host" "$cached_dir/retriever"
-chmod 0755 -- "$cached_dir/retriever"
+chmod -- 0755 "$cached_dir/retriever"
 expect_identity_refused 'a cached executable that reports another identity is refused' sources list
 [[ ! -f $curl_record ]] || fail 'a cached identity mismatch downloaded the archive'
 
 # 8b. A failed fetch is refused with 125. The wrapper has no fallback: a retriever on the PATH never runs in its place.
 reset_fixture
 write_fake "$shims/retriever"
-chmod 0755 -- "$shims/retriever"
+chmod -- 0755 "$shims/retriever"
 use_serve "$work/absent.tar.gz"
 expect_refused 'a failed fetch is refused, and no unpinned retriever on the PATH runs' 125 sources list
 grep -Fq 'could not be fetched' "$output" || fail 'the failed fetch has no refusal naming the fetch'
@@ -744,7 +744,7 @@ committed_version=$(sed -n 's/^version=//p' "$repo/retriever.lock")
 committed_binary=$(sed -n "s/^binary-$host=//p" "$repo/retriever.lock")
 [[ $committed_binary =~ ^[0-9a-f]{64}$ ]] || fail 'the committed pin holds no executable digest for this platform'
 mkdir -p -- "$cache/$committed_version/$host/$committed_binary"
-chmod 0700 -- "$cache/$committed_version" "$cache/$committed_version/$host" \
+chmod -- 0700 "$cache/$committed_version" "$cache/$committed_version/$host" \
 	"$cache/$committed_version/$host/$committed_binary"
 cp -- "$work/fake-$host" "$cache/$committed_version/$host/$committed_binary/retriever"
 chmod 0755 "$cache/$committed_version/$host/$committed_binary/retriever"
@@ -843,28 +843,28 @@ fi
 # 15a. A cache directory from the cache root down to the install directory must be a real directory, owned by the
 # current user, and not writable by group or others. The check runs on every run, before any download.
 reset_fixture
-chmod 0777 -- "$cache"
+chmod -- 0777 "$cache"
 expect_refused 'a pre-existing cache directory with mode 0777 is refused' 125 sources list
 grep -Fq 'cache directory' "$output" || fail 'the 0777 cache refusal does not name the cache directory'
 [[ ! -f $curl_record ]] || fail 'a 0777 cache directory was refused only after a download'
 
 reset_fixture
-chmod 0775 -- "$cache"
+chmod -- 0775 "$cache"
 expect_refused 'a pre-existing group-writable cache directory is refused' 125 sources list
 
 reset_fixture
 mkdir -p -- "$cache/v0.3.0/$host"
-chmod 0700 -- "$cache/v0.3.0"
-chmod 0777 -- "$cache/v0.3.0/$host"
+chmod -- 0700 "$cache/v0.3.0"
+chmod -- 0777 "$cache/v0.3.0/$host"
 expect_refused 'a writable install directory is refused' 125 sources list
 
 symtarget="$work/symtarget"
 rm -rf -- "$symtarget"
 mkdir -p -- "$symtarget"
-chmod 0700 -- "$symtarget"
+chmod -- 0700 "$symtarget"
 reset_fixture
 mkdir -p -- "$cache/v0.3.0/$host"
-chmod 0700 -- "$cache/v0.3.0" "$cache/v0.3.0/$host"
+chmod -- 0700 "$cache/v0.3.0" "$cache/v0.3.0/$host"
 ln -s -- "$symtarget" "$cache/v0.3.0/$host/$(digest_of "$work/fake-$host")"
 expect_refused 'a symlinked install directory is refused' 125 sources list
 [[ ! -f $curl_record ]] || fail 'a symlinked install directory was refused only after a download'
