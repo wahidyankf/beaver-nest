@@ -25,7 +25,9 @@ violated. Exact pins live in `package.json`, `.mise.toml`, and `pnpm-workspace.y
 
 This is an adopted copy of the [catalog convention][catalog-convention], at the path the catalog uses, so
 [`check-js-toolchain.mjs`](../../../scripts/check-js-toolchain.mjs) stays identical to the catalog copy except for the
-retirement command, which runs behind the `./hippo` boundary.
+retirement command, which runs behind the `./hippo` boundary. Its test differs from the catalog's only in that command,
+with its line wrapping, and in bracket access to environment keys, which `noPropertyAccessFromIndexSignature` in this
+repository's compiler options requires.
 
 ## Modules
 
@@ -43,4 +45,4 @@ Read every ordered module below. Together they hold the complete rules.
 - [JavaScript Standards](../../development/quality/stacks/javascript-standards.md)
 - [Gate Inventory](../../development/quality/gate-inventory.md)
 
-[catalog-convention]: https://github.com/wahidyankf/ose-rules/blob/eda892551f44e4a07ef7b661b52dc571e11862bd/repo-governance/conventions/structure/javascript-toolchain.md
+[catalog-convention]: https://github.com/wahidyankf/ose-rules/blob/b8197ed09ffa30ba2cd4d8e240b6f9bca8f8e4f5/repo-governance/conventions/structure/javascript-toolchain.md

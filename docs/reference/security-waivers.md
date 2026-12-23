@@ -72,6 +72,8 @@ check. No CVE waiver is introduced for these toolchain pins.
   reported: dompurify 3.5.0 (26 days), fast-uri 3.1.9 (60), js-yaml 4.3.2 (114), katex 0.18.2 (132), minimatch 11.0.10
   (18), semver 7.8.6 (46), source-map-js 1.2.2 (79), undici 7.30.1 (64), vite 8.3.7 (39), and ws 8.23.0 (36). Ages are
   counted on 2026-12-19; each is at least 14 days old, so none needs a waiver.
+- The `es-toolkit` override to 1.53.1, added on 2026-12-23, closes GHSA-mc5p-3gj7-h877, which affects 1.26.0 up to but
+  not including 1.53.1. 1.53.1 was published on 2026-10-30, so it was 54 days old and needs no waiver.
 - cross-spawn 7.1.1 was published on 2026-11-28 at 23:09 UTC. The owner's date rule accepts it, but by clock time it is
   about 13.5 days old on 2026-12-12, which is the closest case. The owner can ask for 7.1.0 instead.
 - Packages that need no waiver: swoosh 1.30.0 (24 days, the oldest release that accepts idna 8.x), idna 8.0.0 (30 days),

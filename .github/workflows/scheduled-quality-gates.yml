@@ -34,9 +34,9 @@ jobs:
         with:
           version: 2026.12.6
 
-      # Retires the npm and npx that mise bundles with Node.js, so pnpm is the only package manager the job
-      # runs. It runs directly after provisioning and directly before the frozen install, the order the
-      # JavaScript toolchain check enforces.
+      # Retires the npm and npx that mise bundles with Node.js, so the managed Node image carries no second
+      # package manager. It runs directly after provisioning and directly before the frozen install, the order
+      # the JavaScript toolchain check enforces.
       - name: Retire bundled npm and npx from managed Node
         run: ./hippo run --class transactional --resource-tier light --disk-path . -- python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"
 
@@ -108,9 +108,9 @@ jobs:
         with:
           version: 2026.12.6
 
-      # Retires the npm and npx that mise bundles with Node.js, so pnpm is the only package manager the job
-      # runs. It runs directly after provisioning and directly before the frozen install, the order the
-      # JavaScript toolchain check enforces.
+      # Retires the npm and npx that mise bundles with Node.js, so the managed Node image carries no second
+      # package manager. It runs directly after provisioning and directly before the frozen install, the order
+      # the JavaScript toolchain check enforces.
       - name: Retire bundled npm and npx from managed Node
         run: ./hippo run --class transactional --resource-tier light --disk-path . -- python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"
 

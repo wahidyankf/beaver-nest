@@ -65,11 +65,40 @@ await test("mise's pinned Node runs pnpm with isolated registry configuration", 
         env,
       });
 
-    const version = run(["pnpm", "--version"]);
-    assert.ok(
-      !version.stderr.includes("double-loading config"),
+    // At Node installation, the npm health check of mise needs two distinct npm config paths, both set by the
+    // checked-in config. Only npm reports a duplicate, and CI retires it, so read the values that mise exports.
+    /**
+     * @param {string} name
+     * @returns {string}
+     */
+    const exported = (name) => {
+      const printed = run(["node", "--print", `process.env.${name}`]);
+      assert.equal(
+        printed.status,
+        0,
+        "The pinned Node must run under the checked-in mise config.",
+      );
+      return printed.stdout.trim();
+    };
+    const userConfig = exported("NPM_CONFIG_USERCONFIG");
+    const globalConfig = exported("NPM_CONFIG_GLOBALCONFIG");
+    assert.notEqual(
+      userConfig,
+      hostile,
+      "The checked-in mise config must set the npm user config.",
+    );
+    assert.notEqual(
+      globalConfig,
+      hostile,
+      "The checked-in mise config must set the npm global config.",
+    );
+    assert.notEqual(
+      path.resolve(userConfig),
+      path.resolve(globalConfig),
       "mise must pass distinct npm configuration paths.",
     );
+
+    const version = run(["pnpm", "--version"]);
     assert.equal(
       version.status,
       0,

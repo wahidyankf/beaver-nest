@@ -900,9 +900,9 @@ function assertNodeProvisioning(runChecker) {
  * @param {NodeJS.ProcessEnv} env
  */
 function assertFixture(fixture, env) {
-  assert.equal(env.GIT_WORK_TREE, undefined);
+  assert.equal(env["GIT_WORK_TREE"], undefined);
   const discoveryEnv = { ...env };
-  delete discoveryEnv.GIT_DIR;
+  delete discoveryEnv["GIT_DIR"];
   const top = execFileSync("git", ["rev-parse", "--show-toplevel"], {
     cwd: fixture,
     encoding: "utf8",
@@ -1050,8 +1050,8 @@ await test("the toolchain checker accepts supported headings and rejects class f
   });
   try {
     const archiveEnv = { ...env };
-    delete archiveEnv.GIT_DIR;
-    delete archiveEnv.GIT_CEILING_DIRECTORIES;
+    delete archiveEnv["GIT_DIR"];
+    delete archiveEnv["GIT_CEILING_DIRECTORIES"];
     const archive = execFileSync("git", ["archive", "HEAD"], {
       cwd: root,
       env: archiveEnv,
