@@ -34,6 +34,15 @@ jobs:
         with:
           version: 2026.12.6
 
+      # Retires the npm and npx that mise bundles with Node.js, so pnpm is the only package manager the job
+      # runs. It runs directly after provisioning and directly before the frozen install, the order the
+      # JavaScript toolchain check enforces.
+      - name: Retire bundled npm and npx from managed Node
+        run: ./hippo run --class transactional --resource-tier light --disk-path . -- python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"
+
+      - name: Install Node dependencies
+        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
+
       - name: Set up Erlang and Elixir
         uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
@@ -45,9 +54,6 @@ jobs:
 
       - name: Build the pinned Hex and Rebar tools
         run: ./hippo run --class transactional --resource-tier standard --disk-path . -- bash scripts/install-beam-tools.sh
-
-      - name: Install Node dependencies
-        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
       - name: Install Phoenix dependencies
         run: ./hippo run --class transactional --resource-tier standard --cwd apps/bnest-app --disk-path apps/bnest-app -- mix deps.get
@@ -102,6 +108,15 @@ jobs:
         with:
           version: 2026.12.6
 
+      # Retires the npm and npx that mise bundles with Node.js, so pnpm is the only package manager the job
+      # runs. It runs directly after provisioning and directly before the frozen install, the order the
+      # JavaScript toolchain check enforces.
+      - name: Retire bundled npm and npx from managed Node
+        run: ./hippo run --class transactional --resource-tier light --disk-path . -- python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"
+
+      - name: Install Node dependencies
+        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
+
       - name: Set up Erlang and Elixir
         uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
@@ -113,9 +128,6 @@ jobs:
 
       - name: Build the pinned Hex and Rebar tools
         run: ./hippo run --class transactional --resource-tier standard --disk-path . -- bash scripts/install-beam-tools.sh
-
-      - name: Install Node dependencies
-        run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
       - name: Install Phoenix dependencies
         run: ./hippo run --class transactional --resource-tier standard --cwd apps/bnest-app --disk-path apps/bnest-app -- mix deps.get

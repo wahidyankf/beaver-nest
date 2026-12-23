@@ -24,7 +24,8 @@ Volta is retired because it is unmaintained. Each rule states its reason, what s
 violated. Exact pins live in `package.json`, `.mise.toml`, and `pnpm-workspace.yaml`.
 
 This is an adopted copy of the [catalog convention][catalog-convention], at the path the catalog uses, so
-[`check-js-toolchain.mjs`](../../../scripts/check-js-toolchain.mjs) stays byte-identical with the catalog copy.
+[`check-js-toolchain.mjs`](../../../scripts/check-js-toolchain.mjs) stays identical to the catalog copy except for the
+retirement command, which runs behind the `./hippo` boundary.
 
 ## Modules
 

@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 const root = path.resolve(import.meta.dirname, "..");
 
-await test("mise's pinned Node passes its bundled npm health check with isolated pnpm registry configuration", () => {
+await test("mise's pinned Node runs pnpm with isolated registry configuration", () => {
   const fixture = mkdtempSync(path.join(os.tmpdir(), "mise-node-health-"));
   try {
     const config = path.join(fixture, ".mise.toml");
@@ -27,7 +27,6 @@ await test("mise's pinned Node passes its bundled npm health check with isolated
     const nodeBin = path.dirname(process.execPath);
     const installs = path.resolve(nodeBin, "../../..");
     assert.equal(path.basename(installs), "installs");
-    const npm = path.join(nodeBin, "npm");
     const env = {
       HOME: fixture,
       MISE_AUTO_INSTALL: "false",
@@ -66,36 +65,23 @@ await test("mise's pinned Node passes its bundled npm health check with isolated
         env,
       });
 
-    const health = run([npm, "--version"]);
+    const version = run(["pnpm", "--version"]);
     assert.ok(
-      !health.stderr.includes("double-loading config"),
+      !version.stderr.includes("double-loading config"),
       "mise must pass distinct npm configuration paths.",
     );
     assert.equal(
-      health.status,
+      version.status,
       0,
-      "The bundled npm health check must succeed under the checked-in mise config.",
+      "The pinned pnpm must run under the checked-in mise config.",
     );
-    assert.match(health.stdout.trim(), /^\d+\.\d+\.\d+$/u);
+    assert.match(version.stdout.trim(), /^\d+\.\d+\.\d+$/u);
     const registry = run(["pnpm", "config", "get", "registry"]);
     assert.equal(registry.status, 0);
     assert.equal(registry.stdout.trim(), "https://registry.npmjs.org/");
     const scoped = run(["pnpm", "config", "get", "@health-probe:registry"]);
     assert.equal(scoped.status, 0);
     assert.equal(scoped.stdout.trim(), "undefined");
-
-    const duplicate = checkedIn.replace(
-      'NPM_CONFIG_GLOBALCONFIG = "/dev/null/global-config"',
-      'NPM_CONFIG_GLOBALCONFIG = "/dev/null"',
-    );
-    assert.notEqual(duplicate, checkedIn);
-    writeFileSync(config, duplicate);
-    const rejected = run([npm, "--version"]);
-    assert.equal(rejected.status, 1);
-    assert.match(
-      rejected.stderr,
-      /double-loading config "\/dev\/null" as "global", previously loaded as "user"/u,
-    );
   } finally {
     rmSync(fixture, { force: true, recursive: true });
   }

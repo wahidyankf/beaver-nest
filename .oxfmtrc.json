@@ -39,6 +39,7 @@
         ".opencode/plugins/*.ts",
         ".pi/extensions/*.js",
         "scripts/check-js-toolchain.mjs",
+        "scripts/check-js-toolchain.test.mjs",
         "commitlint.config.mjs",
         ".oxlintrc.json"
       ],
