@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 const root = path.resolve(import.meta.dirname, "..");
 
-await test("mise's pinned Node passes its bundled npm health check with isolated pnpm registry configuration", () => {
+await test("mise's pinned Node runs pnpm with isolated registry configuration", () => {
   const fixture = mkdtempSync(path.join(os.tmpdir(), "mise-node-health-"));
   try {
     const config = path.join(fixture, ".mise.toml");
@@ -27,7 +27,6 @@ await test("mise's pinned Node passes its bundled npm health check with isolated
     const nodeBin = path.dirname(process.execPath);
     const installs = path.resolve(nodeBin, "../../..");
     assert.equal(path.basename(installs), "installs");
-    const npm = path.join(nodeBin, "npm");
     const env = {
       HOME: fixture,
       MISE_AUTO_INSTALL: "false",
@@ -66,36 +65,52 @@ await test("mise's pinned Node passes its bundled npm health check with isolated
         env,
       });
 
-    const health = run([npm, "--version"]);
-    assert.ok(
-      !health.stderr.includes("double-loading config"),
+    // At Node installation, the npm health check of mise needs two distinct npm config paths, both set by the
+    // checked-in config. Only npm reports a duplicate, and CI retires it, so read the values that mise exports.
+    /**
+     * @param {string} name
+     * @returns {string}
+     */
+    const exported = (name) => {
+      const printed = run(["node", "--print", `process.env.${name}`]);
+      assert.equal(
+        printed.status,
+        0,
+        "The pinned Node must run under the checked-in mise config.",
+      );
+      return printed.stdout.trim();
+    };
+    const userConfig = exported("NPM_CONFIG_USERCONFIG");
+    const globalConfig = exported("NPM_CONFIG_GLOBALCONFIG");
+    assert.notEqual(
+      userConfig,
+      hostile,
+      "The checked-in mise config must set the npm user config.",
+    );
+    assert.notEqual(
+      globalConfig,
+      hostile,
+      "The checked-in mise config must set the npm global config.",
+    );
+    assert.notEqual(
+      path.resolve(userConfig),
+      path.resolve(globalConfig),
       "mise must pass distinct npm configuration paths.",
     );
+
+    const version = run(["pnpm", "--version"]);
     assert.equal(
-      health.status,
+      version.status,
       0,
-      "The bundled npm health check must succeed under the checked-in mise config.",
+      "The pinned pnpm must run under the checked-in mise config.",
     );
-    assert.match(health.stdout.trim(), /^\d+\.\d+\.\d+$/u);
+    assert.match(version.stdout.trim(), /^\d+\.\d+\.\d+$/u);
     const registry = run(["pnpm", "config", "get", "registry"]);
     assert.equal(registry.status, 0);
     assert.equal(registry.stdout.trim(), "https://registry.npmjs.org/");
     const scoped = run(["pnpm", "config", "get", "@health-probe:registry"]);
     assert.equal(scoped.status, 0);
     assert.equal(scoped.stdout.trim(), "undefined");
-
-    const duplicate = checkedIn.replace(
-      'NPM_CONFIG_GLOBALCONFIG = "/dev/null/global-config"',
-      'NPM_CONFIG_GLOBALCONFIG = "/dev/null"',
-    );
-    assert.notEqual(duplicate, checkedIn);
-    writeFileSync(config, duplicate);
-    const rejected = run([npm, "--version"]);
-    assert.equal(rejected.status, 1);
-    assert.match(
-      rejected.stderr,
-      /double-loading config "\/dev\/null" as "global", previously loaded as "user"/u,
-    );
   } finally {
     rmSync(fixture, { force: true, recursive: true });
   }

@@ -19,6 +19,7 @@ overrides:
   # advisory `pnpm audit` reports for it. Each release is at least 14 days old, the floor the owner's dependency rule
   # sets in docs/reference/security-waivers.md, which also lists the ages.
   "dompurify@<3.5.0": 3.5.0
+  "es-toolkit@>=1.26.0 <1.53.1": 1.53.1
   "fast-uri@>=3.0.0 <3.1.9": 3.1.9
   "js-yaml@>=4.0.0 <4.3.2": 4.3.2
   "katex@>=0.11.0 <0.18.2": 0.18.2

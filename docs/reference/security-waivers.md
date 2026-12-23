@@ -5,7 +5,7 @@ The owner's dependency rule (2026-12-12) requires every dependency that the repo
 that closes a known advisory is taken and listed here. The owner-approved TP-adoption change (#281, 2026-12-18)
 recorded the minimum-age and date-cutoff exception for retriever v0.4.2 and the capabilities listed below. Future
 exceptions require the owner's authorization. Ages are counted on 2026-12-12. The absinthe,
-phoenix_live_view and retriever rows count on 2026-12-18.
+phoenix_live_view and retriever rows count on 2026-12-18. The plug row counts on 2026-12-23.
 
 For the owner's pnpm and Oxc migration, including its BEAM security repairs (2026-12-21), the owner authorized a
 rolling minimum age of seven days with no known CVEs. The earlier dependency rule applies to unrelated additions
@@ -34,6 +34,7 @@ check. No CVE waiver is introduced for these toolchain pins.
 | mdex_native          | 0.3.6  | 2026-12-04 | 8          | Required by mdex 0.15.1                |
 | mint                 | 1.12.0 | 2026-12-12 | 0          | Closes 5 advisories of 1.10.2          |
 | retriever (CLI tool) | v0.4.2 | 2026-12-17 | 1          | `--text -`, `--confirm`, address check |
+| plug                 | 1.21.0 | 2026-12-22 | 1          | Closes 3 advisories of 1.20.4          |
 
 ## Advisory IDs
 
@@ -46,9 +47,15 @@ check. No CVE waiver is introduced for these toolchain pins.
 - yaml_elixir 2.12.2: EEF-CVE-2026-140436.
 - mdex 0.14.6: the ten IDs that were the former mdex waiver list.
 - mint 1.10.2: EEF-CVE-2026-134902, EEF-CVE-2026-140329, EEF-CVE-2026-143856, EEF-CVE-2026-144881, EEF-CVE-2026-144982.
+- plug 1.20.4: EEF-CVE-2026-130409, EEF-CVE-2026-135639, EEF-CVE-2026-155471.
 
 ## Notes
 
+- The plug 1.21.0 waiver is an inferred application of an owner decision, not a separate decision for this repository.
+  The owner approved plug 1.21.0 below the seven-day floor for the same three advisories and directed that equivalent
+  cases follow that decision. 1.21.0 is the only release that closes all three: 1.20.5 and 1.20.6 still carry
+  EEF-CVE-2026-155471. Remove this waiver (the row and this note) once 1.21.0 meets the age floor, seven days old on
+  2026-12-29. The pin stays.
 - mdex 0.15.1 needs mdex_native 0.3.6. Its changelog says that mdex_native 0.3.6 (Comrak 1.3) fixes two Comrak
   advisories, GHSA-4ph3-gfgp-5p93 and GHSA-3cq8-vvcj-gq29. OSV did not resolve those IDs, so that claim is unverified
   here.
@@ -72,6 +79,8 @@ check. No CVE waiver is introduced for these toolchain pins.
   reported: dompurify 3.5.0 (26 days), fast-uri 3.1.9 (60), js-yaml 4.3.2 (114), katex 0.18.2 (132), minimatch 11.0.10
   (18), semver 7.8.6 (46), source-map-js 1.2.2 (79), undici 7.30.1 (64), vite 8.3.7 (39), and ws 8.23.0 (36). Ages are
   counted on 2026-12-19; each is at least 14 days old, so none needs a waiver.
+- The `es-toolkit` override to 1.53.1, added on 2026-12-23, closes GHSA-mc5p-3gj7-h877, which affects 1.26.0 up to but
+  not including 1.53.1. 1.53.1 was published on 2026-10-30, so it was 54 days old and needs no waiver.
 - cross-spawn 7.1.1 was published on 2026-11-28 at 23:09 UTC. The owner's date rule accepts it, but by clock time it is
   about 13.5 days old on 2026-12-12, which is the closest case. The owner can ask for 7.1.0 instead.
 - Packages that need no waiver: swoosh 1.30.0 (24 days, the oldest release that accepts idna 8.x), idna 8.0.0 (30 days),
