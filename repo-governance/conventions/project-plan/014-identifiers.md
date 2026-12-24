@@ -23,8 +23,8 @@ Reason: the id alone says which collection owns the plan, and whether it serves 
 ## Earlier Form
 
 A plan titled `{COLLECTION}-PP-{YYYY}-{NNNN}`, with neither `GEN` nor a category and code, keeps that id until the
-owner renames it. No agent renames one on its own, and a `Depends-on` line may name it. That rename is the one change an
-id takes.
+owner renames it. No agent renames one on its own, and a `Depends-on` line may name it. A renamed plan takes the next
+free number of its new scope, not its earlier number. That rename is the one change an id takes.
 
 ## Enforcement
 
