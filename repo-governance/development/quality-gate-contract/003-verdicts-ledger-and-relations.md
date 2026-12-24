@@ -3,11 +3,12 @@
 ## Advisory Verdicts
 
 A gate ends with one of four verdicts: `PASS`, `PASS_WITH_FINDINGS`, `FAIL`, or `BLOCKED`. None of them stops the
-caller. The caller records the verdict and, for `FAIL` or `BLOCKED`, gives each open blocking row an owner: a
-Technical Plan, a plan item, or an issue in the owning repository. Then it continues its own sequence.
+caller. The caller records the verdict and, for `FAIL` or `BLOCKED`, gives each open blocking row an owner: a plan
+checkpoint, an issue in the owning repository, or a Project Plan the owner asked for. Then it continues its own
+sequence.
 
 Only deterministic tooling, such as a pre-commit hook, a hosted check, or a configured gate runner, can refuse a commit,
-merge, or push. A plan that runs a gate writes one line in its delivery checklist, for example
+merge, or push. A plan that runs a gate writes one line in the plan itself, for example
 `plan-quality-gate: PASS_WITH_FINDINGS (2 cycles, 3 LOW open)`, and commits no other gate evidence.
 
 ## Ledger

@@ -22,8 +22,8 @@ Conversely, a unit nobody can review is too large regardless of how coherent it 
 Independent units land in any order, up to the concurrency cap the plan declares, serializing under host or budget
 pressure. Before landing, each refreshes from `origin/main` and re-runs its gates; a unit built on an unlanded sibling
 is reviewed against a state that may never exist. The plan's [dependency
-graph](../../conventions/technical-plan/009-dependency-graph-and-recovery.md) decides which units are independent. Legs
-of one TP run one at a time: work on other TPs or repositories may overlap, but two legs that write the same TP are
+graph](../../conventions/project-plan/009-dependency-graph-and-recovery.md) decides which units are independent. Legs
+of one PP run one at a time: work on other PPs or repositories may overlap, but two legs that write the same PP are
 never active together.
 
 ## Foundation Before Content

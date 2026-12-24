@@ -191,8 +191,8 @@ engine coverage runs in its own repository.
 ## Pinned retriever (`./retriever`)
 
 `./retriever` is the checksum-pinned release of `retriever`, the sourcing CLI from
-[super-agent](https://github.com/wahidyankf/super-agent). The plan agents use it to read and write Technical Plans in
-the project's Outline wiki, as the [Technical Plans convention](repo-governance/conventions/technical-plan.md)
+[super-agent](https://github.com/wahidyankf/super-agent). The plan agents use it to read and write Project Plans in
+the project's Outline wiki, as the [Project Plan convention](repo-governance/conventions/project-plan.md)
 describes. `retriever.lock` pins one version with two SHA-256 digests for each platform: one for the release archive and
 one for the executable inside it. The wrapper refuses to run an unpinned or unverified binary, and checks the cached
 executable against its digest on every run. It keeps the verified binary in a per-user cache outside the repository.
@@ -241,8 +241,8 @@ ownership, retention, and validation rules follow the
 [runtime flat-file-data convention](repo-governance/conventions/runtime-flat-file-data.md).
 
 For the current architecture, see the [Bnest specifications](specs/apps/bnest/README.md), split by backend and frontend
-C4 model. Proposed future changes belong in a Technical Plan in the
-oseplatform wiki, per the [Technical Plan convention](repo-governance/conventions/technical-plan.md).
+C4 model. Proposed future changes that the owner asks to plan formally belong in a Project Plan in the
+oseplatform wiki, per the [Project Plan convention](repo-governance/conventions/project-plan.md).
 
 ## Development checks
 

@@ -1,15 +1,16 @@
 # Plan Workflows
 
-The plan lifecycle, from an explicit request to a finished Technical Plan (TP) at `Status: Done`. Every plan is a TP in
-the oseplatform wiki, per the [Technical Plan Convention](../../conventions/technical-plan.md).
+The plan lifecycle, from a request to a finished Project Plan (PP) at `Status: Done`. Every PP is in the oseplatform
+wiki, per the [Project Plan Convention](../../conventions/project-plan.md). Execution also runs a
+[local plan file](../../conventions/project-plan/012-two-tiers-and-local-plans.md).
 
 ## Directory Map
 
-- [Plan execution](plan-execution.md) moves one explicitly selected TP through `Status: In progress`, active delivery,
-  and synchronized task tracking to `Status: Done`.
-- [Plan execution completion and archival](plan-execution-completion-and-archival.md) finishes execution with the
+- [Plan execution](plan-execution.md) runs one explicitly selected PP, or one local plan file, checkpoint by checkpoint
+  with synchronized task tracking.
+- [Plan execution completion and archival](plan-execution-completion-and-archival.md) finishes a PP with the
   execution-check verdict, teardown, matching Design Documents and System Landscape, and `Status: Done`.
-- [Plan execution check](plan-execution-check.md) judges finished execution in a fixed order and records the verdict
-  that `Status: Done` requires.
-- [Plan planning](plan-planning.md) creates a complete TP in the wiki from an explicit request, bounded by two
-  sequential decision gates.
+- [Plan execution check](plan-execution-check.md) judges a PP's finished execution in a fixed order and records the
+  verdict that `Status: Done` requires.
+- [Plan planning](plan-planning.md) creates a complete PP in the wiki when the owner asks, bounded by two sequential
+  decision gates.

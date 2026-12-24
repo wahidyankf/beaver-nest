@@ -26,10 +26,10 @@ rather than retried. Extending the budget because the next attempt feels close i
 
 ## Evidence Records
 
-Evidence is a written record, not a claim in conversation. It lives in the TP itself, inline or as an attachment of
-the TP document; a gate's verdict and its evidence also go to the
-[Technical Plan Ledger](../../../docs/reference/technical-plan-ledger.md). No TP cites a `local-tmp/` path as evidence,
-because a later reviewer finds nothing there. Each record carries:
+Evidence is a written record, not a claim in conversation. It lives in the PP itself, inline or as an attachment of a
+PP page; a gate's verdict and its evidence go on the main page, per
+[Revisions and Verdicts](011-revisions-and-verdicts.md). No PP cites a `local-tmp/` path as evidence, because a later
+reviewer finds nothing there. Each record carries:
 
 - the exact command that was run;
 - the commit it was run against;
@@ -46,7 +46,7 @@ and the unsafe detail stays out.
 
 ## Current Behaviour Over Past Proof
 
-When a plan-execution check, quality gate, audit, or delivery checklist asks for past proof that can no longer be
+When a plan-execution check, quality gate, audit, or delivery checkpoint asks for past proof that can no longer be
 produced, or that would only add complexity to rebuild, do not reconstruct it. Examples are a red run never captured, a
 baseline from a removed worktree, a notice never recorded, a propagation step that should have run before the edits, and
 a reviewed head never written down. Observe current behaviour directly instead: run the current suites on the current

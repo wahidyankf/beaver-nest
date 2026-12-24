@@ -19,12 +19,12 @@ into one judgment.
 
 Spec-aware. Compare live behaviour against the affected `specs/**` Gherkin. Actively probe edge cases, boundary
 conditions, URL/route structure, and passive security signals (exposed identifiers, missing authorization checks) beyond
-the scripted E2E cases. Record each finding with its route/state and category in `learnings.md` under
+the scripted E2E cases. Record each finding with its route/state and category in the plan's Learnings, under
 `## Exploratory findings`.
 
 When a finding reveals correct-but-unspecced behaviour, propose it as a new Gherkin scenario and reconcile it through
 the [BDD Iron Rule](../../development/behaviour-driven-development.md#iron-rule): update the spec, bind failing steps,
-confirm red, then implement, as its own `delivery.md` task. Never merge an unreconciled proposal into `specs/**`
+confirm red, then implement, as its own delivery checkpoint. Never merge an unreconciled proposal into `specs/**`
 directly.
 
 ## Usability Pass
@@ -36,7 +36,7 @@ that the pass ran spec-aware so its findings are read with that limitation.
 
 Judge only first-time-user perception against Nielsen's ten usability heuristics, a cognitive walkthrough, edge-case UX
 states (empty, loading, error, zero-result), and responsive usability. Record findings under a separate
-`## Usability findings` section in `learnings.md`; never merge them with exploratory findings.
+`## Usability findings` section in Learnings; never merge them with exploratory findings.
 
 When an exploratory and a usability finding describe the same underlying defect, add a short cross-reference note in
 both sections so the shared root cause is fixed once. A usability-driven spec suggestion follows the same Iron Rule
@@ -46,4 +46,4 @@ reconciliation as an exploratory spec-gap, labeled separately as usability-sourc
 
 Before the plan's final checkpoint, confirm both passes ran, findings are present (or explicitly recorded as none found)
 and correctly labeled, cross-references are noted, and every accepted spec proposal completed the Iron Rule with
-`delivery.md` proof. Record only route/state, category, and pass/fail; never private values.
+delivery checkpoint proof. Record only route/state, category, and pass/fail; never private values.

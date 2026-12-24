@@ -1,7 +1,7 @@
 # Verification Routing
 
-Every delivery item that changes behaviour routes to at least one named verification layer. The routing is closed: there
-is no general "review" bucket.
+Every delivery checkpoint that changes behaviour routes to at least one named verification layer. The routing is closed:
+there is no general "review" bucket.
 
 | Layer           | Establishes                                                     | Cannot establish                |
 | --------------- | --------------------------------------------------------------- | ------------------------------- |

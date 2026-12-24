@@ -6,13 +6,12 @@ repository artifact.
 
 ## Required Exploration
 
-Store project-bound design assets under the plan-level `assets/` directory and link its required `README.md` from the
-plan map and technical document. Assets alone do not justify `tech-docs/`; choose the technical shape through the plan
-lifecycle's reader, cohesion, and navigation criteria.
+Attach project-bound design assets to the PP, and link them from the main page and the TRD. Assets alone do not justify
+supporting pages; choose the technical shape through the reader, cohesion, and navigation criteria.
 
-Embed all nine lo-fi assets and all three selected hi-fi assets in the UI Design section of `tech-docs.md`, or a mapped
-`tech-docs/NNN-ui-design.md` companion when UI design has a distinct reader job. Label each alternative and image group
-as selected or not selected, and show the decision rationale beside the comparison. The plan README displays at least
+Embed all nine lo-fi assets and all three selected hi-fi assets in the UI Design section of the TRD, or a mapped
+`NNN - UI design` supporting page when UI design has a distinct reader job. Label each alternative and image group
+as selected or not selected, and show the decision rationale beside the comparison. The main page displays at least
 one selected hi-fi preview and links the full comparison.
 
 Use two fidelity stages for the same representative task and content:
@@ -34,7 +33,7 @@ or `mobile`.
 
 ## Plan Documentation
 
-The UI Design section of `tech-docs.md`, or its mapped `tech-docs/NNN-ui-design.md` companion, must state:
+The UI Design section of the TRD, or its mapped `NNN - UI design` page, must state:
 
 - the UI's user, job, states, and real product copy;
 - the three alternatives and their device behaviour;
@@ -43,11 +42,12 @@ The UI Design section of `tech-docs.md`, or its mapped `tech-docs/NNN-ui-design.
 - exact implementation, test, specification, and asset paths through the File Impact section or its split companion.
 
 Each UI-affecting PRD acceptance criterion names its affected routes, rendered states, and supported viewport classes.
-`delivery.md` traces exploration, selection, implementation, accessibility checks, and a post-implementation manual
+The Delivery page traces exploration, selection, implementation, accessibility checks, and a post-implementation manual
 browser check of that matrix at the exact served origin. Automation, code inspection, inferred layout behaviour, and
 static assets supplement but never replace this proof. Record route, state, viewport class, and pass/fail without
 private values. Never include real accounts, credentials, cookies, private identifiers, or user data in an asset or
 evidence.
 
-`delivery.md` also includes the [exploratory and usability passes](../workflows/quality/exploratory-usability-review.md)
-as required tasks with their `learnings.md` proof; every UI-affecting plan carries them regardless of size.
+The Delivery page also includes the [exploratory and usability
+passes](../workflows/quality/exploratory-usability-review.md) as required checkpoints with their Learnings proof; every
+UI-affecting plan carries them regardless of size.

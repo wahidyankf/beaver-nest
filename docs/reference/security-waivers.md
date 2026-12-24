@@ -63,7 +63,7 @@ check. No CVE waiver is introduced for these toolchain pins.
 - absinthe 1.13.0, 1.14.0, and 1.14.1 each still carry at least one of those advisories, so 1.14.2 is the lowest clean
   release. Neither absinthe_plug nor absinthe_phoenix needed a bump.
 - retriever v0.4.2 is pinned in `retriever.lock` for `./retriever`. The only release at least 14 days old is v0.3.0
-  (2026-11-16), and it lacks what the wrapper and the plan workflows use: `--text -` reads a TP body from standard
+  (2026-11-16), and it lacks what the wrapper and the plan workflows use: `--text -` reads a plan body from standard
   input, and a destructive command needs `--confirm`, both first shipped in v0.4.1 (2026-12-17; v0.4.0 was never
   published). v0.4.2 adds no breaking change over v0.4.1 and widens the address check that guards every request. OSV
   lists no advisory for the retriever CLI at v0.4.2, checked 2026-12-18. The lock's digests match the release's

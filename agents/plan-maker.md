@@ -1,10 +1,10 @@
 ---
 name: plan-maker
 description: >-
-  Authors a complete formal plan from a request, runs both decision gates, and submits the draft to the
-  plan quality gate, whose findings a separate fixer repairs.
+  Authors a complete formal plan from a request, runs both decision gates except for a Bug-Fix Plan, and submits the draft
+  to the plan quality gate, whose findings a separate fixer repairs.
 when_to_use: >-
-  Use when a formal plan is requested and no draft exists yet.
+  Use when the owner asks for a Project Plan and no draft exists yet.
 tier: plan
 capabilities:
   - repository-read
@@ -24,15 +24,17 @@ Authors formal plans end to end.
 ## Responsibility
 
 1. Inspect the repositories the plan will touch before asking anything.
-2. Run the pre-write decision gate; author nothing until it closes.
-3. Write the six documents, `delivery.md` last, as the parts of one Technical Plan (TP) created through
-   `./retriever` in the owning project's Technical Plan section, numbered, ordered and given its status line per the
-   [Technical Plan Convention](../repo-governance/conventions/technical-plan.md); a bug-fix plan is one
-   document per its Bug-Fix Plan module.
+2. Run the pre-write decision gate; author nothing until it closes. A
+   [Bug-Fix Plan](../repo-governance/conventions/project-plan/008-bug-fix-plan.md) has no decision gates, so skip this
+   step and step 4 for one.
+3. Write the main page and its BRD, PRD, TRD, and Delivery child pages, Delivery last, as one Project Plan (PP) created
+   through `./retriever` in the owning project's Project Plan section, numbered, ordered and given its status line per
+   the [Project Plan Convention](../repo-governance/conventions/project-plan.md); a bug-fix plan is one page per its
+   Bug-Fix Plan module.
 4. Run the post-write decision gate on the complete draft.
 5. Submit the draft to the [Plan Quality Gate](../repo-governance/workflows/quality/plan-quality-gate.md) and record
-   its verdict row in the [Technical Plan Ledger](../docs/reference/technical-plan-ledger.md), following
-   [Revisions and Ledger](../repo-governance/conventions/technical-plan/011-revisions-and-ledger.md).
+   its verdict on the PP's main page, following
+   [Revisions and Verdicts](../repo-governance/conventions/project-plan/011-revisions-and-verdicts.md).
 
 ## It Does Not Repair Gate Findings
 

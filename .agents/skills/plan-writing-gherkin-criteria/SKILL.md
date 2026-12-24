@@ -41,8 +41,11 @@ lines and buys a diagnosis.
 
 ## Stable Identifiers
 
+On a plan's PRD page, each criterion is its own H4 heading, `AC-NN: {title}`, with its statement or scenario below,
+grouped under H3 topic headings; no tag line is required. In feature files, the repository's own binding rules decide.
+
 Each scenario carries an identifier that does not change when the text is edited or the list is reordered. Delivery
-items cite it, reviews record against it, and other implementations match on it.
+checkpoints cite it, reviews record against it, and other implementations match on it.
 
 Renumbering scenarios silently breaks every reference to them, and nothing reports the break — the citations still
 parse, they just point somewhere else now.

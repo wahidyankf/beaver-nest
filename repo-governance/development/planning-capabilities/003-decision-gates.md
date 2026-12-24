@@ -1,6 +1,7 @@
 # Decision Gates
 
-Planning has exactly two mandatory gates. They are sequential and they do not merge.
+Planning a Project Plan has exactly two mandatory gates. They are sequential and they do not merge. A
+[Bug-Fix Plan](../../conventions/project-plan/008-bug-fix-plan.md) has neither while it stays one.
 
 | Gate       | Runs                                          | Resolves                                                |
 | ---------- | --------------------------------------------- | ------------------------------------------------------- |
@@ -9,7 +10,7 @@ Planning has exactly two mandatory gates. They are sequential and they do not me
 
 ## The Pre-Write Gate Blocks Authoring
 
-No plan document is written until the pre-write gate completes. Not a draft README, not a skeleton `delivery.md`.
+No plan page is written until the pre-write gate completes. Not a draft main page, not a skeleton Delivery page.
 
 The reason is not procedural tidiness. A plan written before its choices are resolved has already made them, and the
 gate that follows becomes a review of decisions rather than a chance to make them. People defend what they have written;
@@ -40,7 +41,9 @@ Both gates use the same protocol:
 
 ## Both Gates Leave a Record
 
-The selected choice and the reason for it are traceable from the plan itself, without conversation history.
+The selected choice and the reason for it are written into the plan where they apply, as a requirement, a design choice,
+or a step, and are read without conversation history. A plan keeps no question or decision log, per
+[Required Documents](../../conventions/project-plan/001-required-documents.md#no-question-or-decision-log).
 
 Conversation is not durable and is not shared. Six months later the question is always the same — was this considered,
 or overlooked? — and only a written record answers it.

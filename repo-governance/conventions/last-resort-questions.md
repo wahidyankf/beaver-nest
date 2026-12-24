@@ -44,5 +44,5 @@ list it as the user's.
 Followed: each handed step names which of those three needs it has. Violated: a handed step whose decision is already
 recorded, or that the agent's own access and tools can carry out.
 
-Plan delivery items keep their [executor labels](../development/planning-capabilities/004-executor-authority.md); this
-section governs every report.
+Plan checkpoints stop for the user only as [Executor
+Authority](../development/planning-capabilities/004-executor-authority.md) states; this section governs every report.

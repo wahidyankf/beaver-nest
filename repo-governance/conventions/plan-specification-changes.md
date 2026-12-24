@@ -6,14 +6,14 @@ starts.
 
 ## Technical Documentation
 
-In an unsplit plan, a `tech-docs.md` section owns planned specification work. In a naturally split technical set, use
-mapped `tech-docs/NNN-specification-changes.md` when specification work has a distinct reader job. For every affected C4
+In a single-page TRD, one section owns planned specification work. In a TRD with supporting pages, use a mapped
+`NNN - Specification changes` page when specification work has a distinct reader job. For every affected C4
 or Gherkin file, list its exact repository-relative path and one `[E]` update, `[N]` new, `[M]` moved, or `[D]` deleted
 label.
 
 PRD Gherkin is plan-level acceptance language, not an automatic request to duplicate every scenario in canonical
 specifications. Before the file list, state which PRD outcomes become durable C4/Gherkin contracts and which remain
-plan-only. For every plan-only outcome, give its reason and exact `delivery.md` verification task; for every selected
+plan-only. For every plan-only outcome, give its reason and exact Delivery verification checkpoint; for every selected
 contract, name its target specification below.
 
 Use one file heading with nested bullets instead of a wide table when several scenarios change. Put the planned delta in
@@ -32,13 +32,13 @@ For each Gherkin file, state:
 
 For each C4 file, state the exact view, node, relationship, data store, or constraint that changes and why. Keep
 proposed design in plan documents; update `specs/` only with the final as-built result during execution. The relevant
-implementation phase in `delivery.md` must contain an `[AI]` task naming that canonical path and affected elements, with
-synchronized as-built content as its outcome and architecture/specification gates as proof; do not defer all C4 work to
-a generic documentation-cleanup task.
+implementation phase on the Delivery page must contain a checkpoint naming that canonical path and affected elements,
+with synchronized as-built content as its outcome and architecture/specification gates as proof; do not defer all C4
+work to a generic documentation-cleanup task.
 
 ## File Impact
 
-The File Impact section of `tech-docs.md`, or a mapped `tech-docs/NNN-file-impact.md` companion when that inventory
+The File Impact section of the TRD, or a mapped `NNN - File impact` supporting page when that inventory
 benefits from a distinct reader job, must list every expected code, test, specification, documentation, configuration,
 and runtime path exactly. Do not use a directory, ellipsis, glob, or generic area as a substitute for a file. A
 runtime-instance template such as `<user-id>` is allowed only when the document defines who generates it and its fixed
