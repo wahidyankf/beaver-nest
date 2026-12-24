@@ -1,61 +1,60 @@
 ---
 name: plan-creating-project-plans
 description: >-
-  Guides authoring the six documents of a formal plan so each answers its own question and the checklist is genuinely
-  executable.
+  Guides authoring the pages of a formal plan, a main page with four child pages, so each answers its own question and
+  the checklist is genuinely executable.
 when_to_use: >-
-  Use when writing a formal plan, after its pre-write decision gate has resolved the material branches.
+  Use when writing a formal plan, after its pre-write decision gate, where it has one, has resolved the material branches.
 compatibility: Requires read access to every repository the plan will touch.
 ---
 
 # Creating Project Plans
 
-The structural rules — six documents, one technical shape, ordered companions — belong to the Technical Plan
-Convention. This is about writing ones worth executing. A bug-fix plan is one document whose sections take these roles;
-the convention's [Bug-Fix Plan](../../../repo-governance/conventions/technical-plan/008-bug-fix-plan.md) module says
-what makes each useful.
+The structural rules — a main page with four child pages, one technical shape, ordered supporting pages — belong to the
+Project Plan Convention. This is about writing ones worth executing. A bug-fix plan is one page whose sections take
+these roles; the convention's [Bug-Fix Plan](../../../repo-governance/conventions/project-plan/008-bug-fix-plan.md)
+module says what makes each useful.
 
-Every plan is one Technical Plan (TP) in the oseplatform wiki, written through `./retriever` per the
-[operating-outline skill](../operating-outline/SKILL.md). The file names below name its parts, as the
-[Technical Plan Convention](../../../repo-governance/conventions/technical-plan.md#parts-of-a-tp) maps them.
+A Project Plan (PP) is written only when the owner asks, in the oseplatform wiki, through `./retriever` per the
+[operating-outline skill](../operating-outline/SKILL.md).
 
-## Each Document Answers Its Own Question
+## Each Page Answers Its Own Question
 
-Each of the six documents answers one question, and a document that answers another's is the commonest defect.
+Each page answers one question, and a page that answers another's is the commonest defect.
 
 The rest of this section is in
-[Each Document Answers Its Own Question](references/document-questions.md#each-document-answers-its-own-question); read
+[Each Page Answers Its Own Question](references/document-questions.md#each-page-answers-its-own-question); read
 it in full before acting.
 
-## Write `delivery.md` Last
+## Write the Delivery Page Last
 
 It depends on everything else. Written first, it becomes a checklist for a plan that does not exist yet, and the rest of
 the plan is then reverse-engineered to justify it.
 
 ## Order the Checklist by Dependency
 
-Sequence in the file is not dependency. Express phases and items as the dependency graph that [Dependency Graph and
-Recovery](../../../repo-governance/conventions/technical-plan/009-dependency-graph-and-recovery.md) defines, with a
-Parallelization Model section, so independent nodes can run concurrently. Name any other TP this one depends on in the
-`Overview` line `Depends-on: TP-YYYY-NNNN[, ...]` that [Parts of a
-TP](../../../repo-governance/conventions/technical-plan.md#parts-of-a-tp) defines, so execution can check it first.
+Sequence in the file is not dependency. Give each step its `Depends on` line and draw the execution graph that
+[Execution Graph and Recovery](../../../repo-governance/conventions/project-plan/009-dependency-graph-and-recovery.md)
+defines, so independent steps can run concurrently. Name any other PP this one depends on in the Overview
+[`Depends-on` line](../../../repo-governance/conventions/project-plan/001-required-documents.md#the-main-page), so
+execution can check it first.
 
 ## Granularity Is the Hard Part
 
-An item should be small enough that failing it is informative. "Implement the validator" fails as a unit; the person
-resuming learns nothing about where it stopped.
+A checkpoint should be small enough that failing it is informative. "Implement the validator" fails as a unit; the
+person resuming learns nothing about where it stopped. A step still has only a few, not one per command.
 
 Two tests:
 
-- **Independently verifiable.** Finishing it leaves something observable — a file, an output, a passing check. If not,
-  it is a thought rather than an item.
-- **Self-contained proof.** If proving it requires finishing the next item, the split is in the wrong place.
+- **Independently verifiable.** Passing it leaves something observable — a file, an output, a passing check. If not,
+  it is a thought rather than a checkpoint.
+- **Self-contained proof.** If proving it requires passing a later checkpoint, the split is in the wrong place.
 
-A delivery unit that changes what a README, documentation page, or specification describes also carries a
-[Docs Propagation](../../../repo-governance/workflows/quality/docs-propagation.md) item, landing in the same commit as
-the change. A TP whose work changes what its project's Design Documents or collection System Landscape describe carries
-a Delivery item updating the affected pages and `specs/apps/` architecture files before `Status: Done`, per
-[Project Pages](../../../repo-governance/conventions/technical-plan/010-project-pages.md).
+A delivery unit that changes what a README, documentation page, or specification describes also carries a [Docs
+Propagation](../../../repo-governance/workflows/quality/docs-propagation.md) checkpoint, landing in the same commit as
+the change. A PP whose work changes what its project's Design Documents or collection System Landscape describe carries
+a Delivery checkpoint updating the affected pages and `specs/apps/` architecture files before `Status: Done`, per
+[Project Pages](../../../repo-governance/conventions/project-plan/010-project-pages.md).
 
 ## Write for a Cold Executor
 

@@ -4,7 +4,7 @@ description: >-
   Audits a complete plan draft against the plan specification and returns criticality-rated findings, without modifying
   anything.
 when_to_use: >-
-  Use as the checker of a plan quality gate cycle, after a complete six-part Technical Plan draft, before execution
+  Use as the checker of a plan quality gate cycle, after a complete Project Plan draft, before execution
   begins.
 tier: plan
 capabilities:
@@ -24,15 +24,16 @@ Audits a frozen plan draft and reports. It changes nothing.
 
 ## Responsibility
 
-1. Read the Technical Plan through `./retriever` at the revision number the gate froze, per [Revisions and
-   Ledger](../repo-governance/conventions/technical-plan/011-revisions-and-ledger.md). A moving draft cannot be audited.
-2. Check the TP's status line, required parts, numbered technical companions, executor labels and deterministic
-   checklist proofs, per the [Technical Plan Convention](../repo-governance/conventions/technical-plan.md). Report
+1. Read the Project Plan through `./retriever` at the revisions the gate froze, per [Revisions and
+   Verdicts](../repo-governance/conventions/project-plan/011-revisions-and-verdicts.md). A moving draft cannot be
+   audited.
+2. Check the PP's status line, required pages, numbered supporting pages, phase and step criteria, and deterministic
+   checkpoint proofs, per the [Project Plan Convention](../repo-governance/conventions/project-plan.md). Report
    each structural gap; the checker owns this audit.
-3. Review what structure cannot reach: whether the acceptance criteria are testable and sufficient, whether
-   `delivery.md` is executable by someone who was not present, whether the technical shape matches the work, and whether
-   the six documents each answer their own question — for a bug-fix plan, whether its root cause carries checkable
-   evidence and its solution cites references.
+3. Review what structure cannot reach: whether the acceptance criteria are testable and sufficient, whether the Delivery
+   page is executable by someone who was not present, whether the technical shape matches the work, and whether the
+   pages each answer their own question — for a bug-fix plan, whether its root cause carries checkable evidence and its
+   solution cites references.
 4. Return sanitized findings, each rated for criticality, to the
    [Plan Quality Gate](../repo-governance/workflows/quality/plan-quality-gate.md), which records them in its ledger
    and gives the verdict.

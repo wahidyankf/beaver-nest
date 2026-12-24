@@ -53,17 +53,20 @@ Use clear, simple, natural English that non-native speakers can understand, incl
   `repo-governance/`.
 - Use ignored `local-tmp/` for scratch and `generated-reports/` for requested pre-plan reports; neither is
   authoritative.
-- Plans are Technical Plans (TP) in the oseplatform Outline wiki, never repository files. Create or change one only on
-  explicit user request or for HIPPO or RHINO [defects](repo-governance/development/upstream-tool-defects.md); Plan mode
-  alone does not authorize it. Follow the [TP convention](repo-governance/conventions/technical-plan.md) (six parts, no
-  estimates, gate verdicts in the [ledger](docs/reference/technical-plan-ledger.md)),
+- Formal plans are Project Plans (PP) in the oseplatform Outline wiki, never repository files. Create or change one only
+  when the owner asks, or as the bug-fix plan of a blocking HIPPO or RHINO
+  [defect](repo-governance/development/upstream-tool-defects.md), and never suggest one; Plan mode alone does not
+  authorize it. Other work uses harness plan mode or, to resume later,
+  [`local-tmp/plan-<slug>.md`](repo-governance/conventions/project-plan/012-two-tiers-and-local-plans.md). Follow the
+  [PP convention](repo-governance/conventions/project-plan.md) (no estimates, gate verdicts on the PP main page),
   [lifecycle](repo-governance/conventions/plan-lifecycle.md), and
   [planning capabilities](repo-governance/development/planning-capabilities.md).
 - Bnest active-service plans carry Caddy, drain, reconnect, and revision-proof clauses; never assume refresh.
 - Maintain [maps](repo-governance/conventions/directory-maps.md) and
   [links](repo-governance/conventions/markdown-links.md).
-- Delivery items carry evidenced [TDD](repo-governance/development/test-driven-development.md) RED/GREEN/REFACTOR cycles
-  under executor labels and checkpoints.
+- Delivery checkpoints carry evidenced [TDD](repo-governance/development/test-driven-development.md) RED/GREEN/REFACTOR
+  cycles; agents do them, under [executor
+  authority](repo-governance/development/planning-capabilities/004-executor-authority.md).
 - [Ask last](repo-governance/conventions/last-resort-questions.md); stop after the minimal verified change.
 
 ## Development

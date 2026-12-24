@@ -1,10 +1,11 @@
 # Pull Request Merge
 
 Merging is an external, irreversible action on the trunk, and its authority comes from the hardened preconditions below
-rather than from a prompt at the moment of merging. Once all of them hold, `[AI]` merges by default; a `[HUMAN]` gate
-applies only where a plan's own step says so. Preconditions are evaluated per merge, and satisfying them for one pull
-request says nothing about the next. This authority covers the merge alone: the commits and pushes that built the branch
-stay separately authorized under the [commit-authorization convention](commit-authorization.md).
+rather than from a prompt at the moment of merging. Once all of them hold, an agent merges by default; a human gate
+applies only where a plan's own step, an earlier plan's `[HUMAN]` item included, says so. Preconditions are evaluated
+per merge, and satisfying them for one pull request says nothing about the next. This authority covers the merge alone:
+the commits and pushes that built the branch stay separately authorized under the [commit-authorization
+convention](commit-authorization.md).
 
 ## Preconditions
 

@@ -25,8 +25,8 @@ them.
 - [Harness propagation](harness-propagation.md) is the `harness` family's writer, and every canonical change.
 - [Harness propagation modules](harness-propagation/README.md) hold the canonical change procedure.
 - [Harness quality gate](harness-quality-gate.md) judges the harness bindings for upstream drift.
-- [Plan propagation](plan-propagation.md) is the `plan` family's writer, inside one Technical Plan.
-- [Plan quality gate](plan-quality-gate.md) judges a complete TP draft, including its structure and executability.
+- [Plan propagation](plan-propagation.md) is the `plan` family's writer, inside one Project Plan.
+- [Plan quality gate](plan-quality-gate.md) judges a complete PP draft, including its structure and executability.
 - [PR leak review](pr-leak-review.md) has a fresh-context `leak-reviewer` judge every outgoing range before each push
   and every pull-request head before merge; the delivery harness refuses any result but `pass`.
 - [PR leak review modules](pr-leak-review/README.md) hold the leak classes, the push review, and the enforcement the

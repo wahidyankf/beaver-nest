@@ -45,7 +45,7 @@ isolated served origin. This required evidence is mandatory even when unit, inte
 
 Record the redacted command shape, exact origin, operation, observed status and response shape, side-effect result, and
 pass/fail in the delivery evidence. Never record secrets or private payloads. A plan that can affect an API must include
-this as a `delivery.md` task. If an assessed change cannot affect an API, record `API impact: none`; do not run an
+this as a delivery checkpoint. If an assessed change cannot affect an API, record `API impact: none`; do not run an
 unrelated probe.
 
 Manual confirmation supplements automated layers and does not authorize bypassing a failed gate. Run repository commands

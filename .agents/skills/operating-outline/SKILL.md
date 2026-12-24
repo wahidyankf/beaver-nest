@@ -2,10 +2,10 @@
 name: operating-outline
 description: >-
   Operates the oseplatform Outline wiki through the pinned ./retriever wrapper: reading, searching, listing, and
-  changing documents and collections, including Technical Plans and a project's Design Documents.
+  changing documents and collections, including Project Plans and a project's Design Documents.
 when_to_use: >-
   Use for "docs/outline oseplatform", any plain request to read, search, list, or change Outline documents or
-  collections in the oseplatform workspace, or any step that reads or writes a Technical Plan.
+  collections in the oseplatform workspace, or any step that reads or writes a Project Plan.
 compatibility: Requires the pinned ./retriever wrapper at the repository root, with the wiki endpoint and key set.
 ---
 
@@ -101,9 +101,9 @@ compatibility: Requires the pinned ./retriever wrapper at the repository root, w
    `./retriever -o json outline documents get <id>`, take its revision number, and pass it as `--last-revision <n>` to
    `outline documents update`, so the wiki refuses the write if the document moved on. On that refusal, read the
    document again and redo the change on the new text; never retry the same write without the flag. Followed: every
-   update carries `--last-revision` from a read in the same task. Violated: an update runs without it. For a Technical
+   update carries `--last-revision` from a read in the same task. Violated: an update runs without it. For a Project
    Plan, which revision to pass and what a mismatch means follow
-   [Revisions and Ledger](../../../repo-governance/conventions/technical-plan/011-revisions-and-ledger.md).
+   [Revisions and Verdicts](../../../repo-governance/conventions/project-plan/011-revisions-and-verdicts.md).
 1. Write document text worth reading, not bland: open with a one-line takeaway, use headings, tables for comparisons,
    and callouts for warnings, in every create and every update that writes text. Add a Mermaid diagram where a flow,
    sequence, structure, or relationship reads faster as a picture than as prose, and add none where it would not,
@@ -136,7 +136,12 @@ compatibility: Requires the pinned ./retriever wrapper at the repository root, w
    sentence. The fills make the
    diagram colourful and recognisable; the kind written on each card keeps it readable without colour.
 1. Order a project's pages, and keep its Design Documents and collection System Landscape current, as
-   [Project Pages](../../../repo-governance/conventions/technical-plan/010-project-pages.md) fixes.
+   [Project Pages](../../../repo-governance/conventions/project-plan/010-project-pages.md) fixes.
+1. Create a Project Plan as its main page with the BRD, PRD, TRD, and Delivery child pages, in that order, per
+   [Required Documents](../../../repo-governance/conventions/project-plan/001-required-documents.md). Order supporting
+   pages by their `NNN` numbers under the page they support, per
+   [Technical Shape](../../../repo-governance/conventions/project-plan/002-technical-shape-and-companions.md), and put a
+   page out of that order right with `outline documents move`, as the Writes section describes.
 1. Write no password, secret, token, private key, API key, or other credential into any document, title, comment, or
    attachment, whole or partly masked; a placeholder such as `<api-token>` stands in for one. LAN and tailnet addresses
    may appear in the wiki, never in this repository. Followed: no write carries a credential. Violated: a credential

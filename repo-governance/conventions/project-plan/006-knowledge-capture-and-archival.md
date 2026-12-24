@@ -1,9 +1,9 @@
 # Knowledge Capture and Archival
 
-## learnings.md Is Transient
+## Learnings Is Transient
 
-`learnings.md` is a holding area, not a destination. It exists so that a discovery made mid-execution has somewhere to
-go immediately, without stopping to decide where it belongs.
+The Learnings section of the main page is a holding area, not a destination. It exists so that a discovery made
+mid-execution has somewhere to go immediately, without stopping to decide where it belongs.
 
 Deciding where it belongs is deferred, not skipped. Before a plan is archived, every entry is resolved: promoted to a
 durable owner, or discarded with a reason. "Interesting, keep it here" is not a resolution — it archives the entry into
@@ -20,7 +20,7 @@ An entry is promoted to exactly one owner:
 | test                    | a case that should fail if the thing regresses              |
 | code comment            | context a future reader needs at that exact line            |
 | permanent documentation | something a user or operator needs to know                  |
-| follow-up TP            | work worth considering but out of this plan's scope         |
+| follow-up work          | work worth considering but out of this plan's scope         |
 
 One owner, not several. An entry copied into three places creates three things that can drift, and no rule for which is
 authoritative when they do.
@@ -31,10 +31,11 @@ same thing has no way to learn it was already considered.
 
 ## Follow-Ups
 
-A learning that describes work rather than knowledge becomes a follow-up TP with status `Ready`, deduplicated against
-existing TPs. It does
-not become an unowned item at the end of the plan, and it does not extend the plan's own scope after execution has
-finished. A defect in a consumed tool goes to the tool's owner instead, per
+A learning that describes work rather than knowledge is follow-up work. It is named in the closing report to the owner,
+deduplicated against existing PPs, with a
+[local plan file](012-two-tiers-and-local-plans.md) when another session may take it up. It becomes a PP only when the
+owner asks. It does not become an unowned item at the end of the plan, and it does not extend the plan's own scope after
+execution has finished. A defect in a consumed tool goes to the tool's owner instead, per
 [Upstream Tool Defects](../../development/upstream-tool-defects.md).
 
 ## Execution Review Precedes Archival
@@ -80,7 +81,7 @@ Archival is one transaction, in this order:
 1. confirm the recorded execution verdict permits it;
 2. confirm the affected Design Documents, collection System Landscape, and `specs/` architecture files match the
    result, per [Project Pages](010-project-pages.md);
-3. set the TP's status line to `Status: Done`; and
+3. set the PP's status line to `Status: Done`; and
 4. correct every live statement that still describes the plan as active.
 
-Nothing moves. A repository file names a TP by its id, so archival breaks no link.
+Nothing moves. A repository file names a PP by its id, so archival breaks no link.

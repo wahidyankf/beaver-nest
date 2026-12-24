@@ -1,7 +1,7 @@
-# Technical Plan Convention Modules
+# Project Plan Convention Modules
 
 Read in order. Each module is a self-contained part of the rule the
-[Technical Plan Convention](../technical-plan.md) entrypoint indexes.
+[Project Plan Convention](../project-plan.md) entrypoint indexes.
 
 ## Directory Map
 
@@ -13,6 +13,8 @@ Read in order. Each module is a self-contained part of the rule the
 - [006 Knowledge Capture and Archival](006-knowledge-capture-and-archival.md)
 - [007 Portability](007-portability.md)
 - [008 Bug-Fix Plan](008-bug-fix-plan.md)
-- [009 Dependency Graph and Recovery](009-dependency-graph-and-recovery.md)
+- [009 Execution Graph and Recovery](009-dependency-graph-and-recovery.md)
 - [010 Project Pages](010-project-pages.md)
-- [011 Revisions and Ledger](011-revisions-and-ledger.md)
+- [011 Revisions and Verdicts](011-revisions-and-verdicts.md)
+- [012 Two Tiers and Local Plans](012-two-tiers-and-local-plans.md)
+- [013 Earlier Technical Plans](013-earlier-technical-plans.md)

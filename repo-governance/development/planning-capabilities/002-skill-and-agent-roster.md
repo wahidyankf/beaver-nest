@@ -5,11 +5,11 @@
 | Skill                           | Owns                                                        |
 | ------------------------------- | ----------------------------------------------------------- |
 | `grill-me`                      | the shared decision protocol both planning gates use        |
-| `plan-creating-project-plans`   | how to author the six documents well                        |
+| `plan-creating-project-plans`   | how to author a Project Plan's pages well                   |
 | `plan-writing-gherkin-criteria` | how to write acceptance criteria that are actually testable |
 | `plan-validating-quality`       | how to judge a draft beyond what structure can be checked   |
 | `plan-verifying-execution`      | how to judge finished execution against the repository      |
-| `operating-outline`             | how to read and write Technical Plans through `./retriever` |
+| `operating-outline`             | how to read and write Project Plans through `./retriever`   |
 
 ## Agents
 

@@ -10,7 +10,7 @@ validated cleanup after each run.
 Every automated or AI-operated Playwright run must close every page, tab, and browser context it created through
 guaranteed cleanup that also runs after failure. Before completion, inspect controlled tabs and close test or navigation
 tabs; retain only a tab explicitly requested as a handoff or deliverable. Never close unrelated user-owned tabs. Cleanup
-failure fails the run. Formal plans using Playwright must include a `delivery.md` task for this cleanup and its proof.
+failure fails the run. Plans using Playwright must include a delivery checkpoint for this cleanup and its proof.
 
 ## Development Runs
 

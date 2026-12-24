@@ -1,6 +1,6 @@
 ---
 description: |-
-  Operates the oseplatform Outline wiki through the pinned ./retriever wrapper: reading, searching, listing, and changing documents and collections, including Technical Plans and a project's Design Documents.
+  Operates the oseplatform Outline wiki through the pinned ./retriever wrapper: reading, searching, listing, and changing documents and collections, including Project Plans and a project's Design Documents.
 name: operating-outline
 ---
 

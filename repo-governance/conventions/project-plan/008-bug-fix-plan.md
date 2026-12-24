@@ -1,21 +1,21 @@
 # Bug-Fix Plan
 
-A bug-fix plan is the compressed formal plan for one defect. The defect already answers why the work is worth doing and
-what the result must do — the behaviour should not happen — so separate business and product documents would only
-restate the report. What a cold executor still needs is the evidence, the cause, and the change.
+A bug-fix plan is the compressed formal plan for one defect, on one page. The defect already answers why the work is
+worth doing and what the result must do — the behaviour should not happen — so separate business and product documents
+would only restate the report. What a cold executor still needs is the evidence, the cause, and the change.
 
-It is reserved for a defect that blocks the work in hand with no workaround. Any other defect is filed as a TP with
-status `Ready` and waits until it is scheduled, per [Upstream Tool Defects](../../development/upstream-tool-defects.md)
-where that standard applies.
+It is reserved for a defect that blocks the work in hand with no workaround. Any other defect in a consumed tool is
+filed as an issue, not a PP, under [Upstream Tool Defects](../../development/upstream-tool-defects.md). Any other
+defect becomes a PP only when the owner asks, per [Bug Reports](../bug-reports.md#from-report-to-fix).
 
 ## Shape
 
-One TP, starting at `Status: In progress`, with these sections in this order:
+One PP page, starting at `Status: In progress`, with these sections in this order:
 
 - **Bug Report**
   - Contains: every field [Bug Reports](../bug-reports.md) requires, the version and commit included
 - **Duplicate Check**
-  - Contains: each search of open issues, pull requests, and TPs, with its query and result
+  - Contains: each search of open issues, pull requests, and PPs, with its query and result
 - **Root Cause**
   - Contains: the mechanism that produces the symptom, with evidence a reviewer can check
 - **Solution**
@@ -26,7 +26,7 @@ One TP, starting at `Status: In progress`, with these sections in this order:
   - Contains: what executing it taught, routed before archival
 
 Its title starts with `Fix` and names the symptom, not the suspected cause:
-`TP-2026-0012 - Fix gate skips renamed files`.
+`OSEP-PP-2026-0012 - Fix gate skips renamed files`.
 
 ## What Makes Each Section Useful
 
@@ -41,31 +41,32 @@ implements, and prior reports of the same failure, found by searching the web as
 its URL, primary sources first. An approach copied from a source names the source.
 
 **Delivery** starts with a regression test that fails for the reported reason, so the fix is proven rather than
-asserted. Each item carries its executor label, as the [Delivery Contract](003-delivery-contract.md) requires.
+asserted. Its checkpoints are the failing regression test, fix, verification, and release, and its phases and steps
+state entry criteria, invariants, and exit criteria, as the [Delivery Contract](003-delivery-contract.md) requires.
 
 ## What It Is Exempt From
 
-- **[Required Documents](001-required-documents.md):** it is the one plan with one document; its sections take the six
-  documents' roles.
-- **[Status](../technical-plan.md#status):** it starts `In progress`, never `Ready`, and closes at `Done` like any TP.
+- **[Required Documents](001-required-documents.md):** it is the one plan with one page; its sections take the roles of
+  the main page and the four child pages.
+- **[Status](../project-plan.md#status):** it starts `In progress`, never `Ready`, and closes at `Done` like any PP.
 - **The decision gates in [Workflows and Skills](004-workflows-and-skills.md):** a defect has one correct behaviour, so
   there is nothing to interview about.
 - **Authorization in the [plan lifecycle](../plan-lifecycle.md#authorization):** it needs no separate request when
   written under [Upstream Tool Defects](../../development/upstream-tool-defects.md), or when the owner asks. That
-  standing request also directs its plan quality gate, its execution, its archival, and its release: once the TP
+  standing request also directs its plan quality gate, its execution, its archival, and its release: once the PP
   exists, run the gate on it, execute once its verdict is recorded, archive it on a permitting execution check, and
   release the fix once its tests pass, without a further prompt.
 
-Every other plan rule holds: the identifier, one status, executor labels, no time estimates, the execution record,
-knowledge capture, and archival.
+Every other plan rule holds: the identifier, one status, no time estimates, the execution record, knowledge capture,
+and archival.
 
 ## When It Stops Being One
 
 A fix that needs a design decision, changes an interface its consumers rely on, or needs more than one delivery unit is
-not a bug-fix plan. Expand it to the six documents in place, keeping its id, and run the decision gates before
-continuing.
+not a bug-fix plan. Expand it in place to the main page and four child pages, keeping its id, and run the decision gates
+before continuing.
 
 ## Creating the Plan First
 
-The TP exists in the owning project's Technical Plan section before any fix is committed. A parallel finder's duplicate
+The PP exists in the owning project's Project Plan section before any fix is committed. A parallel finder's duplicate
 check then sees it, and the fix follows in its own change.

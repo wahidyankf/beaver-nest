@@ -19,6 +19,8 @@ review's value is that every scenario is walked, and two overlapping reviews eac
 
 Each boundary marks a point where the question genuinely changes.
 
+Plan execution is one workflow for a Project Plan or a local plan file.
+
 Creation and execution split at the point where intent becomes action — the last moment a mistake is cheap.
 
 Quality review and execution review split across execution itself: one asks whether the plan is sound before work

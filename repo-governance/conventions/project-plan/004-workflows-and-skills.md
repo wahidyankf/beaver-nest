@@ -11,7 +11,7 @@ a documented decision that it does not apply.
 | Stage            | Capability                                                               |
 | ---------------- | ------------------------------------------------------------------------ |
 | plan creation    | author a complete formal plan from a request                             |
-| plan execution   | work through `delivery.md`, recording results as it goes                 |
+| plan execution   | work through a PP or a local plan file, recording results as it goes     |
 | quality review   | judge a plan against the specification and return a terminal verdict     |
 | execution review | judge finished execution before the plan is archived                     |
 | cleanup          | remove the artifacts the work created but the repository should not keep |
@@ -40,8 +40,9 @@ quality gate. They are sequential and do not merge into a single interview — t
 is written are not the questions worth asking about a finished draft.
 
 Each gate presents mutually exclusive choices with exactly one recommendation, always keeps an open-ended alternative
-and a discussion alternative available, and records every material decision it resolves. A gate that resolves nothing
-was not a gate. A [Bug-Fix Plan](008-bug-fix-plan.md) has no gates until it stops being one.
+and a discussion alternative available, and writes every material decision it resolves into the plan page where it
+applies. A gate that resolves nothing was not a gate. A [Bug-Fix Plan](008-bug-fix-plan.md) has no gates until it stops
+being one.
 
 ## Retired Names Do Not Linger
 

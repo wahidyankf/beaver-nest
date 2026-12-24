@@ -1,6 +1,6 @@
 # Planning Capabilities
 
-The [Technical Plan Convention](../conventions/technical-plan.md) says what a plan is. This standard says what a
+The [Project Plan Convention](../conventions/project-plan.md) says what a plan is. This standard says what a
 repository
 must be able to _do_ with one, and in what form those abilities are published.
 

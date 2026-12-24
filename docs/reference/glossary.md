@@ -110,13 +110,14 @@ to the canonical document that owns the detail; this page never restates a rule.
 
 ## Planning and governance
 
-- **Technical Plan (TP)** — a plan, kept as one document in the oseplatform wiki and titled
-  `TP-{YYYY}-{NNNN} - {title}`. Its status is `Ready`, then `In progress`, then `Done`; nothing moves. See the
-  [Technical Plan convention](../../repo-governance/conventions/technical-plan.md) and the local
-  [lifecycle](../../repo-governance/conventions/plan-lifecycle.md).
-- **`[AI]` / `[HUMAN]`** — who executes a delivery task. `[HUMAN]` is only for a decision, credential, physical action,
-  or authority unavailable to an agent, never to postpone discovery.
-- **Blocking checkpoint** — the task that ends a delivery phase. Later phases do not start until it passes.
+- **Project Plan (PP)** — a formal plan in the oseplatform wiki, a main page with child pages, titled
+  `{SCOPE}-PP-{YYYY}-{NNNN} - {outcome}`. Its status is `Ready`, then `In progress`, then `Done`; nothing moves. See the
+  [Project Plan convention](../../repo-governance/conventions/project-plan.md) and the local
+  [lifecycle](../../repo-governance/conventions/plan-lifecycle.md). A `TP-{YYYY}-{NNNN}` plan is an earlier PP.
+- **Local plan** — one `local-tmp/plan-<slug>.md` file for work another session may resume. See
+  [Two Tiers and Local Plans](../../repo-governance/conventions/project-plan/012-two-tiers-and-local-plans.md).
+- **Checkpoint** — a milestone a delivery step must pass, with its proof. An agent does every one.
+- **Exit criteria** — the pass or fail checks that close a phase or step. Work that depends on it waits for them.
 - **Rules propagation** — the workflow that keeps a changed rule consistent everywhere it is referenced. See
   [the workflow](../../repo-governance/workflows/quality/rules-propagation.md).
 - **Docs propagation** — the workflow that carries a change into every human-facing document it affects, removing
