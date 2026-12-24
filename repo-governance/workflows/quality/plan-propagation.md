@@ -55,7 +55,7 @@ are already in the PP; nothing is left to commit. A rerun on unchanged inputs ch
 ## Example Usage
 
 ```text
-Run plan-propagation on OSEP-PP-2026-0007 with the ledger the plan quality gate froze.
+Run plan-propagation on OSEP-GEN-PP-2026-0007 with the ledger the plan quality gate froze.
 ```
 
 ## Related Workflows
