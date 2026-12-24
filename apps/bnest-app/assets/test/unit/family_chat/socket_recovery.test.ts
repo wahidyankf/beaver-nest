@@ -231,6 +231,9 @@ describe("the limit after a reopen", () => {
     await vi.advanceTimersByTimeAsync(0);
     await room.outbox.send("queued");
 
+    // A healthy replacement would finish its catch-up here and release the queue; a stalled one never reaches it.
+    room.answer.open();
+    await vi.advanceTimersByTimeAsync(0);
     room.clock.advance(RECONNECT_HOLD_MS);
     expect(room.sent).toEqual([]);
   });
