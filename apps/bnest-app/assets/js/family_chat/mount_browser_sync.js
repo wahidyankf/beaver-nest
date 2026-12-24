@@ -4,6 +4,7 @@
 // `mount_browser.js` is the only importer.
 
 import { computeBackoffDelayMs } from "./backoff.js";
+import { promoteSlot } from "./reconnect.js";
 import {
   familyChatMessagesQuery,
   familyChatMessageCommittedSubscription,
@@ -204,6 +205,60 @@ export function bindReconnectCallbacks(room, subscriptionClient) {
     onPause: () => room.outbox.pauseDrain(),
     onResume: () => room.outbox.resumeDrain(),
     resubscribe: () => subscribeToRoom(room, subscriptionClient),
+  });
+}
+
+/**
+ * The longest a dropped socket holds the outbox while it reopens: the time a replacement slot has to take over and be
+ * caught up with. Past it the queue goes out over HTTP, so a socket that never returns cannot strand a message, or
+ * hide from the member that their sign-in ended.
+ */
+export const RECONNECT_HOLD_MS = 10_000;
+
+/**
+ * @param {MountableRoom["reconnect"]} reconnect
+ * @returns {Promise<void>}
+ */
+async function promoteQuietly(reconnect) {
+  try {
+    await promoteSlot(reconnect);
+  } catch {
+    // A promotion that gave up has already resumed the drain; the next
+    // reconnect runs the sequence again, so there is nothing more to do here.
+  }
+}
+
+/**
+ * Holds the outbox from the moment the socket drops, and re-runs the ordered promotion sequence once it reopens
+ * (Caddy having cut over to a replacement slot, or any transient drop): subscribe first, catch up any gap, merge,
+ * only then resume the drain (tech-doc 003). A send goes over HTTP, so without the hold a retry timer can deliver it
+ * between the drop and the reopen, ahead of the catch-up.
+ * @param {MountableRoom} room
+ * @param {SubscriptionClient} subscriptionClient
+ */
+export function wireSocketRecovery(room, subscriptionClient) {
+  // Set from the first drop until the socket reopens. Every failed attempt in between closes again, and must neither
+  // restart the time limit nor hold a queue the limit has already released.
+  /** @type {{timer: unknown} | null} */
+  let outage = null;
+  subscriptionClient.onDisconnect(() => {
+    if (outage) {
+      return;
+    }
+    room.outbox.pauseDrain();
+    outage = {
+      timer: room.clock.setTimer(
+        () => room.outbox.resumeDrain(),
+        RECONNECT_HOLD_MS,
+      ),
+    };
+  });
+  subscriptionClient.onReconnect(() => {
+    if (outage) {
+      room.clock.clearTimer(outage.timer);
+      outage = null;
+    }
+    void promoteQuietly(room.reconnect);
   });
 }
 

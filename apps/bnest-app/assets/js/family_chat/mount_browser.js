@@ -4,7 +4,7 @@
 // max-lines/max-lines-per-function lint budget. `mountBrowser` below is the
 // only export `family_chat.js` needs to know about.
 
-import { promoteSlot, resumeFromBackground } from "./reconnect.js";
+import { resumeFromBackground } from "./reconnect.js";
 import { isNearBottom } from "./message_render.js";
 import {
   renderResumedPendingMessages,
@@ -15,6 +15,7 @@ import {
   bindReconnectCallbacks,
   loadInitialMessages,
   attemptInitialSubscribe,
+  wireSocketRecovery,
 } from "./mount_browser_sync.js";
 import { wireMessageActions } from "./mount_browser_actions.js";
 import { wireReplyStrip } from "./mount_browser_reply_strip.js";
@@ -154,19 +155,6 @@ function wireDiagrams(elements) {
 }
 
 /**
- * @param {MountableRoom["reconnect"]} reconnect
- * @returns {Promise<void>}
- */
-async function promoteQuietly(reconnect) {
-  try {
-    await promoteSlot(reconnect);
-  } catch {
-    // A promotion that gave up has already resumed the drain; the next
-    // reconnect runs the sequence again, so there is nothing more to do here.
-  }
-}
-
-/**
  * @param {MountableRoom} room
  * @param {import("./elements.js").FamilyChatElements} elements
  * @param {{subscriptionClient: SubscriptionClient}} context
@@ -199,14 +187,9 @@ export async function mountBrowser(room, elements, { subscriptionClient }) {
 
   await attemptInitialSubscribe(room, roomElement, subscriptionClient);
 
-  // A real socket reconnect (Caddy having cut over to a replacement slot, or
-  // any transient drop) re-runs the full ordered promotion sequence --
-  // subscribe first, catch up any gap, merge, only then resume the outbox
-  // drain (tech-doc 003) -- rather than silently missing messages or racing
-  // a send ahead of the gap-fill.
-  subscriptionClient.onReconnect(() => {
-    void promoteQuietly(room.reconnect);
-  });
+  // A dropped and reopened socket catches up before the queue sends again, rather than silently missing messages or
+  // racing a send ahead of the gap-fill.
+  wireSocketRecovery(room, subscriptionClient);
 
   // A backgrounded mobile PWA routinely freezes JS timers and silently
   // kills the socket without a clean close event, so waiting on phoenix's

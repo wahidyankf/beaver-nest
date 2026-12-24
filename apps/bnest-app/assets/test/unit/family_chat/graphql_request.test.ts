@@ -95,6 +95,7 @@ const { MockSocket } = vi.hoisted(() => {
     public readonly channels: ChannelDouble[] = [];
     public connected = false;
     public openListeners = 0;
+    public closeListeners = 0;
 
     public readonly path: string;
     public constructor(path: string) {
@@ -104,6 +105,10 @@ const { MockSocket } = vi.hoisted(() => {
 
     public onOpen(): void {
       this.openListeners += 1;
+    }
+
+    public onClose(): void {
+      this.closeListeners += 1;
     }
 
     public connect(): void {
@@ -269,6 +274,9 @@ function rolledBackSocket(): { socket: unknown; pushedQueries: string[] } {
     socket: {
       channel: () => controlChannel,
       connect: () => {
+        // The double records nothing.
+      },
+      onClose: () => {
         // The double records nothing.
       },
       onOpen: () => {

@@ -11,9 +11,14 @@ export class FakeSocket {
   /** How often the client asked the socket to disconnect. */
   public disconnects = 0;
   private readonly openListeners: (() => void)[] = [];
+  private readonly closeListeners: (() => void)[] = [];
 
   public onOpen(listener: () => void): void {
     this.openListeners.push(listener);
+  }
+
+  public onClose(listener: () => void): void {
+    this.closeListeners.push(listener);
   }
 
   public connect(): void {
@@ -28,6 +33,13 @@ export class FakeSocket {
     const channel = new FakeChannel(topic, this);
     this.channels.push(channel);
     return channel;
+  }
+
+  /** The transport closes, as phoenix reports a dropped connection and each failed attempt after it. */
+  public drop(): void {
+    for (const listener of this.closeListeners) {
+      listener();
+    }
   }
 
   /** The transport opens, as phoenix does on the first connect and after every drop. */

@@ -67,6 +67,7 @@ export class FakeSocket {
     handlers: Map<string, Handler>;
   }[] = [];
   private readonly openCallbacks: (() => void)[] = [];
+  private readonly closeCallbacks: (() => void)[] = [];
   private readonly joined = new Set<string>();
 
   private readonly server: {
@@ -96,6 +97,10 @@ export class FakeSocket {
     this.openCallbacks.push(listener);
   }
 
+  public onClose(listener: () => void): void {
+    this.closeCallbacks.push(listener);
+  }
+
   public connect(): void {
     if (this.record.open) {
       return;
@@ -117,6 +122,14 @@ export class FakeSocket {
 
   public disconnect(onDisconnected?: () => void): void {
     this.record.disconnects += 1;
+    // Phoenix reports the close of an open connection late, even one the client asked for.
+    if (this.record.open) {
+      queueMicrotask(() => {
+        for (const listener of this.closeCallbacks) {
+          listener();
+        }
+      });
+    }
     this.record.open = false;
     this.server.dropSocket(this);
     onDisconnected?.();

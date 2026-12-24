@@ -76,6 +76,11 @@ function socketFor(page: Page) {
         wantsConnection.delete(raw);
         raw.disconnect(onDisconnected);
       },
+      onClose: (listener: () => void): void => {
+        raw.onClose(() => {
+          whenActive(page, listener);
+        });
+      },
       onOpen: (listener: () => void): void => {
         raw.onOpen(() => {
           whenActive(page, listener);

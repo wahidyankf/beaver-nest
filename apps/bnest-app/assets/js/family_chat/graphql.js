@@ -144,6 +144,7 @@ export async function request(query, variables) {
  *   socket: PhxSocket | null,
  *   controlChannel: PhxChannel | null,
  *   hasOpenedBefore: boolean,
+ *   disconnectListeners: Set<() => void>,
  *   reconnectListeners: Set<() => void>,
  * }} SubscriptionState
  */
@@ -162,6 +163,7 @@ function createSubscriptionState(connectSocket) {
   return {
     connectSocket,
     controlChannel: null,
+    disconnectListeners: new Set(),
     hasOpenedBefore: false,
     reconnectListeners: new Set(),
     socket: null,
@@ -190,6 +192,16 @@ async function ensureControlChannel(state) {
       }
     }
     state.hasOpenedBefore = true;
+  });
+  // A drop is reported as soon as the socket closes, ahead of the reopen. A socket the room has closed itself reports
+  // late, after `close` let it go, and is not a drop.
+  socket.onClose(() => {
+    if (state.socket !== socket || !state.hasOpenedBefore) {
+      return;
+    }
+    for (const listener of state.disconnectListeners) {
+      listener();
+    }
   });
   socket.connect();
 
@@ -319,6 +331,7 @@ function createDocAttempt(channel, activeSocket, variables, onData) {
 /**
  * @typedef {object} LifecycleMethods
  * @property {() => void} close
+ * @property {(listener: () => void) => () => void} onDisconnect
  * @property {(listener: () => void) => () => void} onReconnect
  * @property {() => void} reconnectNow
  */
@@ -364,6 +377,15 @@ function createLifecycleMethods(state) {
       // reconnect -- closing must not leave a stale "already open once"
       // memory behind for it.
       state.hasOpenedBefore = false;
+    },
+
+    /**
+     * @param {() => void} listener
+     * @returns {() => void} unsubscribe
+     */
+    onDisconnect(listener) {
+      state.disconnectListeners.add(listener);
+      return () => state.disconnectListeners.delete(listener);
     },
 
     /**
