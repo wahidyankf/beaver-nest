@@ -166,8 +166,10 @@ await test("a live HTTP answer to a watched operation is recorded, and a clean a
     abort: () => "aborted",
     continue: () => "continued",
     fetch: async () => answer,
-    fulfill: ({ response }) => {
-      delivered.push(response);
+    fulfill: (options) => {
+      if ("response" in options) {
+        delivered.push(options.response);
+      }
       return "fulfilled";
     },
     request: () => ({

@@ -95,6 +95,7 @@ const { MockSocket } = vi.hoisted(() => {
     public readonly channels: ChannelDouble[] = [];
     public connected = false;
     public openListeners = 0;
+    public closeListeners = 0;
 
     public readonly path: string;
     public constructor(path: string) {
@@ -104,6 +105,10 @@ const { MockSocket } = vi.hoisted(() => {
 
     public onOpen(): void {
       this.openListeners += 1;
+    }
+
+    public onClose(): void {
+      this.closeListeners += 1;
     }
 
     public connect(): void {
@@ -271,6 +276,9 @@ function rolledBackSocket(): { socket: unknown; pushedQueries: string[] } {
       connect: () => {
         // The double records nothing.
       },
+      onClose: () => {
+        // The double records nothing.
+      },
       onOpen: () => {
         // The double records nothing.
       },
@@ -293,5 +301,34 @@ describe("createSubscriptionClient against a rolled-back slot", () => {
     expect(pushedQueries).toHaveLength(attempts);
     expect(pushedQueries[1]).not.toContain("attachmentIds");
     unsubscribe();
+  });
+});
+
+describe("request: a refused mutation is left to its caller", () => {
+  it("answers a refused mutation with its errors, without a second document", async () => {
+    const bodies: string[] = [];
+    vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+      bodies.push(asDouble<string>(init.body));
+      return {
+        json: () => ({
+          errors: [
+            {
+              message:
+                'Unknown argument "attachmentIds" on field "sendFamilyChatMessage".',
+            },
+          ],
+        }),
+      };
+    });
+
+    const mutation =
+      "mutation SendFamilyChatMessage($attachmentIds: [ID!]) {\n  sendFamilyChatMessage(attachmentIds: $attachmentIds) { id }\n}\n";
+    const result = asDouble<{ errors: unknown[] }>(
+      await request(mutation, { attachmentIds: ["a"], body: "x" }),
+    );
+
+    const attempts = 1;
+    expect(bodies).toHaveLength(attempts);
+    expect(result.errors).toHaveLength(1);
   });
 });

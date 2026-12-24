@@ -127,12 +127,18 @@ Then(
 Then(
   "the newest Family Chat message ends above the composer",
   async ({ page }) => {
-    const newest = await boxOf(page, FAMILY_NEWEST);
-    const composer = await boxOf(page, FAMILY_COMPOSER);
-    expect(
-      newest.y + newest.height,
-      "newest message bottom",
-    ).toBeLessThanOrEqual(composer.y);
+    // A viewport or composer change resizes the history before the room's resize observer pins it to the newest
+    // message again, so one read can see the old scroll position. The poll waits for the room to settle.
+    await expect
+      .poll(
+        async () => {
+          const newest = await boxOf(page, FAMILY_NEWEST);
+          const composer = await boxOf(page, FAMILY_COMPOSER);
+          return newest.y + newest.height - composer.y;
+        },
+        { message: "newest message bottom, in pixels below the composer top" },
+      )
+      .toBeLessThanOrEqual(0);
   },
 );
 

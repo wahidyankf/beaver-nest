@@ -30,6 +30,7 @@ import {
   refusals,
   routeGraphqlWire,
   sendPreviousBundleDocuments,
+  unretriedRefusals,
 } from "../support/family-chat-previous-revision";
 import {
   navigationCount,
@@ -52,6 +53,9 @@ import {
 // through a second browser context, which had to log in against a slot that
 // had just booted; that returned `Internal Server Error` often enough to make
 // the scenario worthless. The proof does not need a second member.
+
+// The live server answers a refused document's retry within this time.
+const RETRY_ANSWER_TIMEOUT_MS = 15_000;
 
 /** The message seeded while the newer version is live: the reloaded held page must render it. */
 let seededId = "";
@@ -143,10 +147,15 @@ Then("the room loads", async ({ page, heldPage }) => {
       ).toBeGreaterThan(0);
     }
   }
-  expect(
-    refusals(),
-    "the rolled-back schema refuses a held page document",
-  ).toEqual([]);
+  // A document the rolled-back schema refuses is answered with its GraphQL errors, and its retry must be accepted.
+  // That retry can still be in flight when this step starts: wait for it.
+  await expect
+    .poll(() => unretriedRefusals(), {
+      message:
+        "a document the rolled-back schema refused was not retried and accepted",
+      timeout: RETRY_ANSWER_TIMEOUT_MS,
+    })
+    .toEqual([]);
   // The subscription can answer after this step starts: wait for it, then expect no live refusal.
   await expectLiveServerAnswered(
     heldPage.rolledBack ? "re-subscribed" : "replayed",
@@ -269,16 +278,33 @@ When(
       "hidden",
       /.*/u,
     );
-    const sent = page.waitForResponse((response) =>
-      (response.request().postData() ?? "").includes("SendFamilyChatMessage"),
+    // The first send is refused by the rolled-back slot and answered with GraphQL errors, which carry no revision
+    // header; the accepted resend is the answer this step judges.
+    const sent = page.waitForResponse(
+      (response) =>
+        (response.request().postData() ?? "").includes(
+          "SendFamilyChatMessage",
+        ) && response.headers()["x-bnest-revision"] !== undefined,
     );
     await sendThroughComposer(page, uniqueBody("Floor reply"));
     const sentResponse = await sent;
     expect(sentResponse.headers()["x-bnest-revision"]).toBe(routedRevision);
+    // The held bundle's mutation names attachmentIds, so the rolled-back slot refuses it; the transport must resend it
+    // without attachments, and that resend must be accepted.
     expect(
-      refusals(),
-      "the rolled-back slot refuses a document the held bundle sends",
-    ).toEqual([]);
+      refusals().filter((refusal) =>
+        refusal.startsWith("SendFamilyChatMessage:"),
+      ),
+      "the rolled-back slot refused no SendFamilyChatMessage, so the rollback was not exercised",
+    ).not.toEqual([]);
+    // Another refused document's retry can still be in flight: wait for its answer.
+    await expect
+      .poll(() => unretriedRefusals(), {
+        message:
+          "a document the rolled-back slot refused was not retried and accepted",
+        timeout: RETRY_ANSWER_TIMEOUT_MS,
+      })
+      .toEqual([]);
     floorReplyId = await expectCommitted(page, delivery.body);
     // The subscription can answer after this step starts: wait for it, then expect no live refusal.
     await expectLiveServerAnswered("re-subscribed");

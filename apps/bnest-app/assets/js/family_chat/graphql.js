@@ -66,6 +66,16 @@ function mentionsAttachments(errors) {
 }
 
 /**
+ * Whether a document is a mutation. A mutation's header names its attachment variable, so stripping one line from it
+ * leaves an invalid document; transport.js resends a refused mutation itself.
+ * @param {string} query
+ * @returns {boolean}
+ */
+function isMutation(query) {
+  return /^\s*mutation\b/u.test(query);
+}
+
+/**
  * @param {string} query
  * @returns {string}
  */
@@ -101,10 +111,15 @@ export async function request(query, variables) {
     method: "POST",
   });
   const payload = await responseBody(response);
-  // A slot rolled back to before photos existed refuses any document
-  // naming attachmentIds. Retry once without the field (and its variable):
-  // the caller reads a missing attachmentIds as no photos.
-  if (mentionsAttachments(payload.errors) && query.includes("attachmentIds")) {
+  // A slot rolled back to before photos existed refuses any query naming
+  // attachmentIds. Retry the query once without the field (and its variable):
+  // the caller reads a missing attachmentIds as no photos. A mutation is not
+  // retried here; its caller resends it without attachments.
+  if (
+    mentionsAttachments(payload.errors) &&
+    query.includes("attachmentIds") &&
+    !isMutation(query)
+  ) {
     const { attachmentIds: _dropped, ...rest } = variables;
     const retry = await fetch(GRAPHQL_PATH, {
       body: JSON.stringify({
@@ -129,6 +144,7 @@ export async function request(query, variables) {
  *   socket: PhxSocket | null,
  *   controlChannel: PhxChannel | null,
  *   hasOpenedBefore: boolean,
+ *   disconnectListeners: Set<() => void>,
  *   reconnectListeners: Set<() => void>,
  * }} SubscriptionState
  */
@@ -147,6 +163,7 @@ function createSubscriptionState(connectSocket) {
   return {
     connectSocket,
     controlChannel: null,
+    disconnectListeners: new Set(),
     hasOpenedBefore: false,
     reconnectListeners: new Set(),
     socket: null,
@@ -175,6 +192,16 @@ async function ensureControlChannel(state) {
       }
     }
     state.hasOpenedBefore = true;
+  });
+  // A drop is reported as soon as the socket closes, ahead of the reopen. A socket the room has closed itself reports
+  // late, after `close` let it go, and is not a drop.
+  socket.onClose(() => {
+    if (state.socket !== socket || !state.hasOpenedBefore) {
+      return;
+    }
+    for (const listener of state.disconnectListeners) {
+      listener();
+    }
   });
   socket.connect();
 
@@ -304,6 +331,7 @@ function createDocAttempt(channel, activeSocket, variables, onData) {
 /**
  * @typedef {object} LifecycleMethods
  * @property {() => void} close
+ * @property {(listener: () => void) => () => void} onDisconnect
  * @property {(listener: () => void) => () => void} onReconnect
  * @property {() => void} reconnectNow
  */
@@ -349,6 +377,15 @@ function createLifecycleMethods(state) {
       // reconnect -- closing must not leave a stale "already open once"
       // memory behind for it.
       state.hasOpenedBefore = false;
+    },
+
+    /**
+     * @param {() => void} listener
+     * @returns {() => void} unsubscribe
+     */
+    onDisconnect(listener) {
+      state.disconnectListeners.add(listener);
+      return () => state.disconnectListeners.delete(listener);
     },
 
     /**
