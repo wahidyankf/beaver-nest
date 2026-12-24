@@ -27,7 +27,7 @@ One PP page, starting at `Status: In progress`, with these sections in this orde
   - Contains: what executing it taught, routed before archival
 
 Its title starts with `Fix` and names the symptom, not the suspected cause:
-`OSEP-PP-2026-0012 - Fix gate skips renamed files`.
+`OSEP-TOL-XYZ-PP-2026-0012 - Fix gate skips renamed files`, where `XYZ` stands for a registered project code.
 
 ## What Makes Each Section Useful
 

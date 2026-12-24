@@ -19,3 +19,6 @@ Read such a plan as a PP, as follows:
 - A new gate verdict is recorded near the top of its document, below the status line.
 
 PP numbers are counted apart from TP numbers.
+
+The former ledger file, `docs/reference/technical-plan-ledger.md`, held no verdict row when removed; commit
+`569e831deb17ea5d8551c54ed359d627e7af3e7d` still holds it.
