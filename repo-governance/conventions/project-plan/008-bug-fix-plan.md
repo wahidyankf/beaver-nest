@@ -5,7 +5,8 @@ worth doing and what the result must do — the behaviour should not happen — 
 would only restate the report. What a cold executor still needs is the evidence, the cause, and the change.
 
 It is reserved for a defect that blocks the work in hand with no workaround. Any other defect in a consumed tool is
-filed as an issue, not a PP, under [Upstream Tool Defects](../../development/upstream-tool-defects.md). Any other
+recorded on its project's wiki `Defects` page, not as a PP, under
+[Upstream Tool Defects](../../development/upstream-tool-defects.md). Any other
 defect becomes a PP only when the owner asks, per [Bug Reports](../bug-reports.md#from-report-to-fix).
 
 ## Shape
@@ -15,7 +16,7 @@ One PP page, starting at `Status: In progress`, with these sections in this orde
 - **Bug Report**
   - Contains: every field [Bug Reports](../bug-reports.md) requires, the version and commit included
 - **Duplicate Check**
-  - Contains: each search of open issues, pull requests, and PPs, with its query and result
+  - Contains: each search of the `Defects` page, open issues, pull requests, and PPs, with its query and result
 - **Root Cause**
   - Contains: the mechanism that produces the symptom, with evidence a reviewer can check
 - **Solution**
@@ -54,8 +55,9 @@ state entry criteria, invariants, and exit criteria, as the [Delivery Contract](
 - **Authorization in the [plan lifecycle](../plan-lifecycle.md#authorization):** it needs no separate request when
   written under [Upstream Tool Defects](../../development/upstream-tool-defects.md), or when the owner asks. That
   standing request also directs its plan quality gate, its execution, its archival, and its release: once the PP
-  exists, run the gate on it, execute once its verdict is recorded, archive it on a permitting execution check, and
-  release the fix once its tests pass, without a further prompt.
+  exists, run the gate on it, execute only on a `PASS` or `PASS_WITH_FINDINGS` verdict, resolving non-blocking rows as
+  that standard says, archive it on a permitting execution check, and release the fix once its tests pass, without a
+  further prompt.
 
 Every other plan rule holds: the identifier, one status, no time estimates, the execution record, knowledge capture,
 and archival.

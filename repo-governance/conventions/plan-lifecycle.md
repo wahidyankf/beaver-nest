@@ -8,10 +8,10 @@ archival sequence are stated there once and are not restated here.
 
 A Project Plan (PP) in the oseplatform wiki is created or changed only when the owner asks; Plan mode never authorizes
 one. Below a PP, [two local tiers](project-plan/012-two-tiers-and-local-plans.md) need no such request, and an agent
-does not suggest a PP instead. The one standing request is
-[Upstream Tool Defects](../development/upstream-tool-defects.md): it covers a defect's issue and a blocking
-defect's [bug-fix plan](project-plan/008-bug-fix-plan.md) at the tool's owner, including that plan's quality gate,
-execution, archival, and release.
+does not suggest a PP instead. The one standing request is [Upstream Tool
+Defects](../development/upstream-tool-defects.md): it covers a defect's wiki record and a blocking defect's [bug-fix
+plan](project-plan/008-bug-fix-plan.md) at the tool's owner, including that plan's quality gate, execution, archival,
+and release.
 
 ## Scope of a Plan
 

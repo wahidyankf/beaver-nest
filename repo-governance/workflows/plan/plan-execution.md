@@ -10,7 +10,8 @@ to execute one. Read and update a PP only through `./retriever`, per the
 1. Select one input: a PP id at `Status: Ready` or `Status: In progress`, or a complete
    `local-tmp/plan-<slug>.md`. A manually invoked [quality-gate](../quality/plan-quality-gate.md) verdict on the PP's
    main page is advisory history; execution never runs the gate; a missing verdict records as
-   `plan-quality-gate: not run (manual-only)`. A local plan has no status, gate, or verdict. Resolve a PP's
+   `plan-quality-gate: not run (manual-only)`, save that a Bug-Fix Plan needs `PASS` or
+   `PASS_WITH_FINDINGS`. A local plan has no status, gate, or verdict. Resolve a PP's
    `Depends-on` line: each named plan at `Status: Done`, or stop, naming the unmet one.
 2. Enter the plan's declared `worktrees/<name>/` checkout before any file or Git mutation, initializing if new, passing
    the [integration path](../../conventions/integration-path.md) sync gate there — never a stale branch or the primary
