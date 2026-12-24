@@ -15,6 +15,12 @@ asking for approval, and the executor stops for the user only in the cases below
 
 The set is closed. A fifth case is not a new exception; it is one of these four, or it is not a stop.
 
+The set covers stops inside a started run. A run that cannot start, for an unmet `Depends-on` plan or an unclean tree,
+ends and names the cause. Planning's decision gates come before a run. A stop that another repository rule requires is
+the last case, such as asking whether to continue on an edited PP, under
+[Revisions and Verdicts](../../conventions/project-plan/011-revisions-and-verdicts.md), or an irreversible choice the
+plan does not settle, under [Last-Resort Questions](../../conventions/last-resort-questions.md).
+
 The last case keeps every step a repository rule reserves, such as
 [secret steps](../../conventions/public-repository-data-safety.md#agent-secret-access),
 [production data](../../conventions/production-data-access.md), and

@@ -12,8 +12,6 @@ when_to_use: >-
 [Required Documents](../../../../repo-governance/conventions/project-plan/001-required-documents.md). This table sits
 apart from the definition for the [Document Word Budget][catalog-document-word-budget].
 
-## Each Page Answers Its Own Question
-
 | Page      | Answers                           | Fails by                                    |
 | --------- | --------------------------------- | ------------------------------------------- |
 | main page | what is this and where do I start | duplicating the child pages                 |

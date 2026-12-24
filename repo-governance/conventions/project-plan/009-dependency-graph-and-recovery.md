@@ -46,18 +46,22 @@ an early reference pass.
 A recovery or rollback checkpoint runs only if something goes wrong, so it cannot be resolved like an ordinary one. Each
 one names:
 
-| Element   | Holds                                           |
-| --------- | ----------------------------------------------- |
-| trigger   | the observable condition that activates it      |
-| procedure | the exact steps, written before they are needed |
-| proof     | what shows the recovery restored a known state  |
+| Element        | Holds                                           |
+| -------------- | ----------------------------------------------- |
+| trigger        | the observable condition that activates it      |
+| decision owner | who judges that the trigger has fired           |
+| procedure      | the exact steps, written before they are needed |
+| proof          | what shows the recovery restored a known state  |
+
+Naming a decision owner adds no stop for a person; only
+[Executor Authority](../../development/planning-capabilities/004-executor-authority.md) does.
 
 It stays dormant until its trigger fires. At reconciliation it closes with one terminal disposition: executed, with its
 proof; or `Not triggered`, with the evidence that the trigger stayed false.
 
 ```markdown
-- [ ] Roll back the importer release. Trigger: error rate above the declared ceiling for ten minutes; procedure:
-      `<rollback-procedure-path>`; proof: the previous version serving traffic.
+- [ ] Roll back the importer release. Trigger: error rate above the declared ceiling for ten minutes; decision owner:
+      the run's executor; procedure: `<rollback-procedure-path>`; proof: the previous version serving traffic.
   > Not triggered, YYYY-MM-DD: the error rate stayed below the ceiling for the whole observation window;
   > `<metrics-evidence-path>`.
 ```

@@ -36,8 +36,9 @@ surprised the same way; its fix may be documentation.
    — per [Bug Reports](../conventions/bug-reports.md).
 3. **When a match exists, wait for it.** Link it from the current work, add to it what it lacks, and continue on a
    workaround. Repin once it lands, releasing it first per step 5 if no release carries it. Where the defect blocks the
-   work in hand with no workaround, a match already in repair leaves that work blocked on the link, and a match that is
-   only an open issue or a `Ready` PP becomes a bug-fix plan as in step 5.
+   work in hand with no workaround, a match already in repair leaves that work blocked on the link. A match that is only
+   an open issue or a `Ready` PP is not yet in repair: write the bug-fix plan of step 5, linking the match, and leave a
+   `Ready` PP's id, status, and pages unchanged.
 4. **When the defect has a workaround or does not block the work in hand, file it and continue.** Open an issue in the
    owner's tracker, or, where it has none, name it in the report to the user, with the report, the duplicate check, and
    the references, per [Bug Reports](../conventions/bug-reports.md). Write no Project Plan. Then resume the current work

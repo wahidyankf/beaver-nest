@@ -40,9 +40,9 @@ to execute one. Read and update a PP only through `./retriever`, per the
    lock: one `in_progress` per worktree, every compute node through one guard per
    [Resource-Aware Development](../../development/resource-aware-development.md) — a deferred guard queues: retry, never
    bypass or abandon. For each step, check its entry criteria, pass its checkpoints in order, verify its invariants,
-   then check its exit criteria. Failures block only downstream. Reorder only by revising the Delivery page or local
-   file; material changes re-pass a PP's quality gate. Legs of one PP run one at a time, per
-   [One Leg at a Time](../../conventions/project-plan/011-revisions-and-verdicts.md#one-leg-at-a-time).
+   then check its exit criteria. Failures block only downstream. Reorder only in the Delivery page or local file,
+   never changing outcome or acceptance; report a PP's gate verdict stale after a material change. Legs of one PP run
+   [one at a time](../../conventions/project-plan/011-revisions-and-verdicts.md#one-leg-at-a-time).
 2. Resolve each checkpoint atomically — tick it, on the Delivery page through `./retriever` with `--last-revision` or in
    the local file, and record outcome and proof, never batched ticks. Dated notes record product, change, surprise. Ship
    code in batched cycles — one RED plus one GREEN per batch, selection frozen — per
@@ -53,6 +53,7 @@ to execute one. Read and update a PP only through `./retriever`, per the
 5. Run required automation and manual AI journeys. For UI work, execute the exact-origin route, state, and viewport
    matrix after implementation, recording each pass or fail — inference never replaces it. Record only safe evidence.
 6. Fix every failure, pre-existing included; it explains, never exempts.
+   [Consumed-tool defects](../../development/upstream-tool-defects.md) follow that route.
 7. Apply all applicable rules; plans and task lists expand no authority.
 8. A degraded endpoint, exceeded routed-responsiveness budget, or incomplete cutover stops the line. Restore and verify
    the usable local and routed journey and numeric budget, record it in the plan, then resume.
@@ -83,8 +84,8 @@ unblockers. `fail`: technical error blocks; both stay.
 
 ## Complete and Archive
 
-Complete and archive a PP per [Completion and Archival](plan-execution-completion-and-archival.md). Close a local plan
-with [Dev Artifact Clean-Up](../maintenance/dev-artifact-clean-up.md).
+A PP follows [Completion and Archival](plan-execution-completion-and-archival.md); a local plan,
+[Dev Artifact Clean-Up](../maintenance/dev-artifact-clean-up.md).
 
 ## Pause Safety
 

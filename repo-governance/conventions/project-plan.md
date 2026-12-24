@@ -29,16 +29,22 @@ when the title does. Branch names, worktree paths, and `local-tmp/` folders use 
 
 ## Number Allocation
 
-Before creating a PP, list every current-year title of its collection's scope, reading every page:
+Before creating a PP, list every current-year title of its collection's scope, and the trash:
 
 ```text
-./retriever -o json outline documents search-titles "{SCOPE}-PP-{YYYY}-" --status-filter published,archived,draft
+./retriever -o json outline documents search-titles "{SCOPE}-PP-{YYYY}-" --status-filter published,archived,draft \
+  --limit 100 --offset 0
+./retriever -o json outline documents deleted --limit 100 --offset 0
 ```
+
+Each command returns one page. Raise `--offset` by 100 until a page holds fewer than 100 items. The first command
+covers published, archived, and draft pages, and exits `1` with an empty result when none matches. The second lists all
+trashed pages, so keep the titles that start with the prefix.
 
 The number is one more than the highest found, or `0001` when none is found. After the create, search that id again.
 When two PPs carry it, the one with the earlier Outline `createdAt` keeps it; the other writer stops and reports both to
-the owner, deleting neither. The search covers every page state the wiki keeps, trashed included. A number is never
-reused, so a PP is not permanently deleted.
+the owner, deleting neither. A number is never reused. The wiki may purge its trash, so an agent never deletes a PP's
+main page, neither to the trash nor with `--permanent`.
 
 ## Status
 

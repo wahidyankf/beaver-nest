@@ -1,7 +1,8 @@
 # Execution Review
 
-Execution review runs once, after every substantive delivery checkpoint is terminal and before archival begins. It is
-performed by [`plan-execution-check`](../../workflows/plan/plan-execution-check.md).
+Execution review runs once, after every substantive delivery checkpoint is terminal and before archival begins, with a
+closing pass that confirms the worktree's removal. It is performed by
+[`plan-execution-check`](../../workflows/plan/plan-execution-check.md).
 
 ## The Fixed Order
 

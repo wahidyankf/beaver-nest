@@ -16,7 +16,9 @@ produces findings that contradict each other.
 3. **Checklist evidence.** Does every passed checkpoint carry a result, and does the result match what the repository
    now contains?
 4. **Gates.** Did every declared gate run and return a terminal result, including the ones that returned findings?
-5. **Cleanup.** Are the task-owned artifacts gone, and is their absence proven rather than assumed?
+5. **Cleanup.** Are the task-owned artifacts gone, and is their absence proven rather than assumed? The plan's worktree
+   and branches go after the first pass, and a closing pass confirms their removal, per
+   [Completion and Archival](plan-execution-completion-and-archival.md).
 6. **Knowledge capture.** Is every Learnings entry resolved to a durable owner or discarded with a reason?
 7. **Design Documents.** Do the affected Design Documents, including Deployment, the collection's System Landscape,
    and `specs/apps/**/architecture.md` files describe the system as this PP's work left it, or does the
@@ -31,7 +33,12 @@ A missing past record alone is not a finding.
 ## Exit
 
 One terminal verdict is recorded on the PP's main page. Archival, setting `Status: Done`, proceeds only on a verdict
-that permits it.
+that permits it:
+
+- `PASS` permits it;
+- `PASS_WITH_FINDINGS` permits it only when no open finding is one that
+  [blocks archival](#archival-is-blocked-not-warned), and each open finding is recorded with an owner; and
+- `FAIL` and `BLOCKED` never permit it, unlike the advisory verdicts of a quality gate.
 
 ## Archival Is Blocked, Not Warned
 

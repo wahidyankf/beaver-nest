@@ -32,9 +32,10 @@ decisions. Per Portable Tiers, what a wrong answer costs settles the tier at `pl
 
 1. Read the unit's text and the pages it cites in the Project Plan, through `./retriever`, or in the local plan file;
    mirror unticked checkpoints as tasks, per [Task Tracking](../repo-governance/conventions/task-tracking.md).
-2. Pass the checkpoints in order, each with its proof, and record the evidence it names in the plan. Check the PP's
-   revision before each write, starting from the brief's, and report the revision of the last write in every stop
-   report, per [Revisions and Verdicts](../repo-governance/conventions/project-plan/011-revisions-and-verdicts.md).
+2. Pass the checkpoints in order, each with its proof, and record the evidence it names in the plan. For a PP, check
+   its revision before each write, starting from the brief's, and report the revision of the last write in every stop
+   report, per [Revisions and Verdicts](../repo-governance/conventions/project-plan/011-revisions-and-verdicts.md). A
+   local plan file has no revision.
 3. Send every code or declarative-configuration edit to the fitting `swe-*` agent, per
    [SWE Delegation](../repo-governance/conventions/swe-delegation.md). Without spawn tools, the harness exception
    applies: small mechanical work directly, deviation recorded.
@@ -71,11 +72,11 @@ caller runs leak review and review rows with an execution-tier read-only checker
 - **Settled decisions:** before returning a blocker, search the decision records, the brief, and standing rules; apply a
   settled one, record it, report after. Only a genuinely irreversible choice with more than one defensible answer
   returns as a blocker. Open design goes to [SWE Architect](swe-architect.md) via the caller.
-- **Hand-off state:** five lines under the unit on the Delivery page: head sha, done, in flight, next checkpoint,
-  blockers, verified against `git log` and `git status` on takeover. Rewrite on every stop; after
-  `pp-revision-changed`, the stop report carries it instead.
-- **Brief:** names the phase, repository, leg, new decisions, and the orchestrator's recorded PP revision. General rules
-  live here, not tool or machine quirks.
+- **Hand-off state:** five lines under the unit on the Delivery page, or in the local plan file's Notes: head sha, done,
+  in flight, next checkpoint, blockers, verified against `git log` and `git status` on takeover. Rewrite on every stop;
+  after `pp-revision-changed`, the stop report carries it instead.
+- **Brief:** names the phase, repository, leg, new decisions, and, for a PP, the orchestrator's recorded revision.
+  General rules live here, not tool or machine quirks.
 
 ## Blockers
 
