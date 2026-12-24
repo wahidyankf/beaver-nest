@@ -76,7 +76,9 @@ applies unchanged. This gate adds no row.
 | `FAIL`               | gives each open blocking row an owner, as the contract lists, continues             |
 | `BLOCKED`            | records the cause (tooling, input-changed, or unavailable), then acts as for `FAIL` |
 
-No verdict stops the caller, and none authorizes execution, a commit, or a push. The verdict is recorded on the PP's
+No verdict stops the caller, and none authorizes execution, a commit, or a push. A
+[Bug-Fix Plan](../../conventions/project-plan/008-bug-fix-plan.md) executes only on `PASS` or `PASS_WITH_FINDINGS`, per
+[Upstream Tool Defects](../../development/upstream-tool-defects.md). The verdict is recorded on the PP's
 main page, as a [gate verdict entry](../../conventions/project-plan/011-revisions-and-verdicts.md#gate-verdict-entry),
 with evidence such as `2 cycles, 3 LOW open`.
 
