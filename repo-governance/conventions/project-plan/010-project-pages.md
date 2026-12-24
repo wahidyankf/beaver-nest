@@ -5,14 +5,15 @@
 ## Order
 
 Each project in the oseplatform wiki has three child documents, in this order: `Introduction`, `Design Documents`, and
-`Project Plan`. A project with a recorded upstream defect adds `Defects` after them, with one child page per defect, per
-[Upstream Tool Defects](../../development/upstream-tool-defects.md). `Design Documents` holds `Context`, `Container`,
-`Component`, then one `Deployment - <environment>` page per environment documented in the repository. Production comes
-first, then environments in reverse promotion order, with CI last when a workflow actually runs the application. A
-collection of two or more projects has a `System Landscape` under the collection's first child, `Introduction`. A
-retired environment or Landscape carries `Status: retired` on its first line and keeps its position until the owner
-approves removal. PP statuses follow the [Project Plan status rule](../project-plan.md#status). An existing `Technical
-Plan` section is read as `Project Plan`, per [Earlier Technical Plans](013-earlier-technical-plans.md).
+`Project Plan`, plus a fourth, `Defects`, after them only where an upstream defect is recorded against the project, with
+one child page per defect, per [Upstream Tool Defects](../../development/upstream-tool-defects.md). `Design Documents`
+holds `Context`, `Container`, `Component`, then one `Deployment - <environment>` page per environment documented in the
+repository. Production comes first, then environments in reverse promotion order, with CI last when a workflow actually
+runs the application. A collection of two or more projects has a `System Landscape` under the collection's first child,
+`Introduction`. A retired environment or Landscape carries `Status: retired` on its first line and keeps its position
+until the owner approves removal. PP statuses follow the [Project Plan status rule](../project-plan.md#status). An
+existing `Technical Plan` section is read as `Project Plan`, per [Earlier Technical
+Plans](013-earlier-technical-plans.md).
 
 `Project Plan` holds the project's PPs in ascending identifier order, earlier TPs first. After creating a PP, the
 plan-maker reads the parent's children, moves the new PP to its sorted position using the

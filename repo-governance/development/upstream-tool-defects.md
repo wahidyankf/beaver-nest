@@ -39,8 +39,9 @@ surprised the same way; its fix may be documentation.
    that page where only an issue or pull request exists, and continue on a workaround. Repin once it lands, releasing it
    first per step 5 if no release carries it. Where the defect blocks the work in hand with no workaround, a match
    already in repair leaves that work blocked on the link. A match that is only a defect page, an open issue, or a
-   `Ready` PP is not yet in repair: write the bug-fix plan of step 5, linking the match, and leave a `Ready` PP's id,
-   status, and pages unchanged.
+   `Ready` PP is not yet in repair: write the bug-fix plan of step 5, linking the match. Leave a `Ready` PP's id,
+   status, and pages unchanged, and name it in the report to the owner. It is no way around the gate: the standing
+   request does not cover executing it, and it executes only on its own latest `PASS` or `PASS_WITH_FINDINGS` verdict.
 4. **When the defect has a workaround or does not block the work in hand, record it and continue.** Create one child
    page under the `Defects` page of the tool's project, titled with a short name of the defect, holding the report, the
    duplicate check, and the references, per [Bug Reports](../conventions/bug-reports.md). Create the `Defects` page
@@ -52,8 +53,9 @@ surprised the same way; its fix may be documentation.
    plan](../conventions/project-plan/008-bug-fix-plan.md) as a PP in the owner project's Project Plan section,
    researching the cause and the solution and citing every source. Create it before any fix lands and run the plan
    quality gate on it. Execute it only on a `PASS` or `PASS_WITH_FINDINGS` verdict, resolving each non-blocking row
-   where that makes sense and otherwise recording the reason; never execute on `FAIL` or `BLOCKED`. Execute it through
-   the owner's delivery, regression test first. Once that test and the owner's full release gate pass on the exact
+   where that makes sense and otherwise recording the reason; never execute on `FAIL` or `BLOCKED`. The latest verdict
+   governs, and a material change to the plan or the fix scope voids it: run the gate again. Execute it through the
+   owner's delivery, regression test first. Once that test and the owner's full release gate pass on the exact
    revision, release the fix through the owner's release process without a further prompt, skipping no step, and repin
    every consumer.
 
@@ -77,6 +79,6 @@ work that found the defect continues on a workaround rather than absorbing the f
 | FERRET | `ferret.lock` | [ose-public](https://github.com/wahidyankf/ose-public), `apps/ferret-cli` |
 
 Each owner's route is a pull request to its `origin/main`; a defect's bug-fix plan follows that owner's own plan rules.
-This repository records defects in the oseplatform wiki. Adopting this standard is the standing request under which a
-defect's wiki record, a blocking defect's bug-fix plan, and a merged fix's release once its tests pass need no further
-authorization.
+This repository has a wiki, the oseplatform wiki, so its defect records and Bug-Fix Plans live there, never in local
+files. Adopting this standard is the standing request under which a defect's wiki record, a blocking defect's bug-fix
+plan, and a merged fix's release once its tests pass need no further authorization.

@@ -54,10 +54,10 @@ state entry criteria, invariants, and exit criteria, as the [Delivery Contract](
   there is nothing to interview about.
 - **Authorization in the [plan lifecycle](../plan-lifecycle.md#authorization):** it needs no separate request when
   written under [Upstream Tool Defects](../../development/upstream-tool-defects.md), or when the owner asks. That
-  standing request also directs its plan quality gate, its execution, its archival, and its release: once the PP
-  exists, run the gate on it, execute only on a `PASS` or `PASS_WITH_FINDINGS` verdict, resolving non-blocking rows as
-  that standard says, archive it on a permitting execution check, and release the fix once its tests pass, without a
-  further prompt.
+  standing request also directs its plan quality gate, its execution, its archival, and its release: once the PP exists,
+  run the gate on it, execute only on a `PASS` or `PASS_WITH_FINDINGS` verdict, resolving non-blocking rows as Upstream
+  Tool Defects step 5 says, archive it on a permitting execution check, and release the fix once its tests pass, without
+  a further prompt.
 
 Every other plan rule holds: the identifier, one status, no time estimates, the execution record, knowledge capture,
 and archival.
