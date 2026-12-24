@@ -208,9 +208,13 @@ function nextTurn() {
  * Runs the full ordered reconnect sequence once Caddy has routed a
  * replacement slot (tech-doc 003).
  *
+ * `mayResume` is asked when the sequence ends; the drain resumes only if it
+ * answers yes, so a caller that has seen a newer drop can keep the queue held.
+ *
  * @param {ReturnType<typeof createReconnect>} reconnect
+ * @param {{mayResume?: () => boolean}} [hooks]
  */
-export async function promoteSlot(reconnect) {
+export async function promoteSlot(reconnect, { mayResume = () => true } = {}) {
   reconnect.pauseDrainStep();
   await nextTurn();
   // Resumed whether or not the rest finished: a catch-up that gave up would
@@ -225,7 +229,9 @@ export async function promoteSlot(reconnect) {
     await reconnect.catchUpQueryStep(myGeneration);
     await reconnect.mergeByServerIdStep();
   } finally {
-    reconnect.resumeDrainStep();
+    if (mayResume()) {
+      reconnect.resumeDrainStep();
+    }
     await nextTurn();
   }
 }

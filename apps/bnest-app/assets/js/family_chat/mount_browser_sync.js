@@ -209,22 +209,24 @@ export function bindReconnectCallbacks(room, subscriptionClient) {
 }
 
 /**
- * The longest a dropped socket holds the outbox while it reopens: the time a replacement slot has to take over and be
- * caught up with. Past it the queue goes out over HTTP, so a socket that never returns cannot strand a message, or
- * hide from the member that their sign-in ended.
+ * The longest a dropped socket holds the outbox before it reopens. Past it the queue goes out over HTTP, so a socket
+ * that never returns cannot strand a message, or hide from the member that their sign-in ended. A reopened socket ends
+ * the limit: the replacement's subscribe and catch-up are not capped, so a replacement that never subscribes holds the
+ * queue for as long as it does not.
  */
 export const RECONNECT_HOLD_MS = 10_000;
 
 /**
  * @param {MountableRoom["reconnect"]} reconnect
+ * @param {() => boolean} mayResume
  * @returns {Promise<void>}
  */
-async function promoteQuietly(reconnect) {
+async function promoteQuietly(reconnect, mayResume) {
   try {
-    await promoteSlot(reconnect);
+    await promoteSlot(reconnect, { mayResume });
   } catch {
-    // A promotion that gave up has already resumed the drain; the next
-    // reconnect runs the sequence again, so there is nothing more to do here.
+    // A promotion that gave up has already settled the drain: it resumed it, or left it held by a newer drop, whose
+    // own limit or promotion releases it. The next reconnect runs the sequence again, so there is nothing more to do.
   }
 }
 
@@ -237,28 +239,36 @@ async function promoteQuietly(reconnect) {
  * @param {SubscriptionClient} subscriptionClient
  */
 export function wireSocketRecovery(room, subscriptionClient) {
-  // Set from the first drop until the socket reopens. Every failed attempt in between closes again, and must neither
-  // restart the time limit nor hold a queue the limit has already released.
-  /** @type {{timer: unknown} | null} */
-  let outage = null;
+  // `outage` is set from the first drop until the socket reopens. Every failed attempt in between closes again, and must
+  // neither restart the time limit nor hold a queue the limit has released. `newest` numbers the latest drop or reopen:
+  // a promotion resumes the queue only while no newer drop or reopen has begun, so an older promotion never releases a
+  // queue that a newer drop is holding.
+  let outage = false;
+  /** @type {unknown} */
+  let hold = null;
+  let newest = 0;
+
   subscriptionClient.onDisconnect(() => {
     if (outage) {
       return;
     }
+    outage = true;
+    newest += 1;
     room.outbox.pauseDrain();
-    outage = {
-      timer: room.clock.setTimer(
-        () => room.outbox.resumeDrain(),
-        RECONNECT_HOLD_MS,
-      ),
-    };
+    hold = room.clock.setTimer(() => {
+      hold = null;
+      room.outbox.resumeDrain();
+    }, RECONNECT_HOLD_MS);
   });
   subscriptionClient.onReconnect(() => {
-    if (outage) {
-      room.clock.clearTimer(outage.timer);
-      outage = null;
+    if (hold !== null) {
+      room.clock.clearTimer(hold);
+      hold = null;
     }
-    void promoteQuietly(room.reconnect);
+    outage = false;
+    newest += 1;
+    const run = newest;
+    void promoteQuietly(room.reconnect, () => run === newest);
   });
 }
 
