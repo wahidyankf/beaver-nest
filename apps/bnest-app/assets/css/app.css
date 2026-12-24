@@ -2838,7 +2838,7 @@ body:has(.family-chat-shell) {
    * blocked state: the room must still say that notifications are blocked (family_chat.feature, BN-FAM-23). */
   .family-chat-push:has(.family-chat-push-control:disabled):not(
       :has(.family-chat-push-disable:not([hidden]))
-    ):not(:has(.family-chat-push-control[aria-label="Notifications blocked"])) {
+    ):not(:has(.family-chat-push-control[data-push-state="denied"])) {
     display: none;
   }
 }

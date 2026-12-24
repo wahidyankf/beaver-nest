@@ -54,6 +54,9 @@ import {
 // had just booted; that returned `Internal Server Error` often enough to make
 // the scenario worthless. The proof does not need a second member.
 
+// The live server answers a refused document's retry within this time.
+const RETRY_ANSWER_TIMEOUT_MS = 15_000;
+
 /** The message seeded while the newer version is live: the reloaded held page must render it. */
 let seededId = "";
 /** The reply committed after the rollback -- the one the earlier revision itself answered. */
@@ -145,10 +148,14 @@ Then("the room loads", async ({ page, heldPage }) => {
     }
   }
   // A document the rolled-back schema refuses is answered with its GraphQL errors, and its retry must be accepted.
-  expect(
-    unretriedRefusals(),
-    "a document the rolled-back schema refused was not retried and accepted",
-  ).toEqual([]);
+  // That retry can still be in flight when this step starts: wait for it.
+  await expect
+    .poll(() => unretriedRefusals(), {
+      message:
+        "a document the rolled-back schema refused was not retried and accepted",
+      timeout: RETRY_ANSWER_TIMEOUT_MS,
+    })
+    .toEqual([]);
   // The subscription can answer after this step starts: wait for it, then expect no live refusal.
   await expectLiveServerAnswered(
     heldPage.rolledBack ? "re-subscribed" : "replayed",
@@ -290,10 +297,14 @@ When(
       ),
       "the rolled-back slot refused no SendFamilyChatMessage, so the rollback was not exercised",
     ).not.toEqual([]);
-    expect(
-      unretriedRefusals(),
-      "a document the rolled-back slot refused was not retried and accepted",
-    ).toEqual([]);
+    // Another refused document's retry can still be in flight: wait for its answer.
+    await expect
+      .poll(() => unretriedRefusals(), {
+        message:
+          "a document the rolled-back slot refused was not retried and accepted",
+        timeout: RETRY_ANSWER_TIMEOUT_MS,
+      })
+      .toEqual([]);
     floorReplyId = await expectCommitted(page, delivery.body);
     // The subscription can answer after this step starts: wait for it, then expect no live refusal.
     await expectLiveServerAnswered("re-subscribed");

@@ -141,3 +141,19 @@ describe("wirePushControls: the enable control", () => {
     expect(requests).toHaveLength(before);
   });
 });
+
+describe("wirePushControls: the state each control is marked with", () => {
+  it.each([
+    [CONTROL_TEXT.OFF, "off"],
+    [CONTROL_TEXT.ON, "on"],
+    [CONTROL_TEXT.DENIED, "denied"],
+    [CONTROL_TEXT.REQUIRES_INSTALL, "requires-install"],
+    [CONTROL_TEXT.UNSUPPORTED, "unsupported"],
+  ])("marks a control showing %s with the state %s", (text, state) => {
+    const { room } = roomIn(text);
+    const elements = controls();
+    wirePushControls(asDouble<never>(room), asDouble<never>(elements));
+
+    expect(elements.pushControl.dataset["pushState"]).toBe(state);
+  });
+});

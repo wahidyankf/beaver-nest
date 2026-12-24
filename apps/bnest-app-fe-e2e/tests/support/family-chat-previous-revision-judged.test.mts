@@ -232,3 +232,124 @@ await test("a refused document whose retry is accepted leaves no refusal unretri
 
   assert.deepEqual(wire.unretriedRefusals(), []);
 });
+
+/**
+ * A live answer that has not come back yet, and the function that delivers it.
+ * @returns {{answer: Promise<FakeLive>, settle: (live: FakeLive) => void}} The answer and its settler.
+ */
+function laterAnswer(): {
+  answer: Promise<FakeLive>;
+  settle: (live: FakeLive) => void;
+} {
+  const resolver: { settle?: (live: FakeLive) => void } = {};
+  const answer = new Promise<FakeLive>((resolve) => {
+    resolver.settle = resolve;
+  });
+  return {
+    answer,
+    settle: (live: FakeLive) => {
+      assert.ok(resolver.settle, "the answer was not awaited");
+      resolver.settle(live);
+    },
+  };
+}
+
+await test("an accepted answer sent before a refusal does not settle that refusal", async () => {
+  const { http } = await judgedPage();
+  await http(httpRequest(documentOf("FamilyChatMessages")));
+  await http({
+    ...httpRequest("query FamilyChatMessages { notInTheFrozenSchema }"),
+    fulfill: () => "fulfilled",
+  });
+
+  assert.equal(wire.unretriedRefusals().length, 1);
+});
+
+await test("an accepted answer still in flight when a refusal is sent does not settle that refusal", async () => {
+  const { http } = await judgedPage();
+  const late = laterAnswer();
+  const pending = http({
+    ...httpRequest(documentOf("FamilyChatMessages")),
+    fetch: async () => late.answer,
+  });
+  await http({
+    ...httpRequest("query FamilyChatMessages { notInTheFrozenSchema }"),
+    fulfill: () => "fulfilled",
+  });
+
+  late.settle(cleanAnswer);
+  await pending;
+
+  assert.equal(wire.unretriedRefusals().length, 1);
+});
+
+await test("two refusals need two accepted retries; one retry settles one of them", async () => {
+  const { http } = await judgedPage();
+  const refused = {
+    ...httpRequest("query FamilyChatMessages { notInTheFrozenSchema }"),
+    fulfill: () => "fulfilled",
+  };
+  await http(refused);
+  await http(refused);
+  await http(httpRequest(documentOf("FamilyChatMessages")));
+
+  assert.equal(wire.unretriedRefusals().length, 1);
+});
+
+await test("over the socket, a refused push is answered with an error and never sent to the server", async () => {
+  const { ws } = await judgedPage();
+  ws.fromPage(
+    frame("1", "7", CONTROL_TOPIC, "doc", {
+      query: "query FamilyChatMessages { notInTheFrozenSchema }",
+      variables: { roomSlug: ROOM },
+    }),
+  );
+
+  assert.deepEqual(
+    ws.sent.toServer,
+    [],
+    "the refused push reached the live server",
+  );
+  assert.equal(ws.sent.toPage.length, 1);
+  const [refusal] = wire.refusals();
+  const reason = (refusal ?? "").replace(/^FamilyChatMessages: /u, "");
+  assert.equal(
+    ws.sent.toPage[0],
+    frame("1", "7", CONTROL_TOPIC, "phx_reply", {
+      response: { errors: [{ message: reason }] },
+      status: "error",
+    }),
+  );
+  assert.match(reason, /notInTheFrozenSchema/u);
+  assert.equal(wire.refusals().length, 1);
+  assert.equal(wire.unretriedRefusals().length, 1);
+});
+
+await test("over the socket, an ok reply to the retry settles the refusal", async () => {
+  const { ws } = await judgedPage();
+  ws.fromPage(
+    frame("1", "7", CONTROL_TOPIC, "doc", {
+      query: "query FamilyChatMessages { notInTheFrozenSchema }",
+      variables: { roomSlug: ROOM },
+    }),
+  );
+  ws.fromPage(
+    frame("1", "8", CONTROL_TOPIC, "doc", {
+      query: documentOf("FamilyChatMessages"),
+      variables: { roomSlug: ROOM },
+    }),
+  );
+  assert.equal(
+    ws.sent.toServer.length,
+    1,
+    "the retry was not sent to the server",
+  );
+  assert.equal(wire.unretriedRefusals().length, 1);
+
+  ws.fromServer(
+    frame("1", "8", CONTROL_TOPIC, "phx_reply", { response: {}, status: "ok" }),
+  );
+
+  assert.deepEqual(wire.unretriedRefusals(), []);
+  assert.deepEqual(wire.liveRefusals(), []);
+});

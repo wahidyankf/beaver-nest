@@ -7,6 +7,7 @@
 import { request as graphqlRequest } from "./graphql.js";
 import {
   COMPACT_TEXT,
+  CONTROL_STATE,
   CONTROL_TEXT,
   DISABLE_COMPACT_TEXT,
   DISABLE_TEXT,
@@ -208,6 +209,7 @@ export function wirePushControls(room, elements) {
     const text = room.push.controlText();
     elements.pushControl.textContent = COMPACT_TEXT[text];
     elements.pushControl.setAttribute("aria-label", text);
+    elements.pushControl.dataset["pushState"] = CONTROL_STATE[text];
     elements.pushControl.disabled = text !== CONTROL_TEXT.OFF;
     elements.pushDisable.textContent = DISABLE_COMPACT_TEXT;
     elements.pushDisable.setAttribute("aria-label", DISABLE_TEXT);

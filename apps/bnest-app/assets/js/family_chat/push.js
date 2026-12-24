@@ -24,6 +24,16 @@ export const COMPACT_TEXT = Object.freeze({
   [CONTROL_TEXT.OFF]: "Enable",
 });
 
+// The stable key of each control text, set on the control as `data-push-state`. The stylesheet reads the key, so a
+// reworded label never changes which state the rules see.
+export const CONTROL_STATE = Object.freeze({
+  [CONTROL_TEXT.DENIED]: "denied",
+  [CONTROL_TEXT.OFF]: "off",
+  [CONTROL_TEXT.ON]: "on",
+  [CONTROL_TEXT.REQUIRES_INSTALL]: "requires-install",
+  [CONTROL_TEXT.UNSUPPORTED]: "unsupported",
+});
+
 // The second push action's full name and its short header label, kept next
 // to CONTROL_TEXT so the same compact/full contract covers both controls.
 export const DISABLE_TEXT = "Turn off";
