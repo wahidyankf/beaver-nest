@@ -1,9 +1,9 @@
 # Project Plan Convention
 
-A Project Plan (PP) is a durable, checkable record of intended work. It exists so that someone who was not present when
-the work was designed, including a cold executor picking it up months later, can carry it out, verify it, and know when
-it is finished. Every wiki plan the modules below describe is a PP: a formal plan or a Bug-Fix Plan. Smaller work uses a
-local tier, per [Two Tiers and Local Plans](project-plan/012-two-tiers-and-local-plans.md).
+A Project Plan (PP) is a durable, checkable record of intended work. It exists so that someone absent from its design,
+even a cold executor months later, can carry it out, verify it, and know when it is finished. Every wiki plan the
+modules below describe is a PP: a formal plan or a Bug-Fix Plan. Smaller work uses a local tier, per [Two Tiers and
+Local Plans](project-plan/012-two-tiers-and-local-plans.md).
 
 ## Where a PP Lives
 
@@ -21,15 +21,25 @@ that, creates and updates run without a dry run or an approval question; a delet
 
 ## Identifier
 
-The title is `{SCOPE}-PP-{YYYY}-{NNNN} - {outcome}`. `{SCOPE}` is the code of the wiki collection that holds the plan:
-`WKFP` for WKF Projects, `OSEP` for OSE Projects, `VACTIP` for Vacti Projects. `{YYYY}` is the year the PP is created.
-`{NNNN}` is a four-digit zero-padded number, counted per collection and per year. An example is
-`OSEP-PP-2026-0007 - Retire the legacy importer`. The id is the `{SCOPE}-PP-{YYYY}-{NNNN}` part. It never changes, even
-when the title does. Branch names, worktree paths, and `local-tmp/` folders use its lowercase form.
+The title is `{SCOPE}-PP-{YYYY}-{NNNN} - {outcome}`. `{SCOPE}` is one of:
+
+- `{COLLECTION}-GEN` for a plan that spans more than one project, whatever their categories.
+- `{COLLECTION}-{CATEGORY}-{PROJECT}` for one project's plan.
+
+`{COLLECTION}` is the wiki collection that holds the plan: `WKFP` (WKF Projects), `OSEP` (OSE Projects), or `VACTIP`
+(Vacti Projects). `{CATEGORY}` is `APP` (application or product), `TOL` (tool, library, or CLI), `SIT` (site), or `INF`
+(infrastructure). `{PROJECT}` is a three-letter code, registered on the wiki page `Project Plans` of The Blueprint
+before the project's first plan. Never invent one, and copy no registry row here.
+
+`{YYYY}` is the year the PP is created. `{NNNN}` is a four-digit zero-padded number, counted per `{SCOPE}` and year from
+`0001`. Examples are `OSEP-GEN-PP-2026-0007 - Retire the legacy importer` and `OSEP-TOL-XYZ-PP-2026-0001`. The id is the
+`{SCOPE}-PP-{YYYY}-{NNNN}` part. It never changes, even when the title does, save per
+[Identifiers](project-plan/014-identifiers.md). Branch names, worktree paths, and `local-tmp/` folders use its lowercase
+form.
 
 ## Number Allocation
 
-Before creating a PP, list every current-year title of its collection's scope, and the trash:
+Before creating a PP, list every current-year title of its `{SCOPE}`, and the trash:
 
 ```text
 ./retriever -o json outline documents search-titles "{SCOPE}-PP-{YYYY}-" --status-filter published,archived,draft \
@@ -41,7 +51,7 @@ Each command returns one page. Raise `--offset` by 100 until a page holds fewer 
 covers published, archived, and draft pages, and exits `1` with an empty result when none matches. The second lists all
 trashed pages, so keep the titles that start with the prefix.
 
-The number is one more than the highest found, or `0001` when none is found. After the create, search that id again.
+The number is the highest found plus one, or `0001` when none is. After the create, search that id again.
 When two PPs carry it, the one with the earlier Outline `createdAt` keeps it; the other writer stops and reports both to
 the owner, deleting neither. A number is never reused. The wiki may purge its trash, so an agent never deletes a PP's
 main page, neither to the trash nor with `--permanent`.
@@ -73,10 +83,8 @@ repository file, commit, and pull request that names a PP, under
 ## Revisions and Gate Verdicts
 
 Every write to a PP page returns a revision number, which gates and execution use to detect an edit by someone else.
-Each gate verdict is recorded on the PP's main page, and no tracked file holds verdicts.
-[Revisions and Verdicts](project-plan/011-revisions-and-verdicts.md) is the one definition of both. The former ledger
-file, `docs/reference/technical-plan-ledger.md`, held no verdict row when removed; commit
-`569e831deb17ea5d8551c54ed359d627e7af3e7d` still holds it.
+Each gate verdict is recorded on the PP's main page, and no tracked file holds verdicts. [Revisions and
+Verdicts](project-plan/011-revisions-and-verdicts.md) is the one definition of both.
 
 ## Earlier Technical Plans
 
@@ -98,6 +106,7 @@ A plan titled `TP-{YYYY}-{NNNN}` keeps that id until the owner renames it. Read 
 11. [Revisions and Verdicts](project-plan/011-revisions-and-verdicts.md)
 12. [Two Tiers and Local Plans](project-plan/012-two-tiers-and-local-plans.md)
 13. [Earlier Technical Plans](project-plan/013-earlier-technical-plans.md)
+14. [Identifiers](project-plan/014-identifiers.md)
 
 ## Source
 

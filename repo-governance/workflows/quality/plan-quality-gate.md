@@ -91,7 +91,7 @@ committed; only the verdict reaches the PP's main page.
 ## Example Usage
 
 ```text
-Run plan-quality-gate on OSEP-PP-2026-0007 with mode normal.
+Run plan-quality-gate on OSEP-GEN-PP-2026-0007 with mode normal.
 ```
 
 ## Related Workflows
