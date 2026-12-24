@@ -193,3 +193,42 @@ await test("after the rollback, only the re-subscribed subscription's answer sat
     true,
   );
 });
+
+await test("a document the rolled-back schema refuses is answered with its GraphQL errors, never sent live", async () => {
+  const { http } = await judgedPage();
+  const bodies: string[] = [];
+  let asked = 0;
+  const route: FakeRoute = {
+    ...httpRequest("query FamilyChatMessages { notInTheFrozenSchema }"),
+    fetch: async () => {
+      asked += 1;
+      return cleanAnswer;
+    },
+    fulfill: (options) => {
+      if ("body" in options) {
+        bodies.push(options.body);
+      }
+      return "fulfilled";
+    },
+  };
+
+  await http(route);
+
+  assert.equal(asked, 0, "the live server was asked a refused document");
+  assert.equal(bodies.length, 1);
+  assert.match(bodies[0] ?? "", /"errors"/u);
+  assert.match(bodies[0] ?? "", /notInTheFrozenSchema/u);
+});
+
+await test("a refused document whose retry is accepted leaves no refusal unretried", async () => {
+  const { http } = await judgedPage();
+  await http({
+    ...httpRequest("query FamilyChatMessages { notInTheFrozenSchema }"),
+    fulfill: () => "fulfilled",
+  });
+  assert.equal(wire.unretriedRefusals().length, 1);
+
+  await http(httpRequest(documentOf("FamilyChatMessages")));
+
+  assert.deepEqual(wire.unretriedRefusals(), []);
+});

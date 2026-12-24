@@ -30,6 +30,7 @@ import {
   refusals,
   routeGraphqlWire,
   sendPreviousBundleDocuments,
+  unretriedRefusals,
 } from "../support/family-chat-previous-revision";
 import {
   navigationCount,
@@ -143,9 +144,10 @@ Then("the room loads", async ({ page, heldPage }) => {
       ).toBeGreaterThan(0);
     }
   }
+  // A document the rolled-back schema refuses is answered with its GraphQL errors, and its retry must be accepted.
   expect(
-    refusals(),
-    "the rolled-back schema refuses a held page document",
+    unretriedRefusals(),
+    "a document the rolled-back schema refused was not retried and accepted",
   ).toEqual([]);
   // The subscription can answer after this step starts: wait for it, then expect no live refusal.
   await expectLiveServerAnswered(
@@ -269,15 +271,28 @@ When(
       "hidden",
       /.*/u,
     );
-    const sent = page.waitForResponse((response) =>
-      (response.request().postData() ?? "").includes("SendFamilyChatMessage"),
+    // The first send is refused by the rolled-back slot and answered with GraphQL errors, which carry no revision
+    // header; the accepted resend is the answer this step judges.
+    const sent = page.waitForResponse(
+      (response) =>
+        (response.request().postData() ?? "").includes(
+          "SendFamilyChatMessage",
+        ) && response.headers()["x-bnest-revision"] !== undefined,
     );
     await sendThroughComposer(page, uniqueBody("Floor reply"));
     const sentResponse = await sent;
     expect(sentResponse.headers()["x-bnest-revision"]).toBe(routedRevision);
+    // The held bundle's mutation names attachmentIds, so the rolled-back slot refuses it; the transport must resend it
+    // without attachments, and that resend must be accepted.
     expect(
-      refusals(),
-      "the rolled-back slot refuses a document the held bundle sends",
+      refusals().filter((refusal) =>
+        refusal.startsWith("SendFamilyChatMessage:"),
+      ),
+      "the rolled-back slot refused no SendFamilyChatMessage, so the rollback was not exercised",
+    ).not.toEqual([]);
+    expect(
+      unretriedRefusals(),
+      "a document the rolled-back slot refused was not retried and accepted",
     ).toEqual([]);
     floorReplyId = await expectCommitted(page, delivery.body);
     // The subscription can answer after this step starts: wait for it, then expect no live refusal.

@@ -21,6 +21,11 @@ const PREVIOUS_REVISION = previousRevisionFixture(
   JSON.parse(readFileSync(path.join(repositoryRoot, FIXTURE), "utf8")),
 );
 
+/** What a route answers the page with: a live answer, or a body the wire writes itself. */
+export type WireFulfilment<Answer extends WireResponse> =
+  | Readonly<{ response: Answer }>
+  | Readonly<{ body: string; contentType: string; status: number }>;
+
 /** A live answer, as the wire reads it: a Playwright API response, or a test double of one. */
 export interface WireResponse {
   readonly ok: () => boolean;
@@ -33,7 +38,7 @@ export interface WireRoute<Answer extends WireResponse> {
   readonly abort: () => unknown;
   readonly continue: (options?: Readonly<{ postData: string }>) => unknown;
   readonly fetch: (options: Readonly<{ postData: string }>) => Promise<Answer>;
-  readonly fulfill: (options: Readonly<{ response: Answer }>) => unknown;
+  readonly fulfill: (options: WireFulfilment<Answer>) => unknown;
   readonly request: () => { readonly postData: () => string | null };
 }
 
@@ -65,6 +70,7 @@ export interface WirePage<Answer extends WireResponse> {
 const SUBSCRIPTION_ANSWER_TIMEOUT_MS = 15_000;
 
 interface PreviousRevisionTraffic {
+  accepted: Map<string, number>;
   answered: Set<string>;
   floorRefusals: Refusal[];
   judged: Map<string, number>;
@@ -74,6 +80,8 @@ interface PreviousRevisionTraffic {
 
 /** What the held page put on the wire, and what the rolled-back schema refused. */
 export const previousRevisionTraffic: PreviousRevisionTraffic = {
+  /** Each judged or replayed operation the live server answered without an error, counted by operation name. */
+  accepted: new Map<string, number>(),
   /** Each replayed or judged operation the live server has answered, over HTTP or the socket. */
   answered: new Set<string>(),
   /** Each refused document, with its operation and the reason. */
@@ -85,6 +93,31 @@ export const previousRevisionTraffic: PreviousRevisionTraffic = {
   /** Documents sent as the previous bundle's text, counted by operation name. */
   rewritten: new Map<string, number>(),
 };
+
+/**
+ * The refused operations the page did not retry and get accepted. A refused document is retried without the field
+ * the rolled-back schema refuses, and that retry must be answered without an error: per operation, the accepted
+ * answers must be at least the refusals.
+ *
+ * @returns {string[]} Each operation short of accepted answers, as "operation: refused N, accepted M".
+ */
+export function unretriedRefusals(): string[] {
+  const refused = new Map<string, number>();
+  for (const refusal of previousRevisionTraffic.floorRefusals) {
+    refused.set(refusal.operation, (refused.get(refusal.operation) ?? 0) + 1);
+  }
+  return [...refused]
+    .map(([operation, count]) => ({
+      accepted: previousRevisionTraffic.accepted.get(operation) ?? 0,
+      count,
+      operation,
+    }))
+    .filter(({ accepted, count }) => accepted < count)
+    .map(
+      ({ accepted, count, operation }) =>
+        `${operation}: refused ${count}, accepted ${accepted}`,
+    );
+}
 
 export function refusals(): string[] {
   return previousRevisionTraffic.floorRefusals.map(
@@ -127,6 +160,7 @@ export async function expectLiveServerAnswered(wording: string): Promise<void> {
 }
 
 const GRAPHQL_ROUTE = "**/api/graphql";
+const HTTP_STATUS_OK = 200;
 const SOCKET_ROUTE = /\/api\/graphql\/socket\/websocket/u;
 // Absinthe's control topic: its "doc" push carries a subscription document.
 const CONTROL_TOPIC = "__absinthe__:control";
@@ -208,12 +242,12 @@ function watchedOperation(
  *
  * @param {Readonly<Partial<Request>>} body - The query and variables the page sent.
  * @param {Readonly<Wire>} wire - What the page's wire is armed to do.
- * @returns {Request} The query and variables sent on.
+ * @returns {{refused: string, sent: Request}} The query and variables sent on, and the reasons the rolled-back schema refuses them ("" when it accepts them).
  */
 function onTheWire(
   body: Readonly<Partial<Request>>,
   wire: Readonly<Wire>,
-): Request {
+): { refused: string; sent: Request } {
   const request = { query: body.query ?? "", variables: body.variables ?? {} };
   const operation = operationName(request.query) ?? "";
   const replayed = replayedOperation(request.query, wire);
@@ -236,6 +270,7 @@ function onTheWire(
     const count = previousRevisionTraffic.rewritten.get(replayed) ?? 0;
     previousRevisionTraffic.rewritten.set(replayed, count + 1);
   }
+  let refused = "";
   if (wire.judge) {
     const judgedAs = operation === "" ? "(unnamed)" : operation;
     previousRevisionTraffic.judged.set(
@@ -248,13 +283,14 @@ function onTheWire(
       PREVIOUS_REVISION.rolledBackSlot.schema,
     );
     if (reasons.length > 0) {
+      refused = reasons.join("; ");
       previousRevisionTraffic.floorRefusals.push({
         operation,
-        reason: reasons.join("; "),
+        reason: refused,
       });
     }
   }
-  return sent;
+  return { refused, sent };
 }
 
 // A Phoenix v2 frame is [join_ref, ref, topic, event, payload]; only the control topic's "doc" push carries a document.
@@ -263,10 +299,10 @@ function frameOnWire(
   message: string | Buffer,
   wire: Readonly<Wire>,
   remember: (ref: string, operation: string) => void,
-): string | Buffer {
+): { toPage: string } | { toServer: string | Buffer } {
   const frame = parseFrame(message);
   if (frame === undefined || frame[2] !== CONTROL_TOPIC || frame[3] !== "doc") {
-    return message;
+    return { toServer: message };
   }
   const pushedPayload = frame[FRAME_PAYLOAD];
   const payload = isRecord(pushedPayload) ? pushedPayload : {};
@@ -275,11 +311,25 @@ function frameOnWire(
   if (watched !== undefined) {
     remember(String(frame[1]), watched);
   }
-  const sent = onTheWire(body, wire);
-  return JSON.stringify([
-    ...frame.slice(0, FRAME_HEADER_LENGTH),
-    { ...payload, ...sent },
-  ]);
+  const { refused, sent } = onTheWire(body, wire);
+  if (refused !== "") {
+    // A refused push is answered by an error reply, as the rolled-back schema answers it; it never reaches the server.
+    return {
+      toPage: JSON.stringify([
+        frame[0],
+        frame[1],
+        CONTROL_TOPIC,
+        "phx_reply",
+        { response: { errors: [{ message: refused }] }, status: "error" },
+      ]),
+    };
+  }
+  return {
+    toServer: JSON.stringify([
+      ...frame.slice(0, FRAME_HEADER_LENGTH),
+      { ...payload, ...sent },
+    ]),
+  };
 }
 
 /**
@@ -315,12 +365,19 @@ async function answerLive<Answer extends WireResponse>(
   }
   const text = await live.text().catch(() => "");
   if (recorded) {
+    const problems = liveProblems(live.ok(), live.status(), text);
     previousRevisionTraffic.liveErrors.push(
-      ...liveProblems(live.ok(), live.status(), text).map((reason) => ({
+      ...problems.map((reason) => ({
         operation: watched,
         reason,
       })),
     );
+    if (problems.length === 0) {
+      previousRevisionTraffic.accepted.set(
+        watched,
+        (previousRevisionTraffic.accepted.get(watched) ?? 0) + 1,
+      );
+    }
   }
   if (recorded) {
     previousRevisionTraffic.answered.add(watched);
@@ -350,10 +407,20 @@ async function wirePage<Answer extends WireResponse>(
     const parsed: unknown = JSON.parse(route.request().postData() ?? "{}");
     const fields = isRecord(parsed) ? parsed : {};
     const body = requestOf(fields);
-    const postData = JSON.stringify({ ...fields, ...onTheWire(body, wire) });
+    const { refused, sent } = onTheWire(body, wire);
+    const postData = JSON.stringify({ ...fields, ...sent });
     const watched = watchedOperation(body.query ?? "", wire);
     if (watched === undefined) {
       return route.continue({ postData });
+    }
+    if (refused !== "") {
+      // The rolled-back schema refuses this document: the page gets GraphQL errors, as that schema answers it, and the
+      // live server never sees it.
+      return route.fulfill({
+        body: JSON.stringify({ errors: [{ message: refused }] }),
+        contentType: "application/json",
+        status: HTTP_STATUS_OK,
+      });
     }
     return answerLive(route, postData, watched);
   });
@@ -362,11 +429,14 @@ async function wirePage<Answer extends WireResponse>(
     // This connection's judged or replayed pushes, by ref, so each reply is matched to the operation it answers.
     const pushed = new Map<string, string>();
     socket.onMessage((message) => {
-      server.send(
-        frameOnWire(message, wire, (ref, operation) => {
-          pushed.set(ref, operation);
-        }),
-      );
+      const routed = frameOnWire(message, wire, (ref, operation) => {
+        pushed.set(ref, operation);
+      });
+      if ("toPage" in routed) {
+        socket.send(routed.toPage);
+        return;
+      }
+      server.send(routed.toServer);
     });
     // Taking over the server's messages stops Playwright passing them on, so each is judged and then sent on.
     server.onMessage((message) => {
@@ -375,6 +445,12 @@ async function wirePage<Answer extends WireResponse>(
         frame?.[3] === "phx_reply" ? pushed.get(String(frame[1])) : undefined;
       if (replied !== undefined) {
         previousRevisionTraffic.answered.add(replied);
+        if (replyRefusals(message, pushed).length === 0) {
+          previousRevisionTraffic.accepted.set(
+            replied,
+            (previousRevisionTraffic.accepted.get(replied) ?? 0) + 1,
+          );
+        }
       }
       previousRevisionTraffic.liveErrors.push(
         ...replyRefusals(message, pushed),
@@ -433,6 +509,7 @@ export function judgeAgainstRolledBackSlot(page: object): void {
   previousRevisionTraffic.judged.clear();
   previousRevisionTraffic.floorRefusals = [];
   previousRevisionTraffic.liveErrors = [];
+  previousRevisionTraffic.accepted.clear();
   previousRevisionTraffic.answered.clear();
   wire.judge = true;
 }

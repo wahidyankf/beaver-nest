@@ -66,6 +66,16 @@ function mentionsAttachments(errors) {
 }
 
 /**
+ * Whether a document is a mutation. A mutation's header names its attachment variable, so stripping one line from it
+ * leaves an invalid document; transport.js resends a refused mutation itself.
+ * @param {string} query
+ * @returns {boolean}
+ */
+function isMutation(query) {
+  return /^\s*mutation\b/u.test(query);
+}
+
+/**
  * @param {string} query
  * @returns {string}
  */
@@ -101,10 +111,15 @@ export async function request(query, variables) {
     method: "POST",
   });
   const payload = await responseBody(response);
-  // A slot rolled back to before photos existed refuses any document
-  // naming attachmentIds. Retry once without the field (and its variable):
-  // the caller reads a missing attachmentIds as no photos.
-  if (mentionsAttachments(payload.errors) && query.includes("attachmentIds")) {
+  // A slot rolled back to before photos existed refuses any query naming
+  // attachmentIds. Retry the query once without the field (and its variable):
+  // the caller reads a missing attachmentIds as no photos. A mutation is not
+  // retried here; its caller resends it without attachments.
+  if (
+    mentionsAttachments(payload.errors) &&
+    query.includes("attachmentIds") &&
+    !isMutation(query)
+  ) {
     const { attachmentIds: _dropped, ...rest } = variables;
     const retry = await fetch(GRAPHQL_PATH, {
       body: JSON.stringify({

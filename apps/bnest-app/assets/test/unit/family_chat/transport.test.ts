@@ -5,6 +5,7 @@
 // document naming attachmentIds, and the transport switches to the
 // attachment-free document instead of failing the send.
 
+import { parse } from "graphql";
 import { describe, expect, it, vi } from "vitest";
 import {
   discardFamilyChatAttachment,
@@ -165,5 +166,88 @@ describe("the default photo endpoints", () => {
     );
     expect(calls[0]?.init.method).toBe("DELETE");
     vi.unstubAllGlobals();
+  });
+});
+
+// The real request and the real mutation document, against a slot that predates photos: GraphQL answers a refused
+// document with errors, and a document that no longer parses gets its own syntax error.
+interface FetchAnswer {
+  json: () => Promise<unknown>;
+}
+
+function answerWith(payload: unknown): FetchAnswer {
+  return { json: async () => payload };
+}
+
+function documentIn(body: string | null | undefined): string {
+  const parsed: unknown = JSON.parse(body ?? "");
+  if (
+    typeof parsed === "object" &&
+    parsed !== null &&
+    "query" in parsed &&
+    typeof parsed.query === "string"
+  ) {
+    return parsed.query;
+  }
+  throw new Error("the request carries no GraphQL document");
+}
+
+// What the slot answers one document with: a syntax error for a document that does not parse, a refusal for one
+// naming attachmentIds, and the committed message otherwise.
+function answerFor(query: string): FetchAnswer {
+  try {
+    parse(query);
+  } catch (error) {
+    return answerWith({ errors: [{ message: String(error) }] });
+  }
+  if (query.includes("attachmentIds")) {
+    return answerWith({
+      errors: [
+        {
+          message:
+            'Unknown argument "attachmentIds" on field "Mutation.sendFamilyChatMessage".',
+        },
+      ],
+    });
+  }
+  return answerWith({ data: { sendFamilyChatMessage: { id: "7" } } });
+}
+
+function rolledBackSlot(): {
+  documents: string[];
+  fetch: (
+    url: string,
+    init: Readonly<{ body?: string | null }>,
+  ) => Promise<FetchAnswer>;
+} {
+  const documents: string[] = [];
+  const fetch = async (
+    _url: string,
+    init: Readonly<{ body?: string | null }>,
+  ): Promise<FetchAnswer> => {
+    const query = documentIn(init.body);
+    documents.push(query);
+    return answerFor(query);
+  };
+  return { documents, fetch };
+}
+
+describe("createRealTransport through the real request: rolled-back slot", () => {
+  it("resends a refused text message as the attachment-free document", async () => {
+    const slot = rolledBackSlot();
+    vi.stubGlobal("fetch", slot.fetch);
+    const transport = createRealTransport("ruang-keluarga");
+
+    const result = await transport({
+      body: "still here",
+      clientMessageId: "client-9",
+    });
+
+    vi.unstubAllGlobals();
+    const attempts = 2;
+    expect(result).toEqual({ message: { id: "7" }, ok: true });
+    expect(slot.documents).toHaveLength(attempts);
+    expect(slot.documents[0]).toContain("attachmentIds");
+    expect(slot.documents[1]).not.toContain("attachmentIds");
   });
 });

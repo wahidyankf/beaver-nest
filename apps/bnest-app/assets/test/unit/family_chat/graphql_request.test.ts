@@ -295,3 +295,32 @@ describe("createSubscriptionClient against a rolled-back slot", () => {
     unsubscribe();
   });
 });
+
+describe("request: a refused mutation is left to its caller", () => {
+  it("answers a refused mutation with its errors, without a second document", async () => {
+    const bodies: string[] = [];
+    vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+      bodies.push(asDouble<string>(init.body));
+      return {
+        json: () => ({
+          errors: [
+            {
+              message:
+                'Unknown argument "attachmentIds" on field "sendFamilyChatMessage".',
+            },
+          ],
+        }),
+      };
+    });
+
+    const mutation =
+      "mutation SendFamilyChatMessage($attachmentIds: [ID!]) {\n  sendFamilyChatMessage(attachmentIds: $attachmentIds) { id }\n}\n";
+    const result = asDouble<{ errors: unknown[] }>(
+      await request(mutation, { attachmentIds: ["a"], body: "x" }),
+    );
+
+    const attempts = 1;
+    expect(bodies).toHaveLength(attempts);
+    expect(result.errors).toHaveLength(1);
+  });
+});

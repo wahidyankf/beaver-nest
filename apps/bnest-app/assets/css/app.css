@@ -2834,10 +2834,11 @@ body:has(.family-chat-shell) {
   /* The title's single-row contract lives on the base rule above (it holds
    * at every width now); only the brand subline goes here. */
 
-  /* A push control that cannot be used here (disabled, with no Turn off to show) takes no header space. */
+  /* A push control that cannot be used here (disabled, with no Turn off to show) takes no header space, except the
+   * blocked state: the room must still say that notifications are blocked (family_chat.feature, BN-FAM-23). */
   .family-chat-push:has(.family-chat-push-control:disabled):not(
       :has(.family-chat-push-disable:not([hidden]))
-    ) {
+    ):not(:has(.family-chat-push-control[aria-label="Notifications blocked"])) {
     display: none;
   }
 }

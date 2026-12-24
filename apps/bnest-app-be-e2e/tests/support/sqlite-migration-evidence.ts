@@ -88,7 +88,8 @@ export interface DeclaredMigrationSet {
 }
 
 // The committed migration files themselves: their joined digest, their versions, and the
-// indexes they create.
+// indexes they create, each name once: a migration may create an index that another drops and recreates. Every index
+// a committed migration drops is created again, so the names need no subtraction.
 export function declaredMigrationSet(): DeclaredMigrationSet {
   const directory = path.join(appDirectory, "priv/sqlite_repo/migrations");
   const files = readdirSync(directory)
@@ -99,13 +100,17 @@ export function declaredMigrationSet(): DeclaredMigrationSet {
   );
   return {
     checksum: createHash("sha256").update(sources.join("")).digest("hex"),
-    indexes: sources
-      .flatMap((source) =>
-        [
-          ...source.matchAll(/CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?<index>\w+)/gu),
-        ].map((match) => match.groups?.["index"] ?? ""),
-      )
-      .toSorted(),
+    indexes: [
+      ...new Set(
+        sources.flatMap((source) =>
+          [
+            ...source.matchAll(
+              /CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?<index>\w+)/gu,
+            ),
+          ].map((match) => match.groups?.["index"] ?? ""),
+        ),
+      ),
+    ].toSorted(),
     versions: files.map((name) => Number(name.split("_")[0])),
   };
 }
