@@ -18,6 +18,7 @@ import {
 } from "./release-test-support-06.mjs";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import {
+  systemdBin,
   systemdDeployment,
   systemdUnknown,
   systemdInactive,
@@ -218,6 +219,36 @@ await test("systemd unit: refusing Volta leaves a retained slot untouched", asyn
       process.exitCode = previousExitCode;
     }
   });
+});
+
+await test("launchd plist: omits Volta paths while retaining other absolute paths", async () => {
+  const inherited = [
+    "/opt/tools/bin",
+    "/synthetic/home/.volta/bin",
+    "/synthetic/home/.volta/tools/image/node/bin",
+    "/opt/.volta-cache/bin",
+    "/usr/bin",
+  ].join(":");
+  // The stub launchctl comes first, so the real installSlotService runs.
+  await withEnvironment(
+    systemdEnvironment({ PATH: `${systemdBin}:${inherited}` }),
+    async () => {
+      const launchd = await import("./launchd.mjs");
+      const { paths } = await import("./deployment-support.mjs");
+      launchd.installSlotService("blue", slotOptions());
+      const plist = readFileSync(
+        path.join(paths.launchAgents, "com.bnest.app.blue.plist"),
+        "utf8",
+      );
+      const searchPath = launchdVariables(plist)["PATH"] ?? "";
+      assert.deepEqual(searchPath.split(":"), [
+        systemdBin,
+        "/opt/tools/bin",
+        "/opt/.volta-cache/bin",
+        "/usr/bin",
+      ]);
+    },
+  );
 });
 
 await test("systemd unit: carries no family-chat variable", async () => {

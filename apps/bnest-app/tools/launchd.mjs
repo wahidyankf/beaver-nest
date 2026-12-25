@@ -80,6 +80,30 @@ function escapeXml(value) {
 const defaultSearchPath = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 
 /**
+ * Volta keeps its shims and tool images under a `.volta` directory, and its
+ * versions change under the user, so a slot never carries them. systemd.mjs
+ * filters the same entries.
+ * @param {string} entry
+ * @returns {boolean}
+ */
+function voltaOwnedPath(entry) {
+  return nodePath.posix.normalize(entry).split("/").includes(".volta");
+}
+
+/**
+ * @param {string | undefined} inherited
+ * @returns {string}
+ */
+function slotSearchPath(inherited) {
+  const searchPath =
+    inherited === undefined || inherited === "" ? defaultSearchPath : inherited;
+  return searchPath
+    .split(":")
+    .filter((entry) => !voltaOwnedPath(entry))
+    .join(":");
+}
+
+/**
  * @param {import("./caddy-config.mjs").Slot} slot
  * @param {string} runtimeRoot
  * @param {string} cookieFile
@@ -102,7 +126,6 @@ function slotVariables(
   productionHost,
   revision,
 ) {
-  const inheritedPath = process.env["PATH"];
   const releaseCookie = readFileSync(cookieFile, "utf8").trim();
   const secretKeyBase = readFileSync(secretKeyBaseFile, "utf8").trim();
   // Deployment passes the existing runtime VAPID values to both slots
@@ -120,10 +143,7 @@ function slotVariables(
     BNEST_RUNTIME_ROOT: runtimeRoot,
     BNEST_STABLE: "true",
     BNEST_WEB_PUSH_SUBJECT: webPushSubject,
-    PATH:
-      inheritedPath === undefined || inheritedPath === ""
-        ? defaultSearchPath
-        : inheritedPath,
+    PATH: slotSearchPath(process.env["PATH"]),
     PHX_HOST: productionHost,
     PHX_SERVER: "true",
     PORT: String(slots[slot]),
