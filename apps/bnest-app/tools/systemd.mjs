@@ -8,6 +8,7 @@ import {
   paths,
   repositoryRoot,
   run,
+  servicePathFor,
   state,
   writeAtomic,
 } from "./deployment-support.mjs";
@@ -55,40 +56,18 @@ function secretEnvironment(options) {
   ].join("\n");
 }
 
-// The node that runs this tool comes first, so a unit always finds the same
-// node as the release. Only absolute entries are kept: a relative entry
-// would resolve against the service's working directory.
+// Without an inherited PATH, a unit gets this one.
 const defaultSearchPath = "/usr/local/bin:/usr/bin:/bin";
-
-/**
- * @param {string} entry
- * @returns {boolean}
- */
-function voltaOwnedPath(entry) {
-  return path.posix.normalize(entry).split("/").includes(".volta");
-}
 
 /**
  * @returns {string}
  */
 function servicePath() {
-  if (voltaOwnedPath(process.execPath)) {
-    fail("Refuse a Volta-owned node executable.");
-  }
   const inherited = process.env["PATH"];
-  const searchPath =
-    inherited === undefined || inherited === "" ? defaultSearchPath : inherited;
-  const directories = [
-    path.dirname(process.execPath),
-    ...searchPath.split(":"),
-  ];
-  return [
-    ...new Set(
-      directories.filter(
-        (entry) => entry.startsWith("/") && !voltaOwnedPath(entry),
-      ),
-    ),
-  ].join(":");
+  return servicePathFor(
+    process.execPath,
+    inherited === undefined || inherited === "" ? defaultSearchPath : inherited,
+  );
 }
 
 /**

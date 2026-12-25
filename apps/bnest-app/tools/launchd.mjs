@@ -11,6 +11,7 @@ import {
   state,
   writeAtomic,
   fail,
+  servicePathFor,
 } from "./deployment-support.mjs";
 
 // The macOS service adapter: the Caddy and slot LaunchAgents, driven by
@@ -80,27 +81,13 @@ function escapeXml(value) {
 const defaultSearchPath = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 
 /**
- * Volta keeps its shims and tool images under a `.volta` directory, and its
- * versions change under the user, so a slot never carries them. systemd.mjs
- * filters the same entries.
- * @param {string} entry
- * @returns {boolean}
- */
-function voltaOwnedPath(entry) {
-  return nodePath.posix.normalize(entry).split("/").includes(".volta");
-}
-
-/**
  * @param {string | undefined} inherited
  * @returns {string}
  */
 function slotSearchPath(inherited) {
   const searchPath =
     inherited === undefined || inherited === "" ? defaultSearchPath : inherited;
-  return searchPath
-    .split(":")
-    .filter((entry) => !voltaOwnedPath(entry))
-    .join(":");
+  return servicePathFor(process.execPath, searchPath);
 }
 
 /**
