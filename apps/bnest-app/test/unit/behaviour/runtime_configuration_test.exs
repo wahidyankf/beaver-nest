@@ -74,18 +74,23 @@ defmodule BnestApp.Behaviour.RuntimeConfigurationTest do
 
     assert RuntimeSettings.boolean_setting!(%{}, "BNEST_IDENTITY_CUTOVER") == false
 
-    # Committed key fixtures, read by the production settings reader: the test only
-    # passes path strings, so it touches neither the file system nor the clock.
-    # (`__DIR__` is a compile-time path, and plain string concatenation keeps the
-    # unit layer's ban on `Path` and `File` calls intact.)
-    key_dir = __DIR__ <> "/fixtures/push-keys"
+    # The production reader takes a read! double, so the placeholder contents are
+    # supplied here and the unit layer touches no file. Real key files are covered by
+    # the integration layer.
+    push_keys = %{
+      "public-path" => "synthetic-public-key\n",
+      "private-path" => "synthetic-private-key\n"
+    }
 
     assert %{subject: "mailto:ops@example.com"} =
-             RuntimeSettings.push_config!(%{
-               "BNEST_DEPLOY_WEB_PUSH_PUBLIC_KEY_FILE" => key_dir <> "/public.key",
-               "BNEST_DEPLOY_WEB_PUSH_PRIVATE_KEY_FILE" => key_dir <> "/private.key",
-               "BNEST_WEB_PUSH_SUBJECT" => "mailto:ops@example.com"
-             })
+             RuntimeSettings.push_config!(
+               %{
+                 "BNEST_DEPLOY_WEB_PUSH_PUBLIC_KEY_FILE" => "public-path",
+                 "BNEST_DEPLOY_WEB_PUSH_PRIVATE_KEY_FILE" => "private-path",
+                 "BNEST_WEB_PUSH_SUBJECT" => "mailto:ops@example.com"
+               },
+               fn path -> Map.fetch!(push_keys, path) end
+             )
   end
 
   # Reason: a scenario binding stays on one line, since the coverage parser reads the name from the rest of it.

@@ -18,6 +18,7 @@ import {
 } from "./release-test-support-06.mjs";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import {
+  systemdBin,
   systemdDeployment,
   systemdUnknown,
   systemdInactive,
@@ -217,6 +218,116 @@ await test("systemd unit: refusing Volta leaves a retained slot untouched", asyn
       Object.defineProperty(process, "execPath", descriptor);
       process.exitCode = previousExitCode;
     }
+  });
+});
+
+await test("launchd plist: omits Volta paths while retaining other absolute paths", async () => {
+  const inherited = [
+    "/opt/tools/bin",
+    "/synthetic/home/.volta/bin",
+    "/synthetic/home/.volta/tools/image/node/bin",
+    "/opt/.volta-cache/bin",
+    "/usr/bin",
+  ].join(":");
+  // The stub launchctl comes first, so the real installSlotService runs.
+  await withEnvironment(
+    systemdEnvironment({ PATH: `${systemdBin}:${inherited}` }),
+    async () => {
+      const launchd = await import("./launchd.mjs");
+      const { paths } = await import("./deployment-support.mjs");
+      launchd.installSlotService("blue", slotOptions());
+      const plist = readFileSync(
+        path.join(paths.launchAgents, "com.bnest.app.blue.plist"),
+        "utf8",
+      );
+      const searchPath = launchdVariables(plist)["PATH"] ?? "";
+      assert.deepEqual(searchPath.split(":"), [
+        ...new Set([
+          path.dirname(process.execPath),
+          systemdBin,
+          "/opt/tools/bin",
+          "/opt/.volta-cache/bin",
+          "/usr/bin",
+        ]),
+      ]);
+    },
+  );
+});
+
+/**
+ * Runs body with process.execPath replaced, then restores it and the exit code.
+ * @param {string} execPath
+ * @param {() => unknown} body
+ * @returns {Promise<unknown>}
+ */
+async function withExecPath(execPath, body) {
+  const descriptor = Object.getOwnPropertyDescriptor(process, "execPath");
+  assert.ok(descriptor);
+  const previousExitCode = process.exitCode;
+  try {
+    Object.defineProperty(process, "execPath", {
+      ...descriptor,
+      value: execPath,
+    });
+    return await body();
+  } finally {
+    Object.defineProperty(process, "execPath", descriptor);
+    process.exitCode = previousExitCode;
+  }
+}
+
+await test("launchd plist: puts the node directory first when Volta holds every node entry", async () => {
+  const inherited = [
+    "/synthetic/home/.volta/bin",
+    "/synthetic/home/.volta/tools/image/node/bin",
+    "/opt/tools/bin",
+    "/usr/bin",
+  ].join(":");
+  await withEnvironment(
+    systemdEnvironment({ PATH: `${systemdBin}:${inherited}` }),
+    () =>
+      withExecPath("/synthetic/opt/node/bin/node", async () => {
+        const launchd = await import("./launchd.mjs");
+        const { paths } = await import("./deployment-support.mjs");
+        launchd.installSlotService("blue", slotOptions());
+        const plist = readFileSync(
+          path.join(paths.launchAgents, "com.bnest.app.blue.plist"),
+          "utf8",
+        );
+        assert.deepEqual((launchdVariables(plist)["PATH"] ?? "").split(":"), [
+          "/synthetic/opt/node/bin",
+          systemdBin,
+          "/opt/tools/bin",
+          "/usr/bin",
+        ]);
+      }),
+  );
+});
+
+await test("launchd plist: refuses a Volta-owned node executable and leaves the retained plist untouched", async () => {
+  await withEnvironment(systemdEnvironment(), async () => {
+    const launchd = await import("./launchd.mjs");
+    const { paths } = await import("./deployment-support.mjs");
+    launchd.installSlotService("blue", slotOptions());
+    const plistPath = path.join(paths.launchAgents, "com.bnest.app.blue.plist");
+    const original = readFileSync(plistPath);
+    const rotated = slotOptions({
+      cookieFile: writeSecret(
+        "launchd-rotated.cookie",
+        "synthetic-rotated-cookie",
+      ),
+      secretKeyBaseFile: writeSecret(
+        "launchd-rotated.key",
+        "synthetic-rotated-key",
+      ),
+    });
+    await withExecPath("/synthetic/home/.volta/bin/node", () => {
+      assert.throws(
+        () => launchd.installSlotService("blue", rotated),
+        /Refuse a Volta-owned node executable/u,
+      );
+    });
+    assert.deepEqual(readFileSync(plistPath), original);
   });
 });
 

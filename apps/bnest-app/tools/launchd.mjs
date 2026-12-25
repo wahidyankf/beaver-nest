@@ -11,6 +11,7 @@ import {
   state,
   writeAtomic,
   fail,
+  servicePathFor,
 } from "./deployment-support.mjs";
 
 // The macOS service adapter: the Caddy and slot LaunchAgents, driven by
@@ -80,6 +81,16 @@ function escapeXml(value) {
 const defaultSearchPath = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 
 /**
+ * @param {string | undefined} inherited
+ * @returns {string}
+ */
+function slotSearchPath(inherited) {
+  const searchPath =
+    inherited === undefined || inherited === "" ? defaultSearchPath : inherited;
+  return servicePathFor(process.execPath, searchPath);
+}
+
+/**
  * @param {import("./caddy-config.mjs").Slot} slot
  * @param {string} runtimeRoot
  * @param {string} cookieFile
@@ -102,7 +113,6 @@ function slotVariables(
   productionHost,
   revision,
 ) {
-  const inheritedPath = process.env["PATH"];
   const releaseCookie = readFileSync(cookieFile, "utf8").trim();
   const secretKeyBase = readFileSync(secretKeyBaseFile, "utf8").trim();
   // Deployment passes the existing runtime VAPID values to both slots
@@ -120,10 +130,7 @@ function slotVariables(
     BNEST_RUNTIME_ROOT: runtimeRoot,
     BNEST_STABLE: "true",
     BNEST_WEB_PUSH_SUBJECT: webPushSubject,
-    PATH:
-      inheritedPath === undefined || inheritedPath === ""
-        ? defaultSearchPath
-        : inheritedPath,
+    PATH: slotSearchPath(process.env["PATH"]),
     PHX_HOST: productionHost,
     PHX_SERVER: "true",
     PORT: String(slots[slot]),

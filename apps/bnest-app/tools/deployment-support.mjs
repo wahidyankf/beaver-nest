@@ -204,3 +204,35 @@ export function state() {
     fail("Deployment state is unreadable; refuse to route traffic blindly.");
   }
 }
+
+// Volta keeps its shims and tool images under a `.volta` directory, and its versions change under
+// the user, so a service never carries them.
+/**
+ * @param {string} entry
+ * @returns {boolean}
+ */
+function voltaOwnedPath(entry) {
+  return nodePath.posix.normalize(entry).split("/").includes(".volta");
+}
+
+// The PATH a slot service runs under. The directory of the node that runs this tool comes first, so a
+// unit or plist finds the same node as the release. Only absolute entries are kept: a relative entry
+// would resolve against the service's working directory.
+/**
+ * @param {string} execPath
+ * @param {string} searchPath
+ * @returns {string}
+ */
+export function servicePathFor(execPath, searchPath) {
+  if (voltaOwnedPath(execPath)) {
+    fail("Refuse a Volta-owned node executable.");
+  }
+  const directories = [nodePath.dirname(execPath), ...searchPath.split(":")];
+  return [
+    ...new Set(
+      directories.filter(
+        (entry) => entry.startsWith("/") && !voltaOwnedPath(entry),
+      ),
+    ),
+  ].join(":");
+}
