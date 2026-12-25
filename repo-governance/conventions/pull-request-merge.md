@@ -24,8 +24,9 @@ All five must hold at the moment of merge:
   and remediation, and never by repeating the value. An optional audit comment is not this precondition, and a review
   the harness did not run is not either.
 - **Branch currency.** The branch is current with `main`, brought forward by rebase, and GitHub reports no conflict.
-- **Conversations.** Every review conversation is resolved, or dismissed by the user. A review is not required, but
-  conversations one produced still bind.
+- **Conversations.** Every review conversation is resolved, or dismissed by the user. A review is not required for a
+  merge by the code owner's account, but a merge by any other account needs the code owner's approval. Conversations one
+  produced still bind.
 - **Surface gates.** Every deterministic check the changed reachable behaviour requires has a passing terminal result. A
   surface [quality gate](../development/quality-gate-contract.md) is advisory: its verdict is recorded for the exact
   head, and each open blocking row of a `FAIL` or `BLOCKED` verdict has an owner. When no reachable behaviour changed,
@@ -34,10 +35,13 @@ All five must hold at the moment of merge:
 ## What Safety Means Here
 
 A pull request is safe when two of those preconditions hold: its diff leaks nothing, and the `Quality gate` check passes
-on its exact head. Nothing else stands between a change and the trunk. The ruleset requires no approving review, because
-the sole maintainer cannot approve their own pull request and requiring one would block every merge, so no human reads
-every line before merge and these preconditions stand in for the reviewer. The other three are integration hygiene: they
-keep history linear, conversations closed, and changed surfaces exercised, and they are not the safety claim.
+on its exact head. The `code-owner-review` rule requires a code owner's approval for every merge into `main` except a
+merge by the code owner's account. That exemption follows the merging account, not the pull request's author: the sole
+maintainer cannot approve their own pull request, so only the maintainer's account can merge it. Apart from that
+approval, nothing else stands between a change and the trunk. A merge by the code owner's account therefore carries no
+human approval, so no human reads every line before merge, and these preconditions stand in for the reviewer. The other
+three are integration hygiene: they keep history linear, conversations closed, and changed surfaces exercised, and they
+are not the safety claim.
 
 This is why the repository's testing and development practices carry weight rather than ceremony. Whatever the gate does
 not exercise, nothing checks. [Test-driven development](../development/test-driven-development.md), the
