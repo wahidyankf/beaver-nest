@@ -17,11 +17,11 @@ Beaver Nest is not one of the seven **`ose-projects`** repositories —
 [ose-private](https://github.com/wahidyankf/ose-private) (private operations),
 [rhino](https://github.com/wahidyankf/rhino), [ose-rules](https://github.com/wahidyankf/ose-rules),
 [py-typekit](https://github.com/wahidyankf/py-typekit), and [ex-bdd](https://github.com/wahidyankf/ex-bdd). It consumes
-checksum-pinned HIPPO and RHINO releases and adopts selected ose-rules artifacts only by explicit one-off copy. That name
-is navigation, not coupling: it is not an organization, a parent or container repository, a parity group, or a shared
-release, and the seven are developed, versioned, and released independently, with no shared version number, no shared
-release cadence, and no monorepo. Nothing obliges this repository to receive any of their product, governance, agent,
-skill, workflow, or tool changes, and no such change arrives here automatically.
+checksum-pinned HIPPO and RHINO releases and adopts selected ose-rules artifacts only by explicit one-off copy. That
+name is navigation, not coupling: it is not an organization, a parent or container repository, a parity group, or a
+shared release, and the seven are developed, versioned, and released independently, with no shared version number, no
+shared release cadence, and no monorepo. Nothing obliges this repository to receive any of their product, governance,
+agent, skill, workflow, or tool changes, and no such change arrives here automatically.
 
 ## Commitments
 
