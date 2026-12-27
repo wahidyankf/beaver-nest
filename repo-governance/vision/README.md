@@ -12,16 +12,16 @@ implementation and governance workspace; its separate Git boundary does not sepa
 Beaver Nest must preserve alignment with that broader purpose while applying this vision to the specific needs and
 protection of families, groups, and their members.
 
-Beaver Nest is one of the eight **`ose-projects`** repositories — with [hippo](https://github.com/wahidyankf/hippo),
-[ose-public](https://github.com/wahidyankf/ose-public), [ose-private](https://github.com/wahidyankf/ose-private)
-(private operations), [rhino](https://github.com/wahidyankf/rhino),
-[ose-rules](https://github.com/wahidyankf/ose-rules), [py-typekit](https://github.com/wahidyankf/py-typekit), and
-[ex-bdd](https://github.com/wahidyankf/ex-bdd). It consumes checksum-pinned HIPPO and RHINO releases and adopts selected
-ose-rules artifacts only by explicit one-off copy. That name is navigation, not coupling: it is not an organization, a
-parent or container repository, a parity group, or a shared release, and the eight are developed, versioned, and
-released independently, with no shared version number, no shared release cadence, and no monorepo. Membership obliges
-this repository only to name the others; it never obliges it to receive another's product, governance, agent, skill,
-workflow, or tool change, and no such change arrives here automatically.
+Beaver Nest is not one of the seven **`ose-projects`** repositories —
+[hippo](https://github.com/wahidyankf/hippo), [ose-public](https://github.com/wahidyankf/ose-public),
+[ose-private](https://github.com/wahidyankf/ose-private) (private operations),
+[rhino](https://github.com/wahidyankf/rhino), [ose-rules](https://github.com/wahidyankf/ose-rules),
+[py-typekit](https://github.com/wahidyankf/py-typekit), and [ex-bdd](https://github.com/wahidyankf/ex-bdd). It consumes
+checksum-pinned HIPPO and RHINO releases and adopts selected ose-rules artifacts only by explicit one-off copy. That name
+is navigation, not coupling: it is not an organization, a parent or container repository, a parity group, or a shared
+release, and the seven are developed, versioned, and released independently, with no shared version number, no shared
+release cadence, and no monorepo. Nothing obliges this repository to receive any of their product, governance, agent,
+skill, workflow, or tool changes, and no such change arrives here automatically.
 
 ## Commitments
 

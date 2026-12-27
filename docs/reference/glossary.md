@@ -5,14 +5,14 @@ to the canonical document that owns the detail; this page never restates a rule.
 
 ## Execution and capacity
 
-- **`ose-projects`** — the eight repositories Open Sharia Enterprise is built and maintained in:
+- **`ose-projects`** — the seven repositories Open Sharia Enterprise is built and maintained in:
   [`hippo`](https://github.com/wahidyankf/hippo), [`ose-public`](https://github.com/wahidyankf/ose-public),
   [`ose-private`](https://github.com/wahidyankf/ose-private) (private operations),
-  [`rhino`](https://github.com/wahidyankf/rhino), [`beaver-nest`](https://github.com/wahidyankf/beaver-nest) (this one),
-  [`ose-rules`](https://github.com/wahidyankf/ose-rules), [`py-typekit`](https://github.com/wahidyankf/py-typekit), and
-  [`ex-bdd`](https://github.com/wahidyankf/ex-bdd). Navigation, not coupling: not an organization, parent repository,
-  parity group, or shared release; each is versioned and released independently, and nothing propagates automatically in
-  either direction. See the [vision](../../repo-governance/vision/README.md#ose-public-relationship).
+  [`rhino`](https://github.com/wahidyankf/rhino), [`ose-rules`](https://github.com/wahidyankf/ose-rules),
+  [`py-typekit`](https://github.com/wahidyankf/py-typekit), and [`ex-bdd`](https://github.com/wahidyankf/ex-bdd). Beaver
+  Nest is not one of them. Navigation, not coupling: not an organization, parent repository, parity group, or shared
+  release; each is versioned and released independently, and nothing propagates automatically in either direction. See
+  the [vision](../../repo-governance/vision/README.md#ose-public-relationship).
 - **HIPPO** — Host Infrastructure Pressure & Process Orchestrator; the wrapper every compute-bearing Nx command runs
   through, so work is admitted only when the host has capacity. See
   [resource-aware development](../../repo-governance/development/resource-aware-development.md).

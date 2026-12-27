@@ -11,9 +11,10 @@ with Codex, Claude Code, OpenCode, Command Code, Muse, or Pi under one
   <img src="./apps/bnest-app/priv/static/images/beaver-nest-512.png" alt="Beaver Nest logo" width="220">
 </p>
 
-## Part of the `ose-projects` repositories
+## The `ose-projects` repositories
 
-Beaver Nest is one of the eight repositories Open Sharia Enterprise is built and maintained in:
+Beaver Nest is not one of the `ose-projects` repositories. Open Sharia Enterprise is built and maintained in these
+seven:
 
 - **[`hippo`](https://github.com/wahidyankf/hippo)**
   - Visibility, license: Public, MIT
@@ -31,10 +32,6 @@ Beaver Nest is one of the eight repositories Open Sharia Enterprise is built and
   - Visibility, license: Public, MIT
   - What it does: Repository hygiene validation
   - Relationship to Beaver Nest: Upstream consumption: pinned through `./rhino`
-- **[`beaver-nest`](https://github.com/wahidyankf/beaver-nest)**
-  - Visibility, license: Public, MIT
-  - What it does: This repository
-  - Relationship to Beaver Nest: —
 - **[`ose-rules`](https://github.com/wahidyankf/ose-rules)**
   - Visibility, license: Public, MIT
   - What it does: Portable governance, agent, and skill catalog
@@ -49,11 +46,11 @@ Beaver Nest is one of the eight repositories Open Sharia Enterprise is built and
   - Relationship to Beaver Nest: Upstream consumption: `ex_bdd` Hex dependency in test only
 
 That name is navigation, not coupling: it is not an organization, a parent repository, a parity group, or a shared
-release. The eight are developed, versioned, and released independently — no shared version number, no shared release
+release. The seven are developed, versioned, and released independently — no shared version number, no shared release
 cadence, and no monorepo. Beaver Nest consumes HIPPO and RHINO as checksum-pinned tools through the tracked `./hippo`
 and `./rhino` bootstraps, and copies selected ose-rules artifacts only on explicit request; beyond that, nothing
 propagates in either direction. Start in the repository that owns the work. See the
-[vision](repo-governance/vision/README.md#ose-public-relationship) for what membership does and does not oblige.
+[vision](repo-governance/vision/README.md#ose-public-relationship) for what that relationship does and does not oblige.
 
 ## Status
 
