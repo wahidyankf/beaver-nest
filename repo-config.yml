@@ -256,7 +256,7 @@ gates:
       command:
         executable: bash
         args:
-          - { literal: scripts/pi-agent-policy.test.sh }
+          - { literal: scripts/muse-pi-guard/pi-agent-policy.test.sh }
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
@@ -274,7 +274,7 @@ gates:
       command:
         executable: bash
         args:
-          - { literal: scripts/agent-hippo-guard.test.sh }
+          - { literal: scripts/muse-pi-guard/agent-hippo-guard.test.sh }
       run-on:
         pull-request:
           reason: "C6: the compute guard that the policy endpoint delegates to is tested at pull-request, outside the local hooks' allowed lists."
@@ -283,7 +283,7 @@ gates:
       command:
         executable: bash
         args:
-          - { literal: scripts/agent-policy-router.test.sh }
+          - { literal: scripts/muse-pi-guard/agent-policy-router.test.sh }
       run-on:
         pull-request:
           reason: "C6: the policy router's normalization is tested at pull-request, outside the local hooks' allowed lists."

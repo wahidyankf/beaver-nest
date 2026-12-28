@@ -34,7 +34,7 @@ const [, script] = process.argv;
 if (script === undefined) {
   throw new Error("The endpoint was started without a script path.");
 }
-const root = realpathSync(path.resolve(path.dirname(script), ".."));
+const root = realpathSync(path.resolve(path.dirname(script), "../.."));
 /** @type {unknown} */
 let result;
 try {
@@ -56,7 +56,7 @@ try {
   const [first] = calls;
   // The proxy already owns semantic preflight, including non-namespace tool names.
   if (harness === "opencode" || (first !== undefined && !isSerenaTool(first.native_tool_name))) {
-    const policy = parseJson(readFileSync(path.join(root, ".agents/agent-policy.json"), "utf8"));
+    const policy = parseJson(readFileSync(path.join(root, "scripts/muse-pi-guard/agent-policy.json"), "utf8"));
     /** @type {Set<string>} */
     const seen = new Set();
     for (const call of calls) {
@@ -76,7 +76,7 @@ try {
       if (call.tool_name !== "Bash" || !existsSync(path.join(root, "hippo.lock"))) {
         continue;
       }
-      const delegate = path.join(root, "scripts/agent-hippo-guard.sh");
+      const delegate = path.join(root, "scripts/muse-pi-guard/agent-hippo-guard.sh");
       if (!existsSync(delegate)) {
         result = denial("Repository compute guard is unavailable; tool refused.");
         break;

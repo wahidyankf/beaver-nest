@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Locate Node independently of a native host's bundled executable and limited GUI PATH.
 set -euo pipefail
-repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
 node_binary=$(command -v node || true)
 for candidate in "${HOME}/.local/share/mise/shims/node" "${HOME}/.local/bin/node" /opt/homebrew/bin/node /usr/local/bin/node; do
 	if [[ -n $node_binary ]]; then break; fi
@@ -14,4 +14,4 @@ fi
 # Existing repository evaluators also need Git and jq when invoked from a GUI.
 node_directory=$(dirname "$node_binary")
 export PATH="${node_directory}:${HOME}/.local/bin:/opt/homebrew/bin:/usr/local/bin:${PATH:-/usr/bin:/bin}"
-exec "$node_binary" "$repo/scripts/agent-policy-endpoint.mjs" "$@"
+exec "$node_binary" "$repo/scripts/muse-pi-guard/agent-policy-endpoint.mjs" "$@"

@@ -13,7 +13,7 @@ if [[ -z $payload ]]; then
 	printf '%s\n' 'Empty Muse hook payload.' >&2
 	exit 2
 fi
-output=$(printf '%s' "$payload" | /bin/bash "$repo/scripts/agent-policy-hook.sh" --harness muse) || {
+output=$(printf '%s' "$payload" | /bin/bash "$repo/scripts/muse-pi-guard/agent-policy-hook.sh" --harness muse) || {
 	printf '%s\n' 'Repository policy endpoint failed; tool refused.' >&2
 	exit 2
 }

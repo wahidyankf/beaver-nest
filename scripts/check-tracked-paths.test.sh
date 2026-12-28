@@ -80,7 +80,7 @@ commit_paths .env.example apps/web/.env.example repo-config.local.example.yml hi
 allows 'tracked example templates, at the root and beside a consumer'
 
 reset_fixture
-commit_paths .mise.toml .oxlintrc.json .agents/agent-policy.json
+commit_paths .mise.toml .oxlintrc.json scripts/muse-pi-guard/agent-policy.json
 allows 'tracked tool configuration beside machine-local tool files'
 
 reset_fixture

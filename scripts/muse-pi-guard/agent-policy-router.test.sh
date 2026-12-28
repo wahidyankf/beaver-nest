@@ -3,8 +3,8 @@
 # targetDirectory is refused, and must not fall back to the session directory.
 set -u
 
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export ROUTER="$root/scripts/agent-policy-router.mjs"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export ROUTER="$root/scripts/muse-pi-guard/agent-policy-router.mjs"
 failures=0
 
 # probe NAME PAYLOAD EXPECTED: EXPECTED is 'ok' when normalize accepts the call, or 'threw: <message>' when it refuses it.
@@ -35,6 +35,13 @@ probe 'numeric targetDirectory is refused' '{"tool_name":"read_multiple_files","
 probe 'string targetDirectory is accepted' '{"tool_name":"read_multiple_files","tool_input":{"targetDirectory":"."}}' 'ok'
 probe 'null target_directory without targetDirectory is accepted' '{"tool_name":"read_multiple_files","tool_input":{"target_directory":null}}' 'ok'
 
+# Tracking either guard path would make the machine-wide router stay silent in this checkout, so neither may be tracked.
+for guard_path in scripts/agent-policy-hook.sh .agents/agent-policy.json; do
+  if [ -n "$(git -C "$root" ls-files -- "$guard_path")" ]; then
+    echo "FAIL: the checkout tracks $guard_path, which silences the machine-wide router"
+    failures=$((failures + 1))
+  fi
+done
 if [ "$failures" -ne 0 ]; then
   echo "agent-policy-router regression: $failures failure(s)"
   exit 1

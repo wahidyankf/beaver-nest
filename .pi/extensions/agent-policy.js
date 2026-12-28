@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const ENDPOINT_TIMEOUT_MS = 30_000;
 /** The prefix of a home-relative path, such as "~/notes.md". */
 const HOME_PREFIX = "~/";
-const endpoint = fileURLToPath(new URL("../../scripts/agent-policy-hook.sh", import.meta.url));
+const endpoint = fileURLToPath(new URL("../../scripts/muse-pi-guard/agent-policy-hook.sh", import.meta.url));
 
 /**
  * Rewrites a path as Pi's tools do before they open it, so the endpoint judges the same file.

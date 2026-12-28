@@ -239,10 +239,10 @@ function main() {
   /** @type {Dict | undefined} */
   let result;
   try {
-    const root = realpathSync(path.resolve(path.dirname(process.argv[1] ?? "."), ".."));
+    const root = realpathSync(path.resolve(path.dirname(process.argv[1] ?? "."), "../.."));
     result = decide(
       JSON.parse(readFileSync(0, "utf8")),
-      JSON.parse(readFileSync(path.resolve(root, ".agents/agent-policy.json"), "utf8")),
+      JSON.parse(readFileSync(path.resolve(root, "scripts/muse-pi-guard/agent-policy.json"), "utf8")),
       root
     );
   } catch {

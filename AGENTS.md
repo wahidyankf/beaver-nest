@@ -69,7 +69,8 @@ repeat it; report it and rotate any credential.
 Never open `.env*` files (except `.env.example`), files under `secrets/` or `credentials/`, private keys, or
 `*.local.yml` files. A person runs every secret step and enters values at a hidden prompt.
 
-The Muse and Pi bindings in `.muse/` and `.pi/` refuse protected paths and unguarded compute. Keep their tests green.
+The Muse and Pi bindings in `.muse/` and `.pi/` refuse protected paths and unguarded compute, through
+`scripts/muse-pi-guard/`. Keep their tests green.
 
 ## Specifications and Testing
 
@@ -83,7 +84,7 @@ The Muse and Pi bindings in `.muse/` and `.pi/` refuse protected paths and ungua
 
 ## Documents
 
-`README.md`, project READMEs, `docs/`, and `specs/` never contradict each other. Keep Markdown within 120 columns and
+READMEs, `docs/`, and `specs/` never contradict each other. Keep Markdown within 120 columns and
 links resolving. Draw Mermaid diagrams top to bottom with `accTitle` and `accDescr`.
 
 ## Delivery

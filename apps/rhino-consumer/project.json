@@ -12,7 +12,7 @@
         "{workspaceRoot}/rhino.lock",
         "{workspaceRoot}/repo-config.yml",
         "{workspaceRoot}/**/*.md",
-        "{workspaceRoot}/.agents/**/*",
+        "{workspaceRoot}/scripts/muse-pi-guard/**/*",
         "{workspaceRoot}/specs/**/*",
         "{workspaceRoot}/scripts/public-safety/**/*"
       ],

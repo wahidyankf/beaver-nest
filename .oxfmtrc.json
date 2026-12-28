@@ -33,8 +33,8 @@
   "overrides": [
     {
       "files": [
-        "scripts/agent-policy-*",
-        "scripts/agent-secret-guard.mjs",
+        "scripts/muse-pi-guard/agent-policy-*",
+        "scripts/muse-pi-guard/agent-secret-guard.mjs",
         ".pi/extensions/*.js",
         "scripts/check-js-toolchain.mjs",
         "scripts/check-js-toolchain.test.mjs",

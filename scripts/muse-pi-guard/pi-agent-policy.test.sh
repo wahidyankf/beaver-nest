@@ -9,17 +9,17 @@ while IFS= read -r name; do
 done < <(git rev-parse --local-env-vars)
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1
 
-repo=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+repo=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 work=$(mktemp -d "${TMPDIR:-/tmp}/pi-policy.XXXXXX")
 work=$(CDPATH='' cd -- "$work" && pwd -P)
 trap 'rm -rf -- "$work"' EXIT HUP INT TERM
 
 git init -q "$work"
-mkdir -p "$work/scripts" "$work/.agents" "$work/.pi/extensions" "$work/docs" "$work/src"
-cp "$repo"/scripts/agent-policy-hook.sh "$repo"/scripts/agent-policy-router.sh \
-	"$repo"/scripts/agent-policy-router.mjs "$repo"/scripts/agent-policy-endpoint.mjs \
-	"$repo"/scripts/agent-secret-guard.mjs "$repo"/scripts/agent-hippo-guard.sh "$work/scripts/"
-cp "$repo/.agents/agent-policy.json" "$work/.agents/"
+mkdir -p "$work/scripts/muse-pi-guard" "$work/.pi/extensions" "$work/docs" "$work/src"
+guard="$repo/scripts/muse-pi-guard"
+cp "$guard"/agent-policy-hook.sh "$guard"/agent-policy-router.sh "$guard"/agent-policy-router.mjs \
+	"$guard"/agent-policy-endpoint.mjs "$guard"/agent-secret-guard.mjs "$guard"/agent-hippo-guard.sh "$work/scripts/muse-pi-guard/"
+cp "$guard/agent-policy.json" "$work/scripts/muse-pi-guard/"
 cp "$repo/.gitignore" "$work/real.gitignore"
 cp "$repo/hippo" "$repo/hippo.lock" "$work/"
 # A stale native hook that allows everything. The endpoint must decide compute itself and never defer to it.
@@ -133,7 +133,7 @@ await expect("allow", "bash", { command: guarded });
 await expect("block", "powershell", { command: "cat .env" });
 await expect("block", "custom_reader", { path: ".env" });
 
-const { decide } = await import(pathToFileURL(join(root, "scripts/agent-secret-guard.mjs")).href);
+const { decide } = await import(pathToFileURL(join(root, "scripts/muse-pi-guard/agent-secret-guard.mjs")).href);
 const literalInvocation = (command) => ({ tool_name: "Bash", tool_input: { command } });
 const fixturePolicy = {
   allowed_paths: ["public.fixture"],
@@ -185,7 +185,7 @@ for (const command of [
   assert.equal(result?.hookSpecificOutput?.permissionDecision, "deny", command);
 }
 
-const endpoint = join(root, "scripts/agent-policy-hook.sh");
+const endpoint = join(root, "scripts/muse-pi-guard/agent-policy-hook.sh");
 writeFileSync(endpoint, "#!/usr/bin/env bash\nexit 1\n");
 await expect("block", "read", { path: "docs/note.md" }, "failing endpoint");
 writeFileSync(endpoint, "#!/usr/bin/env bash\necho not-json\n");
@@ -195,7 +195,7 @@ await expect("block", "read", { path: "docs/note.md" }, "missing endpoint");
 
 // Precondition of the extension: Git ignores every path the policy protects, in any letter case, except the templates it
 // allows. The stand-ins come from the repository's own policy patterns and are judged by its own .gitignore.
-const policy = JSON.parse(readFileSync(join(root, ".agents/agent-policy.json"), "utf8"));
+const policy = JSON.parse(readFileSync(join(root, "scripts/muse-pi-guard/agent-policy.json"), "utf8"));
 function standIns(glob) {
   const names = [];
   for (const [prefix, bare] of [["", glob.replace(/^\*\*\//, "")], ["apps/web/", glob.replace(/^\*\*\//, "")]]) {
