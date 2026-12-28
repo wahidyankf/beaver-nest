@@ -4,7 +4,7 @@ defmodule BnestAppWeb.FamilyChatGraphqlTest do
 
   Runs the genuine Plug pipeline -- endpoint, router, CSRF/session plugs, and
   `Absinthe.Plug` -- in process, which is the first of the two forms
-  `repo-governance/development/api-testing.md` permits for an integration test
+  the API testing convention permits for an integration test
   ("either in-process or through a loopback listener the test starts, owns, and
   stops"). In-process keeps this suite from binding a second listener beside a
   24/7 service; the real socket layer is proved separately by `bnest-app-be-e2e`.

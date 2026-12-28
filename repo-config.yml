@@ -16,574 +16,6 @@ scan:
     - worktrees
     - deps
 
-harness:
-  agents-root: agents
-  # Every agent adapter family is generated on each machine and ignored by Git. The ignored local file binds that
-  # person's models; the tracked example shows its shape.
-  machine-local:
-    file: repo-config.local.yml
-    example: repo-config.local.example.yml
-  canonical:
-    agents:
-      name: name
-      description: description
-      tier: tier
-      grants: capabilities
-      denials: denies
-      constraints: constraints
-      dispatches: dispatches
-    skills:
-      name: name
-      description: description
-  requirements:
-    capabilities:
-      - repository-read
-      - repository-write
-      - shell
-      - subagent
-    # Web access is a grant an agent states, so a profile without it can declare it unsupported instead of claiming it.
-    grants:
-      - network
-    constraints:
-      - read-only
-      - inline-result-only
-      - single-mcp-operation
-    routes:
-      - canonical-import
-    identities:
-      - description
-  profiles:
-    - id: claude
-      supports:
-        capabilities:
-          [repository-read, repository-write, shell, network, subagent]
-        grants: [network]
-        constraints: [read-only, inline-result-only, single-mcp-operation]
-        routes: [canonical-import]
-        identities: [description]
-      instruction-adapter:
-        path: CLAUDE.md
-        route: "@{path}"
-      agent-adapter:
-        path: ".claude/agents/{name}.md"
-        format: front-matter
-        route-field: body
-        route: "Before acting, read the complete canonical agent definition at the repository-root path {path} and follow it as authoritative. If it cannot be read, stop and report the missing path."
-        identity: { name: name, description: description }
-        tier-fields: { model: model, effort: effort }
-        effort-values: [low, medium, high, xhigh, max]
-        dispatches: { field: tools, format: "Agent({names})" }
-        empty-tier: { model: inherit }
-        translations:
-          - { when: always, field: tools, members: [Read] }
-          - {
-              when: requires,
-              capability: repository-read,
-              field: tools,
-              members: [Glob, Grep],
-            }
-          - {
-              when: requires,
-              capability: repository-write,
-              field: tools,
-              members: [Write, Edit],
-            }
-          - { when: requires, capability: shell, field: tools, members: [Bash] }
-          - {
-              when: requires,
-              capability: network,
-              field: tools,
-              members: [WebSearch, WebFetch],
-            }
-          - {
-              when: constrains,
-              capability: read-only,
-              field: tools,
-              absent-members: [Write, Edit],
-            }
-          # Serena base mappings: ose-rules@cc58f5227238d01995cb581857a91d12170e1ade; local overlays retained.
-          - when: requires
-            capability: repository-read
-            field: tools
-            members:
-              - mcp__serena__activate_project
-              - mcp__serena__initial_instructions
-              - mcp__serena__get_current_config
-              - mcp__serena__get_symbols_overview
-              - mcp__serena__find_symbol
-              - mcp__serena__find_referencing_symbols
-              - mcp__serena__find_implementations
-              - mcp__serena__find_declaration
-              - mcp__serena__get_diagnostics_for_file
-              - mcp__serena__get_diagnostics_for_symbol
-              - mcp__serena__search_for_pattern
-              - mcp__serena__read_memory
-              - mcp__serena__list_memories
-          - when: requires
-            capability: repository-write
-            field: tools
-            members:
-              - mcp__serena__replace_symbol_body
-              - mcp__serena__insert_after_symbol
-              - mcp__serena__insert_before_symbol
-              - mcp__serena__rename_symbol
-              - mcp__serena__safe_delete_symbol
-              - mcp__serena__replace_content
-              - mcp__serena__replace_in_files
-              - mcp__serena__create_text_file
-              - mcp__serena__delete_lines
-              - mcp__serena__replace_lines
-              - mcp__serena__insert_at_line
-              - mcp__serena__write_memory
-              - mcp__serena__delete_memory
-              - mcp__serena__rename_memory
-              - mcp__serena__edit_memory
-              - mcp__serena__execute_shell_command
-              - mcp__serena__remove_project
-          - when: constrains
-            capability: read-only
-            field: disallowedTools
-            members:
-              - mcp__serena__replace_symbol_body
-              - mcp__serena__insert_after_symbol
-              - mcp__serena__insert_before_symbol
-              - mcp__serena__rename_symbol
-              - mcp__serena__safe_delete_symbol
-              - mcp__serena__replace_content
-              - mcp__serena__replace_in_files
-              - mcp__serena__create_text_file
-              - mcp__serena__delete_lines
-              - mcp__serena__replace_lines
-              - mcp__serena__insert_at_line
-              - mcp__serena__write_memory
-              - mcp__serena__delete_memory
-              - mcp__serena__rename_memory
-              - mcp__serena__edit_memory
-              - mcp__serena__execute_shell_command
-              - mcp__serena__remove_project
-      skill-adapter:
-        path: ".claude/skills/{name}/SKILL.md"
-        format: front-matter
-        route-field: body
-        route: "Read {path} completely, resolve every relative resource from that skill directory, and follow it as authoritative before acting."
-        identity: { name: name, description: description }
-      tiers:
-        ultra: { model: opus, effort: high }
-        plan: { model: sonnet, effort: high }
-        execution: { model: haiku, effort: high }
-        fast: { model: haiku, effort: medium }
-    - id: codex
-      supports:
-        capabilities:
-          [repository-read, repository-write, shell, network, subagent]
-        grants: [network]
-        constraints: [read-only, inline-result-only, single-mcp-operation]
-        routes: [canonical-import]
-        identities: [description]
-      agent-adapter:
-        path: ".codex/agents/{name}.toml"
-        format: toml
-        route-field: developer_instructions
-        route: "Before acting, read the complete canonical agent definition at the repository-root path {path} and follow it as authoritative. If it cannot be read, stop and report the missing path."
-        identity: { name: name, description: description }
-        tier-fields: { model: model, effort: model_reasoning_effort }
-        effort-values: [low, medium, high, xhigh, max, ultra]
-      tiers:
-        ultra:
-          model-resolve:
-            command: [codex, debug, models]
-            pattern: gpt-*-sol
-            fallback: gpt-6-sol
-          effort: high
-        plan:
-          model-resolve:
-            command: [codex, debug, models]
-            pattern: gpt-*-sol
-            fallback: gpt-6-sol
-          effort: high
-        execution:
-          model-resolve:
-            command: [codex, debug, models]
-            pattern: gpt-*-terra
-            fallback: gpt-6.1-terra
-          effort: high
-        fast:
-          model-resolve:
-            command: [codex, debug, models]
-            pattern: gpt-*-terra
-            fallback: gpt-6.1-terra
-          effort: medium
-    - id: opencode
-      supports:
-        capabilities:
-          [repository-read, repository-write, shell, network, subagent]
-        grants: [network]
-        constraints: [read-only, inline-result-only, single-mcp-operation]
-        routes: [canonical-import]
-        identities: [description]
-      agent-adapter:
-        path: ".opencode/agents/{name}.md"
-        format: front-matter
-        route-field: body
-        route: "Before acting, read the complete canonical agent definition at the repository-root path\n{path} and follow it as authoritative. If it cannot be read, stop and report the missing path."
-        identity: { description: description }
-        fixed: { mode: subagent }
-        # OpenCode has no effort field; a local override writes a variant as part of the model.
-        tier-fields: { model: model }
-        dispatches: { field: permission.task, format: allow-map }
-        translations:
-          # Deny by default; each granted capability below re-allows its entry.
-          - {
-              when: always,
-              field: permission,
-              entries:
-                {
-                  read: allow,
-                  edit: deny,
-                  bash: deny,
-                  webfetch: deny,
-                  websearch: deny,
-                },
-            }
-          - { when: no-dispatches, field: permission, entries: { task: deny } }
-          - {
-              when: requires,
-              capability: repository-read,
-              field: permission,
-              entries: { glob: allow, grep: allow },
-            }
-          - {
-              when: requires,
-              capability: repository-write,
-              field: permission,
-              entries: { edit: allow },
-            }
-          - {
-              when: requires,
-              capability: shell,
-              field: permission,
-              entries: { bash: allow },
-            }
-          - {
-              when: requires,
-              capability: network,
-              field: permission,
-              entries: { webfetch: allow, websearch: allow },
-            }
-    - id: commandcode
-      supports:
-        capabilities:
-          - repository-read
-          - repository-write
-          - shell
-          - network
-          - subagent
-        grants:
-          - network
-        constraints:
-          - read-only
-          - inline-result-only
-          - single-mcp-operation
-        routes:
-          - canonical-import
-        identities:
-          - description
-      agent-adapter:
-        path: ".commandcode/agents/{name}.md"
-        format: front-matter
-        route-field: body
-        route: |-
-          Before acting, read the complete canonical agent definition at the repository-root path
-          {path} and follow it as authoritative.
-          If it cannot be read, stop and report the missing path.
-        identity:
-          name: name
-          description: description
-        agents:
-          - ci-checker
-          - ci-fixer
-          - ci-monitor-subagent
-          - docs-checker
-          - docs-fixer
-          - harness-checker
-          - harness-fixer
-          - leak-reviewer
-          - plan-checker
-          - plan-execution-checker
-          - plan-fixer
-          - plan-leg-executor
-          - plan-maker
-          - pr-review-checker
-          - pr-review-fixer
-          - rules-checker
-          - rules-fixer
-          - specs-checker
-          - specs-fixer
-          - swe-api-tester
-          - swe-architect
-          - swe-debugger
-          - swe-developer
-          - swe-infra-tester
-          - swe-releaser
-          - swe-reviewer
-          - swe-usability-tester
-          - swe-web-tester
-          - web-researcher
-        # Committed policy pins no model; only a person's local override writes these two fields.
-        tier-fields:
-          model: model
-          effort: reasoningEffort
-        effort-values: [low, medium, high, xhigh, max]
-        absent:
-          - model
-          - featureModels
-          - effort
-          - reasoningEffort
-        translations:
-          - when: always
-            field: tools
-            members:
-              - read_file
-          - when: always
-            field: disallowedTools
-            members:
-              - agent
-              - agent_output
-          - when: requires
-            capability: repository-read
-            field: tools
-            members:
-              - read_directory
-              - grep
-              - glob
-          - when: requires
-            capability: repository-write
-            field: tools
-            members:
-              - write_file
-              - edit_file
-          - when: requires
-            capability: shell
-            field: tools
-            members:
-              - shell_command
-              - run_command
-              - kill_shell
-          - when: requires
-            capability: network
-            field: tools
-            members:
-              - web_search
-              - web_fetch
-          - when: constrains
-            capability: read-only
-            field: disallowedTools
-            members:
-              - write_file
-              - edit_file
-          - when: constrains
-            capability: inline-result-only
-            field: disallowedTools
-            members:
-              - write_file
-              - edit_file
-          - when: denies
-            capability: repository-read
-            field: disallowedTools
-            members:
-              - read_file
-              - read_directory
-              - grep
-              - glob
-          - when: denies
-            capability: repository-write
-            field: disallowedTools
-            members:
-              - write_file
-              - edit_file
-          - when: denies
-            capability: shell
-            field: disallowedTools
-            members:
-              - shell_command
-              - run_command
-              - kill_shell
-          - when: denies
-            capability: network
-            field: disallowedTools
-            members:
-              - web_search
-              - web_fetch
-          - when: constrains
-            capability: single-mcp-operation
-            field: tools
-            members:
-              - mcp__nx-mcp__ci_information
-              - mcp__nx-mcp__update_self_healing_fix
-          - when: constrains
-            capability: single-mcp-operation
-            field: tools
-            absent-members:
-              - web_search
-              - web_fetch
-          - when: constrains
-            capability: single-mcp-operation
-            field: disallowedTools
-            members:
-              - web_search
-              - web_fetch
-          # Serena base mappings: ose-rules@cc58f5227238d01995cb581857a91d12170e1ade; local overlays retained.
-          - when: requires
-            capability: repository-read
-            field: tools
-            members:
-              - mcp__serena__activate_project
-              - mcp__serena__initial_instructions
-              - mcp__serena__get_current_config
-              - mcp__serena__get_symbols_overview
-              - mcp__serena__find_symbol
-              - mcp__serena__find_referencing_symbols
-              - mcp__serena__find_implementations
-              - mcp__serena__find_declaration
-              - mcp__serena__get_diagnostics_for_file
-              - mcp__serena__get_diagnostics_for_symbol
-              - mcp__serena__search_for_pattern
-              - mcp__serena__read_memory
-              - mcp__serena__list_memories
-          - when: requires
-            capability: repository-write
-            field: tools
-            members:
-              - mcp__serena__replace_symbol_body
-              - mcp__serena__insert_after_symbol
-              - mcp__serena__insert_before_symbol
-              - mcp__serena__rename_symbol
-              - mcp__serena__safe_delete_symbol
-              - mcp__serena__replace_content
-              - mcp__serena__replace_in_files
-              - mcp__serena__create_text_file
-              - mcp__serena__delete_lines
-              - mcp__serena__replace_lines
-              - mcp__serena__insert_at_line
-              - mcp__serena__write_memory
-              - mcp__serena__delete_memory
-              - mcp__serena__rename_memory
-              - mcp__serena__edit_memory
-              - mcp__serena__execute_shell_command
-              - mcp__serena__remove_project
-          - when: constrains
-            capability: read-only
-            field: disallowedTools
-            members:
-              - mcp__serena__replace_symbol_body
-              - mcp__serena__insert_after_symbol
-              - mcp__serena__insert_before_symbol
-              - mcp__serena__rename_symbol
-              - mcp__serena__safe_delete_symbol
-              - mcp__serena__replace_content
-              - mcp__serena__replace_in_files
-              - mcp__serena__create_text_file
-              - mcp__serena__delete_lines
-              - mcp__serena__replace_lines
-              - mcp__serena__insert_at_line
-              - mcp__serena__write_memory
-              - mcp__serena__delete_memory
-              - mcp__serena__rename_memory
-              - mcp__serena__edit_memory
-              - mcp__serena__execute_shell_command
-              - mcp__serena__remove_project
-    - id: muse
-      supports:
-        capabilities:
-          - repository-read
-          - repository-write
-          - shell
-          - network
-          - subagent
-        grants:
-          - network
-        constraints:
-          - read-only
-          - inline-result-only
-          - single-mcp-operation
-        routes:
-          - canonical-import
-        identities:
-          - description
-      agent-adapter:
-        path: ".agents/agents/{name}/AGENT.md"
-        format: front-matter
-        route-field: body
-        route:
-          "Before acting, read the complete canonical agent definition at the repository-root path\n{path} and follow it
-          as authoritative.\nIf it cannot be read, stop and report the missing path."
-        identity:
-          name: name
-          description: description
-        tier-fields:
-          model: model
-          effort: effort
-        effort-values: [none, minimal, low, medium, high, xhigh, max, ultra]
-      tiers:
-        ultra:
-          model-resolve:
-            command:
-              - muse
-              - exec
-              - --list-models
-            pattern: muse-wonder-*
-            fallback: muse-wonder-1.0
-          effort: medium
-        plan:
-          model-resolve:
-            command:
-              - muse
-              - exec
-              - --list-models
-            pattern: muse-ember-*
-            fallback: muse-ember-1.1
-          effort: xhigh
-        execution:
-          model-resolve:
-            command:
-              - muse
-              - exec
-              - --list-models
-            pattern: muse-ember-*
-            fallback: muse-ember-1.1
-          effort: high
-        fast:
-          model-resolve:
-            command:
-              - muse
-              - exec
-              - --list-models
-            pattern: muse-ember-*
-            fallback: muse-ember-1.1
-          effort: medium
-    # Pi pins no committed model. It has no web tool, so the network grant is unsupported and an agent that states it is
-    # not rendered for Pi. Like Codex, Pi has no per-agent permissions: capabilities and constraints bind through the
-    # canonical text.
-    - id: pi
-      supports:
-        capabilities: [repository-read, repository-write, shell, subagent]
-        constraints: [read-only, inline-result-only, single-mcp-operation]
-        routes: [canonical-import]
-        identities: [description]
-      unsupported:
-        grants: [network]
-      agent-adapter:
-        path: ".pi/agents/{name}.md"
-        format: front-matter
-        route-field: body
-        route: "Before acting, read the complete canonical agent definition at the repository-root path {path} and follow it as authoritative. If it cannot be read, stop and report the missing path."
-        identity: { name: name, description: description }
-        tier-fields: { model: model, effort-suffix: ":" }
-        effort-values: ["off", minimal, low, medium, high, xhigh, max]
-# Where this machine's own agent context lives. The file is never committed; `./rhino context list` reads it.
-context:
-  file: agent-context.local.yml
-  example: agent-context.local.example.yml
 environment:
   # What the staged-path guard refuses anywhere in the Git index, before a commit and in the pull-request gate. An ignore
   # entry does not stop `git add --force`. `allowed` takes exact paths only, so scripts/check-tracked-paths.sh also
@@ -603,7 +35,7 @@ environment:
       - ".commandcode/agents/**"
       - ".agents/agents/**"
       - ".pi/agents/**"
-      # Machine-local tool files and state. The two tracked Serena files are named in `allowed`.
+      # Machine-local tool files and state.
       - "hippo.local.json"
       - "**/hippo.local.json"
       - ".claude/settings.local.json"
@@ -616,19 +48,9 @@ environment:
       - "**/.serena/**"
       - ".rhino-adapter-transaction-*/**"
       - "**/.rhino-adapter-transaction-*/**"
-    allowed: [".env.example", ".serena/project.yml", ".serena/README.md"]
+    allowed: [".env.example"]
 policies:
   markdown:
-    metadata:
-      surfaces:
-        - glob: ".agents/skills/*/SKILL.md"
-          schema: skill
-        - glob: "agents/*.md"
-          schema: agent
-        - glob: ".agents/**/README.md"
-          schema: governance
-        - glob: "agents/**/README.md"
-          schema: governance
     internal-link:
       exclude-sources: ["specs/fixtures/**"]
     mermaid:
@@ -715,57 +137,12 @@ policies:
     word-budget:
       count: letters-and-digits
       surfaces:
-        # Raised from 750 to 1000 by maintainer decision on 2026-12-03. Owner:
-        # repo-governance/conventions/directory-maps.md.
+        # Raised from 750 to 1000 by maintainer decision on 2026-12-03.
         - { glob: "AGENTS.md", fail: 1000 }
-        - { glob: "repo-governance/**/*.md", fail: 1000 }
     directory-map:
       trees:
-        - { path: repo-governance }
         - { path: docs }
         - { path: specs/apps }
-    # Owner: repo-governance/development/quality-gate-adapter.md
-    quality-gates:
-      root: repo-governance/workflows
-      agents: agents
-      groups: [plan, quality, maintenance]
-      gate-group: quality
-      gate-headings:
-        - Entry
-        - Inputs
-        - Deterministic Boundary
-        - Cycle
-        - Termination
-        - Verdict
-        - Ledger
-      verdict-heading: Verdict
-      verdicts: [PASS, PASS_WITH_FINDINGS, FAIL, BLOCKED]
-      retired-inputs: [max-iterations, min-iterations, max-audits]
-      propagation-headings:
-        - Contract
-        - Scope
-        - Executor
-        - Row Verification
-        - Family Rules
-      defaults:
-        mode: normal
-        max-cycles: 3
-      gates:
-        - family: plan
-        - family: docs
-        - family: rules
-        - family: harness
-        - family: ci
-        - family: pr-review
-        - family: specs
-        - family: ui-web
-          subject: apps/bnest-app
-          judge: swe-web-tester
-          repairer: swe-developer
-        - family: api-http
-          subject: apps/bnest-app
-          judge: swe-api-tester
-          repairer: swe-developer
 
 gates:
   composition:
@@ -874,15 +251,6 @@ gates:
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
-    - id: local-adapters-tests
-      type: check
-      command:
-        executable: bash
-        args:
-          - { literal: scripts/generate-local-adapters.test.sh }
-      run-on:
-        pull-request:
-          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
     - id: pi-agent-policy-tests
       type: check
       command:
@@ -892,24 +260,33 @@ gates:
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
-    - id: remote-dispatch-tests
+    - id: muse-policy-hook-tests
       type: check
       command:
         executable: bash
         args:
-          - { literal: scripts/check-remote-dispatch-refusal.test.sh }
+          - { literal: .muse/hooks/run-policy-hook.test.sh }
       run-on:
         pull-request:
-          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
-    - id: remote-dispatch-refusal
+          reason: "C6: the Muse policy hook is a guard, and its test runs at pull-request outside the local hooks' allowed lists."
+    - id: hippo-guard-tests
       type: check
       command:
         executable: bash
         args:
-          - { literal: scripts/check-remote-dispatch-refusal.sh }
+          - { literal: scripts/agent-hippo-guard.test.sh }
       run-on:
         pull-request:
-          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+          reason: "C6: the compute guard that the policy endpoint delegates to is tested at pull-request, outside the local hooks' allowed lists."
+    - id: agent-policy-router-tests
+      type: check
+      command:
+        executable: bash
+        args:
+          - { literal: scripts/agent-policy-router.test.sh }
+      run-on:
+        pull-request:
+          reason: "C6: the policy router's normalization is tested at pull-request, outside the local hooks' allowed lists."
     - id: ui-class-coverage
       type: check
       command:
@@ -970,27 +347,6 @@ gates:
           - { literal: governance }
           - { literal: directory-map }
           - { literal: validate }
-      run-on:
-        pull-request:
-          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
-    - id: quality-gates
-      type: check
-      command:
-        executable: ./rhino
-        args:
-          - { literal: governance }
-          - { literal: quality-gates }
-          - { literal: validate }
-      run-on:
-        pull-request:
-          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
-    - id: harness-adapters
-      type: check
-      command:
-        executable: bash
-        args:
-          - literal: -c
-          - literal: "./rhino harness adapters validate && bash scripts/opencode-agent-policy.test.sh && bash .commandcode/hooks/policy-hooks.test.sh && exec bash .muse/hooks/run-policy-hook.test.sh"
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
@@ -1153,26 +509,6 @@ gates:
       run-on:
         pull-request:
           reason: "C6: the RHINO bootstrap is linted at pull-request, where its shell is wired."
-    - id: retriever-wrapper-lint
-      type: check
-      command:
-        executable: shellcheck
-        args:
-          - { literal: --severity=warning }
-          - { literal: retriever }
-          - { literal: scripts/retriever-wrapper.test.sh }
-      run-on:
-        pull-request:
-          reason: "C6: the pinned retriever wrapper and its test are linted at pull-request, where its shell is wired."
-    - id: retriever-wrapper-tests
-      type: check
-      command:
-        executable: bash
-        args:
-          - { literal: scripts/retriever-wrapper.test.sh }
-      run-on:
-        pull-request:
-          reason: "C6: the offline retriever wrapper test runs at pull-request, where its shell is wired."
     - id: rhino-consumer-repo
       type: check
       command:
@@ -1316,7 +652,7 @@ gates:
         scheduled: {}
 
 extensions:
-  # Owner: repo-governance/development/quality/stacks/repository-adapter.md
+  # The stack packs convention defines this inventory; each project names the stacks it uses.
   software-development:
     projects:
       bnest-app:
@@ -1341,10 +677,6 @@ extensions:
         stacks: [shell]
       ci-scripts:
         path: .github/scripts
-        kind: tooling
-        stacks: [shell]
-      claude-hooks:
-        path: .claude/hooks
         kind: tooling
         stacks: [shell]
       public-safety:

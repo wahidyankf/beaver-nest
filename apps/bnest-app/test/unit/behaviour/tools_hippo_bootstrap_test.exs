@@ -97,14 +97,14 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapModel do
     |> Enum.map(& &1.name)
   end
 
-  # Mirrors the shared reservation ledger (resource-aware-development.md, Reservations
+  # Mirrors the shared reservation ledger (docs/reference/resource-aware-development.md, Reservations
   # and Recovery): the queue admits one owner while the other waits, and each owner
   # makes exactly one attempt.
   @spec admission_plan(atom()) :: term()
   def admission_plan(:queued_then_admitted),
     do: %{attempts_per_owner: 1, reservations: 2, retries: 0}
 
-  # Mirrors the exit decision table (resource-aware-development.md): exit 125 means
+  # Mirrors the exit decision table (docs/reference/resource-aware-development.md): exit 125 means
   # HIPPO started nothing, so a protocol mismatch stops after one attempt.
   @spec exit_decision(term(), atom()) :: term()
   def exit_decision(125, :protocol_mismatch),
@@ -556,7 +556,7 @@ defmodule BnestApp.Behaviour.Tools.HippoBootstrapTest do
   # @scenario specs/apps/tools/hippo-consumer/behaviours/hippo-bootstrap.feature: A protocol mismatch is never retried as capacity
   test "protocol mismatch stops after one attempt with operator recovery" do
     # Mirrors run_protocol_mismatch_is_never_retried and the exit 125 row of
-    # resource-aware-development.md.
+    # docs/reference/resource-aware-development.md.
     assert Model.exit_decision(125, :protocol_mismatch) ==
              {:stop, 1, ["./hippo status", "drain or upgrade the incompatible client"]}
   end

@@ -25,10 +25,9 @@ migrate_working_dir/
 [Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll][Ss]
 
 # Machine-local customization. The *.local.yml files hold one person's models and
-# agent context; only their *.local.example.yml examples are tracked. Agent
-# adapters are generated on each machine with ./rhino harness adapters generate;
-# skill adapters and CLAUDE.md stay tracked. .agents/agents/ holds only generated
-# adapters here, because the canonical definitions are in agents/.
+# agent context; only their *.local.example.yml examples are tracked. The agent adapter
+# folders below were generated on each machine by older checkouts. No tool writes them now,
+# and they stay ignored so that a checkout still holding them stays clean.
 *.local.yml
 .claude/agents/
 .codex/agents/
@@ -137,7 +136,5 @@ CLAUDE.local.md
 /.commandcode/settings.local.json
 /.commandcode/taste/
 
-# Track Serena project policy; keep generated and personal state local.
-/.serena/*
-!/.serena/project.yml
-!/.serena/README.md
+# Serena project state stays local to each checkout.
+/.serena/

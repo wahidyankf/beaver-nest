@@ -15,7 +15,6 @@
     "**/*.feature.md",
     "specs/fixtures/",
     ".claude/agents/",
-    ".claude/skills/",
     ".codex/agents/",
     ".opencode/agents/",
     ".commandcode/agents/",
@@ -36,7 +35,6 @@
       "files": [
         "scripts/agent-policy-*",
         "scripts/agent-secret-guard.mjs",
-        ".opencode/plugins/*.ts",
         ".pi/extensions/*.js",
         "scripts/check-js-toolchain.mjs",
         "scripts/check-js-toolchain.test.mjs",

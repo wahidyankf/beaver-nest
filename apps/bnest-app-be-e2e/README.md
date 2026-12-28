@@ -21,7 +21,7 @@ accepted and answered for every caller, and every bundle asks for them.
 ## Quality Targets
 
 Install the repository dependencies and Playwright's Chromium browser, then run the Nx target from the repository root
-through the workspace [HIPPO](../../repo-governance/development/resource-aware-development.md):
+through the workspace [HIPPO](../../docs/reference/resource-aware-development.md):
 
 ```sh
 pnpm install
@@ -67,7 +67,7 @@ scenario carrying a documented `@e2e-exempt`; most `scheduled_backups` scenarios
 reconciliation, SQLite claim fencing, VACUUM proof, coordinator dispatch, and expiration policy have no public trigger,
 and retention needs a controlled clock — their named `bnest-app:test:integration` scenarios exercise the real local
 filesystem, process, and SQLite boundaries instead. A green static check never substitutes for the
-[manual one-by-one implementation review](../../repo-governance/workflows/quality/gherkin-implementation-review.md).
+manual one-by-one implementation review of each binding.
 
 The `test:e2e` target owns the single HIPPO boundary because it also owns the E2E port lease; callers invoke the Nx
 target directly. It uses [playwright.config.mts](playwright.config.mts) to start an isolated `bnest-app` directly on

@@ -35,13 +35,13 @@ Integration tests (`apps/bnest-app/test/integration`, run serially with `--max-c
   retention schedule and handler check. `BnestApp.Release.Migrations.apply_and_verify!/0` calls both.
   `mix bnest.storage.migrate` calls `Storage.migrate/2`, which runs the same Ecto migrations through
   `SqliteCoordinator.migrate_schema!/0` and optionally activates SQLite.
-- Governance: [test identities](../../../repo-governance/development/test-identities.md) (synthetic `test-user-`
+- Governance: [test identities](../../reference/testing.md) (synthetic `test-user-`
   accounts, paired marked roots, fail closed, exact-pair cleanup, 24 h stale sweep),
-  [runtime flat-file data](../../../repo-governance/conventions/runtime-flat-file-data.md),
-  [end-to-end testing](../../../repo-governance/development/end-to-end-testing.md),
-  [live-service continuity](../../../repo-governance/development/live-service-continuity.md),
-  [specification maintenance](../../../repo-governance/development/specification-maintenance.md) and
-  [resource-aware development](../../../repo-governance/development/resource-aware-development.md).
+  [runtime flat-file data](../../reference/runtime-data.md),
+  end-to-end testing,
+  [live-service continuity](../../../AGENTS.md#production-safety),
+  specification maintenance and
+  [resource-aware development](../../reference/resource-aware-development.md).
 
 The user goal: every integration and E2E test that touches the database spawns a new database and fills it with seed
 (through an API; any API that is dangerous in production sits behind a special testing header that production does not
@@ -454,8 +454,8 @@ compile-time-gated router block; a source-scan test fails the build otherwise.
 
 Governance and specification propagation: `test-identities.md`, `runtime-flat-file-data.md` and `end-to-end-testing.md`
 get the instance layout, markers, teardown and the testing-header rule through the
-[rules](../../../repo-governance/workflows/quality/rules-propagation.md) and
-[docs](../../../repo-governance/workflows/quality/docs-propagation.md) propagation workflows; the C4 model
+rules and
+docs propagation workflows; the C4 model
 `specs/apps/bnest/app-be/architecture.md` gains the test-only Testing Control component, marked absent from production;
 `docs/explanation/README.md` lists this decisions directory. The synthetic identity rules hold: every account is
 `test-user-` prefixed, every payload is synthetic, and nothing is read from `data/prod/` or `~/bnest/data/prod/`.
@@ -484,9 +484,9 @@ get the instance layout, markers, teardown and the testing-header rule through t
 6. **E2E**: a smoke scenario per project that checks `storageGeneration` after spawn and that the previous scenario's
    account is gone; then the existing suites move onto the new hook.
 7. Each step follows the repository TDD rule (RED, GREEN, REFACTOR with evidence) and
-   [specification maintenance](../../../repo-governance/development/specification-maintenance.md); changed Gherkin goes
+   specification maintenance; changed Gherkin goes
    through the
-   [Gherkin implementation review](../../../repo-governance/workflows/quality/gherkin-implementation-review.md).
+   Gherkin implementation review.
 
 ### 7. Production release impact and deployment
 
@@ -510,7 +510,7 @@ What changes in the production build:
 Deployment. [AGENTS.md](../../../AGENTS.md) requires integration by pull request with leak review, so "commit and push
 to main" means merging the reviewed PR (no direct push), then deleting the worktree and branch. Then, from the primary
 checkout on a clean `origin/main`, baseline
-[live-service continuity](../../../repo-governance/development/live-service-continuity.md) first (12 exact-origin
+[live-service continuity](../../../AGENTS.md#production-safety) first (12 exact-origin
 samples, p95 at most 500 ms, no sample above 2 s, a representative routed journey), and:
 
 1. `pnpm exec nx run -p bnest-app -t release:run -- --revision <sha>` (default `--mode compatibility`). The existing

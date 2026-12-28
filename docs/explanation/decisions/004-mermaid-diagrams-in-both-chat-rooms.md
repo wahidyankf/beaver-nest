@@ -1056,7 +1056,7 @@ instruction ships in the same release as the engine, so the model never draws a 
 rollback floor is the revision before this release; a page that has the new `app.js` and meets a rolled-back server gets
 a 404 for the engine and shows the source with the note (and, for Family Chat, a GraphQL error until reload, see 003,
 "Rollout and rollback"). Follow
-[live-service continuity](../../../repo-governance/development/live-service-continuity.md): start the candidate on a
+[live-service continuity](../../../AGENTS.md#production-safety): start the candidate on a
 loopback port, switch Caddy with a graceful reload, prove the routed `x-bnest-revision` equals the new revision, keep
 the previous backend through the bounded WebSocket drain, let open `/chat` LiveViews and the Family Chat socket
 reconnect on their own, then through the routed origin fetch `/assets/js/diagrams/engine.js` (200, JavaScript content

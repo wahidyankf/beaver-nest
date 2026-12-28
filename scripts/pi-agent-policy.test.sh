@@ -22,6 +22,9 @@ cp "$repo"/scripts/agent-policy-hook.sh "$repo"/scripts/agent-policy-router.sh \
 cp "$repo/.agents/agent-policy.json" "$work/.agents/"
 cp "$repo/.gitignore" "$work/real.gitignore"
 cp "$repo/hippo" "$repo/hippo.lock" "$work/"
+# A stale native hook that allows everything. The endpoint must decide compute itself and never defer to it.
+mkdir -p "$work/.claude/hooks"
+printf '#!/bin/sh\nexit 0\n' >"$work/.claude/hooks/require-hippo-boundary.sh"
 printf 'synthetic\n' >"$work/docs/note.md"
 printf '{"type":"module"}\n' >"$work/.pi/package.json"
 extension="$repo/.pi/extensions/agent-policy.js"

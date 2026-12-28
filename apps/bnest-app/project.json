@@ -224,10 +224,6 @@
             "forwardAllArgs": false
           },
           {
-            "command": "pnpm exec tsc --project ../../.agents/skills/monitor-ci/scripts/tsconfig.json --noEmit",
-            "forwardAllArgs": false
-          },
-          {
             "command": "pnpm exec tsc --project ../../tsconfig.json --noEmit",
             "forwardAllArgs": false
           }

@@ -24,12 +24,9 @@ function buildInWorktree(host, revision) {
   let worktreeAdded = false;
 
   try {
-    // A checkout with active hooks runs post-checkout inside the new worktree.
-    // The marker keeps the local adapter generator out of the release.
     host.run("git", ["worktree", "add", "--detach", worktree, revision], {
       category: "artifact",
       cwd: repositoryRoot,
-      env: { ...host.environment, BNEST_DEPLOY_WORKTREE: worktree },
     });
     worktreeAdded = true;
     const buildRun = host.deployment("release:build", [], {

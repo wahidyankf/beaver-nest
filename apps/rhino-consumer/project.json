@@ -13,13 +13,6 @@
         "{workspaceRoot}/repo-config.yml",
         "{workspaceRoot}/**/*.md",
         "{workspaceRoot}/.agents/**/*",
-        "{workspaceRoot}/.codex/**/*",
-        "{workspaceRoot}/.claude/**/*",
-        "{workspaceRoot}/.opencode/**/*",
-        "{workspaceRoot}/.mcp.json",
-        "{workspaceRoot}/CLAUDE.md",
-        "{workspaceRoot}/opencode.json",
-        "{workspaceRoot}/opencode.jsonc",
         "{workspaceRoot}/specs/**/*",
         "{workspaceRoot}/scripts/public-safety/**/*"
       ],

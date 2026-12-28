@@ -1,8 +1,8 @@
 # Bnest Backend Architecture
 
 This is the canonical as-built C4 model for Bnest's backend surface: authentication/authorization at the server
-boundary, SQLite, Scheduler, Backup, and internal services. Maintain it under the repository
-[architecture specification standard](../../../../repo-governance/development/architecture-specifications.md). The
+boundary, SQLite, Scheduler, Backup, and internal services. Maintain it as a C4
+model that matches the code. The
 frontend surface is documented separately at [`app-fe/architecture.md`](../app-fe/architecture.md); both surfaces are
 delivered by the one running `bnest-app` process and are aggregated by [`specs/apps/bnest/README.md`](../README.md).
 

@@ -152,6 +152,56 @@ await test("release: the build runs in a detached worktree and removes it afterw
   }
 });
 
+// The worktree add call passes the host environment unchanged: git reads no deployment
+// variable during add, and the deployment steps get theirs through host.deployment.
+await test("release: the worktree add call carries no deployment worktree variable", async () => {
+  const root = deploymentTempRoot("rel-worktree-env");
+  /** @type {string | undefined} */
+  let worktreeDir;
+  try {
+    const host = new MachineHost({
+      BNEST_DEPLOY_ROOT: root,
+      BNEST_PRODUCTION_ORIGIN: "https://service.example",
+      HIPPO_BIN: "/bin/true",
+    });
+    Object.assign(host, {
+      assertReleaseSource: () => {
+        // The source check passes: the scenario builds a synthetic revision.
+      },
+    });
+    /** @type {{ args: readonly string[], env: Record<string, string | undefined> | undefined }[]} */
+    const runs = [];
+    Object.assign(host, {
+      deployment: () => {
+        throw new Error("pnpm install failed");
+      },
+      /**
+       * @param {string} _command
+       * @param {readonly string[]} args
+       * @param {{ env?: Record<string, string | undefined> }} [options]
+       * @returns {string}
+       */
+      run: (_command, args, options = {}) => {
+        runs.push({ args, env: options.env });
+        return "";
+      },
+    });
+    await assert.rejects(host.build(revision, []), /pnpm install failed/u);
+    const [add] = runs;
+    assert.ok(add, "the build runs git worktree add first");
+    assert.deepEqual(add.args.slice(0, worktreeAdd.length), worktreeAdd);
+    // The worktree path is the first argument after the add flags.
+    [worktreeDir] = add.args.slice(worktreeAdd.length);
+    assert.equal(add.env?.["BNEST_DEPLOY_WORKTREE"], undefined);
+    assert.deepEqual(add.env ?? host.environment, host.environment);
+  } finally {
+    if (worktreeDir !== undefined) {
+      rmSync(worktreeDir, { force: true, recursive: true });
+    }
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
 /**
  * A temp git repository proves the worktree list afterwards equals the list before, while the real build fails fast at pnpm install inside the worktree.
  * @param {string} container

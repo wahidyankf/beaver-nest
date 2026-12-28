@@ -40,7 +40,7 @@ each pushed update (a new branch starts from `origin/main`) and to the pull requ
 commit by commit, never as its final files: a value one commit adds and the next deletes is still in every clone. Each
 commit contributes only the lines it added, at the line numbers they occupy, labelled `<commit>/<path>:<line>`; a merge
 contributes what it resolved beyond the automatic merge. Content the range did not add is not screened again. This
-screen backs the [push leak review](../../repo-governance/workflows/quality/pr-leak-review/002-push-review.md).
+screen backs the push leak review that the command center runs.
 
 `pre-commit` screens the whole tracked tree, not only the change. A leak that is already committed does not become safe
 because this particular commit did not introduce it.
@@ -120,7 +120,7 @@ which blocks.
 Secrets and credentials; personal data not intentionally public; maintainer absolute home paths; internal hostnames,
 addresses, and topology; private repository identifiers; and raw detector output that could reproduce any of them. The
 one exception, `ose-private`'s name and URL, is defined in
-[Public Repository Data Safety](../../repo-governance/conventions/public-repository-data-safety.md#prohibited-content).
+[Public Repository Safety](../../AGENTS.md#public-repository-safety).
 
 Replace safe examples with semantic placeholders — `<api-token>`, `<private-host>`, `<repository-path>`. If replacement
 destroys the artifact's meaning, the artifact does not belong in a public repository.

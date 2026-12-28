@@ -24,7 +24,7 @@ fixture_git commit -q --allow-empty -m baseline
 route_path() {
 	local path=$1 governed=false hippo_consumer=false rhino_consumer=false
 	case "$path" in
-	.claude/* | .codex/* | .opencode/* | .commandcode/* | .agents/* | *.md | specs/* | docs/* | repo-config.yml)
+	*.md | specs/* | docs/* | repo-config.yml)
 		governed=true
 		;;
 	esac
@@ -67,10 +67,7 @@ route_case() {
 	fi
 }
 
-route_case .claude/settings.json 'governed=true
-hippo_consumer=false
-rhino_consumer=false'
-route_case .agents/skills/x/SKILL.md 'governed=true
+route_case .claude/settings.json 'governed=false
 hippo_consumer=false
 rhino_consumer=false'
 route_case specs/apps/bnest/app-be/behaviours/authentication.feature 'governed=true

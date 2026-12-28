@@ -1,9 +1,8 @@
 # Hexagonal Architecture in Beaver Nest
 
 This page explains why Beaver Nest's application code is organized by bounded context and by hexagonal layer, and how
-the pieces relate. The rule itself lives in the
-[Hexagonal Architecture standard](../../repo-governance/development/quality/code/hexagonal-architecture.md); this page
-never restates it.
+the pieces relate. The command center holds the
+Hexagonal Architecture standard itself; this page never restates it.
 
 ## The Problem It Solves
 
@@ -93,10 +92,7 @@ real room against in-process doubles.
 
 ## Where to Look
 
-- The canonical rule: the
-  [Hexagonal Architecture standard](../../repo-governance/development/quality/code/hexagonal-architecture.md) and its
-  modules.
+- The canonical rule: the Hexagonal Architecture standard, held by the command center.
 - Bnest's contexts and how they depend on each other: the component view in the
   [backend architecture specification](../../specs/apps/bnest/app-be/architecture.md).
-- How a stack applies it: the [Elixir](../../repo-governance/development/quality/stacks/elixir-standards.md) and
-  [Phoenix LiveView](../../repo-governance/development/quality/stacks/phoenix-liveview-standards.md) standards.
+- How a stack applies it: the Elixir and Phoenix LiveView standards, held by the command center.

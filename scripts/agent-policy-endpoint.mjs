@@ -76,8 +76,7 @@ try {
       if (call.tool_name !== "Bash" || !existsSync(path.join(root, "hippo.lock"))) {
         continue;
       }
-      const native = path.join(root, ".claude/hooks/require-hippo-boundary.sh");
-      const delegate = existsSync(native) ? native : path.join(root, "scripts/agent-hippo-guard.sh");
+      const delegate = path.join(root, "scripts/agent-hippo-guard.sh");
       if (!existsSync(delegate)) {
         result = denial("Repository compute guard is unavailable; tool refused.");
         break;
@@ -85,7 +84,6 @@ try {
       const child = spawnSync("/bin/bash", [delegate], {
         cwd: root,
         encoding: "utf8",
-        env: { ...process.env, CLAUDE_PROJECT_DIR: root },
         input: JSON.stringify(call),
         maxBuffer: GUARD_MAX_BUFFER,
         stdio: ["pipe", "pipe", "ignore"],

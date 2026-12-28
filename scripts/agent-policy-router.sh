@@ -14,8 +14,4 @@ fi
 # Existing repository evaluators also need Git and jq when invoked from a GUI.
 node_directory=$(dirname "$node_binary")
 export PATH="${node_directory}:${HOME}/.local/bin:/opt/homebrew/bin:/usr/local/bin:${PATH:-/usr/bin:/bin}"
-if [[ ${1:-} == --endpoint ]]; then
-	shift
-	exec "$node_binary" "$repo/scripts/agent-policy-endpoint.mjs" "$@"
-fi
-exec "$node_binary" "$repo/scripts/agent-policy-router.mjs" "$@"
+exec "$node_binary" "$repo/scripts/agent-policy-endpoint.mjs" "$@"

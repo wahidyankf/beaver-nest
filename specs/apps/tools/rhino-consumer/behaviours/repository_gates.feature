@@ -39,12 +39,9 @@ Feature: Repository gates
       | entry                  |
       | public-safety-tree     |
       | public-safety-range    |
-      | remote-dispatch-refusal |
       | repo-config            |
       | word-budget            |
       | directory-map          |
-      | quality-gates          |
-      | harness-adapters       |
       | internal-links         |
       | mermaid                |
 
@@ -59,7 +56,7 @@ Feature: Repository gates
 
     Examples:
       | path                          | suite          | value |
-      | .claude/settings.json         | governed       | true  |
+      | AGENTS.md                     | governed       | true  |
       | specs/apps/bnest/app-be/behaviours/chat.feature | governed | true |
       | hippo                         | hippo_consumer | true  |
       | rhino                         | rhino_consumer | true  |

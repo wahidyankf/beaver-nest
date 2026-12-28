@@ -18,10 +18,8 @@
   },
   "include": [
     "scripts/agent-policy-*.mjs",
-    "scripts/agent-policy-client.ts",
     "scripts/agent-secret-guard.mjs",
     "scripts/check-js-toolchain.mjs",
-    ".opencode/plugins/**/*",
     ".pi/extensions/**/*",
     "commitlint.config.mjs"
   ]

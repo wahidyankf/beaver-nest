@@ -21,7 +21,7 @@ jq -e '.schemaVersion == 1 and .source == "beaver-nest"' "$repository_root/hippo
 grep -Eq '^version=v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' "$repository_root/hippo.lock"
 grep -Eq '^commit=[0-9a-f]{40}$' "$repository_root/hippo.lock"
 grep -Fq -- '--path-format=absolute --git-common-dir' "$repository_root/hippo"
-resource_rule="$repository_root/repo-governance/development/resource-aware-development.md"
+resource_rule="$repository_root/docs/reference/resource-aware-development.md"
 grep -Fqi 'exit `124`' "$resource_rule"
 grep -Fq 'never-started' "$resource_rule"
 grep -Fqi 'exit `125`' "$resource_rule"
@@ -29,9 +29,6 @@ grep -Fqi 'never retry it' "$resource_rule"
 grep -Fq 'protocol-mismatch' "$resource_rule"
 grep -Fq 'read the Hippo repository at the commit' "$resource_rule"
 grep -Fq '`hippo.lock`, then align' "$resource_rule"
-remote_dispatch_rule="$repository_root/repo-governance/development/resource-aware-development/003-remote-dispatch.md"
-grep -Fq '003-remote-dispatch' "$resource_rule"
-grep -Fq '48f2085' "$remote_dispatch_rule"
 # Lint of the workflow and of the governance text, not behaviour. v1 owns queueing
 # inside one invocation, so the shared-root proof must not retry a reserved exit
 # code (a client-side loop can duplicate a child or misclassify a child-owned code),
