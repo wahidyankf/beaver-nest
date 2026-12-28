@@ -35,9 +35,6 @@ fi
 # ship an executable `./hippo`, but it is a bootstrap that builds the tool under test and has no lock. A tool
 # cannot guard itself, so that checkout runs its gates directly; requiring the lock is what leaves it alone
 # instead of denying its documented setup.
-# The hook can run outside the Bash tool's requested working directory.
-repo_root="$(git -C "${workdir:-.}" rev-parse --show-toplevel 2>/dev/null || true)"
-[ -n "$repo_root" ] && [ -x "$repo_root/hippo" ] && [ -f "$repo_root/hippo.lock" ] || exit 0
 
 deny() {
 	# `permissionDecisionReason` is the only text the model reliably sees, so it carries the
@@ -48,6 +45,17 @@ deny() {
 JSON
 	exit 0
 }
+
+# The hook can run outside the Bash tool's requested working directory. Git answers "not a repository" when the directory
+# is no checkout, and only that answer means no consumer. Any other failure, such as a timeout, a refused repository, or a
+# missing directory, leaves the guard unable to tell whether this is a consumer, so it refuses rather than stays silent.
+if ! repo_root="$(LC_ALL=C git -C "${workdir:-.}" rev-parse --show-toplevel 2>&1)"; then
+	case "$repo_root" in
+	*"not a git repository"*) exit 0 ;;
+	*) deny "this command, because git could not identify its repository," ;;
+	esac
+fi
+[ -n "$repo_root" ] && [ -x "$repo_root/hippo" ] && [ -f "$repo_root/hippo.lock" ] || exit 0
 
 launcher_hint="Run the program itself inside the boundary, not behind xargs or find -exec, which this guard cannot classify. Only echo, or oxfmt or markdownlint-cli2 named directly or in an allowed no-install or pnpm exec spelling, may run behind them."
 wrapper_hint="Run the program itself inside the boundary, without the wrapper or its options, because they hide the program from this guard."

@@ -43,7 +43,7 @@ bash_payload() { jq -nc --arg c "$1" '{tool_name:"Bash",tool_input:{command:$c}}
 
 expect() {
 	local label="$1" payload="$2" want="$3" out code
-	out="$(printf '%s' "$payload" | "$HOOK" 2>/dev/null)"
+	out="$(cd "${guard_cwd:-.}" && printf '%s' "$payload" | GIT_CEILING_DIRECTORIES="$scratch" PATH="${guard_path:+$guard_path:}$PATH" "$HOOK" 2>/dev/null)"
 	code=$?
 	if [ "$code" -ne 0 ]; then
 		echo "FAIL: $label — exited $code, guard must always exit 0"
@@ -515,6 +515,28 @@ else
 	echo "FAIL: launcher deny text does not tell the agent to run the program itself: ${launcher_out:-<empty>}"
 	fail=$((fail + 1))
 fi
+
+# A git that fails in a way the guard cannot classify must refuse. The stand-in replaces git for one guard run only.
+git_stub_expect() {
+	local label="$1" status="$2" message="$3" want="$4" dir
+	dir="$(mktemp -d "$scratch/git-stub.XXXXXX")" || exit 1
+	cat >"$dir/git" <<STUB
+#!/bin/sh
+[ -n "$message" ] && printf '%s\n' "$message" >&2
+exit $status
+STUB
+	chmod +x "$dir/git"
+	guard_path="$dir"
+	expect "$label" "$(bash_payload 'npm ci')" "$want"
+	guard_path=""
+}
+git_stub_expect "git refusing a directory as dubious refuses the command" 128 "fatal: detected dubious ownership in repository" denies
+git_stub_expect "git timing out refuses the command" 124 "" denies
+git_stub_expect "git reporting no repository stays silent" 128 "fatal: not a git repository (or any of the parent directories): .git" allows
+# Outside any repository, git answers "not a repository" and the guard stays silent.
+guard_cwd="$scratch"
+expect "a directory outside any repository stays silent" "$(bash_payload 'npm ci')" allows
+guard_cwd=""
 
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]
