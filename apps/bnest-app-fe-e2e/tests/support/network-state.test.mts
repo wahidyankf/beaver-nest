@@ -41,18 +41,21 @@ async function onLine(page: Page): Promise<boolean> {
 if (networkDenied()) {
   await test("a page from a browser without the pin reports navigator.onLine false under denial", async () => {
     const { server, url } = await serveBlankPage();
-    const browser = await chromium.launch();
     try {
-      const context = await browser.newContext();
-      const page = await context.newPage();
-      await page.goto(url);
-      assert.equal(
-        await onLine(page),
-        false,
-        "a page without the pin must report navigator.onLine false under denial",
-      );
+      const browser = await chromium.launch();
+      try {
+        const context = await browser.newContext();
+        const page = await context.newPage();
+        await page.goto(url);
+        assert.equal(
+          await onLine(page),
+          false,
+          "a page without the pin must report navigator.onLine false under denial",
+        );
+      } finally {
+        await browser.close();
+      }
     } finally {
-      await browser.close();
       await new Promise<void>((resolve) => {
         server.close(() => {
           resolve();
@@ -62,50 +65,53 @@ if (networkDenied()) {
   });
 
   await test("a page from the project's browser reports online, and emulated offline still reports offline", async () => {
-    const browser = reportLoopbackOnline(await chromium.launch());
     const { server, url } = await serveBlankPage();
     try {
-      const context = await browser.newContext();
-      const page = await context.newPage();
-      await page.goto(url);
-      assert.equal(
-        await onLine(page),
-        true,
-        "a page in a fresh context must report navigator.onLine true",
-      );
+      const browser = reportLoopbackOnline(await chromium.launch());
+      try {
+        const context = await browser.newContext();
+        const page = await context.newPage();
+        await page.goto(url);
+        assert.equal(
+          await onLine(page),
+          true,
+          "a page in a fresh context must report navigator.onLine true",
+        );
 
-      await context.setOffline(true);
-      assert.equal(
-        await onLine(page),
-        false,
-        "emulated offline must report navigator.onLine false on an open page",
-      );
-      const offlinePage = await context.newPage();
-      assert.equal(
-        await onLine(offlinePage),
-        false,
-        "a page opened while emulated offline must report false",
-      );
+        await context.setOffline(true);
+        assert.equal(
+          await onLine(page),
+          false,
+          "emulated offline must report navigator.onLine false on an open page",
+        );
+        const offlinePage = await context.newPage();
+        assert.equal(
+          await onLine(offlinePage),
+          false,
+          "a page opened while emulated offline must report false",
+        );
 
-      await context.setOffline(false);
-      assert.equal(
-        await onLine(page),
-        true,
-        "back online must report navigator.onLine true on an open page",
-      );
-      assert.equal(
-        await onLine(offlinePage),
-        true,
-        "back online must report true on the other open page",
-      );
-      await page.goto(url);
-      assert.equal(
-        await onLine(page),
-        true,
-        "a page loaded after back online must report navigator.onLine true",
-      );
+        await context.setOffline(false);
+        assert.equal(
+          await onLine(page),
+          true,
+          "back online must report navigator.onLine true on an open page",
+        );
+        assert.equal(
+          await onLine(offlinePage),
+          true,
+          "back online must report true on the other open page",
+        );
+        await page.goto(url);
+        assert.equal(
+          await onLine(page),
+          true,
+          "a page loaded after back online must report navigator.onLine true",
+        );
+      } finally {
+        await browser.close();
+      }
     } finally {
-      await browser.close();
       await new Promise<void>((resolve) => {
         server.close(() => {
           resolve();
