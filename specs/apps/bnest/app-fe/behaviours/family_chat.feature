@@ -885,6 +885,22 @@ Feature: Family chat room
     When the visitor logs out
     Then notifications are turned off for this device
 
+  Rule: Live join before the room is ready
+
+  # Behaviour: BN-FAM-38
+  @fe-vitest-unit
+  # Exemption(e2e): the join is held open by the hermetic server double, which a headless browser cannot pause at that point; alternative-proof: bnest-app:test:unit:fe / A message committed while the live join is pending appears once the room is ready
+  @e2e-exempt
+  # Exemption(integration): holding the live join open while a commit lands needs the controllable server double, which only the hermetic unit corpus drives; alternative-proof: bnest-app:test:unit:fe / A message committed while the live join is pending appears once the room is ready
+  @integration-exempt
+  Scenario: A message committed while the live join is pending appears once the room is ready
+    Given a visitor opens "/family-chat/ruang-keluarga" while the live subscription is still joining
+    When a message is committed while the live subscription is still joining
+    Then the room is not ready
+    When the live subscription finishes joining
+    Then the room is ready
+    And the message committed during the join is shown
+
   Rule: Reconnect across Caddy promotion
 
   # Behaviour: BN-FAM-16

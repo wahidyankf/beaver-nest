@@ -13,6 +13,7 @@ import {
 import { wirePushControls } from "./push_ux.js";
 import {
   bindReconnectCallbacks,
+  catchUpAfterJoin,
   loadInitialMessages,
   attemptInitialSubscribe,
   wireSocketRecovery,
@@ -129,6 +130,19 @@ function wireComposerAndHistory(room, elements) {
 }
 
 /**
+ * Fills the gap a live join left, and tells the member when it could not.
+ * @param {MountableRoom} room
+ * @param {import("./elements.js").FamilyChatElements} elements
+ * @param {string | null} afterId
+ */
+async function fillGapAfterJoin(room, elements, afterId) {
+  const filled = await catchUpAfterJoin(room, afterId);
+  if (!filled) {
+    elements.offlineBanner.hidden = false;
+  }
+}
+
+/**
  * Draws the marked diagrams in the history, for committed messages that arrive at any time (ADR 004, Decision 3).
  * The history keeps its one tab stop, so the drawings add none (`focusable: false`). The watcher stops when the page
  * goes away; a page restored from the back-forward cache keeps it, because its state is still live.
@@ -180,12 +194,32 @@ export async function mountBrowser(room, elements, { subscriptionClient }) {
   if (!loaded) {
     elements.offlineBanner.hidden = false;
   }
+  // Read before the join, so nothing the live subscription delivers can move
+  // it. A window that stops short of the newest message is not filled by the
+  // join: its newer pages load when the member reaches the bottom, as they
+  // always do.
+  const gap = loaded
+    ? { afterId: room.store.newestId(), windowIsShort: room.store.hasNewer() }
+    : null;
   renderResumedPendingMessages(room, elements);
   elements.input.disabled = false;
   elements.send.disabled = false;
-  roomElement.dataset["connectionState"] = "ready";
 
-  await attemptInitialSubscribe(room, roomElement, subscriptionClient);
+  // The room is ready only once its live subscription has joined. Then the
+  // messages committed while the join was in flight are fetched, so none is
+  // lost in that gap. A failed join still leaves read and send working, with
+  // the banner shown; the next reconnect's catch-up fills the gap.
+  const joined = await attemptInitialSubscribe(
+    room,
+    roomElement,
+    subscriptionClient,
+  );
+  roomElement.dataset["connectionState"] = "ready";
+  if (!joined) {
+    elements.offlineBanner.hidden = false;
+  } else if (gap !== null && !gap.windowIsShort) {
+    void fillGapAfterJoin(room, elements, gap.afterId);
+  }
 
   // A dropped and reopened socket catches up before the queue sends again, rather than silently missing messages or
   // racing a send ahead of the gap-fill.

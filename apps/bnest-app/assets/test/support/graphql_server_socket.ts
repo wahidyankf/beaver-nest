@@ -37,6 +37,11 @@ export interface SocketRecord {
 
 export interface SocketServer {
   records: SocketRecord[];
+  /** Holds every channel join until releaseJoins, as a slow network does. */
+  holdJoins: () => void;
+  releaseJoins: () => void;
+  /** How many joins are waiting for releaseJoins. */
+  heldJoins: () => number;
   deliver: (roomSlug: string, message: ServerMessage) => void;
   connectorFor: (member: Member) => (path: string) => Promise<unknown>;
   /** Severs every live socket the way a dropped network does: no close. */
@@ -71,6 +76,7 @@ export class FakeSocket {
   private readonly joined = new Set<string>();
 
   private readonly server: {
+    answerJoin: () => FakePush;
     subscribe: (entry: SubscriptionEntry) => string;
     dropSocket: (socket: FakeSocket) => void;
     refuse: Refuse;
@@ -78,6 +84,7 @@ export class FakeSocket {
   public constructor(
     member: Member,
     server: Readonly<{
+      answerJoin: () => FakePush;
       subscribe: (entry: SubscriptionEntry) => string;
       dropSocket: (socket: FakeSocket) => void;
       refuse: Refuse;
@@ -147,7 +154,7 @@ export class FakeSocket {
       join: () => {
         this.record.joins.push(topic);
         this.joined.add(topic);
-        return reply("ok", {});
+        return this.server.answerJoin();
       },
       off: (event: string) => {
         entry.handlers.delete(event);
@@ -213,13 +220,36 @@ export function projectMessage(
   );
 }
 
+/** The joins the server holds back while `holding` is set; each answers "ok" once released. */
+interface JoinGate {
+  holding: boolean;
+  held: (() => void)[];
+}
+
 export function createSocketServer(refuse: Refuse): SocketServer {
   const records: SocketRecord[] = [];
+  const gate: JoinGate = { held: [], holding: false };
   const subscriptions = new Map<string, SubscriptionEntry>();
   const sockets = new Set<FakeSocket>();
   let nextSubscription = 0;
 
   const server = {
+    answerJoin(): FakePush {
+      if (!gate.holding) {
+        return reply("ok", {});
+      }
+      const callbacks = new Map<string, (answer: never) => void>();
+      gate.held.push(() => {
+        callbacks.get("ok")?.(asDouble<never>({}));
+      });
+      const push: FakePush = {
+        receive(expected, onReply) {
+          callbacks.set(expected, onReply);
+          return push;
+        },
+      };
+      return push;
+    },
     dropSocket(socket: FakeSocket): void {
       for (const [id, entry] of subscriptions) {
         if (entry.socket === socket) {
@@ -260,7 +290,19 @@ export function createSocketServer(refuse: Refuse): SocketServer {
         }
       }
     },
+    heldJoins() {
+      return gate.held.length;
+    },
+    holdJoins() {
+      gate.holding = true;
+    },
     records,
+    releaseJoins() {
+      gate.holding = false;
+      for (const answer of gate.held.splice(0)) {
+        queueMicrotask(answer);
+      }
+    },
     severAll() {
       for (const socket of sockets) {
         socket.sever();

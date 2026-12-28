@@ -299,9 +299,36 @@ export async function loadInitialMessages(room) {
 }
 
 /**
+ * Fills the gap between the initial load and the live join: every message
+ * committed after `afterId`, merged by server ID. It runs only once the join
+ * has succeeded, so a message committed from then on arrives by the live feed
+ * and is deduplicated against this catch-up.
+ * @param {MountableRoom} room
+ * @param {string | null} afterId
+ * @returns {Promise<boolean>} whether the gap was filled
+ */
+export async function catchUpAfterJoin(room, afterId) {
+  try {
+    const missed = await retryWithBackoff(room, () =>
+      fetchMissedMessages(room, afterId),
+    );
+    await mergeMissedMessages(room, missed);
+    return true;
+  } catch {
+    // The caller tells the member the room is behind. The next reconnect's
+    // catch-up fills the gap.
+    return false;
+  }
+}
+
+/**
+ * Joins the live subscription. Resolves `true` once the join has succeeded.
+ * A failed join never blocks the already-loaded room: it is marked ready here,
+ * so read and send still work, with no live push until a reconnect joins it.
  * @param {MountableRoom} room
  * @param {HTMLElement} roomElement
  * @param {SubscriptionClient} subscriptionClient
+ * @returns {Promise<boolean>} whether the join succeeded
  */
 export async function attemptInitialSubscribe(
   room,
@@ -310,10 +337,9 @@ export async function attemptInitialSubscribe(
 ) {
   try {
     await subscribeToRoom(room, subscriptionClient);
+    return true;
   } catch {
-    // Subscription join failure never blocks the already-loaded room; the
-    // browser still functions for read/send, just without live push until
-    // a future reconnect attempt succeeds.
     roomElement.dataset["connectionState"] = "ready";
+    return false;
   }
 }
