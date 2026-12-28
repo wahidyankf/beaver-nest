@@ -120,6 +120,7 @@ jobs:
               --entry tracked-paths --entry tracked-paths-tests \
               --entry pi-agent-policy-tests --entry muse-policy-hook-tests \
               --entry hippo-guard-tests --entry agent-policy-router-tests \
+              --entry agent-policy-endpoint-tests \
               --entry repo-config --entry word-budget --entry directory-map \
               --entry internal-links \
               --entry mermaid --entry markdownlint --entry behaviour-coverage \

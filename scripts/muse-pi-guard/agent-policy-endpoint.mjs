@@ -53,21 +53,23 @@ try {
   if (calls.length === 0) {
     throw new Error("Empty invocation batch");
   }
-  const [first] = calls;
-  // The proxy already owns semantic preflight, including non-namespace tool names.
-  if (harness === "opencode" || (first !== undefined && !isSerenaTool(first.native_tool_name))) {
+  // A Serena call is judged by the proxy's own preflight, so a batch of only Serena calls stays with the proxy. Any
+  // other call brings the whole batch under this endpoint's policy and compute guard, whatever position it holds.
+  if (harness === "opencode" || calls.some((call) => !isSerenaTool(call.native_tool_name))) {
     const policy = parseJson(readFileSync(path.join(root, "scripts/muse-pi-guard/agent-policy.json"), "utf8"));
+    // Each distinct call is judged once, by its whole content. A key on the target alone would collide for every Bash
+    // call, which has no target path, and a later call would skip the policy and the compute guard.
     /** @type {Set<string>} */
-    const seen = new Set();
+    const judged = new Set();
     for (const call of calls) {
       if (call.repo_root !== root) {
         continue;
       }
-      const key = `${call.target_kind ?? "dereference"}:${call.target_path ?? ""}`;
-      if (seen.has(key)) {
+      const callKey = JSON.stringify(call);
+      if (judged.has(callKey)) {
         continue;
       }
-      seen.add(key);
+      judged.add(callKey);
       // Namespace authority comes only from the strict internal decoder, never original tool_input flags.
       result = decide(call, policy, root, call.version === MEMORY_VERSION ? call.target_kind : "dereference");
       if (result) {

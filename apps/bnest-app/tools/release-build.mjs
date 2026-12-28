@@ -24,9 +24,12 @@ function buildInWorktree(host, revision) {
   let worktreeAdded = false;
 
   try {
+    // Git runs the new worktree's post-checkout hook with this process's environment. A revision that still ships that
+    // hook runs the local adapter generator there, and the marker makes the generator exit early.
     host.run("git", ["worktree", "add", "--detach", worktree, revision], {
       category: "artifact",
       cwd: repositoryRoot,
+      env: { ...host.environment, BNEST_DEPLOY_WORKTREE: worktree },
     });
     worktreeAdded = true;
     const buildRun = host.deployment("release:build", [], {

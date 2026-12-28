@@ -3,7 +3,7 @@ import { deploymentTempRoot } from "./release-test-support-03.mjs";
 import { MachineHost } from "./release.mjs";
 import assert from "node:assert/strict";
 import { systemdLog } from "./release-test-support-05.mjs";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -152,9 +152,9 @@ await test("release: the build runs in a detached worktree and removes it afterw
   }
 });
 
-// The worktree add call passes the host environment unchanged: git reads no deployment
-// variable during add, and the deployment steps get theirs through host.deployment.
-await test("release: the worktree add call carries no deployment worktree variable", async () => {
+// The worktree add call carries the deployment marker. Git runs the new worktree's post-checkout hook with the environment of
+// the git process, so the marker is what keeps the local adapter generator out of the release build.
+await test("release: the worktree add call carries the deployment worktree variable", async () => {
   const root = deploymentTempRoot("rel-worktree-env");
   /** @type {string | undefined} */
   let worktreeDir;
@@ -192,8 +192,11 @@ await test("release: the worktree add call carries no deployment worktree variab
     assert.deepEqual(add.args.slice(0, worktreeAdd.length), worktreeAdd);
     // The worktree path is the first argument after the add flags.
     [worktreeDir] = add.args.slice(worktreeAdd.length);
-    assert.equal(add.env?.["BNEST_DEPLOY_WORKTREE"], undefined);
-    assert.deepEqual(add.env ?? host.environment, host.environment);
+    assert.ok(worktreeDir, "the worktree add call names a worktree path");
+    assert.deepEqual(add.env, {
+      ...host.environment,
+      BNEST_DEPLOY_WORKTREE: worktreeDir,
+    });
   } finally {
     if (worktreeDir !== undefined) {
       rmSync(worktreeDir, { force: true, recursive: true });
@@ -285,6 +288,82 @@ await test("release integration: the build uses a detached worktree and removes 
   const before = git("worktree", "list").stdout;
   try {
     worktreeIntegrationScenario(container, repo, git, head, before);
+  } finally {
+    rmSync(container, { force: true, recursive: true });
+  }
+});
+
+// Real git: the post-checkout hook of the build worktree sees the deployment marker, so the adapter generator exits early
+// there. The build itself fails fast at pnpm install, and the hook has already run by then.
+// @scenario specs/apps/bnest/app-be/behaviours/release_and_deploy.feature: The release builds in a detached worktree and removes it afterwards, also when the build fails
+await test("release integration: the build worktree's post-checkout hook sees the deployment marker", () => {
+  const container = deploymentTempRoot("rel-worktree-hook");
+  const repo = path.join(container, "repo");
+  const hookLog = path.join(container, "hook.log");
+  mkdirSync(repo, { recursive: true });
+  /** @type {(...args: readonly string[]) => import("node:child_process").SpawnSyncReturns<string>} */
+  const git = (...args) =>
+    spawnSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], {
+      cwd: repo,
+      encoding: "utf8",
+    });
+  try {
+    assert.equal(git("init", "--quiet").status, 0);
+    writeFileSync(
+      path.join(repo, "package.json"),
+      `${JSON.stringify({ name: "wt", version: "0.0.0" })}\n`,
+    );
+    assert.equal(git("add", ".").status, 0);
+    assert.equal(git("commit", "--quiet", "-m", "init").status, 0);
+    const head = git("rev-parse", "HEAD").stdout.trim();
+    // The hook writes the marker it sees to a log that the test reads back.
+    writeFileSync(
+      path.join(repo, ".git", "hooks", "post-checkout"),
+      [
+        "#!/bin/sh",
+        `printf '%s\\n' "\${BNEST_DEPLOY_WORKTREE-unset}" > ${JSON.stringify(hookLog)}`,
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    const script = `
+const { MachineHost } = await import(${JSON.stringify(fileURLToPath(new URL("release.mjs", import.meta.url)))});
+const host = new MachineHost({
+BNEST_DEPLOY_ROOT: ${JSON.stringify(path.join(container, "deploy"))},
+BNEST_PRODUCTION_ORIGIN: "https://service.example",
+HIPPO_BIN: "/bin/true",
+});
+Object.assign(host, { assertReleaseSource: () => {} });
+const realRun = host.run.bind(host);
+Object.assign(host, {
+run: (command, args = [], options = {}) =>
+  realRun(command, args, command === "git" ? { ...options, cwd: ${JSON.stringify(repo)} } : options),
+});
+try {
+await host.build(${JSON.stringify(head)}, []);
+} catch {
+// The build fails at pnpm install; the hook has already run during worktree add.
+}
+`;
+    const result = spawnSync(
+      process.execPath,
+      ["--input-type=module", "--eval", script],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          BNEST_DEPLOY_ROOT: path.join(container, "deploy"),
+        },
+        timeout: 120_000,
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const seen = readFileSync(hookLog, "utf8").trim();
+    assert.match(
+      seen,
+      /bnest-release-/u,
+      "the hook must see the build worktree path, not unset",
+    );
   } finally {
     rmSync(container, { force: true, recursive: true });
   }

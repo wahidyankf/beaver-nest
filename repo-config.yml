@@ -287,6 +287,15 @@ gates:
       run-on:
         pull-request:
           reason: "C6: the policy router's normalization is tested at pull-request, outside the local hooks' allowed lists."
+    - id: agent-policy-endpoint-tests
+      type: check
+      command:
+        executable: bash
+        args:
+          - { literal: scripts/muse-pi-guard/agent-policy-endpoint.test.sh }
+      run-on:
+        pull-request:
+          reason: "C6: the policy endpoint's batch gating and compute-guard delegation are tested at pull-request, outside the local hooks' allowed lists."
     - id: ui-class-coverage
       type: check
       command:
