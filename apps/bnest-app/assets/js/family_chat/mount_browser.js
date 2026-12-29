@@ -12,9 +12,15 @@ import {
 } from "./mount_browser_composer.js";
 import { wirePushControls } from "./push_ux.js";
 import {
-  bindReconnectCallbacks,
-  loadInitialMessages,
   attemptInitialSubscribe,
+  bindBanner,
+  bindReconnectCallbacks,
+  continueAfterJoin,
+  jumpToNewest,
+  loadInitialMessages,
+  reachedBottom,
+  refreshBanner,
+  scheduleJoinRetry,
   wireSocketRecovery,
 } from "./mount_browser_sync.js";
 import { wireMessageActions } from "./mount_browser_actions.js";
@@ -54,7 +60,7 @@ import { createBottomFollower } from "../scroll_follow.js";
  */
 function wireOnlineOfflineBanner(room, elements) {
   globalThis.window.addEventListener("online", () => {
-    elements.offlineBanner.hidden = true;
+    refreshBanner(room);
     room.outbox.reportBrowserEvent("online");
   });
   globalThis.window.addEventListener("offline", () => {
@@ -101,7 +107,7 @@ function wireReadPosition(room, elements) {
         return;
       }
       recordedNewestId = newestId;
-      void room.history.reportScrolledToBottom();
+      void reachedBottom(room);
     },
     { passive: true },
   );
@@ -119,7 +125,7 @@ function wireComposerAndHistory(room, elements) {
   // is showing because an arrival landed off-screen or because the resumed
   // window stops short of the newest page.
   elements.newMessages.addEventListener("click", () => {
-    void room.history.jumpToLatest();
+    void jumpToNewest(room);
   });
   wireComposer(room, elements);
   wireReadPosition(room, elements);
@@ -129,6 +135,17 @@ function wireComposerAndHistory(room, elements) {
 }
 
 /**
+ * The room is ready, unless the page already says its session expired: that state is the member's cue to sign in again.
+ * @param {HTMLElement} roomElement
+ */
+function markRoomReady(roomElement) {
+  if (roomElement.dataset["connectionState"] !== "auth-expired") {
+    roomElement.dataset["connectionState"] = "ready";
+  }
+}
+
+/**
+ * Draws the marked diagrams in the history/**
  * Draws the marked diagrams in the history, for committed messages that arrive at any time (ADR 004, Decision 3).
  * The history keeps its one tab stop, so the drawings add none (`focusable: false`). The watcher stops when the page
  * goes away; a page restored from the back-forward cache keeps it, because its state is still live.
@@ -174,18 +191,19 @@ export async function mountBrowser(room, elements, { subscriptionClient }) {
   wireOnlineOfflineBanner(room, elements);
   bindReconnectCallbacks(room, subscriptionClient);
 
-  const loaded = await loadInitialMessages(room);
-  // Every attempt failed: say so where the member already looks for it, and
-  // carry on -- a queued send still goes out when the connection returns.
-  if (!loaded) {
-    elements.offlineBanner.hidden = false;
-  }
+  bindBanner(room, elements.offlineBanner);
+  await loadInitialMessages(room);
   renderResumedPendingMessages(room, elements);
   elements.input.disabled = false;
   elements.send.disabled = false;
-  roomElement.dataset["connectionState"] = "ready";
 
-  await attemptInitialSubscribe(room, roomElement, subscriptionClient);
+  // The room is ready once its first live join has succeeded or failed: read and send work either way. A failed join
+  // is retried by the sync module, and a successful one fills the gap the room missed.
+  const joined = await attemptInitialSubscribe(room, subscriptionClient);
+  markRoomReady(roomElement);
+  if (!continueAfterJoin(room, joined)) {
+    scheduleJoinRetry(room, subscriptionClient, 1);
+  }
 
   // A dropped and reopened socket catches up before the queue sends again, rather than silently missing messages or
   // racing a send ahead of the gap-fill.

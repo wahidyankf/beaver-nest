@@ -15,7 +15,6 @@
     "**/*.feature.md",
     "specs/fixtures/",
     ".claude/agents/",
-    ".claude/skills/",
     ".codex/agents/",
     ".opencode/agents/",
     ".commandcode/agents/",
@@ -34,9 +33,8 @@
   "overrides": [
     {
       "files": [
-        "scripts/agent-policy-*",
-        "scripts/agent-secret-guard.mjs",
-        ".opencode/plugins/*.ts",
+        "scripts/muse-pi-guard/agent-policy-*",
+        "scripts/muse-pi-guard/agent-secret-guard.mjs",
         ".pi/extensions/*.js",
         "scripts/check-js-toolchain.mjs",
         "scripts/check-js-toolchain.test.mjs",

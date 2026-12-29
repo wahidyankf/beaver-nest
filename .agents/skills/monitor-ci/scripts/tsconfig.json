@@ -1,5 +1,0 @@
-{
-  "extends": "../../../../scripts/tsconfig.json",
-  "include": ["*.mjs"],
-  "exclude": []
-}

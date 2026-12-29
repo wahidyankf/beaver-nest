@@ -143,6 +143,8 @@ export async function request(query, variables) {
  *   connectSocket: ConnectSocket,
  *   socket: PhxSocket | null,
  *   controlChannel: PhxChannel | null,
+ *   generation: number, // bumped by close(); a socket or join from an older generation is discarded
+ *   pendingControl: Promise<PhxChannel> | null,
  *   hasOpenedBefore: boolean,
  *   disconnectListeners: Set<() => void>,
  *   reconnectListeners: Set<() => void>,
@@ -164,22 +166,27 @@ function createSubscriptionState(connectSocket) {
     connectSocket,
     controlChannel: null,
     disconnectListeners: new Set(),
+    generation: 0,
     hasOpenedBefore: false,
+    pendingControl: null,
     reconnectListeners: new Set(),
     socket: null,
   };
 }
 
 /**
+ * Opens the room's socket and wires its lifecycle. Called once per socket: a later control join reuses it.
  * @param {SubscriptionState} state
- * @returns {Promise<PhxChannel>}
+ * @returns {Promise<PhxSocket>}
  */
-async function ensureControlChannel(state) {
-  if (state.controlChannel) {
-    return state.controlChannel;
-  }
-
+async function openControlSocket(state) {
+  const { generation } = state;
   const socket = await state.connectSocket(SOCKET_PATH);
+  if (state.generation !== generation) {
+    // The room closed while the socket opened, so the socket is not the room's: it goes.
+    socket.disconnect();
+    throw new Error("the room closed while its socket opened");
+  }
   state.socket = socket;
   // `phoenix`'s own exponential-backoff reconnect fires `onOpen` again after
   // any drop (including a Caddy cutover to a replacement slot) -- every open
@@ -204,14 +211,81 @@ async function ensureControlChannel(state) {
     }
   });
   socket.connect();
+  return socket;
+}
 
-  const joinedChannel = socket.channel(CONTROL_TOPIC, {});
-  state.controlChannel = joinedChannel;
+/** How long a control join may take before it counts as failed: phoenix's own default. */
+const CONTROL_JOIN_TIMEOUT_MS = 10_000;
+
+/**
+ * Joins the control channel on the room's socket, opening the socket first when it is not open yet. A join that is
+ * refused or times out leaves its channel, so phoenix does not rejoin it in the background.
+ * @param {SubscriptionState} state
+ * @returns {Promise<PhxChannel>}
+ */
+async function joinControlChannel(state) {
+  const { generation } = state;
+  const socket = state.socket ?? (await openControlSocket(state));
+  const channel = socket.channel(CONTROL_TOPIC, {});
   await new Promise((resolve, reject) => {
-    // oxlint-disable-next-line unicorn/require-array-join-separator -- Phoenix Channel#join takes a timeout, not a separator
-    joinedChannel.join().receive("ok", resolve).receive("error", reject);
+    channel
+      .join(CONTROL_JOIN_TIMEOUT_MS)
+      .receive("ok", () => resolve(channel))
+      .receive("error", () => {
+        channel.leave();
+        reject(new Error("the control channel was refused"));
+      })
+      .receive("timeout", () => {
+        channel.leave();
+        reject(new Error("the control channel did not join in time"));
+      });
   });
-  return joinedChannel;
+  if (state.generation !== generation) {
+    // The room closed while the channel joined: the channel is not the room's, so it leaves.
+    channel.leave();
+    throw new Error("the room closed while the control channel joined");
+  }
+  return channel;
+}
+
+/**
+ * Joins the control channel for one pending attempt and records it on the state. A join that settles after the room
+ * has closed is discarded, and does not become the state's channel. The attempt clears the state's pending join only
+ * while that join is still its own.
+ * @param {SubscriptionState} state
+ * @param {{promise: Promise<PhxChannel> | null}} attempt - the attempt, whose promise is the state's pending join
+ * @returns {Promise<PhxChannel>}
+ */
+async function sharedControlChannel(state, attempt) {
+  try {
+    const channel = await joinControlChannel(state);
+    state.controlChannel = channel;
+    return channel;
+  } finally {
+    if (state.pendingControl === attempt.promise) {
+      state.pendingControl = null;
+    }
+  }
+}
+
+/**
+ * The control channel every subscription shares. While one join is running, a subscribe that arrives waits for that
+ * join rather than starting another on a second socket. A failed join is not kept, so the next subscribe joins again.
+ * @param {SubscriptionState} state
+ * @returns {Promise<PhxChannel>}
+ */
+function ensureControlChannel(state) {
+  if (state.controlChannel) {
+    return Promise.resolve(state.controlChannel);
+  }
+  if (state.pendingControl === null) {
+    /** @type {{promise: Promise<PhxChannel> | null}} */
+    const attempt = { promise: null };
+    const promise = sharedControlChannel(state, attempt);
+    attempt.promise = promise;
+    state.pendingControl = promise;
+  }
+  return state.pendingControl;
 }
 
 /**
@@ -242,7 +316,32 @@ function attachSubscriptionChannel(socket, subscriptionId, onData) {
 }
 
 /**
- * One push of a subscription document, settled by the control channel's reply either way.
+ * Cancels the subscription a reply answered with, when the reply came after the client had given up on it.
+ * @param {PhxChannel} channel - the control channel the document was pushed on
+ * @param {unknown} reply
+ */
+function cancelLateSubscription(channel, reply) {
+  if (
+    typeof reply === "object" &&
+    reply !== null &&
+    "subscriptionId" in reply &&
+    typeof reply.subscriptionId === "string"
+  ) {
+    channel.push("unsubscribe", { subscriptionId: reply.subscriptionId });
+  }
+}
+
+/**
+ * How long phoenix keeps the reply binding of a subscription document's push. Longer than the client's own deadline,
+ * so a reply that comes after the client gave up is still received, and cancelled. Phoenix drops the binding when the
+ * push times out, which would leave that subscription open on the server with nothing to cancel it.
+ */
+const DOC_PUSH_TIMEOUT_MS = 120_000;
+/** How long one subscribe attempt waits for its document's reply before it gives up on that attempt. */
+const DOC_REPLY_DEADLINE_MS = 10_000;
+
+/**
+ * One push of a subscription document, settled by the control channel's reply, or by the client's deadline.
  * @param {PhxChannel} channel
  * @param {string} docQuery
  * @param {Record<string, unknown>} variables
@@ -250,10 +349,32 @@ function attachSubscriptionChannel(socket, subscriptionId, onData) {
  */
 function pushDoc(channel, docQuery, variables) {
   return new Promise((resolve) => {
+    // Once the attempt has given up, a reply that still comes is cancelled rather than kept.
+    let gaveUp = false;
+    const deadline = setTimeout(() => {
+      gaveUp = true;
+      resolve({
+        ok: false,
+        reason: "the subscription did not answer in time",
+      });
+    }, DOC_REPLY_DEADLINE_MS);
     channel
-      .push("doc", { query: docQuery, variables })
-      .receive("ok", (reply) => resolve({ ok: true, reply }))
-      .receive("error", (reason) => resolve({ ok: false, reason }));
+      .push("doc", { query: docQuery, variables }, DOC_PUSH_TIMEOUT_MS)
+      .receive("ok", (reply) => {
+        clearTimeout(deadline);
+        if (gaveUp) {
+          cancelLateSubscription(channel, reply);
+          return;
+        }
+        resolve({ ok: true, reply });
+      })
+      .receive("error", (reason) => {
+        clearTimeout(deadline);
+        if (!gaveUp) {
+          resolve({ ok: false, reason });
+        }
+      });
+    // Phoenix's own push timeout comes long after the deadline above, which settles the attempt first.
   });
 }
 
@@ -349,11 +470,10 @@ function createSubscribeMethod(state) {
    */
   return async function subscribe(query, variables, onData) {
     const channel = await ensureControlChannel(state);
-    // `ensureControlChannel` always sets `socket` together with
-    // `controlChannel` (never one without the other); this narrows the
-    // mutable state field to a `const` the callback below can safely
-    // capture, since control-flow narrowing does not persist across an
-    // async callback boundary on its own.
+    // `ensureControlChannel` opens `socket` before it joins the control
+    // channel; this narrows the mutable state field to a `const` the
+    // callback below can safely capture, since control-flow narrowing does
+    // not persist across an async callback boundary on its own.
     const activeSocket = state.socket;
     if (!activeSocket) {
       throw new Error("family chat socket missing after control channel join");
@@ -370,9 +490,11 @@ function createSubscribeMethod(state) {
 function createLifecycleMethods(state) {
   return {
     close() {
+      state.generation += 1;
       state.socket?.disconnect();
       state.socket = null;
       state.controlChannel = null;
+      state.pendingControl = null;
       // A fresh socket's very next open is a genuine first connect, not a
       // reconnect -- closing must not leave a stale "already open once"
       // memory behind for it.

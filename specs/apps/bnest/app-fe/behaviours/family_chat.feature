@@ -885,6 +885,104 @@ Feature: Family chat room
     When the visitor logs out
     Then notifications are turned off for this device
 
+  Rule: Live join before the room is ready
+
+  # Behaviour: BN-FAM-38
+  @fe-vitest-unit
+  Scenario: A message committed while the live join is pending appears once the room is ready
+    Given a visitor opens "/family-chat/ruang-keluarga" while the live subscription is still joining
+    When a message is committed while the live subscription is still joining
+    Then the room is not ready
+    When the live subscription finishes joining
+    Then the room is ready
+    And the message committed during the join is shown
+
+  # Behaviour: BN-FAM-39
+  @fe-vitest-unit
+  Scenario: A missed message is still fetched after its catch-up fails
+    Given a visitor opens "/family-chat/ruang-keluarga" while the live subscription is still joining
+    And the catch-up after the live join fails
+    And a message is committed while the live subscription is still joining
+    When the live subscription finishes joining
+    And a message is committed while the room is live
+    Then the offline banner is shown
+    When the connection is re-established and the catch-up succeeds
+    Then the room shows the message committed while the live subscription was joining
+    And the room shows the message committed while the room was live
+    And the offline banner is hidden
+
+  # Behaviour: BN-FAM-40
+  @fe-vitest-unit
+  Scenario: Reaching the newest message during the join still fills the gap
+    Given a visitor opens "/family-chat/ruang-keluarga" with unread messages past one page while the live subscription is still joining
+    And the visitor reaches the newest message while the live subscription is still joining
+    And a message is committed while the live subscription is still joining
+    When the live subscription finishes joining
+    Then the room shows the message committed while the live subscription was joining
+
+  # Behaviour: BN-FAM-41
+  @fe-vitest-unit
+  Scenario: A message that arrives early is shown in its server order
+    Given a visitor opens "/family-chat/ruang-keluarga" while the live subscription is still joining
+    And the catch-up after the live join is held
+    And a message is committed while the live subscription is still joining
+    When the live subscription finishes joining
+    And a message is committed while the room is live
+    And the held catch-up is released
+    Then the room shows the message committed while the live subscription was joining before the message committed while the room was live
+
+  # Behaviour: BN-FAM-42
+  @fe-vitest-unit
+  Scenario: A join that never settles leaves the room usable and joins again
+    Given a visitor opens "/family-chat/ruang-keluarga" while the live subscription never settles
+    Then the room is ready
+    And the offline banner is shown
+    And the message box accepts input
+    When the live subscription joins on a later attempt
+    Then the offline banner is hidden
+
+  # Behaviour: BN-FAM-43
+  @fe-vitest-unit
+  Scenario: A failed join is retried with growing delays until it succeeds
+    Given a visitor opens "/family-chat/ruang-keluarga" while the first two live joins fail
+    Then the offline banner is shown
+    When the live subscription joins on a later attempt
+    Then the room is ready
+    And each retry waits longer than the one before it
+
+  # Behaviour: BN-FAM-44
+  @fe-vitest-unit
+  Scenario: The offline banner clears once the room has caught up
+    Given a visitor opens "/family-chat/ruang-keluarga" while the first live join fails
+    And a message is committed while the live subscription is down
+    Then the offline banner is shown
+    When the live subscription joins on a later attempt
+    Then the room shows the message committed while the live subscription was down
+    And the offline banner is hidden
+
+  # Behaviour: BN-FAM-45
+  @fe-vitest-unit
+  Scenario: A late join after a timeout leaves no second live subscription open
+    Given a visitor opens "/family-chat/ruang-keluarga" while the first live join is held past its timeout
+    Then the room is ready
+    When the live subscription joins on a later attempt
+    And the held live join finally answers
+    Then the stale live subscription is cancelled
+    And the room has one live subscription
+
+  # Behaviour: BN-FAM-46
+  @fe-vitest-unit
+  Scenario Outline: A live message still arrives once a failed or timed-out live join has recovered
+    Given a visitor opens "/family-chat/ruang-keluarga" while the first live join <outcome>
+    When the live subscription joins on a later attempt
+    And a message is committed while the room is live
+    Then the room shows the message committed while the room was live
+
+    Examples:
+      | outcome                  |
+      | fails                    |
+      | is held past its timeout |
+
   Rule: Reconnect across Caddy promotion
 
   # Behaviour: BN-FAM-16

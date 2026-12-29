@@ -1,6 +1,0 @@
-[mcp_servers.nx-mcp]
-command = "pnpm"
-args = ["exec", "nx", "mcp"]
-
-[features]
-multi_agent = true

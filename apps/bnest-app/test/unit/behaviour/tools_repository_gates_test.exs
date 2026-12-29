@@ -34,18 +34,15 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesModel do
     ["rhino", "rhino.lock", ".github/scripts/test-rhino-bootstrap.sh", "rhino-consumer features"]
   end
 
-  # Mirrors repo-config.yml entries named in the pre-push outline (10 rows).
+  # Mirrors repo-config.yml entries named in the pre-push outline (7 rows).
   @spec pre_push_entries() :: term()
   def pre_push_entries do
     [
       "public-safety-tree",
       "public-safety-range",
-      "remote-dispatch-refusal",
       "repo-config",
       "word-budget",
       "directory-map",
-      "quality-gates",
-      "harness-adapters",
       "internal-links",
       "mermaid"
     ]
@@ -66,8 +63,7 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesModel do
   end
 
   defp governed?(path) do
-    String.starts_with?(path, ".claude/") or String.starts_with?(path, ".agents/") or
-      String.ends_with?(path, ".md") or String.starts_with?(path, "specs/") or
+    String.ends_with?(path, ".md") or String.starts_with?(path, "specs/") or
       String.starts_with?(path, "docs/") or
       path == "repo-config.yml" or path == ".github/workflows/pr-quality-gate.yml"
   end
@@ -144,7 +140,10 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The pre-push gate runs the entries repo-config.yml lists for it and refuses the push when one fails
   test "pre-push runs its entries and refuses when one fails" do
     # Mirrors repo-config.yml entry ids; the hook exits non-zero on failure.
-    assert length(Model.pre_push_entries()) == 10
+    assert length(Model.pre_push_entries()) == 7
+    refute "remote-dispatch-refusal" in Model.pre_push_entries()
+    refute "quality-gates" in Model.pre_push_entries()
+    refute "harness-adapters" in Model.pre_push_entries()
     assert "public-safety-range" in Model.pre_push_entries()
     assert "word-budget" in Model.pre_push_entries()
     assert "mermaid" in Model.pre_push_entries()
@@ -157,7 +156,8 @@ defmodule BnestApp.Behaviour.Tools.RepositoryGatesTest do
   # @scenario specs/apps/tools/rhino-consumer/behaviours/repository_gates.feature: The pull-request gate routes the conditional suites by the changed paths
   test "changed paths route the conditional suites" do
     # Mirrors test-pr-quality-routing.sh route_path predicate.
-    assert Model.route(".claude/settings.json").governed
+    refute Model.route(".claude/settings.json").governed
+    assert Model.route("AGENTS.md").governed
     assert Model.route("hippo").hippo_consumer
     refute Model.route("hippo").rhino_consumer
     assert Model.route("rhino").rhino_consumer

@@ -3,7 +3,9 @@
 # disclosure, and both ordinary and interrupted runs remove their workspace.
 run() {
 	local terms bin scoped_tmp out rc marker payload mode cache plat scanner real_jq leftovers fault_marker
-	local preflight_pid scanner_pid count
+	local preflight_pid scanner_pid count host_path
+	# The host PATH before any case prefixes it with the fixture bin directory.
+	host_path=$PATH
 	terms="$CASE_TMP/terms.txt"
 	bin="$CASE_TMP/bin"
 	scoped_tmp="$CASE_TMP/preflight-tmp"
@@ -81,17 +83,41 @@ malformed) printf '{broken\n'; exit 183 ;;
 esac
 SH
 	chmod +x "$scanner" || return 1
-	real_jq=$(command -v jq)
+	# A version manager's jq shim re-resolves jq from PATH on every call. This
+	# fixture reproduces that shape. The depth guard stops a recursive run after
+	# a few exec hops and leaves a marker, so the failure is bounded and visible.
+	jq_shim="$CASE_TMP/jq-shim"
+	jq_reentry="$CASE_TMP/jq-reentry"
+	mkdir -p "$jq_shim" || return 1
+	cat >"$jq_shim/jq" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+depth=${JQ_SHIM_DEPTH:-0}
+if ((depth >= 8)); then
+	: >"$JQ_REENTRY_MARKER"
+	exit 98
+fi
+JQ_SHIM_DEPTH=$((depth + 1)) exec jq "$@"
+SH
+	chmod +x "$jq_shim/jq" || return 1
+	real_jq="$jq_shim/jq"
+	export JQ_REENTRY_MARKER="$jq_reentry" CANARY_JQ_PATH="$host_path"
 	cat >"$bin/jq" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
+# The real jq runs with this stub's directory off PATH, so a PATH-resolving shim
+# cannot find this stub again. A second entry is refused rather than retried.
+if [[ -n "${CANARY_JQ_ACTIVE:-}" ]]; then
+	exit 97
+fi
+export CANARY_JQ_ACTIVE=1
 case "$CANARY_FAULT" in
 jq-error) exit 43 ;;
 passthrough) cat ;;
 payload-leak)
-    "$REAL_JQ" -r '.Raw | sub("^[^_]*_"; "")'
+    PATH="$CANARY_JQ_PATH" "$REAL_JQ" -r '.Raw | sub("^[^_]*_"; "")'
     ;;
-*) exec "$REAL_JQ" "$@" ;;
+*) PATH="$CANARY_JQ_PATH" exec "$REAL_JQ" "$@" ;;
 esac
 SH
 	chmod +x "$bin/jq" || return 1
@@ -105,6 +131,10 @@ SH
 		assert_contains 'scan-error' "$out" "canary fault $mode" || return 1
 		assert_absent "$marker" "$out" || return 1
 		assert_absent "$payload" "$out" || return 1
+		if [[ -e "$jq_reentry" ]]; then
+			echo "    jq stub re-entered the PATH-resolved jq shim in mode $mode" >&2
+			return 1
+		fi
 		if [[ -s "$CASE_TMP/fault-marker" ]]; then
 			fault_marker=$(<"$CASE_TMP/fault-marker")
 			assert_absent "$fault_marker" "$out" || return 1

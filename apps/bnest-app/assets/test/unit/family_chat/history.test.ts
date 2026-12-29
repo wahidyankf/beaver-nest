@@ -34,11 +34,11 @@ interface RoomWithResult {
   cursors: Cursor[];
   history: {
     jumpToMessage: (messageId: string) => Promise<JumpResult>;
-    loadNewer: () => Promise<void>;
+    loadNewer: () => Promise<string | null>;
     loadOlder: () => Promise<void>;
-    jumpToLatest: () => Promise<void>;
+    jumpToLatest: () => Promise<LoadResult>;
     noteArrival: () => void;
-    reportScrolledToBottom: () => Promise<void>;
+    reportScrolledToBottom: () => Promise<string | null>;
     loadInitial: () => Promise<LoadResult>;
   };
   pageSource: ReturnType<typeof createTestPageSource>;

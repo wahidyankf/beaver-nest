@@ -479,7 +479,7 @@ is a sensible follow-up and would then enforce this decision in the browser too.
 ## Tests and specs, in order
 
 Spec first (Gherkin, then bindings, Nx red, code, smoke), as the
-[specification maintenance](../../../repo-governance/development/specification-maintenance.md) rule orders it. The
+specification maintenance rule orders it. The
 scenarios, as shipped in `specs/apps/bnest/app-fe/behaviours/chat.feature`, sit in two Rules under the authenticated
 chat:
 
@@ -587,7 +587,7 @@ Release plan (2026-11-11): this work does not ship alone. The owner decided on o
 003 and 004, no staged A, B and C releases); the rollout and rollback text is in 003, "Rollout and rollback", and 004,
 "Release". The deployer checklist below applies to that one release.
 
-For the deployer (see [live-service continuity](../../../repo-governance/development/live-service-continuity.md)):
+For the deployer (see [live-service continuity](../../../AGENTS.md#production-safety)):
 
 - **Caddy and revision proof.** Start the candidate on a separate loopback port, run the compile with network access to
   github.com once (or a warm `~/.cache/rustler_precompiled`), then switch the Caddy upstream with a graceful reload.

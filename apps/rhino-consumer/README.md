@@ -36,7 +36,7 @@ $ pnpm exec nx run rhino-consumer:test:behaviour:coverage
 ```
 
 Heavy or repeated local runs go through the
-[HIPPO guard](../../repo-governance/development/resource-aware-development.md):
+[HIPPO guard](../../docs/reference/resource-aware-development.md):
 
 ```console
 $ ./hippo run --class ephemeral --resource-tier standard --disk-path . -- pnpm exec nx run rhino-consumer:test:repo
@@ -50,8 +50,8 @@ update record that pushes `HEAD` as a new ref, because the `public-safety-range`
 and refuses to run without one; a new ref starts from `origin/main`, so the range is the checkout's unpushed commits.
 
 Pre-push holds only `public-safety-range` over the pushed range. The tree scan and the document and policy validators
-run at pull-request as separate entries; see the
-[gate inventory](../../repo-governance/development/quality/gate-inventory.md).
+run at pull-request as separate entries, listed in
+[`repo-config.yml`](../../repo-config.yml).
 
 Badakmini ran eight invocations to cover the same ground. The count fell rather than the coverage: its four
 `--directory` calls became one, because the four mapped trees are now declared in `repo-config.yml` and the call site no
@@ -98,5 +98,4 @@ runs no test. The corpus is repository-wide, so every project's target of this n
 ## See also
 
 - [Repository README](../../README.md)
-- [Software quality enforcement](../../repo-governance/development/software-quality-enforcement.md)
-- [Push hook verification](../../repo-governance/conventions/push-hook-verification.md)
+- [Agent instructions](../../AGENTS.md)

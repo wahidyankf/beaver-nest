@@ -172,11 +172,12 @@ export function requestFor(
 }
 
 export interface RawChannel {
-  join: () => unknown;
+  join: (timeoutMs?: number) => unknown;
+  leave: () => void;
   push: (
     event: string,
     payload: Readonly<Record<string, unknown>>,
-    receipt?: Receipt,
+    timeoutMs?: number,
   ) => unknown;
   on: (
     event: string,

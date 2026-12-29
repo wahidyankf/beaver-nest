@@ -109,7 +109,7 @@
     },
     {
       // (c) it bans the platform the code runs on, scoped here to the Node tooling paths.
-      "files": ["scripts/**", ".opencode/plugins/**", ".pi/extensions/**"],
+      "files": ["scripts/**", ".pi/extensions/**"],
       "rules": {
         // These paths are Node tooling, and Node tooling imports the Node standard library.
         "import/no-nodejs-modules": "off",
@@ -128,8 +128,8 @@
       }
     },
     {
-      // (c) it bans the platform the code runs on; OpenCode and Pi load these plugins by their default export.
-      "files": [".opencode/plugins/**", ".pi/extensions/**"],
+      // (c) it bans the platform the code runs on; Pi loads these extensions by their default export.
+      "files": [".pi/extensions/**"],
       "rules": {
         // The host loader reads each plugin through its default export.
         "import/no-default-export": "off"
@@ -170,15 +170,14 @@
     },
     {
       // This repository's Node tooling: the release tool, the Codex runners, the Playwright suites and their runners,
-      // the Vitest configuration, and the CI skill scripts.
+      // and the Vitest configuration.
       "files": [
         "apps/bnest-app/tools/**",
         "apps/bnest-app/priv/codex/**",
         "apps/bnest-app/test/support/**",
         "apps/bnest-app/assets/vitest*.mts",
         "apps/bnest-app-be-e2e/**",
-        "apps/bnest-app-fe-e2e/**",
-        ".agents/skills/monitor-ci/scripts/**"
+        "apps/bnest-app-fe-e2e/**"
       ],
       // (c) it bans the platform the code runs on, scoped here to the Node tooling paths above.
       "rules": {

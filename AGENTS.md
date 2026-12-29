@@ -1,110 +1,117 @@
-<!-- nx configuration start-->
-<!-- Leave the start & end comments to automatically receive updates. -->
+# Beaver Nest: agent instructions
 
-# General Guidelines for working with Nx
+Beaver Nest is a private family application: Phoenix LiveView, built with Nx. See [README.md](README.md). It serves a
+household over Tailscale.
 
-- Invoke `nx-workspace` before exploring projects, targets, or dependencies.
-- Run tasks through package-manager-prefixed Nx, not underlying tools.
-- Use Nx MCP; consult an available plugin `PLUGIN.md` for plugin guidance.
-- Never guess flags; check `nx_docs` or `--help` when unsure.
+The owner's command center holds the release, restart, proxy, and restore runbooks.
 
-## Scaffolding & Generators
+Write clear, simple, and natural English.
 
-- Invoke `nx-generate` first for any scaffolding.
+## Build and Test Commands
 
-## When to use nx_docs
+mise installs the pinned Node.js and pnpm. The app also needs Erlang, Elixir, and Codex.
 
-- Use for advanced configuration, unfamiliar flags, migrations, plugins, and edge cases.
-- Skip for standard commands and generator discovery handled by `nx-generate`.
+```sh
+pnpm install --frozen-lockfile   # tooling and Git hooks
+pnpm start                       # development server, ports 4020-4029
+pnpm test                        # Phoenix unit suite
+```
 
-<!-- nx configuration end-->
+Run other compute under one HIPPO boundary:
 
-## Writing
+```sh
+./hippo run --class ephemeral --resource-tier standard --disk-path . -- pnpm exec nx run -p bnest-app -t test:quick
+./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
+  ./rhino gate run --surface pull-request --base "$(git merge-base origin/main HEAD)" --head HEAD
+```
 
-Use clear, simple, natural English that non-native speakers can understand, including user replies. Follow
-[Language](repo-governance/conventions/language.md) for plans and all repository writing.
+Never wrap a package script that already runs `./hippo`. Exit `124` means a limit stopped the work: wait and retry.
+Exit `125` means HIPPO started nothing: read the reason first. Never bypass the guard.
+See [resource-aware development](docs/reference/resource-aware-development.md).
 
-## Version Control
+`repo-config.yml` is the one gate registry. When a gate changes, align the `--entry` lists in `.github/workflows/`.
 
-- Only `main` persists. Use `{repository location}/worktrees/<task>`, never sibling `*-worktrees/` paths.
-  [Integrate by PR](repo-governance/conventions/integration-path.md), never direct push.
-  [Leak-review](repo-governance/workflows/quality/pr-leak-review.md) outgoing ranges and exact merge head (harness
-  verdict); delete worktree and branch afterward.
-- Make [thematic commits](repo-governance/conventions/thematic-commits.md). Inspect for prohibited data before
-  committing under [data safety](repo-governance/conventions/public-repository-data-safety.md), including secret-access
-  rules.
-- Follow [runtime-data](repo-governance/conventions/runtime-flat-file-data.md).
-- [Commit/push](repo-governance/conventions/commit-authorization.md) only when authorized or plan-approved.
-- Fix root [push hooks](repo-governance/conventions/push-hook-verification.md); never use unauthorized `--no-verify`.
-- Space [GitHub polls](repo-governance/conventions/github-polling.md) three minutes.
+## Production Safety
 
-## Governance
+- Production is live and always on. Change it only by the release procedure run from the command center.
+- Keep the previous backend until the replacement passes its checks.
+- The routed origin allows no failed request, p95 at most 500 ms, and every sample at most 2 s. Take 12 samples before
+  and after a change that can affect it. If a check fails, stop other work and route back to the last healthy backend.
+- A commit or push releases nothing. A release needs the owner's authorization.
+- A compatible release never needs a manual refresh. Keep drain, reconnect, and revision proof.
+- Never connect to production data, even read-only. Hand a person the query. Tests use isolated roots and `test-user-`
+  identities.
+- Never commit, print, or copy a secret or runtime data.
+- Never delete or clean `data/` in any checkout.
+- Never edit dependencies or configuration under the only server that reloads code.
+- Stop servers, watchers, and proxies that you started.
 
-- Align harnesses under [contract](repo-governance/conventions/coding-harness-contract.md). Agent adapters are
-  [generated per machine](repo-governance/conventions/coding-harness-contract/002-machine-local-adapters.md); never
-  commit them or `*.local.yml`.
-- Read `./rhino context list` before using
-  [another place or machine](repo-governance/conventions/local-agent-context.md).
-- [Propagate rules](repo-governance/workflows/quality/rules-propagation.md) and
-  [docs](repo-governance/workflows/quality/docs-propagation.md); gates start only as their Entry lists.
-- Apply [Diátaxis](repo-governance/conventions/documentation-architecture.md).
-- Preserve rules through [compaction](repo-governance/principles/governance-continuity.md),
-  [track tasks](repo-governance/conventions/task-tracking.md), and retain others' changes under
-  `repo-governance/`.
-- Use ignored `local-tmp/` for scratch and `generated-reports/` for requested pre-plan reports; neither is
-  authoritative.
-- Formal plans are Project Plans (PP) in the oseplatform Outline wiki, never repository files. Create or change one only
-  when the owner asks, or as the bug-fix plan of a blocking HIPPO or RHINO
-  [defect](repo-governance/development/upstream-tool-defects.md), and never suggest one; Plan mode alone does not
-  authorize it. Other work uses harness plan mode or, to resume later,
-  [`local-tmp/plan-<slug>.md`](repo-governance/conventions/project-plan/012-two-tiers-and-local-plans.md). Follow the
-  [PP convention](repo-governance/conventions/project-plan.md) (no estimates, gate verdicts on the PP main page),
-  [lifecycle](repo-governance/conventions/plan-lifecycle.md), and
-  [planning capabilities](repo-governance/development/planning-capabilities.md).
-- Bnest active-service plans carry Caddy, drain, reconnect, and revision-proof clauses; never assume refresh.
-- Maintain [maps](repo-governance/conventions/directory-maps.md) and
-  [links](repo-governance/conventions/markdown-links.md).
-- Delivery checkpoints carry evidenced [TDD](repo-governance/development/test-driven-development.md) RED/GREEN/REFACTOR
-  cycles; agents do them, under [executor
-  authority](repo-governance/development/planning-capabilities/004-executor-authority.md).
-- [Ask last](repo-governance/conventions/last-resort-questions.md); stop after the minimal verified change.
+## Data
 
-## Development
+- Every new table has six audit columns: `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`, and
+  `deleted_by`. An actor is `user:<user-id>` or `system:<component>`, never a name or a private value. The two
+  `deleted_` columns are set together. Reads skip deleted rows, and a unique value that can be soft-deleted uses a
+  partial index.
+- Exempt are append-only logs, projections rebuilt from such a log, and, except for `updated_at`, cursor tables. The
+  migration states the exemption.
+- A migration never runs implicitly when a slot starts.
+- Backups keep seven verified WIB dates. Delete only artifacts whose receipt and marker prove that Bnest owns them.
+- [Runtime data](docs/reference/runtime-data.md) fixes where data lives.
 
-- Prefix shell commands with `rtk`; preserve required forms and safety rules.
-- Dispatch every code or declarative-configuration change to the fitting `swe-*` agent, except as
-  [SWE delegation](repo-governance/conventions/swe-delegation.md) allows.
-- Follow [minimal sufficiency](repo-governance/principles/minimal-sufficiency.md) and
-  [dependency selection](repo-governance/development/dependency-selection.md).
-- Comment non-obvious shell safety invariants and lifecycle boundaries; avoid line-by-line narration.
-- New tables need [audit columns](repo-governance/conventions/database-audit-columns.md); event logs and projections are
-  exempt.
-- Bnest is 24/7; obey [live-service continuity](repo-governance/development/live-service-continuity.md); failed health
-  stops work. Commit/push is not deployment: follow it before reporting active-service completion.
-- Stop unused non-production servers, watchers, candidates, and proxies before completion; retain the active route and
-  bounded drain.
-- Separate server/proxy lifecycles; follow
-  [start/restart](repo-governance/workflows/maintenance/development-server-restart.md) and
-  [proxy](repo-governance/workflows/maintenance/development-tailnet-proxy.md).
-- [Software quality](repo-governance/development/software-quality-enforcement.md): pass required gates; manually `curl`
-  affected REST/GraphQL operations.
-- Guard compute with checksum-pinned `./hippo` per
-  [resource-aware development](repo-governance/development/resource-aware-development.md). Overlap only after admission;
-  preserve dependency, output, transaction, port, release, storage, and correctness ordering. Exit `75`: inspect receipt
-  and requeue only `never-started`. Exit `73`: clean storage. Exit `78`: replan. Never bypass, duplicate-retry, weaken
-  gates, change class, or abandon; recovery/status stay direct.
-- Keep `test:e2e` outside `test:quick`; follow [end-to-end testing](repo-governance/development/end-to-end-testing.md)
-  for affected-only runs at exact origins, LiveView waits, isolated users, and tab cleanup.
-- Manually inspect [UI changes](repo-governance/conventions/plan-ui-design.md) at exact origins/viewports; tests never
-  substitute. Add exploratory and spec-blind usability
-  [passes](repo-governance/workflows/quality/exploratory-usability-review.md).
-- **Test-data iron rule:** tests use isolated roots and synthetic `test-user-`
-  [identities](repo-governance/development/test-identities.md), never production users/data.
-  [Never connect to production data](repo-governance/conventions/production-data-access.md), even read-only; hand the
-  human the query.
-- **Project rule**: follow [specifications](repo-governance/development/specification-maintenance.md): Gherkin →
-  bindings → Nx red → code → smoke. Reject placeholders/no-ops/outcome tables; unit mandatory. Exempt either/both layers
-  for documented boundary mismatches. Changed Gherkin/adapters need the
-  [manual review](repo-governance/workflows/quality/gherkin-implementation-review.md).
-- Update project [READMEs](repo-governance/conventions/project-readmes.md).
-- Use accessible [Mermaid](repo-governance/conventions/markdown-visualizations.md); scope RHINO to changed files.
+## Public Repository Safety
+
+This repository is public and MIT licensed. Never commit or publish credentials, host names, user names, device names,
+machine paths, private network names or addresses, or logs and screenshots that hold them. The one private repository
+that may be named, with its URL, is `ose-private`. Use obviously synthetic
+values. Before every commit, read the staged changes and the message. If something private reached history, do not
+repeat it; report it and rotate any credential.
+
+Never open `.env*` files (except `.env.example`), files under `secrets/` or `credentials/`, private keys, or
+`*.local.yml` files. A person runs every secret step and enters values at a hidden prompt.
+
+The Muse and Pi bindings in `.muse/` and `.pi/` refuse protected paths and unguarded compute, through
+`scripts/muse-pi-guard/`. Keep their tests green.
+
+## Specifications and Testing
+
+- `specs/` is canonical. Write behaviour there first: Gherkin, then bindings, then a failing test, then code, then a
+  smoke check. No placeholder or empty step. A unit test is mandatory; another exemption names the concrete boundary.
+- Never lower a coverage floor, skip a check, or add a lint exclusion without its reason.
+- Each database test uses its own test instance.
+- Keep end-to-end tests outside `test:quick`; run the affected cases at exact origins. Check UI changes by hand at exact
+  viewports, and check changed HTTP or GraphQL operations with `curl`.
+- Comment non-obvious shell safety rules. Build the smallest change that meets the need.
+
+## Documents
+
+READMEs, `docs/`, and `specs/` never contradict each other. Keep Markdown within 120 columns and
+links resolving. Draw Mermaid diagrams top to bottom with `accTitle` and `accDescr`.
+
+## Delivery
+
+- Commit or push only when the owner asked or an approved plan says so.
+- Every change starts in a task worktree at `worktrees/<task>`, from a fetched `origin/main`. Run
+  `pnpm install --frozen-lockfile` there first, so its hooks are active. Keep history linear.
+- Commit thematically with Conventional Commits. Never use `--no-verify`; fix the cause.
+- Never force push, reset, or delete an unlanded branch or a stash without the owner's approval for that command.
+- Open one pull request per delivery, as a draft, saying what changed, why, and how it was proved.
+- Before every push and merge, the command center runs a leak review of the exact head. A review of an older head does
+  not count.
+- Poll GitHub at most every three minutes.
+- Report a HIPPO or RHINO defect to the owner; do not work around it.
+
+### Merge
+
+Every merge needs all of these:
+
+- The `Quality gate` check is green on the current head.
+- The branch is up to date with `main`, and every review conversation is resolved.
+- The leak review of that head passed. Only the code owner's account merges without the code owner's approval.
+- An agent merges only a pull request that has been ready for review for at least 30 minutes. Only the owner waives
+  this, for one named pull request.
+
+Squash with `--match-head-commit <head>`. Then remove the worktree and the branch.
+
+**Pipeline outage:** a run that is missing, cancelled, or failing because the CI service itself is down is not a pass.
+Check the service status, record what you saw, wait, and rerun; never bypass the required check.
+A failure that persists across unrelated changes is a defect to fix, not an outage.

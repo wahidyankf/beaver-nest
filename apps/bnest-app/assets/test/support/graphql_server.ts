@@ -64,6 +64,20 @@ function clientFor(server: ServerState, member: Member): ClientForResult {
       await new Promise((resolve) => {
         setTimeout(resolve, 0);
       });
+      if (
+        server.queryFailures > 0 &&
+        parseDocument(query).root === "familyChatMessages"
+      ) {
+        server.queryFailures -= 1;
+        throw new TypeError("Failed to fetch");
+      }
+      if (server.queryHold.holding) {
+        server.queryHold.held += 1;
+        await new Promise<void>((resolve) => {
+          server.queryHold.release.push(resolve);
+        });
+        server.queryHold.held -= 1;
+      }
       const { operation } = parseDocument(query);
       const record = {
         document: query,
@@ -109,9 +123,16 @@ export function createGraphqlServer(
     committedByClientId: new Map(),
     committedFor: (memberId, clientMessageId) =>
       server.committedByClientId.get(`${memberId}:${clientMessageId}`),
+    failQueries(count) {
+      server.queryFailures = count;
+    },
     held: [],
     heldFor: (memberId) =>
-      server.held.filter((entry) => entry.memberId === memberId).length,
+      server.held.filter((entry) => entry.memberId === memberId).length +
+      server.queryHold.held,
+    holdQueries() {
+      server.queryHold.holding = true;
+    },
     logout: (memberId): void => {
       logoutMember(server, memberId);
     },
@@ -124,10 +145,18 @@ export function createGraphqlServer(
     post: (postOptions) => post(server, postOptions),
     pushBindings: new Map(),
     queries: [],
+    queryFailures: 0,
+    queryHold: { held: 0, holding: false, release: [] },
     rejectedDocuments: [],
     releaseHeld() {
       for (const entry of server.held.splice(0)) {
         entry.release();
+      }
+    },
+    releaseQueries() {
+      server.queryHold.holding = false;
+      for (const release of server.queryHold.release.splice(0)) {
+        release();
       }
     },
     renderBodyHtml: options.renderBodyHtml ?? (() => null),
@@ -140,8 +169,10 @@ export function createGraphqlServer(
     setSendOutcome: (memberId, outcome): void => {
       server.outcomes.set(memberId, outcome);
     },
-    sockets: createSocketServer((document, variables) =>
-      rejectUnknownDocuments(server, document, variables),
+    sockets: createSocketServer(
+      (document, variables) =>
+        rejectUnknownDocuments(server, document, variables),
+      options.now,
     ),
     wire: [],
   };

@@ -130,7 +130,15 @@ async function subscribedRoom({
       });
     },
   });
-  wireSocketRecovery(asDouble<never>({ clock, outbox, reconnect }), client);
+  wireSocketRecovery(
+    asDouble<never>({
+      clock,
+      outbox,
+      reconnect,
+      store: { hasNewer: () => false, newestId: () => null },
+    }),
+    client,
+  );
   return {
     answer,
     asked,

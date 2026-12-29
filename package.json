@@ -6,7 +6,7 @@
   "main": "index.js",
   "packageManager": "pnpm@12.29.0",
   "scripts": {
-    "prepare": "husky && bash scripts/generate-local-adapters.sh",
+    "prepare": "husky",
     "start": "BNEST_STABLE=${BNEST_STABLE:-true} PORT=${BNEST_DEV_PORT:-4020} ./hippo run --class service --resource-tier standard --disk-path . --cwd apps/bnest-app --lease-port ${BNEST_DEV_PORT:-4020} --lease-owner development --lease-min 4020 --lease-max 4029 -- mix phx.server",
     "tailnet:up": "pnpm exec nx run -p bnest-app -t tailnet:up",
     "tailnet:status": "pnpm exec nx run -p bnest-app -t tailnet:status",

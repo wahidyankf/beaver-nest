@@ -7,9 +7,9 @@ rendered UI, IndexedDB, connection status, reconnect orchestration, push UX, res
 
 Unit implements every scenario. A scenario may omit Integration, E2E, or both only when each omitted boundary
 fundamentally cannot express the behaviour, using independently documented `@integration-exempt` and `@e2e-exempt`
-tags from the repository [BDD standard](../../../../../repo-governance/development/behaviour-driven-development.md).
+tags.
 Binding counts are necessary but not sufficient; adapter changes require the
-[manual implementation review](../../../../../repo-governance/workflows/quality/gherkin-implementation-review.md).
+manual implementation review of each binding.
 
 ## Directory Map
 

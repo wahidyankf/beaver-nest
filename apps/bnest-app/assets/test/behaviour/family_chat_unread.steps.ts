@@ -56,7 +56,7 @@ function storedReadPosition(member: Member = visitor()): string | null {
  * Reads to the end of the conversation the way a member does: scrolling.
  * @param {Page} page - The page to scroll.
  */
-async function readDownToNewest(page: Page): Promise<void> {
+export async function readDownToNewest(page: Page): Promise<void> {
   for (let pass = 0; pass < READ_PASSES_MAX; pass += 1) {
     scrollHistoryTo(page, Number.MAX_SAFE_INTEGER);
     // oxlint-disable-next-line eslint/no-await-in-loop -- each step settles before the next one starts, so the page state is read in order
@@ -72,7 +72,7 @@ async function readDownToNewest(page: Page): Promise<void> {
   throw new Error("reading down never reached the newest message");
 }
 
-async function readUpToNewest(): Promise<void> {
+export async function readUpToNewest(): Promise<void> {
   const page = await openRoomPage();
   await readDownToNewest(page);
   remember("readUpTo", storedReadPosition());

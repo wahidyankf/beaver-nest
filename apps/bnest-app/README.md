@@ -122,7 +122,7 @@ Run project tasks from the repository root:
   - Command: `pnpm exec nx run -p bnest-app -t test-data:cleanup`
 
 Run compute-bearing rows through `./hippo run --class ephemeral --resource-tier standard --disk-path . -- <command>` and
-the repository [HIPPO](../../repo-governance/development/resource-aware-development.md); `serve`, managed release, and
+the repository [HIPPO](../../docs/reference/resource-aware-development.md); `serve`, managed release, and
 pre-push enter it automatically. Use the `transactional` class for storage mutations so admitted work is never killed
 mid-transaction. Recovery, proxy status, rollback, retire, and tailnet controls remain direct.
 
@@ -153,7 +153,7 @@ merging a Codex-bump PR, run that contract file through the integration layer an
 The deployment targets require machine-local `BNEST_DEPLOY_ROOT`, `BNEST_RUNTIME_ROOT`, `BNEST_DEPLOY_COOKIE_FILE`,
 `BNEST_DEPLOY_SECRET_KEY_BASE_FILE`, and a bare-HTTPS `BNEST_PRODUCTION_ORIGIN` outside this repository; the managed
 release target also requires `HIPPO_BIN`, and a direct `release:build` also requires `BNEST_DEPLOY_WORKTREE`. The
-[release how-to guide](../../docs/how-to-guides/releasing-bnest.md) derives every one of them from the running
+release runbook in the command center derives every one of them from the running
 deployment. Candidate preparation derives `PHX_HOST` from that validated origin and injects the permanent checkout as
 `BNEST_REPOSITORY_ROOT`, so routed WebSocket checks stay strict and runtime backups never inherit the disposable build
 path. The managed release target accepts only a clean `origin/main` revision, owns release and shared resource locks,
@@ -174,8 +174,7 @@ connections, and points Codex model discovery at the permanent main checkout, so
 deleted immediately after the immutable release is built. Release slots remain independent; Caddy preserves the healthy
 slot during candidate readiness and cutover without requiring an Erlang peer connection. Caddy binds only to loopback,
 accepts the Host header forwarded by Tailscale Serve, and forwards the HTTPS scheme to Phoenix so its secure cookies and
-redirects remain correct. Their safe creation, promotion, and rollback sequence is defined by the
-[Caddy deployment workflow](../../repo-governance/workflows/maintenance/development-caddy-deployment.md).
+redirects remain correct. The command center owns their safe creation, promotion, and rollback sequence.
 
 The serve target defaults to stable development compile mode because the family uses Bnest continuously. The read-only
 schema audit and password-verifier benchmark use the same mode, so they remain safe while the backend serves. Do not
@@ -207,7 +206,7 @@ no test, and it covers the whole repository, so every project's target reports t
 scenario. Integration skips only scenarios carrying a valid scenario-level `@integration-exempt`; the browser projects
 apply `@e2e-exempt`, and both may annotate one scenario when independently justified. Static completeness does not prove
 that a binding is substantive, so changes to behaviour or adapters also follow the repository's
-[one-by-one implementation review](../../repo-governance/workflows/quality/gherkin-implementation-review.md).
+one-by-one implementation review of each binding.
 
 `test:unit` is the only numeric gate and must stay at least 99%. It measures resource-free code: chat, learning, Codex
 model access/catalog/settings, the Storage, Identity, Preferences, Sifat Allah and Codex chat facades with their domain
@@ -255,13 +254,12 @@ lockfile, and audits locked dependencies (see [Dependency audit](#dependency-aud
 The development server defaults to [http://localhost:4020](http://localhost:4020) and may lease `4020`–`4029` through
 `BNEST_DEV_PORT`; production alone owns `4000`/`4001`, E2E owns `4010`–`4019`, and Caddy owns `4100`. Normal Elixir,
 HEEx, JavaScript, and CSS changes reload only in an isolated non-stable experiment. Dependency, runtime configuration,
-and supervision-tree changes require the repository's
-[development-server restart workflow](../../repo-governance/workflows/maintenance/development-server-restart.md). The
+and supervision-tree changes require a development-server
+restart, which the command center runs. The
 always-available route is Tailscale Serve → loopback Caddy → one immutable Phoenix slot; Caddy changes upstream with a
 graceful reload while the previous LiveView connections drain and reconnect automatically. The chat composer uses
 LiveView auto-recovery so an unsent draft and route survive a compatible transport reconnect without `page.reload()`.
-Follow the [Caddy deployment workflow](../../repo-governance/workflows/maintenance/development-caddy-deployment.md) and
-[Tailnet proxy workflow](../../repo-governance/workflows/maintenance/development-tailnet-proxy.md).
+The command center owns the Caddy deployment and Tailnet proxy procedures.
 
 The authenticated home page at `/` is the child-friendly entry point and links to `/chat` and the authenticated
 `/data-migration` compatibility flow. The Sifat Allah activity stays reachable at its direct `/apps/sifat-allah` URL,
@@ -736,8 +734,7 @@ belong in representative evals with outcome-based graders.
   root it creates and removes and prints redacted counts with no path; it exits 0 only when the copy holds one readable
   room, its messages read back in ascending order and no root is left behind. The restore refuses a copy that fails
   `quick_check` or whose size is not a whole number of pages matching its header, and the drill exits 1 for it.
-  [Restoring a Bnest backup](../../docs/how-to-guides/restoring-a-bnest-backup.md) shows the steps and how to read the
-  output.
+  The command center's restore runbook shows the steps and how to read the output.
 - `lib/bnest_app_web/` contains the endpoint, protected router, authentication/import controllers and LiveViews,
   chat/learning LiveViews, admin-only storage/settings/schedule LiveViews, and components. `chat_markdown.ex` renders
   Markdown for both chat rooms (ADR 002, ADR 003, ADR 004), `components/chat_components.ex` holds the shared
@@ -827,7 +824,5 @@ belong in representative evals with outcome-based graders.
   C4 models.
 
 The current operating model is a loopback Bnest server behind an independently managed private Tailscale Serve route.
-Follow the repository's [continuity](../../repo-governance/development/live-service-continuity.md),
-[restart](../../repo-governance/workflows/maintenance/development-server-restart.md), and
-[proxy](../../repo-governance/workflows/maintenance/development-tailnet-proxy.md) guidance; generated Phoenix
-cloud-deployment comments are not the deployment contract.
+Follow the [production safety rules](../../AGENTS.md#production-safety); the command center owns restart and proxy
+operation. Generated Phoenix cloud-deployment comments are not the deployment contract.

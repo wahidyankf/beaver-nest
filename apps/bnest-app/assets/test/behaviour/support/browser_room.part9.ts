@@ -47,8 +47,10 @@ function socketFor(page: Page) {
       channel: (topic: string, params: unknown) => {
         const channel = asDouble<RawChannel>(raw.channel(topic, params));
         return {
-          // oxlint-disable-next-line unicorn/require-array-join-separator -- this is the Phoenix channel's join, not Array#join
-          join: () => channel.join(),
+          join: (timeoutMs?: number) => channel.join(timeoutMs),
+          leave: (): void => {
+            channel.leave();
+          },
           off: (event: string): void => {
             channel.off(event);
           },
@@ -62,12 +64,18 @@ function socketFor(page: Page) {
               });
             });
           },
-          push: (event: string, payload: Readonly<Record<string, unknown>>) => {
+          push: (
+            event: string,
+            payload: Readonly<Record<string, unknown>>,
+            timeoutMs?: number,
+          ) => {
             if (event !== "doc") {
-              return channel.push(event, payload);
+              return channel.push(event, payload, timeoutMs);
             }
             const sent = sentSubscription(page, payload);
-            return channel.push(event, sent.payload, sent.receipt);
+            // The page's receipt is told the document text as the server receives it.
+            sent.receipt?.(String(sent.payload["query"]));
+            return channel.push(event, sent.payload, timeoutMs);
           },
         };
       },

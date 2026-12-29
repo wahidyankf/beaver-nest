@@ -4,8 +4,7 @@ Beaver Nest is a private, always-available family application and a focused cons
 [Open Sharia Enterprise (OSE Public)](https://github.com/wahidyankf/ose-public), the broader initiative for trustworthy,
 Sharia-compliant products. This separate repository gives Beaver Nest a focused development boundary while keeping its
 purpose and direction connected to OSE Public. The application uses Phoenix LiveView and Nx for rapid, safe iteration
-with Codex, Claude Code, OpenCode, Command Code, Muse, or Pi under one
-[repository coding-harness contract](docs/how-to-guides/coding-harnesses.md).
+with Codex. Working rules for coding agents are in [AGENTS.md](AGENTS.md).
 
 <p align="center">
   <img src="./apps/bnest-app/priv/static/images/beaver-nest-512.png" alt="Beaver Nest logo" width="220">
@@ -49,8 +48,7 @@ That name is navigation, not coupling: it is not an organization, a parent repos
 release. The seven are developed, versioned, and released independently — no shared version number, no shared release
 cadence, and no monorepo. Beaver Nest consumes HIPPO and RHINO as checksum-pinned tools through the tracked `./hippo`
 and `./rhino` bootstraps, and copies selected ose-rules artifacts only on explicit request; beyond that, nothing
-propagates in either direction. Start in the repository that owns the work. See the
-[vision](repo-governance/vision/README.md#ose-public-relationship) for what that relationship does and does not oblige.
+propagates in either direction. Start in the repository that owns the work.
 
 ## Status
 
@@ -101,13 +99,6 @@ pnpm install
 pnpm start
 ```
 
-Coding-harness agent adapters are generated on each machine and ignored by Git. `pnpm install`, a merge, a branch
-checkout, and a harness session start generate them, and only warn when they cannot. By hand:
-`./hippo run --class ephemeral --resource-tier standard --disk-path . -- ./rhino harness adapters generate`. To choose
-your own models or declare machine facts, copy [repo-config.local.example.yml](repo-config.local.example.yml) or
-[agent-context.local.example.yml](agent-context.local.example.yml) to its `*.local.yml` name; see
-[the harness guide](docs/how-to-guides/coding-harnesses.md).
-
 Open [http://localhost:4020](http://localhost:4020). Development leases `4020`–`4029`; production remains on
 `4000`/`4001`, browser E2E on `4010`–`4019`, and Caddy on `4100`.
 
@@ -130,16 +121,14 @@ pnpm run tailnet:up
 pnpm run tailnet:status
 ```
 
-Use `pnpm exec nx run -p bnest-app -t release:run -- --revision <sha>` for a routine deterministic release, following
-the [release how-to guide](docs/how-to-guides/releasing-bnest.md); do not stop Caddy or reconfigure Tailscale for normal
-deploys. Caddy stays bound to loopback while accepting the Host header forwarded by Tailscale Serve. Run
+A routine release runs `release:run` through the release runbook that the command center holds; do not stop Caddy or
+reconfigure Tailscale for normal deploys. Caddy stays bound to loopback while accepting the Host header forwarded by
+Tailscale Serve. Run
 `pnpm run tailnet:down` when private HTTPS access should be removed. The first `tailnet:up` may require tailnet approval
-for HTTPS certificates; see the
-[Caddy deployment workflow](repo-governance/workflows/maintenance/development-caddy-deployment.md).
+for HTTPS certificates.
 
 An explicitly isolated `BNEST_STABLE=false` server may recompile normal Elixir and HEEx changes and run asset watchers.
-The default stable server and configuration, dependency, or supervision changes follow the
-[development-server restart workflow](repo-governance/workflows/maintenance/development-server-restart.md).
+The default stable server needs a restart for configuration, dependency, or supervision changes.
 
 ## Install on a phone or tablet
 
@@ -185,32 +174,6 @@ only affected end-to-end cases during development. At 06:00 and 18:00 WIB, sched
 E2E suite and each front-end browser project as separate jobs; integration runs on every pull request, and ExBdd's own
 engine coverage runs in its own repository.
 
-## Pinned retriever (`./retriever`)
-
-`./retriever` is the checksum-pinned release of `retriever`, the sourcing CLI from
-[super-agent](https://github.com/wahidyankf/super-agent). The plan agents use it to read and write Project Plans in
-the project's Outline wiki, as the [Project Plan convention](repo-governance/conventions/project-plan.md)
-describes. `retriever.lock` pins one version with two SHA-256 digests for each platform: one for the release archive and
-one for the executable inside it. The wrapper refuses to run an unpinned or unverified binary, and checks the cached
-executable against its digest on every run. It keeps the verified binary in a per-user cache outside the repository.
-
-The wrapper is read-only by default. It sets `RETRIEVER_READ_ONLY=1` for the CLI, and it keeps its own allowlist of read
-commands as a second layer. A write needs the wrapper's own first argument, `--allow-write`, and `--dry-run` plans a
-change without sending it. Status 126 means the wrapper refused the command. Status 125 can come from the wrapper,
-when it refused to run, or from the CLI itself, so read stderr: a line that starts with `[retriever]` marks a wrapper
-refusal. Any other status is the CLI's own.
-
-Set `OUTLINE_URL` and `OUTLINE_API_KEY` in the process environment. `OUTLINE_URL` may instead be the one
-`OUTLINE_URL=` line of the repository-root `.env.local` file, which Git ignores; it must be a bare `https` host with no
-path. No host or key is ever committed. `./retriever --version` and `./retriever describe` need neither. To list the
-collections, run:
-
-```sh
-./retriever -o json outline collections list
-```
-
-The wrapper test runs offline, with no endpoint and no key: `bash scripts/retriever-wrapper.test.sh`.
-
 ## Repository layout
 
 ```text
@@ -218,6 +181,7 @@ apps/bnest-app/  Phoenix LiveView application
 apps/bnest-app-be-e2e/  Playwright E2E proving backend boundary behaviour (no reverse proxy)
 apps/bnest-app-fe-e2e/  Playwright E2E proving frontend/PWA behaviour (full Caddy rollout)
 apps/rhino-consumer/  Nx targets composing the pinned RHINO documentation gate
+.muse/, .pi/  Agent-time guards for the Muse and Pi agents
 specs/apps/  Canonical application architecture and behaviour specifications
 data/        Ignored legacy production sources and isolated flat-file test fixtures
 docs/        Diátaxis-organized, non-rule documentation
@@ -234,12 +198,10 @@ directly to the LAN or public internet.
 Never commit user data, documents, database files, credentials, Tailscale auth keys, or backups. The `data/` directory
 is intentionally ignored except for its directory placeholders. `data/backup/` may contain only Bnest-owned verified
 production SQLite pairs and is synchronized by the host's Dropbox client without becoming authoritative storage; its
-ownership, retention, and validation rules follow the
-[runtime flat-file-data convention](repo-governance/conventions/runtime-flat-file-data.md).
+ownership, retention, and validation rules are in [runtime data](docs/reference/runtime-data.md).
 
 For the current architecture, see the [Bnest specifications](specs/apps/bnest/README.md), split by backend and frontend
-C4 model. Proposed future changes that the owner asks to plan formally belong in a Project Plan in the
-oseplatform wiki, per the [Project Plan convention](repo-governance/conventions/project-plan.md).
+C4 model.
 
 ## Development checks
 
@@ -251,7 +213,7 @@ feat(app): add household dashboard
 ```
 
 Before a push, Husky runs the deterministic leak scan over the pushed range. Every check, test, and document gate runs
-at pull-request; see the [gate inventory](repo-governance/development/quality/gate-inventory.md). The end-to-end harness
+at pull-request, listed in [`repo-config.yml`](repo-config.yml). The end-to-end harness
 keeps browser tests out of `test:quick`; developers run affected browser cases, while GitHub Actions runs the scheduled
 integration and full E2E suites twice daily.
 

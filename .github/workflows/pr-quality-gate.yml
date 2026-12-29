@@ -80,9 +80,8 @@ jobs:
       - name: Build the shipped stylesheet bundle
         run: ./hippo run --class ephemeral --resource-tier standard --disk-path . -- pnpm exec nx run bnest-app:assets:build
 
-      # The `rhino-bootstrap-lint` and `retriever-wrapper-lint` entries lint the RHINO
-      # bootstrap and the retriever wrapper. Pinned to the version this workstation
-      # runs: the runner image ships an older ShellCheck that emits SC2015 for
+      # The `rhino-bootstrap-lint` entry lints the RHINO bootstrap. Pinned to the version this
+      # workstation runs: the runner image ships an older ShellCheck that emits SC2015 for
       # `A && B || C`, an idiom the bootstrap uses correctly.
       # Checksum-verified, because an unverified download in a gate is a supply
       # chain this repository did not choose.
@@ -117,15 +116,15 @@ jobs:
           ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
             ./rhino gate run --surface pull-request \
               --entry public-safety-tree --entry public-safety-range \
-              --entry public-safety-tests --entry remote-dispatch-refusal \
-              --entry remote-dispatch-tests \
+              --entry public-safety-tests \
               --entry tracked-paths --entry tracked-paths-tests \
-              --entry local-adapters-tests --entry pi-agent-policy-tests \
+              --entry pi-agent-policy-tests --entry muse-policy-hook-tests \
+              --entry hippo-guard-tests --entry agent-policy-router-tests \
+              --entry agent-policy-endpoint-tests \
               --entry repo-config --entry word-budget --entry directory-map \
-              --entry quality-gates --entry harness-adapters --entry internal-links \
+              --entry internal-links \
               --entry mermaid --entry markdownlint --entry behaviour-coverage \
               --entry hippo-bootstrap-test --entry rhino-bootstrap-lint \
-              --entry retriever-wrapper-lint --entry retriever-wrapper-tests \
               --entry rhino-consumer-repo \
               --entry ui-class-coverage --entry ui-class-coverage-tests \
               --entry e2e-failure-summary-tests \

@@ -174,8 +174,8 @@ Other rules:
 - **(c) A JavaScript Markdown library plus a JavaScript sanitizer**
   - Result: Rejected. It is not one renderer: the rules (image classifier, scheme gate, sanitizer allowlist, size cap)
     would exist twice and drift. It needs two new dependencies (a parser and a sanitizer) where the repository already
-    owns a vetted pipeline, which fails the first condition of [dependency
-    selection](../../../repo-governance/development/dependency-selection.md).
+    owns a vetted pipeline, which fails the first condition of dependency
+    selection.
 
 ### Shared markup
 
@@ -617,7 +617,7 @@ worker `fetch` handler; the Codex instruction.
 ## Tests and specs, in order
 
 Spec first (Gherkin, bindings, Nx red, code, smoke), as the
-[specification maintenance](../../../repo-governance/development/specification-maintenance.md) rule orders it.
+specification maintenance rule orders it.
 
 `specs/apps/bnest/app-fe/behaviours/chat.feature`, Rule "Codex reply images":
 
@@ -695,7 +695,7 @@ sends a page and its GraphQL calls to the same slot. An older open page that mee
 page that already loaded the new bundle showing a GraphQL error (it asks for `bodyHtml`) until it is reloaded, and a
 loaded `/chat` page shows diagram source with a note when the engine answers 404; neither changes stored data.
 
-The deployer follows [live-service continuity](../../../repo-governance/development/live-service-continuity.md): start
+The deployer follows [live-service continuity](../../../AGENTS.md#production-safety): start
 the candidate on a loopback port, switch Caddy with a graceful reload, show the routed `x-bnest-revision` equals the new
 revision, keep the previous backend through the bounded WebSocket drain, and let open `/chat` LiveViews and the Family
 Chat socket reconnect on their own. Then, through the routed origin: fetch one real `bodyHtml`, load a real message with

@@ -26,7 +26,7 @@ controller, and domain-level tests remain with `bnest-app`.
 ## Quality Targets
 
 Install the repository dependencies and Playwright's Chromium browser, then run the Nx target from the repository root
-through the workspace [HIPPO](../../repo-governance/development/resource-aware-development.md):
+through the workspace [HIPPO](../../docs/reference/resource-aware-development.md):
 
 ```sh
 pnpm install
@@ -99,10 +99,10 @@ Every feature must contain a scenario, and every scenario must contain an explic
 journey specs, invalid exemption tags, and bindings unused by every feature. Runtime excludes only a scenario carrying a
 documented `@e2e-exempt`; unit has no exemption, and `@integration-exempt` affects only the integration adapter. A green
 static check never substitutes for the
-[manual one-by-one implementation review](../../repo-governance/workflows/quality/gherkin-implementation-review.md).
+manual one-by-one implementation review of each binding.
 
-During development, follow the [end-to-end testing standard](../../repo-governance/development/end-to-end-testing.md)
-and run only cases plausibly affected by the change. Pass a scenario-title or tag `--grep` filter through the Nx target:
+During development, run only cases plausibly affected by the change. Pass a scenario-title or tag `--grep` filter
+through the Nx target:
 
 ```sh
 pnpm exec nx run -p bnest-app-fe-e2e -t test:e2e -- --grep "An automatic LiveView reconnect"

@@ -26,7 +26,7 @@ import {
   createResumeRenderMethods,
 } from "./real_store_render.js";
 import { createRovingFocus, withRovingRefresh } from "./roving_focus.js";
-import { removeKeepingFocus, replaceKeepingFocus } from "./row_focus.js";
+import { removeKeepingFocus } from "./row_focus.js";
 
 /** @typedef {import("./message_render.js").RenderableMessage} RenderableMessage */
 /** @typedef {import("./real_store_render.js").RealStoreState} RealStoreState */
@@ -72,6 +72,81 @@ import { removeKeepingFocus, replaceKeepingFocus } from "./row_focus.js";
  *   rovingMoveTo: RovingFocus["moveTo"],
  * }} RealStore
  */
+
+/**
+ * Orders two message ids: numerically when both are decimal, as the server writes them, and as text otherwise.
+ * @param {string} a
+ * @param {string} b
+ * @returns {number} negative when a comes first, positive when b does, 0 when they are the same id
+ */
+export function compareMessageIds(a, b) {
+  if (/^\d+$/u.test(a) && /^\d+$/u.test(b)) {
+    const first = BigInt(a);
+    const second = BigInt(b);
+    if (first === second) {
+      return 0;
+    }
+    return first < second ? -1 : 1;
+  }
+  if (a === b) {
+    return 0;
+  }
+  return a < b ? -1 : 1;
+}
+
+/**
+ * Records a committed row under its server id, and moves the newest id forward only: a late arrival never lowers it.
+ * @param {RealStoreState} state
+ * @param {string} key
+ * @param {HTMLLIElement} node
+ */
+function recordCommitted(state, key, node) {
+  state.rendered.set(key, node);
+  if (
+    state.newestKnownId === null ||
+    compareMessageIds(key, state.newestKnownId) > 0
+  ) {
+    state.newestKnownId = key;
+  }
+}
+
+/**
+ * Puts a committed row where its server id belongs: before the first committed row with a greater id, else last.
+ * Pending rows are keyed by their client id, which is never a decimal server id, so they never count as a successor.
+ * @param {import("./elements.js").FamilyChatElements} elements
+ * @param {RealStoreState} state
+ * @param {string} key
+ * @param {HTMLLIElement} node
+ * @returns {boolean} whether the row is now the newest committed row
+ */
+function placeCommitted(elements, state, key, node) {
+  /** @type {string | null} */
+  let successorKey = null;
+  for (const renderedKey of state.rendered.keys()) {
+    if (
+      !/^\d+$/u.test(renderedKey) ||
+      compareMessageIds(renderedKey, key) <= 0
+    ) {
+      continue;
+    }
+    if (
+      successorKey === null ||
+      compareMessageIds(renderedKey, successorKey) < 0
+    ) {
+      successorKey = renderedKey;
+    }
+  }
+  const successor =
+    successorKey === null ? undefined : state.rendered.get(successorKey);
+  if (successor) {
+    elements.list.insertBefore(node, successor);
+  } else {
+    elements.list.append(node);
+  }
+  recordCommitted(state, key, node);
+  elements.empty.hidden = state.rendered.size > 0;
+  return successor === undefined;
+}
 
 /** @returns {RealStoreState} */
 function createRealStoreState() {
@@ -177,13 +252,15 @@ function createReconcileMethod(elements, state, currentUserId) {
         pending: false,
       });
       if (pendingNode) {
-        replaceKeepingFocus(pendingNode, node);
+        // The committed row goes where its server id belongs: a newer committed message may have arrived while our own
+        // send was pending, and it must stay before the row this send becomes.
+        state.rendered.delete(clientMessageId);
+        placeCommitted(elements, state, committedKey, node);
+        removeKeepingFocus(pendingNode, node);
       } else {
-        elements.list.append(node);
+        state.rendered.delete(clientMessageId);
+        placeCommitted(elements, state, committedKey, node);
       }
-      state.rendered.delete(clientMessageId);
-      state.rendered.set(committedKey, node);
-      state.newestKnownId = committedKey;
     },
   };
 }
@@ -240,9 +317,11 @@ function createReceiveRemoteMessageMethod(elements, state, currentUserId) {
         currentUserId,
         pending: false,
       });
-      elements.list.append(node);
-      state.rendered.set(key, node);
-      state.newestKnownId = key;
+      // A message that is not the newest committed one fills a gap below the newest row. It goes into its place
+      // silently: the visitor is not at the bottom it would scroll to, and the indicator describes only new arrivals.
+      if (!placeCommitted(elements, state, key, node)) {
+        return;
+      }
 
       if (wasNearBottom) {
         state.atBottom = true;

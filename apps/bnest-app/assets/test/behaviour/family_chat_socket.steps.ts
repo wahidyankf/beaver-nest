@@ -229,3 +229,69 @@ step(
     );
   },
 );
+
+// --- Rule: Live join before the room is ready ------------------------------------------
+
+// The room's ready marker, as the member's page shows it.
+function readyStateOf(): string | undefined {
+  return activePage().elements.room?.dataset["connectionState"];
+}
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A message committed while the live join is pending appears once the room is ready
+async function openRoomWhileJoining(pathname: string): Promise<void> {
+  ensureConversation();
+  server().sockets.holdJoins();
+  // The open waits for the join, so it runs unawaited until the step that releases the join.
+  remember("opening", openRoomPage({ pathname }));
+  await waitFor(
+    () => server().sockets.heldJoins() > 0,
+    "the room to start its live subscription join",
+  );
+}
+
+step(
+  "a visitor opens {string} while the live subscription is still joining",
+  openRoomWhileJoining,
+);
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A message committed while the live join is pending appears once the room is ready
+step(
+  "a message is committed while the live subscription is still joining",
+  () => {
+    remember(
+      "gapMessage",
+      post({ body: "Sent while the room was joining", sender: ayah() }),
+    );
+  },
+);
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A message committed while the live join is pending appears once the room is ready
+step("the room is not ready", () => {
+  assertThat(
+    readyStateOf() !== "ready",
+    "the room was marked ready before its live subscription joined",
+  );
+});
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A message committed while the live join is pending appears once the room is ready
+step("the live subscription finishes joining", async () => {
+  server().sockets.releaseJoins();
+  await recall<Promise<Page>>("opening");
+});
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A message committed while the live join is pending appears once the room is ready
+step("the room is ready", () => {
+  assertThat(
+    readyStateOf() === "ready",
+    "the room did not become ready once its live subscription joined",
+  );
+});
+
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A message committed while the live join is pending appears once the room is ready
+step("the message committed during the join is shown", async () => {
+  const gap = recall<{ id: string }>("gapMessage");
+  await waitFor(
+    () => rowFor(gap.id) !== null,
+    "the message committed during the join to be shown",
+  );
+});

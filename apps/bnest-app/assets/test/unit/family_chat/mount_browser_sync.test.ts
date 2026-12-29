@@ -5,6 +5,7 @@
 
 import { describe, expect, it, afterEach, beforeEach, vi } from "vitest";
 import {
+  JOIN_TIMEOUT_MS,
   attemptInitialSubscribe,
   bindReconnectCallbacks,
 } from "../../../js/family_chat/mount_browser_sync.js";
@@ -106,6 +107,7 @@ function catchUp(request: unknown): FetchMissed {
     },
     request,
     roomSlug: "ruang-keluarga",
+    store: { hasNewer: () => false, newestId: () => null },
   };
   bindReconnectCallbacks(asDouble<never>(room), asDouble<never>({}));
   return present(bound.fetchMissed, "no catch-up query was bound");
@@ -239,6 +241,7 @@ describe("the reconnect catch-up query meeting a failing server", () => {
         },
         request: flaky,
         roomSlug: "ruang-keluarga",
+        store: { hasNewer: () => false, newestId: () => null },
       }),
       asDouble<never>({}),
     );
@@ -262,32 +265,57 @@ describe("the reconnect catch-up query meeting a failing server", () => {
   });
 });
 
+/**
+ * A room double for the join: a clock to bound it with, and a store that has nothing rendered.
+ * @param {Readonly<ReturnType<typeof createFakeClock>>} clock
+ * @returns {never} the double, typed as the room
+ */
+function joinRoom(clock: Readonly<ReturnType<typeof createFakeClock>>): never {
+  return asDouble<never>({
+    clock,
+    roomSlug: "ruang-keluarga",
+    store: { hasNewer: () => false, newestId: () => null },
+  });
+}
+
 describe("attemptInitialSubscribe", () => {
-  it("marks the room ready when the subscription join fails", async () => {
-    const roomElement = { dataset: asDouble<Record<string, string>>({}) };
-    await attemptInitialSubscribe(
-      asDouble<never>({ roomSlug: "ruang-keluarga" }),
-      asDouble<never>(roomElement),
+  it("reports a failed join as false", async () => {
+    const joined = await attemptInitialSubscribe(
+      joinRoom(createFakeClock()),
       asDouble<never>({
         subscribe: () => {
           throw new Error("join failed");
         },
       }),
     );
-    expect(roomElement.dataset["connectionState"]).toBe("ready");
+    expect(joined).toBe(false);
   });
 
-  it("leaves the room element alone when the subscription join succeeds", async () => {
-    const roomElement = { dataset: asDouble<Record<string, string>>({}) };
-    await attemptInitialSubscribe(
-      asDouble<never>({ roomSlug: "ruang-keluarga" }),
-      asDouble<never>(roomElement),
+  it("reports a successful join as true", async () => {
+    const joined = await attemptInitialSubscribe(
+      joinRoom(createFakeClock()),
       asDouble<never>({
         subscribe: async () => {
           // The subscription double delivers nothing.
         },
       }),
     );
-    expect(roomElement.dataset["connectionState"]).toBeUndefined();
+    expect(joined).toBe(true);
+  });
+
+  it("reports a join that never settles as false once the join timeout passes", async () => {
+    const clock = createFakeClock();
+    const pending = attemptInitialSubscribe(
+      joinRoom(clock),
+      asDouble<never>({
+        subscribe: async () => {
+          await new Promise<void>(() => {
+            // A join that never settles.
+          });
+        },
+      }),
+    );
+    clock.advance(JOIN_TIMEOUT_MS);
+    expect(await pending).toBe(false);
   });
 });

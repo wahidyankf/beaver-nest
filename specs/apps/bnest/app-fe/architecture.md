@@ -1,8 +1,8 @@
 # Bnest Frontend Architecture
 
 This is the canonical as-built C4 model for Bnest's frontend surface: routes and rendered UI, the installable PWA,
-browser-owned compatibility storage, and responsive/accessible presentation. Maintain it under the repository
-[architecture specification standard](../../../../repo-governance/development/architecture-specifications.md). The
+browser-owned compatibility storage, and responsive/accessible presentation. Maintain it as a C4
+model that matches the code. The
 backend surface is documented separately at [`app-be/architecture.md`](../app-be/architecture.md); both surfaces are
 delivered by the one running `bnest-app` process and are aggregated by [`specs/apps/bnest/README.md`](../README.md).
 

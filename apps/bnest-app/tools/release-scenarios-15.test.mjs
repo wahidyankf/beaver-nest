@@ -62,7 +62,6 @@ await test("development commands: each Nx target runs the checks it names, in or
         "pnpm exec tsc --project priv/codex/tsconfig.json --noEmit",
         "pnpm exec tsc --project test/support/tsconfig.json --noEmit",
         "pnpm exec tsc --project ../../scripts/tsconfig.json --noEmit",
-        "pnpm exec tsc --project ../../.agents/skills/monitor-ci/scripts/tsconfig.json --noEmit",
         "pnpm exec tsc --project ../../tsconfig.json --noEmit",
       ],
       [],

@@ -102,6 +102,7 @@ describe("the room subscription: pushes with no new message", () => {
       roomSlug: "ruang-keluarga",
       store: {
         hasRendered: () => true,
+        newestId: () => null,
         receiveRemoteMessage: async (message: unknown) => {
           received.push(message);
         },
@@ -129,7 +130,9 @@ describe("the room subscription: pushes with no new message", () => {
 
     await subscribeToRoom(asDouble<never>(room), asDouble<never>(client));
 
-    expect(highest).toEqual(["2"]);
+    // A live push never moves the reconnect cursor: only a fetch that covers the gap does, so a message that arrives
+    // ahead of a missed one cannot make the reconnect skip the missed one.
+    expect(highest).toEqual([]);
     expect(received).toEqual([]);
   });
 });
