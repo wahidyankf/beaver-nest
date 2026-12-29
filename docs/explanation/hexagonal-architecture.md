@@ -32,7 +32,7 @@ Asked together, the two questions place any piece of code. The rest of the desig
 dependencies point inward, toward the domain.
 
 ```mermaid
-flowchart LR
+flowchart TD
   accTitle: Layers of one bounded context
   accDescr {
     An inbound adapter such as a LiveView calls the context facade. The facade decides with the pure domain and
