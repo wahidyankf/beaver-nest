@@ -143,6 +143,7 @@ export async function request(query, variables) {
  *   connectSocket: ConnectSocket,
  *   socket: PhxSocket | null,
  *   controlChannel: PhxChannel | null,
+ *   generation: number, // bumped by close(); a socket or join from an older generation is discarded
  *   pendingControl: Promise<PhxChannel> | null,
  *   hasOpenedBefore: boolean,
  *   disconnectListeners: Set<() => void>,
@@ -165,6 +166,7 @@ function createSubscriptionState(connectSocket) {
     connectSocket,
     controlChannel: null,
     disconnectListeners: new Set(),
+    generation: 0,
     hasOpenedBefore: false,
     pendingControl: null,
     reconnectListeners: new Set(),
@@ -178,7 +180,13 @@ function createSubscriptionState(connectSocket) {
  * @returns {Promise<PhxSocket>}
  */
 async function openControlSocket(state) {
+  const { generation } = state;
   const socket = await state.connectSocket(SOCKET_PATH);
+  if (state.generation !== generation) {
+    // The room closed while the socket opened, so the socket is not the room's: it goes.
+    socket.disconnect();
+    throw new Error("the room closed while its socket opened");
+  }
   state.socket = socket;
   // `phoenix`'s own exponential-backoff reconnect fires `onOpen` again after
   // any drop (including a Caddy cutover to a replacement slot) -- every open
@@ -216,9 +224,10 @@ const CONTROL_JOIN_TIMEOUT_MS = 10_000;
  * @returns {Promise<PhxChannel>}
  */
 async function joinControlChannel(state) {
+  const { generation } = state;
   const socket = state.socket ?? (await openControlSocket(state));
   const channel = socket.channel(CONTROL_TOPIC, {});
-  return new Promise((resolve, reject) => {
+  await new Promise((resolve, reject) => {
     channel
       .join(CONTROL_JOIN_TIMEOUT_MS)
       .receive("ok", () => resolve(channel))
@@ -231,20 +240,31 @@ async function joinControlChannel(state) {
         reject(new Error("the control channel did not join in time"));
       });
   });
+  if (state.generation !== generation) {
+    // The room closed while the channel joined: the channel is not the room's, so it leaves.
+    channel.leave();
+    throw new Error("the room closed while the control channel joined");
+  }
+  return channel;
 }
 
 /**
- * Joins the control channel and records it on the state. The pending join is cleared once it settles, either way.
+ * Joins the control channel for one pending attempt and records it on the state. A join that settles after the room
+ * has closed is discarded, and does not become the state's channel. The attempt clears the state's pending join only
+ * while that join is still its own.
  * @param {SubscriptionState} state
+ * @param {{promise: Promise<PhxChannel> | null}} attempt - the attempt, whose promise is the state's pending join
  * @returns {Promise<PhxChannel>}
  */
-async function sharedControlChannel(state) {
+async function sharedControlChannel(state, attempt) {
   try {
     const channel = await joinControlChannel(state);
     state.controlChannel = channel;
     return channel;
   } finally {
-    state.pendingControl = null;
+    if (state.pendingControl === attempt.promise) {
+      state.pendingControl = null;
+    }
   }
 }
 
@@ -258,7 +278,13 @@ function ensureControlChannel(state) {
   if (state.controlChannel) {
     return Promise.resolve(state.controlChannel);
   }
-  state.pendingControl ??= sharedControlChannel(state);
+  if (state.pendingControl === null) {
+    /** @type {{promise: Promise<PhxChannel> | null}} */
+    const attempt = { promise: null };
+    const promise = sharedControlChannel(state, attempt);
+    attempt.promise = promise;
+    state.pendingControl = promise;
+  }
   return state.pendingControl;
 }
 
@@ -464,6 +490,7 @@ function createSubscribeMethod(state) {
 function createLifecycleMethods(state) {
   return {
     close() {
+      state.generation += 1;
       state.socket?.disconnect();
       state.socket = null;
       state.controlChannel = null;

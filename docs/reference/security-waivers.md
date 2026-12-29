@@ -3,9 +3,9 @@
 The owner's dependency rule (2026-12-12) requires every dependency that the repository adds or upgrades to be at least
 14 days old, published on or before 2026-11-28, and free of known advisories. Where no release meets both, the release
 that closes a known advisory is taken and listed here. The owner-approved TP-adoption change (#281, 2026-12-18)
-recorded the minimum-age and date-cutoff exception for retriever v0.4.2 and the capabilities listed below. Future
+recorded the minimum-age and date-cutoff exception for the capabilities listed below. Future
 exceptions require the owner's authorization. Ages are counted on 2026-12-12. The absinthe,
-phoenix_live_view and retriever rows count on 2026-12-18. The plug row counts on 2026-12-23.
+phoenix_live_view rows count on 2026-12-18. The plug row counts on 2026-12-23.
 
 For the owner's pnpm and Oxc migration, including its BEAM security repairs (2026-12-21), the owner authorized a
 rolling minimum age of seven days with no known CVEs. The earlier dependency rule applies to unrelated additions
@@ -23,18 +23,17 @@ The OSV EEF-CVE-2026-133565 record reports OTP 29.2 despite its published fix. T
 and its referenced fix commit is an ancestor of that exact tag. The built runtime passes a packet bounds regression
 check. No CVE waiver is introduced for these toolchain pins.
 
-| Package              | Locked | Released   | Age (days) | Reason                                 |
-| -------------------- | ------ | ---------- | ---------- | -------------------------------------- |
-| phoenix              | 1.8.18 | 2026-12-10 | 2          | Closes 3 advisories of 1.8.11          |
-| phoenix_live_view    | 1.2.17 | 2026-12-14 | 4          | Closes 3 advisories of 1.2.16          |
-| absinthe             | 1.14.2 | 2026-12-11 | 7          | Closes 9 advisories of 1.12.0          |
-| hpax                 | 1.1.1  | 2026-12-11 | 1          | Closes 3 advisories of 1.0.4           |
-| yaml_elixir          | 2.13.0 | 2026-12-03 | 9          | Closes 1 advisory of 2.12.2            |
-| mdex                 | 0.15.1 | 2026-12-04 | 8          | Closes 10 advisories of 0.14.6         |
-| mdex_native          | 0.3.6  | 2026-12-04 | 8          | Required by mdex 0.15.1                |
-| mint                 | 1.12.0 | 2026-12-12 | 0          | Closes 5 advisories of 1.10.2          |
-| retriever (CLI tool) | v0.4.2 | 2026-12-17 | 1          | `--text -`, `--confirm`, address check |
-| plug                 | 1.21.0 | 2026-12-22 | 1          | Closes 3 advisories of 1.20.4          |
+| Package           | Locked | Released   | Age (days) | Reason                                        |
+| ----------------- | ------ | ---------- | ---------- | --------------------------------------------- |
+| phoenix           | 1.8.18 | 2026-12-10 | 2          | Closes 3 advisories of 1.8.11                 |
+| phoenix_live_view | 1.2.17 | 2026-12-14 | 4          | Closes 3 advisories of 1.2.16                 |
+| absinthe          | 1.14.2 | 2026-12-11 | 7          | Closes 9 advisories of 1.12.0                 |
+| hpax              | 1.1.1  | 2026-12-11 | 1          | Closes 3 advisories of 1.0.4                  |
+| yaml_elixir       | 2.13.0 | 2026-12-03 | 9          | Closes 1 advisory of 2.12.2                   |
+| mdex              | 0.15.1 | 2026-12-04 | 8          | Closes 10 advisories of 0.14.6                |
+| mdex_native       | 0.3.6  | 2026-12-04 | 8          | Required by mdex 0.15.1                       |
+| mint              | 1.12.2 | 2026-12-28 | 0          | Closes 5 advisories of 1.10.2 and 1 of 1.12.0 |
+| plug              | 1.21.0 | 2026-12-22 | 1          | Closes 3 advisories of 1.20.4                 |
 
 ## Advisory IDs
 
@@ -47,6 +46,7 @@ check. No CVE waiver is introduced for these toolchain pins.
 - yaml_elixir 2.12.2: EEF-CVE-2026-140436.
 - mdex 0.14.6: the ten IDs that were the former mdex waiver list.
 - mint 1.10.2: EEF-CVE-2026-134902, EEF-CVE-2026-140329, EEF-CVE-2026-143856, EEF-CVE-2026-144881, EEF-CVE-2026-144982.
+- mint 1.12.0: EEF-CVE-2026-155482 (GHSA-342q-p7p7-qqcm), closed by 1.12.2.
 - plug 1.20.4: EEF-CVE-2026-130409, EEF-CVE-2026-135639, EEF-CVE-2026-155471.
 
 ## Notes
@@ -56,20 +56,16 @@ check. No CVE waiver is introduced for these toolchain pins.
   cases follow that decision. 1.21.0 is the only release that closes all three: 1.20.5 and 1.20.6 still carry
   EEF-CVE-2026-155471. Remove this waiver (the row and this note) once 1.21.0 meets the age floor, seven days old on
   2026-12-29. The pin stays.
+- The mint 1.12.2 waiver is an owner decision for mint only, authorized on 2026-12-29 so that the lint gate's
+  `mix hex.audit` passes. Its advisory is EEF-CVE-2026-155482, which 1.12.0 carries and 1.12.2 closes. 1.12.2 was
+  released on 2026-12-28, below the seven-day floor until 2027-01-04. Remove this waiver (the row, its advisory line,
+  and this note) once mint 1.12.2 is seven days old on 2027-01-04. The pin stays.
 - mdex 0.15.1 needs mdex_native 0.3.6. Its changelog says that mdex_native 0.3.6 (Comrak 1.3) fixes two Comrak
   advisories, GHSA-4ph3-gfgp-5p93 and GHSA-3cq8-vvcj-gq29. OSV did not resolve those IDs, so that claim is unverified
   here.
 - mdex 0.15.0 also closes the ten advisories, but it needs mdex_native 0.3.4 (Comrak 1.2). The pin takes 0.15.1.
 - absinthe 1.13.0, 1.14.0, and 1.14.1 each still carry at least one of those advisories, so 1.14.2 is the lowest clean
   release. Neither absinthe_plug nor absinthe_phoenix needed a bump.
-- retriever v0.4.2 is pinned in `retriever.lock` for `./retriever`. The only release at least 14 days old is v0.3.0
-  (2026-11-16), and it lacks what the wrapper and the plan workflows use: `--text -` reads a plan body from standard
-  input, and a destructive command needs `--confirm`, both first shipped in v0.4.1 (2026-12-17; v0.4.0 was never
-  published). v0.4.2 adds no breaking change over v0.4.1 and widens the address check that guards every request. OSV
-  lists no advisory for the retriever CLI at v0.4.2, checked 2026-12-18. The lock's digests match the release's
-  SHA256SUMS. The repository's `./retriever` wrapper is a local integration with additional cache-directory ownership
-  checks and refusal of local-file commands. Its lint and wrapper-test gate verify those safeguards; the binary is
-  pinned separately.
 - minimatch 11.0.12 was kept for the ESLint lint tool on the owner's direction. That tool is gone with the move to
   oxlint, so the row is retired. The pnpm tree lifts minimatch 7.x to 10.x through an override to 11.0.10 (18 days),
   which `pnpm audit` reports clean.

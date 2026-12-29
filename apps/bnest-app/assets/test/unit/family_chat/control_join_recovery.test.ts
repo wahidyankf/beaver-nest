@@ -26,6 +26,12 @@ const ONE_MINUTE_MS = 60_000;
 /** One millisecond past the join timeout, so a timed-out join has been reported as timed out. */
 const PAST_TIMEOUT_MS = PHOENIX_JOIN_TIMEOUT_MS + 1;
 const ONE_MS = 1;
+/** Milliseconds the test lets pass for a pending join to settle. */
+const SETTLE_MS = 10;
+/** Control joins made by two subscribes, one after the other, on the room's one socket. */
+const TWO_CONTROL_JOINS = 2;
+/** Sockets the room opens over a close and a reopen. */
+const TWO_SOCKETS = 2;
 
 /**
  * A committed message the room's subscription delivers.
@@ -203,6 +209,91 @@ describe("the control channel after a failed or unanswered join", () => {
 
     expect(sockets.openChannels(CONTROL_TOPIC)).toBe(1);
     sockets.deliver(ROOM, committedMessage("8", "Live after the refusal"));
+    expect(onData).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a control join that settles after the room closed its socket", () => {
+  it("is left, and the next subscribe joins the live socket", async () => {
+    const sockets = createSocketServer(() => []);
+    const client = createSubscriptionClient({
+      connectSocket: asDouble<never>(sockets.connectorFor(MEMBER)),
+    });
+    sockets.holdJoins();
+    const stale = outcomeOf(
+      client.subscribe(DOCUMENT, VARIABLES, vi.fn<(result: unknown) => void>()),
+    );
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    client.close();
+    sockets.refuseNextJoins(1);
+    expect(
+      await outcomeOf(
+        client.subscribe(
+          DOCUMENT,
+          VARIABLES,
+          vi.fn<(result: unknown) => void>(),
+        ),
+      ),
+    ).toBe("failed");
+
+    // The stale join answers now, on the socket the room has closed.
+    sockets.releaseJoins();
+    expect(await stale).toBe("failed");
+
+    const onData = vi.fn<(result: unknown) => void>();
+    await client.subscribe(DOCUMENT, VARIABLES, onData);
+    sockets.deliver(ROOM, committedMessage("11", "After the close"));
+    expect(onData).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not start a second control join while the running one is still pending", async () => {
+    const sockets = createSocketServer(() => []);
+    const client = createSubscriptionClient({
+      connectSocket: asDouble<never>(sockets.connectorFor(MEMBER)),
+    });
+    sockets.holdJoins();
+    const stale = outcomeOf(
+      client.subscribe(DOCUMENT, VARIABLES, vi.fn<(result: unknown) => void>()),
+    );
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    client.close();
+    sockets.releaseJoins();
+    sockets.holdJoins();
+
+    const first = outcomeOf(
+      client.subscribe(DOCUMENT, VARIABLES, vi.fn<(result: unknown) => void>()),
+    );
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(controlJoinFrames(sockets.records)).toBe(TWO_CONTROL_JOINS);
+
+    const second = outcomeOf(
+      client.subscribe(DOCUMENT, VARIABLES, vi.fn<(result: unknown) => void>()),
+    );
+    expect(controlJoinFrames(sockets.records)).toBe(TWO_CONTROL_JOINS);
+
+    sockets.releaseJoins();
+    expect(await first).toBe("subscribed");
+    expect(await second).toBe("subscribed");
+    expect(await stale).toBe("failed");
+  });
+
+  it("when the room closes while its socket opens, the stale socket is dropped and the next subscribe opens a new one", async () => {
+    const sockets = createSocketServer(() => []);
+    const client = createSubscriptionClient({
+      connectSocket: asDouble<never>(sockets.connectorFor(MEMBER)),
+    });
+    const opening = outcomeOf(
+      client.subscribe(DOCUMENT, VARIABLES, vi.fn<(result: unknown) => void>()),
+    );
+    client.close();
+    expect(await opening).toBe("failed");
+    // The socket that opened after close is dropped, and never serves a later subscribe.
+    expect(sockets.records[0]?.disconnects).toBe(1);
+
+    const onData = vi.fn<(result: unknown) => void>();
+    await client.subscribe(DOCUMENT, VARIABLES, onData);
+    expect(sockets.records).toHaveLength(TWO_SOCKETS);
+    sockets.deliver(ROOM, committedMessage("12", "After the open"));
     expect(onData).toHaveBeenCalledTimes(1);
   });
 });
