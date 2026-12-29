@@ -388,7 +388,7 @@ Deleting the `config` wiring fails it. The contract test fails, and does not ski
 ## Decision 4. Module design
 
 ```mermaid
-flowchart LR
+flowchart TD
     accTitle: Codex chat Markdown and image flow
     accDescr {
         The chat LiveView calls the Markdown renderer for each assistant reply. The renderer uses MDEx and the

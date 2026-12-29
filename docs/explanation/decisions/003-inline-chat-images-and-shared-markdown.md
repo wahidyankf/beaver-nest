@@ -426,7 +426,7 @@ goal and changes the means. It replaces the old "extra tab stops break the keybo
    blocks in `/chat` rely on the browser's own focusable scrollers, which Safari lacks; see open point 7.)
 
 ```mermaid
-flowchart LR
+flowchart TD
   accTitle: Tab order in the Family Chat history
   accDescr {
     Tab enters the history at the stop message, then visits that message's quote card, links, scroll
