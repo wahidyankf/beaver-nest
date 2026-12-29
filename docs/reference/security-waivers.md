@@ -4,8 +4,8 @@ The owner's dependency rule (2026-12-12) requires every dependency that the repo
 14 days old, published on or before 2026-11-28, and free of known advisories. Where no release meets both, the release
 that closes a known advisory is taken and listed here. The owner-approved TP-adoption change (#281, 2026-12-18)
 recorded the minimum-age and date-cutoff exception for the capabilities listed below. Future
-exceptions require the owner's authorization. Ages are counted on 2026-12-12. The absinthe,
-phoenix_live_view rows count on 2026-12-18. The plug row counts on 2026-12-23.
+exceptions require the owner's authorization. Ages are counted on 2026-12-12. The absinthe
+and phoenix_live_view rows count on 2026-12-18. The mint row counts on 2026-12-29.
 
 For the owner's pnpm and Oxc migration, including its BEAM security repairs (2026-12-21), the owner authorized a
 rolling minimum age of seven days with no known CVEs. The earlier dependency rule applies to unrelated additions
@@ -32,8 +32,7 @@ check. No CVE waiver is introduced for these toolchain pins.
 | yaml_elixir       | 2.13.0 | 2026-12-03 | 9          | Closes 1 advisory of 2.12.2                   |
 | mdex              | 0.15.1 | 2026-12-04 | 8          | Closes 10 advisories of 0.14.6                |
 | mdex_native       | 0.3.6  | 2026-12-04 | 8          | Required by mdex 0.15.1                       |
-| mint              | 1.12.2 | 2026-12-28 | 0          | Closes 5 advisories of 1.10.2 and 1 of 1.12.0 |
-| plug              | 1.21.0 | 2026-12-22 | 1          | Closes 3 advisories of 1.20.4                 |
+| mint              | 1.12.2 | 2026-12-28 | 1          | Closes 5 advisories of 1.10.2 and 1 of 1.12.0 |
 
 ## Advisory IDs
 
@@ -51,11 +50,6 @@ check. No CVE waiver is introduced for these toolchain pins.
 
 ## Notes
 
-- The plug 1.21.0 waiver is an inferred application of an owner decision, not a separate decision for this repository.
-  The owner approved plug 1.21.0 below the seven-day floor for the same three advisories and directed that equivalent
-  cases follow that decision. 1.21.0 is the only release that closes all three: 1.20.5 and 1.20.6 still carry
-  EEF-CVE-2026-155471. Remove this waiver (the row and this note) once 1.21.0 meets the age floor, seven days old on
-  2026-12-29. The pin stays.
 - The mint 1.12.2 waiver is an owner decision for mint only, authorized on 2026-12-29 so that the lint gate's
   `mix hex.audit` passes. Its advisory is EEF-CVE-2026-155482, which 1.12.0 carries and 1.12.2 closes. 1.12.2 was
   released on 2026-12-28, below the seven-day floor until 2027-01-04. Remove this waiver (the row, its advisory line,
