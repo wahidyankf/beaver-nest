@@ -64,12 +64,18 @@ function socketFor(page: Page) {
               });
             });
           },
-          push: (event: string, payload: Readonly<Record<string, unknown>>) => {
+          push: (
+            event: string,
+            payload: Readonly<Record<string, unknown>>,
+            timeoutMs?: number,
+          ) => {
             if (event !== "doc") {
-              return channel.push(event, payload);
+              return channel.push(event, payload, timeoutMs);
             }
             const sent = sentSubscription(page, payload);
-            return channel.push(event, sent.payload, sent.receipt);
+            // The page's receipt is told the document text as the server receives it.
+            sent.receipt?.(String(sent.payload["query"]));
+            return channel.push(event, sent.payload, timeoutMs);
           },
         };
       },

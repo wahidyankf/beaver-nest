@@ -118,8 +118,9 @@ Given(
 Given(
   "a visitor opens {string} while the first live join is held past its timeout",
   async ({ page }, path: string) => {
+    // The subscription's reply is the part held past the timeout: the control channel joins at once.
     await reopenUnder(page, path, (gate) => {
-      gate.holdNextJoin();
+      gate.holdNextSubscription();
     });
   },
 );
@@ -244,7 +245,7 @@ When("the held catch-up is released", async ({ page }) => {
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A late join after a timeout leaves no second live subscription open
 When("the held live join finally answers", async ({ page }) => {
-  await scenarioOf(page).gate.releaseHeldJoins();
+  await scenarioOf(page).gate.releaseHeldSubscriptions();
 });
 
 // --- Then ----------------------------------------------------------------------------------------------------------

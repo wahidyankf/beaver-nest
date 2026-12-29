@@ -792,3 +792,71 @@ describe("the cursor and the recovery paths", () => {
     ]);
   });
 });
+
+describe("join retries and the live subscription", () => {
+  it("keeps one retry pending: a reconnect whose join also fails does not add a second retry chain", async () => {
+    const room = mountRoom({ committedIds: [LOADED_ID] });
+    room.joins.push(async () => {
+      throw new Error("the join was refused");
+    });
+    await room.mounted();
+    room.joins.push(async () => {
+      throw new Error("the join was refused");
+    });
+
+    room.reconnectOnly();
+    await flush();
+    await room.settle();
+
+    expect(room.openSubscriptions()).toBe(1);
+  });
+
+  it("replaces the live subscription when a join after a reconnect succeeds", async () => {
+    const room = mountRoom({ committedIds: [LOADED_ID] });
+    await room.mounted();
+    expect(room.openSubscriptions()).toBe(1);
+
+    await room.reconnect();
+
+    expect(room.openSubscriptions()).toBe(1);
+    expect(room.cancellations.count).toBe(1);
+  });
+
+  it("shows the offline banner while the fetch after a reconnect fails, and clears it once the room has caught up", async () => {
+    const room = mountRoom({ committedIds: [LOADED_ID] });
+    await room.mounted();
+    await room.settle();
+    room.server.push(committed(LATE_ID));
+
+    room.flags.failReads = true;
+    await room.reconnect();
+    expect(room.elements.offlineBanner.hidden).toBe(false);
+
+    room.flags.failReads = false;
+    await room.settle();
+
+    expect(room.rendered()).toEqual([String(LOADED_ID), String(LATE_ID)]);
+    expect(room.elements.offlineBanner.hidden).toBe(true);
+  });
+
+  it("does not show the offline banner for a catch-up that failed after a newer gap had closed", async () => {
+    const room = mountRoom({ committedIds: [LOADED_ID] });
+    const olderCatchUp = deferred();
+    room.flags.readQueue.push(olderCatchUp.promise);
+    const newerCatchUp = deferred();
+    room.flags.readGate = newerCatchUp.promise;
+    await room.mounted();
+    await room.settle();
+
+    await room.reconnect();
+    newerCatchUp.resolve();
+    await room.settle();
+    expect(room.elements.offlineBanner.hidden).toBe(true);
+
+    room.flags.failReads = true;
+    olderCatchUp.resolve();
+    await room.settle();
+
+    expect(room.elements.offlineBanner.hidden).toBe(true);
+  });
+});

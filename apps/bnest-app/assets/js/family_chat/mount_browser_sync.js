@@ -29,7 +29,9 @@ import { compareMessageIds } from "./real_store.js";
  * @property {number} epoch - the gap generation; each opened gap is a new one
  * @property {boolean} gapOpen
  * @property {boolean} joinDown
+ * @property {{unsubscribe: () => void} | null} liveSubscription - the subscription the latest successful join opened
  * @property {boolean} loaded
+ * @property {unknown} retryTimer - the join retry that is waiting, if one is
  */
 
 /** @type {WeakMap<object, LinkState>} */
@@ -52,10 +54,48 @@ function linkOf(room) {
     epoch: 0,
     gapOpen: false,
     joinDown: false,
+    liveSubscription: null,
     loaded: false,
+    retryTimer: null,
   };
   linkStates.set(room, fresh);
   return fresh;
+}
+
+/**
+ * Whether a catch-up started in `epoch` still answers for the gap the room has open: only then may its failure show the
+ * member that the room is behind.
+ * @param {MountableRoom} room
+ * @param {number} epoch
+ * @returns {boolean}
+ */
+function behindFor(room, epoch) {
+  const link = linkOf(room);
+  return link.epoch === epoch && link.gapOpen;
+}
+
+/**
+ * Cancels the join retry that is waiting, if one is: a join that succeeds, or a newer retry, replaces it.
+ * @param {MountableRoom} room
+ */
+function cancelJoinRetry(room) {
+  const link = linkOf(room);
+  if (link.retryTimer !== null) {
+    room.clock.clearTimer(link.retryTimer);
+    link.retryTimer = null;
+  }
+}
+
+/**
+ * Keeps the subscription a successful join opened, and cancels the one it replaces: a room holds one live subscription.
+ * @param {MountableRoom} room
+ * @param {{unsubscribe: () => void} | undefined} subscription
+ */
+function replaceLiveSubscription(room, subscription) {
+  const link = linkOf(room);
+  const previous = link.liveSubscription;
+  link.liveSubscription = subscription ?? null;
+  previous?.unsubscribe();
 }
 
 /** @returns {boolean} whether the browser says the device is offline */
@@ -413,7 +453,9 @@ async function fetchGapPages(room, afterId) {
     }
     return missed;
   } catch (error) {
-    markCatchUpDown(room);
+    if (behindFor(room, epoch)) {
+      markCatchUpDown(room);
+    }
     throw error;
   }
 }
@@ -532,13 +574,15 @@ async function catchUpAttempt(room, attemptNumber) {
     await mergeBatch(room, missed, epoch);
   } catch {
     // The banner tells the member the room is behind; the next try runs after a delay that grows with each failure.
-    markCatchUpDown(room);
-    room.clock.setTimer(
-      () => {
-        void catchUpAttempt(room, attemptNumber + 1);
-      },
-      computeBackoffDelayMs(attemptNumber, room.clock.random),
-    );
+    if (behindFor(room, epoch)) {
+      markCatchUpDown(room);
+      room.clock.setTimer(
+        () => {
+          void catchUpAttempt(room, attemptNumber + 1);
+        },
+        computeBackoffDelayMs(attemptNumber, room.clock.random),
+      );
+    }
   }
 }
 
@@ -604,6 +648,7 @@ async function joinOutcome(room, subscriptionClient, attempt) {
       subscription?.unsubscribe();
       return false;
     }
+    replaceLiveSubscription(room, subscription);
     openGap(room);
     return true;
   } catch {
@@ -648,6 +693,7 @@ export async function attemptInitialSubscribe(room, subscriptionClient) {
 export function continueAfterJoin(room, joined) {
   setJoinDown(room, !joined);
   if (joined) {
+    cancelJoinRetry(room);
     void catchUpAfterJoin(room);
   }
   return joined;
@@ -661,8 +707,12 @@ export function continueAfterJoin(room, joined) {
  * @param {number} attemptNumber - the 1-based number of the retry this schedules
  */
 export function scheduleJoinRetry(room, subscriptionClient, attemptNumber) {
-  room.clock.setTimer(
+  // One retry waits at a time: a newer one replaces the retry that was waiting.
+  cancelJoinRetry(room);
+  const link = linkOf(room);
+  link.retryTimer = room.clock.setTimer(
     () => {
+      link.retryTimer = null;
       void (async () => {
         const joined = await attemptInitialSubscribe(room, subscriptionClient);
         if (!continueAfterJoin(room, joined)) {

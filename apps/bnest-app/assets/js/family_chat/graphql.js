@@ -306,7 +306,16 @@ function cancelLateSubscription(channel, reply) {
 }
 
 /**
- * One push of a subscription document, settled by the control channel's reply either way.
+ * How long phoenix keeps the reply binding of a subscription document's push. Longer than the client's own deadline,
+ * so a reply that comes after the client gave up is still received, and cancelled. Phoenix drops the binding when the
+ * push times out, which would leave that subscription open on the server with nothing to cancel it.
+ */
+const DOC_PUSH_TIMEOUT_MS = 120_000;
+/** How long one subscribe attempt waits for its document's reply before it gives up on that attempt. */
+const DOC_REPLY_DEADLINE_MS = 10_000;
+
+/**
+ * One push of a subscription document, settled by the control channel's reply, or by the client's deadline.
  * @param {PhxChannel} channel
  * @param {string} docQuery
  * @param {Record<string, unknown>} variables
@@ -314,29 +323,32 @@ function cancelLateSubscription(channel, reply) {
  */
 function pushDoc(channel, docQuery, variables) {
   return new Promise((resolve) => {
-    let timedOut = false;
+    // Once the attempt has given up, a reply that still comes is cancelled rather than kept.
+    let gaveUp = false;
+    const deadline = setTimeout(() => {
+      gaveUp = true;
+      resolve({
+        ok: false,
+        reason: "the subscription did not answer in time",
+      });
+    }, DOC_REPLY_DEADLINE_MS);
     channel
-      .push("doc", { query: docQuery, variables })
+      .push("doc", { query: docQuery, variables }, DOC_PUSH_TIMEOUT_MS)
       .receive("ok", (reply) => {
-        if (timedOut) {
-          // The subscription was taken after the client gave up on it: the server must not keep it open.
+        clearTimeout(deadline);
+        if (gaveUp) {
           cancelLateSubscription(channel, reply);
           return;
         }
         resolve({ ok: true, reply });
       })
       .receive("error", (reason) => {
-        if (!timedOut) {
+        clearTimeout(deadline);
+        if (!gaveUp) {
           resolve({ ok: false, reason });
         }
-      })
-      .receive("timeout", () => {
-        timedOut = true;
-        resolve({
-          ok: false,
-          reason: "the subscription did not answer in time",
-        });
       });
+    // Phoenix's own push timeout comes long after the deadline above, which settles the attempt first.
   });
 }
 

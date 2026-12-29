@@ -51,8 +51,6 @@ const FIRST_RETRY_MAX_MS = 1200;
 const SECOND_RETRY_MIN_MS = 1600;
 // The manual clock moves in steps this size; a delay is measured to within one step.
 const STEP_MS = 50;
-/** Clock steps the late-join test lets pass after the late answer, so the room reacts to it. */
-const SETTLE_STEPS = 5;
 // The most manual time one wait may take before it is a failure.
 const WAIT_LIMIT_MS = 60_000;
 // The clock's random source: the middle of the jitter range.
@@ -205,6 +203,10 @@ async function deliverAfter(
 
 /** How long phoenix waits for a channel join before it counts the join as timed out. */
 const CONTROL_JOIN_TIMEOUT_MS = 10_000;
+/** The timeout the client gives a subscription document's push. */
+const DOC_PUSH_TIMEOUT_MS = 120_000;
+/** Subscriptions opened by the late-join test: the first, whose reply is held, and the retry's. */
+const FIRST_AND_RETRY_SUBSCRIPTIONS = 2;
 
 // A reply the server has answered, delivered once `until` resolves. A join that has not been answered when `timeoutMs`
 // has passed on the clock times out, as phoenix's join does; its late answer then reaches only the channel's receivers.
@@ -242,6 +244,8 @@ interface CatchUps {
 }
 
 interface RoomOptions {
+  /** Holds the reply to the first subscription document until this resolves. */
+  readonly docHold?: Promise<void>;
   readonly policy: (attempt: number) => JoinOutcome;
   readonly resumed?: boolean;
   readonly seededCount: number;
@@ -362,14 +366,22 @@ function liveRoom(options: RoomOptions): LiveRoom {
       return {
         ...channel,
         join: (timeoutMs?: number) => joinOn(topic, channel, timeoutMs),
-        push: (event, payload, onReply) => {
+        push: (event, payload, timeoutMs) => {
           if (event === "unsubscribe") {
             cancels.count += 1;
           }
           if (event === "doc") {
             docs.count += 1;
+            if (docs.count === FIRST_ATTEMPT && options.docHold !== undefined) {
+              return heldPush(
+                channel.push(event, payload, timeoutMs),
+                options.docHold,
+                clock,
+                DOC_PUSH_TIMEOUT_MS,
+              );
+            }
           }
-          return channel.push(event, payload, onReply);
+          return channel.push(event, payload, timeoutMs);
         },
       };
     };
@@ -718,7 +730,8 @@ describe("the live-join scenarios, through the production client and the server'
     // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A late join after a timeout leaves no second live subscription open
     const late = gate();
     const room = liveRoom({
-      policy: holdFirstJoin(late.promise),
+      docHold: late.promise,
+      policy: () => OK,
       seededCount: 1,
     });
     room.mount();
@@ -727,17 +740,21 @@ describe("the live-join scenarios, through the production client and the server'
       () => room.readyState() === "ready",
       "the room to be ready after the join timeout",
     );
-    await waitUntil(room, () => room.docs.count >= 1, "the retry to subscribe");
-    expect(room.docs.count).toBe(1);
-
-    // The late join answers after the room gave up on it: the room has left that channel, so nothing it answers opens a
-    // second subscription, and none is left to cancel.
-    late.release();
-    await settleRoom();
-    room.clock.advance(STEP_MS * SETTLE_STEPS);
-    await settleRoom();
-    expect(room.docs.count).toBe(1);
+    await waitUntil(
+      room,
+      () =>
+        room.docs.count >= FIRST_AND_RETRY_SUBSCRIPTIONS && !room.bannerShown(),
+      "the retry to subscribe",
+    );
     expect(room.cancels.count).toBe(0);
+
+    // The held reply to the first subscription finally answers: the room cancels that subscription.
+    late.release();
+    await waitUntil(
+      room,
+      () => room.cancels.count >= 1,
+      "the stale subscription to be cancelled",
+    );
     expect(room.docs.count - room.cancels.count).toBe(1);
   });
 

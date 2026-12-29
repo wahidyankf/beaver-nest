@@ -9,6 +9,8 @@ const GRAPHQL_URL = "**/api/graphql";
 const CONTROL_TOPIC = "__absinthe__:control";
 const FRAME_TOPIC = 2;
 const FRAME_EVENT = 3;
+const FRAME_REF = 1;
+const PAYLOAD_INDEX = 4;
 const FAILED_JOIN_REASON = "fixture: the join fails";
 
 interface HeldReply {
@@ -25,6 +27,10 @@ interface GateState {
   held: HeldReply[];
   heldCatchUps: Route[];
   holdNext: boolean;
+  holdNextSubscription: boolean;
+  heldSubscriptions: HeldReply[];
+  joinRefs: Set<string>;
+  docRefs: Set<string>;
   joinSent: number[];
   joined: boolean;
   sockets: WebSocketRoute[];
@@ -33,6 +39,10 @@ interface GateState {
 export interface JoinGate {
   /** Holds the next live join's reply until releaseHeldJoins. */
   readonly holdNextJoin: () => void;
+  /** Holds the reply to the next subscription document until releaseHeldSubscriptions. */
+  readonly holdNextSubscription: () => void;
+  /** Answers every held subscription reply now. */
+  readonly releaseHeldSubscriptions: () => Promise<void>;
   /** Answers the next count live joins with an error. */
   readonly failNextJoins: (count: number) => void;
   /** Answers every held live join now. */
@@ -62,12 +72,47 @@ function frameField(frame: string, index: number): unknown {
   }
 }
 
-// A control-channel join's reply: the subscription's own reply carries a subscription id, and is never this.
-function isControlJoinReply(frame: string): boolean {
+// A subscription document's reply: its response carries the subscription id the document was given. A live message
+// and the reply to an unsubscribe carry no such response.
+function isSubscriptionReply(frame: string): boolean {
+  if (
+    frameField(frame, FRAME_EVENT) !== "phx_reply" ||
+    frameField(frame, FRAME_TOPIC) !== CONTROL_TOPIC
+  ) {
+    return false;
+  }
+  const payload = frameField(frame, PAYLOAD_INDEX);
+  if (
+    typeof payload !== "object" ||
+    payload === null ||
+    !("response" in payload)
+  ) {
+    return false;
+  }
+  const response = payload.response;
+  return (
+    typeof response === "object" &&
+    response !== null &&
+    "subscriptionId" in response &&
+    typeof response.subscriptionId === "string"
+  );
+}
+
+// The reply to a subscription document the room sent: the unsubscribe reply carries a subscription id too, so only the
+// reply to a document's own ref counts.
+function isDocReply(frame: string, docRefs: Set<string>): boolean {
+  return (
+    isSubscriptionReply(frame) &&
+    docRefs.has(String(frameField(frame, FRAME_REF)))
+  );
+}
+
+// A control-channel join's reply: it answers the ref of a join the room sent on the control channel.
+function isControlJoinReply(frame: string, joinRefs: Set<string>): boolean {
   return (
     frameField(frame, FRAME_EVENT) === "phx_reply" &&
     frameField(frame, FRAME_TOPIC) === CONTROL_TOPIC &&
-    !frame.includes("subscriptionId")
+    joinRefs.has(String(frameField(frame, FRAME_REF)))
   );
 }
 
@@ -102,6 +147,10 @@ export async function installJoinGate(page: Page): Promise<JoinGate> {
     held: [],
     heldCatchUps: [],
     holdNext: false,
+    holdNextSubscription: false,
+    heldSubscriptions: [],
+    joinRefs: new Set(),
+    docRefs: new Set(),
     joinSent: [],
     joined: false,
     sockets: [],
@@ -121,6 +170,13 @@ export async function installJoinGate(page: Page): Promise<JoinGate> {
         frameField(frame, FRAME_TOPIC) === CONTROL_TOPIC
       ) {
         state.joinSent.push(Date.now());
+        state.joinRefs.add(String(frameField(frame, FRAME_REF)));
+      }
+      if (
+        frameField(frame, FRAME_EVENT) === "doc" &&
+        frameField(frame, FRAME_TOPIC) === CONTROL_TOPIC
+      ) {
+        state.docRefs.add(String(frameField(frame, FRAME_REF)));
       }
       if (frameField(frame, FRAME_EVENT) === "unsubscribe") {
         state.cancelled += 1;
@@ -129,7 +185,8 @@ export async function installJoinGate(page: Page): Promise<JoinGate> {
     });
     server.onMessage((message) => {
       const frame = String(message);
-      if (isControlJoinReply(frame)) {
+      if (isControlJoinReply(frame, state.joinRefs)) {
+        state.joinRefs.delete(String(frameField(frame, FRAME_REF)));
         if (state.failsLeft > 0) {
           state.failsLeft -= 1;
           socket.send(failedJoinReply(frame));
@@ -142,7 +199,15 @@ export async function installJoinGate(page: Page): Promise<JoinGate> {
         }
         state.joined = true;
       }
-      if (frame.includes("subscriptionId")) {
+      if (isDocReply(frame, state.docRefs) && state.holdNextSubscription) {
+        state.holdNextSubscription = false;
+        state.docRefs.delete(String(frameField(frame, FRAME_REF)));
+        state.heldSubscriptions.push({ frame, socket });
+        return;
+      }
+      // Only a subscription document's reply is an acknowledged subscription.
+      if (isDocReply(frame, state.docRefs)) {
+        state.docRefs.delete(String(frameField(frame, FRAME_REF)));
         state.acknowledged += 1;
       }
       socket.send(frame);
@@ -186,6 +251,15 @@ export async function installJoinGate(page: Page): Promise<JoinGate> {
     },
     holdNextJoin: () => {
       state.holdNext = true;
+    },
+    holdNextSubscription: () => {
+      state.holdNextSubscription = true;
+    },
+    releaseHeldSubscriptions: async () => {
+      for (const { frame, socket } of state.heldSubscriptions.splice(0)) {
+        state.acknowledged += 1;
+        socket.send(frame);
+      }
     },
     joinSentAt: () => [...state.joinSent],
     releaseCatchUps: async () => {

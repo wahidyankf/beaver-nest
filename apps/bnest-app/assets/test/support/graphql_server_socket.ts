@@ -106,14 +106,14 @@ interface ChannelHandle {
   push: (
     event: string,
     payload: Readonly<Record<string, unknown>>,
-    receive?: (document: string) => void,
+    timeoutMs?: number,
   ) => FakePush;
   on: (event: string, handler: Handler) => void;
   off: (event: string) => void;
 }
 
 interface ServerSide {
-  answerDoc: (status: string, payload: unknown) => FakePush;
+  answerDoc: (status: string, payload: unknown, timeoutMs?: number) => FakePush;
   answerJoin: AnswerJoin;
   dropSocket: (socket: FakeSocket) => void;
   now: () => number;
@@ -266,16 +266,19 @@ export class FakeSocket {
       push: (
         event: string,
         payload: Readonly<Record<string, unknown>>,
-        receive?: (document: string) => void,
+        timeoutMs?: number,
       ) => {
         if (event === "doc") {
-          receive?.(String(payload["query"]));
           const refused = this.server.refuse(
             String(payload["query"]),
             asDouble<Record<string, unknown>>(payload["variables"] ?? {}),
           );
           if (refused.length > 0) {
-            return this.server.answerDoc("error", { errors: refused });
+            return this.server.answerDoc(
+              "error",
+              { errors: refused },
+              timeoutMs,
+            );
           }
           const subscriptionId = this.server.subscribe({
             document: String(payload["query"]),
@@ -286,7 +289,7 @@ export class FakeSocket {
             ),
             socket: this,
           });
-          return this.server.answerDoc("ok", { subscriptionId });
+          return this.server.answerDoc("ok", { subscriptionId }, timeoutMs);
         }
         if (event === "unsubscribe") {
           this.server.unsubscribe(String(payload["subscriptionId"]));
@@ -349,9 +352,7 @@ export function createSocketServer(
   let nextSubscription = 0;
 
   const server: ServerSide = {
-    answerDoc(status, payload) {
-      // The timeout is told to the client, but the reply is still delivered when it comes: the client cancels a
-      // subscription that answers after it gave up on it.
+    answerDoc(status, payload, timeoutMs) {
       const callbacks = new Map<string, (answer: never) => void>();
       const push: FakePush = {
         receive(expected, onReply) {
@@ -359,25 +360,26 @@ export function createSocketServer(
           return push;
         },
       };
-      let answered = false;
+      // As phoenix does: a push whose timeout has passed loses its reply binding, so a reply that comes later reaches
+      // no one. Only the first of the timeout and the reply is delivered.
+      let open = true;
       let timer: ReturnType<typeof setTimeout> | null = null;
       const deliver = (answeredWith: string, answer: unknown): void => {
-        if (answeredWith !== "timeout") {
-          answered = true;
-          if (timer !== null) {
-            clearTimeout(timer);
-          }
-        } else if (answered) {
+        if (!open) {
           return;
+        }
+        open = false;
+        if (timer !== null) {
+          clearTimeout(timer);
         }
         queueMicrotask(() =>
           callbacks.get(answeredWith)?.(asDouble<never>(answer)),
         );
       };
-      if (retries.enabled) {
+      if (timeoutMs !== undefined) {
         timer = setTimeout(() => {
           deliver("timeout", {});
-        }, PHOENIX_JOIN_TIMEOUT_MS);
+        }, timeoutMs);
       }
       const held = docGate.holding || docGate.holdNext > 0;
       if (docGate.holdNext > 0) {

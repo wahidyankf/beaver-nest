@@ -177,7 +177,7 @@ export interface RawChannel {
   push: (
     event: string,
     payload: Readonly<Record<string, unknown>>,
-    receipt?: Receipt,
+    timeoutMs?: number,
   ) => unknown;
   on: (
     event: string,
