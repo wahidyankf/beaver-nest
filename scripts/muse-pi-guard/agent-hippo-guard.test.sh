@@ -538,5 +538,17 @@ guard_cwd="$scratch"
 expect "a directory outside any repository stays silent" "$(bash_payload 'npm ci')" allows
 guard_cwd=""
 
+# A git that succeeds and also warns must still reach the compute check: the warning is not a repository path.
+warn_dir="$(mktemp -d "$scratch/git-warn.XXXXXX")" || exit 1
+cat >"$warn_dir/git" <<STUB
+#!/bin/sh
+printf 'warning: fixture warning\n' >&2
+printf '%s\n' "$consumer"
+STUB
+chmod +x "$warn_dir/git"
+guard_path="$warn_dir"
+expect "a git warning beside a successful repository answer still runs the compute check" "$(bash_payload 'npm ci')" denies
+guard_path=""
+
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]

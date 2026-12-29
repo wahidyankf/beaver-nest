@@ -12,10 +12,15 @@ import {
 } from "./mount_browser_composer.js";
 import { wirePushControls } from "./push_ux.js";
 import {
-  bindReconnectCallbacks,
-  catchUpAfterJoin,
-  loadInitialMessages,
   attemptInitialSubscribe,
+  bindBanner,
+  bindReconnectCallbacks,
+  continueAfterJoin,
+  jumpToNewest,
+  loadInitialMessages,
+  reachedBottom,
+  refreshBanner,
+  scheduleJoinRetry,
   wireSocketRecovery,
 } from "./mount_browser_sync.js";
 import { wireMessageActions } from "./mount_browser_actions.js";
@@ -55,7 +60,7 @@ import { createBottomFollower } from "../scroll_follow.js";
  */
 function wireOnlineOfflineBanner(room, elements) {
   globalThis.window.addEventListener("online", () => {
-    elements.offlineBanner.hidden = true;
+    refreshBanner(room);
     room.outbox.reportBrowserEvent("online");
   });
   globalThis.window.addEventListener("offline", () => {
@@ -102,7 +107,7 @@ function wireReadPosition(room, elements) {
         return;
       }
       recordedNewestId = newestId;
-      void room.history.reportScrolledToBottom();
+      void reachedBottom(room);
     },
     { passive: true },
   );
@@ -120,7 +125,7 @@ function wireComposerAndHistory(room, elements) {
   // is showing because an arrival landed off-screen or because the resumed
   // window stops short of the newest page.
   elements.newMessages.addEventListener("click", () => {
-    void room.history.jumpToLatest();
+    void jumpToNewest(room);
   });
   wireComposer(room, elements);
   wireReadPosition(room, elements);
@@ -130,19 +135,17 @@ function wireComposerAndHistory(room, elements) {
 }
 
 /**
- * Fills the gap a live join left, and tells the member when it could not.
- * @param {MountableRoom} room
- * @param {import("./elements.js").FamilyChatElements} elements
- * @param {string | null} afterId
+ * The room is ready, unless the page already says its session expired: that state is the member's cue to sign in again.
+ * @param {HTMLElement} roomElement
  */
-async function fillGapAfterJoin(room, elements, afterId) {
-  const filled = await catchUpAfterJoin(room, afterId);
-  if (!filled) {
-    elements.offlineBanner.hidden = false;
+function markRoomReady(roomElement) {
+  if (roomElement.dataset["connectionState"] !== "auth-expired") {
+    roomElement.dataset["connectionState"] = "ready";
   }
 }
 
 /**
+ * Draws the marked diagrams in the history/**
  * Draws the marked diagrams in the history, for committed messages that arrive at any time (ADR 004, Decision 3).
  * The history keeps its one tab stop, so the drawings add none (`focusable: false`). The watcher stops when the page
  * goes away; a page restored from the back-forward cache keeps it, because its state is still live.
@@ -188,37 +191,18 @@ export async function mountBrowser(room, elements, { subscriptionClient }) {
   wireOnlineOfflineBanner(room, elements);
   bindReconnectCallbacks(room, subscriptionClient);
 
-  const loaded = await loadInitialMessages(room);
-  // Every attempt failed: say so where the member already looks for it, and
-  // carry on -- a queued send still goes out when the connection returns.
-  if (!loaded) {
-    elements.offlineBanner.hidden = false;
-  }
-  // Read before the join, so nothing the live subscription delivers can move
-  // it. A window that stops short of the newest message is not filled by the
-  // join: its newer pages load when the member reaches the bottom, as they
-  // always do.
-  const gap = loaded
-    ? { afterId: room.store.newestId(), windowIsShort: room.store.hasNewer() }
-    : null;
+  bindBanner(room, elements.offlineBanner);
+  await loadInitialMessages(room);
   renderResumedPendingMessages(room, elements);
   elements.input.disabled = false;
   elements.send.disabled = false;
 
-  // The room is ready only once its live subscription has joined. Then the
-  // messages committed while the join was in flight are fetched, so none is
-  // lost in that gap. A failed join still leaves read and send working, with
-  // the banner shown; the next reconnect's catch-up fills the gap.
-  const joined = await attemptInitialSubscribe(
-    room,
-    roomElement,
-    subscriptionClient,
-  );
-  roomElement.dataset["connectionState"] = "ready";
-  if (!joined) {
-    elements.offlineBanner.hidden = false;
-  } else if (gap !== null && !gap.windowIsShort) {
-    void fillGapAfterJoin(room, elements, gap.afterId);
+  // The room is ready once its first live join has succeeded or failed: read and send work either way. A failed join
+  // is retried by the sync module, and a successful one fills the gap the room missed.
+  const joined = await attemptInitialSubscribe(room, subscriptionClient);
+  markRoomReady(roomElement);
+  if (!continueAfterJoin(room, joined)) {
+    scheduleJoinRetry(room, subscriptionClient, 1);
   }
 
   // A dropped and reopened socket catches up before the queue sends again, rather than silently missing messages or

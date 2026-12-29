@@ -49,8 +49,12 @@ JSON
 # The hook can run outside the Bash tool's requested working directory. Git answers "not a repository" when the directory
 # is no checkout, and only that answer means no consumer. Any other failure, such as a timeout, a refused repository, or a
 # missing directory, leaves the guard unable to tell whether this is a consumer, so it refuses rather than stays silent.
-if ! repo_root="$(LC_ALL=C git -C "${workdir:-.}" rev-parse --show-toplevel 2>&1)"; then
-	case "$repo_root" in
+# The success value is stdout alone: a warning on stderr must never be read as the repository path.
+git_status=0
+repo_root="$(LC_ALL=C git -C "${workdir:-.}" rev-parse --show-toplevel 2>/dev/null)" || git_status=$?
+if [ "$git_status" -ne 0 ]; then
+	git_error="$(LC_ALL=C git -C "${workdir:-.}" rev-parse --show-toplevel 2>&1 >/dev/null)" || true
+	case "$git_error" in
 	*"not a git repository"*) exit 0 ;;
 	*) deny "this command, because git could not identify its repository," ;;
 	esac

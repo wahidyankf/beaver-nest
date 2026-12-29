@@ -15,6 +15,146 @@ import { isRenderableMessage } from "./message_render.js";
 /** @typedef {import("./mount_browser.js").MountableRoom} MountableRoom */
 /** @typedef {import("./mount_browser.js").SubscriptionClient} SubscriptionClient */
 
+// The room's link to the server, kept per room. `cursor` is the newest committed id that every message up to it is held,
+// or known not to be needed. `gapOpen` is set once the live feed can deliver, and cleared only when a fetch has covered
+// everything after the cursor, so a message committed before the feed opened is never skipped. The two `*Down` flags
+// drive the offline banner.
+
+/**
+ * @typedef {object} LinkState
+ * @property {HTMLElement | null} banner
+ * @property {boolean} catchUpDown
+ * @property {string | null} cursor
+ * @property {boolean} gapOpen
+ * @property {boolean} joinDown
+ * @property {boolean} loaded
+ */
+
+/** @type {WeakMap<object, LinkState>} */
+const linkStates = new WeakMap();
+
+/**
+ * @param {MountableRoom} room
+ * @returns {LinkState}
+ */
+function linkOf(room) {
+  const known = linkStates.get(room);
+  if (known) {
+    return known;
+  }
+  /** @type {LinkState} */
+  const fresh = {
+    banner: null,
+    catchUpDown: false,
+    cursor: null,
+    gapOpen: false,
+    joinDown: false,
+    loaded: false,
+  };
+  linkStates.set(room, fresh);
+  return fresh;
+}
+
+/** @returns {boolean} whether the browser says the device is offline */
+function navigatorOffline() {
+  return (
+    typeof navigator !== "undefined" &&
+    "onLine" in navigator &&
+    !navigator.onLine
+  );
+}
+
+/**
+ * Shows the offline banner while the live feed is down, a catch-up has failed, or the device is offline; hides it
+ * otherwise.
+ * @param {MountableRoom} room
+ */
+export function refreshBanner(room) {
+  const link = linkOf(room);
+  if (link.banner) {
+    link.banner.hidden = !(
+      link.joinDown ||
+      link.catchUpDown ||
+      navigatorOffline()
+    );
+  }
+}
+
+/**
+ * The id a catch-up asks the server for everything after: the cursor while a gap is open, else the newest message the
+ * room renders. A message the room renders is never a reason to fetch an older one.
+ * @param {MountableRoom} room
+ * @returns {string | null}
+ */
+export function resumeCursorOf(room) {
+  const link = linkOf(room);
+  if (link.gapOpen) {
+    return link.cursor;
+  }
+  return room.store.newestId() ?? link.cursor;
+}
+
+/**
+ * The live feed can deliver from now on, so a gap opens at the newest message the room holds.
+ * @param {MountableRoom} room
+ */
+function openGap(room) {
+  const link = linkOf(room);
+  if (link.gapOpen) {
+    return;
+  }
+  link.cursor = room.store.newestId() ?? link.cursor;
+  link.gapOpen = true;
+}
+
+/**
+ * The room holds every message up to its newest one: a window at its newest message, or one a fetch has just brought
+ * up to date, has no gap to keep.
+ * @param {MountableRoom} room
+ */
+export function settleCursorAtNewest(room) {
+  const link = linkOf(room);
+  link.cursor = room.store.newestId() ?? link.cursor;
+  link.gapOpen = false;
+}
+
+/**
+ * A fetch covered the gap: the room holds everything up to its newest message, and the outage it showed is over.
+ * @param {MountableRoom} room
+ */
+function closeGap(room) {
+  settleCursorAtNewest(room);
+  linkOf(room).catchUpDown = false;
+  refreshBanner(room);
+}
+
+/**
+ * @param {MountableRoom} room
+ */
+function markCatchUpDown(room) {
+  linkOf(room).catchUpDown = true;
+  refreshBanner(room);
+}
+
+/**
+ * @param {MountableRoom} room
+ * @param {boolean} down
+ */
+export function setJoinDown(room, down) {
+  linkOf(room).joinDown = down;
+  refreshBanner(room);
+}
+
+/**
+ * Names the element the banner is shown in, and shows it if the room is already in an outage.
+ * @param {MountableRoom} room
+ * @param {HTMLElement} banner
+ */
+export function bindBanner(room, banner) {
+  linkOf(room).banner = banner;
+  refreshBanner(room);
+}
+
 /**
  * The committed message a subscription push carries, when it carries one.
  * @param {unknown} rawResult
@@ -62,8 +202,6 @@ function handleSubscriptionData(room, rawResult) {
   if (!message) {
     return;
   }
-  room.reconnect.setHighestCommittedId(message.id);
-
   // `watchPendingMessage`'s `onChange` listener (see `mount_browser.js`) is
   // the sole authoritative reconciliation point for our *own* sends (keyed
   // by this send's own mutation response -- tech-doc 008's subscription
@@ -116,9 +254,10 @@ async function retryWithBackoff(room, task) {
 /**
  * @param {MountableRoom} room
  * @param {SubscriptionClient} subscriptionClient
+ * @returns {Promise<{unsubscribe: () => void} | undefined>} the subscription, so a stale one can be cancelled
  */
 export async function subscribeToRoom(room, subscriptionClient) {
-  await subscriptionClient.subscribe(
+  const subscription = await subscriptionClient.subscribe(
     // Built from the same field list the query and mutation use: a
     // subscription that omitted the quote while the query asked for it
     // would show a reply's quote on reload and not on arrival.
@@ -126,6 +265,8 @@ export async function subscribeToRoom(room, subscriptionClient) {
     { roomSlug: room.roomSlug },
     (rawResult) => handleSubscriptionData(room, rawResult),
   );
+  openGap(room);
+  return subscription;
 }
 
 /**
@@ -174,19 +315,58 @@ async function fetchMissedMessages(room, afterId) {
 }
 
 /**
- * Real merge-by-server-ID step: dedupes against whatever is already
- * rendered (including anything the live subscription already delivered
- * while the catch-up query was in flight) before appending the rest.
+ * Renders each message the room does not show yet, one after another in the order the server listed them.
+ * @param {MountableRoom} room
+ * @param {import("./real_store.js").RenderableMessage[]} messages
+ * @returns {Promise<void>}
+ */
+async function renderInOrder(room, messages) {
+  const [message, ...rest] = messages;
+  if (message === undefined) {
+    return;
+  }
+  if (!room.store.hasRendered(message.id ?? "")) {
+    await room.store.receiveRemoteMessage(message);
+  }
+  return renderInOrder(room, rest);
+}
+
+/**
+ * Real merge-by-server-ID step: renders each fetched message the room does not show yet, in server-id order, then
+ * closes the gap the fetch covered. Rows are awaited one at a time, so they land in the order the server listed them.
  * @param {MountableRoom} room
  * @param {unknown[]} rawMessages
  */
 export async function mergeMissedMessages(room, rawMessages) {
-  await Promise.resolve();
-  for (const message of rawMessages.filter((raw) => isRenderableMessage(raw))) {
-    room.reconnect.setHighestCommittedId(message.id ?? null);
-    if (!room.store.hasRendered(message.id ?? "")) {
-      void room.store.receiveRemoteMessage(message);
+  await renderInOrder(
+    room,
+    rawMessages.filter((raw) => isRenderableMessage(raw)),
+  );
+  closeGap(room);
+}
+
+/**
+ * The catch-up a reconnect runs: every message after `afterId`, a page at a time. A window that stops short of the
+ * newest message loads its newer pages when the member reaches the bottom, so nothing is fetched into it here.
+ * @param {MountableRoom} room
+ * @param {string | null} afterId
+ * @returns {Promise<unknown[]>}
+ */
+async function fetchGapPages(room, afterId) {
+  if (room.store.hasNewer()) {
+    return [];
+  }
+  try {
+    const missed = await retryWithBackoff(room, () =>
+      fetchMissedMessages(room, afterId),
+    );
+    if (missed.length === 0) {
+      closeGap(room);
     }
+    return missed;
+  } catch (error) {
+    markCatchUpDown(room);
+    throw error;
   }
 }
 
@@ -196,15 +376,16 @@ export async function mergeMissedMessages(room, rawMessages) {
  */
 export function bindReconnectCallbacks(room, subscriptionClient) {
   room.reconnect.bindBrowserCallbacks({
-    fetchMissed: (afterId) =>
-      retryWithBackoff(room, () => fetchMissedMessages(room, afterId)),
+    fetchMissed: (afterId) => fetchGapPages(room, afterId),
     mergeMessages: (rawMessages) => mergeMissedMessages(room, rawMessages),
     // Pausing/resuming the outbox's own drain (not just reconnect's
     // internal flag) is what actually stops a send from racing ahead of
     // the catch-up gap-fill (tech-doc 003).
     onPause: () => room.outbox.pauseDrain(),
     onResume: () => room.outbox.resumeDrain(),
-    resubscribe: () => subscribeToRoom(room, subscriptionClient),
+    resubscribe: async () => {
+      await subscribeToRoom(room, subscriptionClient);
+    },
   });
 }
 
@@ -268,6 +449,7 @@ export function wireSocketRecovery(room, subscriptionClient) {
     outage = false;
     newest += 1;
     const run = newest;
+    room.reconnect.setHighestCommittedId(resumeCursorOf(room));
     void promoteQuietly(room.reconnect, () => run === newest);
   });
 }
@@ -275,7 +457,7 @@ export function wireSocketRecovery(room, subscriptionClient) {
 /**
  * Where the room opens is `history.js`'s decision (the newest page, or a
  * window anchored on this member's unread marker); this only has to tell
- * reconnect which committed message the room has caught up to.
+ * the link which page the room opened with.
  *
  * A failed load is tried again (`retryWithBackoff`) and the room keeps
  * "booting" meanwhile. Nothing is rendered by a failed attempt, so a retry
@@ -292,54 +474,145 @@ export async function loadInitialMessages(room) {
     if (newestId !== null) {
       room.reconnect.setHighestCommittedId(newestId);
     }
+    linkOf(room).loaded = true;
     return true;
   } catch {
+    markCatchUpDown(room);
     return false;
   }
 }
 
 /**
- * Fills the gap between the initial load and the live join: every message
- * committed after `afterId`, merged by server ID. It runs only once the join
- * has succeeded, so a message committed from then on arrives by the live feed
- * and is deduplicated against this catch-up.
+ * The catch-up after a successful join: it fills what the room missed before the feed opened, from the cursor the room
+ * held at the join. It skips a window that stops short of the newest message, and a room whose first load gave up.
  * @param {MountableRoom} room
- * @param {string | null} afterId
- * @returns {Promise<boolean>} whether the gap was filled
+ * @returns {Promise<void>}
  */
-export async function catchUpAfterJoin(room, afterId) {
+export async function catchUpAfterJoin(room) {
+  if (!linkOf(room).loaded || room.store.hasNewer()) {
+    return;
+  }
   try {
     const missed = await retryWithBackoff(room, () =>
-      fetchMissedMessages(room, afterId),
+      fetchMissedMessages(room, resumeCursorOf(room)),
     );
     await mergeMissedMessages(room, missed);
+  } catch {
+    // The banner tells the member the room is behind. The next reconnect's catch-up fills the gap from the cursor.
+    markCatchUpDown(room);
+  }
+}
+
+/**
+ * The member reached the bottom of the window. A window that stops short of the newest message loads its next page,
+ * and once that page reaches the newest message the room holds everything up to it.
+ * @param {MountableRoom} room
+ * @returns {Promise<void>}
+ */
+export async function reachedBottom(room) {
+  const wasShort = room.store.hasNewer();
+  await room.history.reportScrolledToBottom();
+  if (wasShort && !room.store.hasNewer()) {
+    settleCursorAtNewest(room);
+  }
+}
+
+/**
+ * The member asked for the newest page. It is contiguous, so the room holds everything up to its newest message.
+ * @param {MountableRoom} room
+ * @returns {Promise<void>}
+ */
+export async function jumpToNewest(room) {
+  await room.history.jumpToLatest();
+  settleCursorAtNewest(room);
+}
+
+/**
+ * How long one join attempt may take before the room counts it as failed. A join that never settles must not hold the
+ * room: it is marked ready, and joined again.
+ */
+export const JOIN_TIMEOUT_MS = 10_000;
+
+/**
+ * @param {MountableRoom} room
+ * @param {SubscriptionClient} subscriptionClient
+ * @param {{abandoned: boolean}} attempt - set once the attempt has timed out
+ * @returns {Promise<boolean>}
+ */
+async function joinOutcome(room, subscriptionClient, attempt) {
+  try {
+    const subscription = await subscribeToRoom(room, subscriptionClient);
+    if (attempt.abandoned) {
+      // The attempt timed out before this join answered, and the room has joined again since: cancel this subscription
+      // rather than leave it open beside the live one.
+      subscription?.unsubscribe();
+      return false;
+    }
     return true;
   } catch {
-    // The caller tells the member the room is behind. The next reconnect's
-    // catch-up fills the gap.
     return false;
   }
 }
 
 /**
- * Joins the live subscription. Resolves `true` once the join has succeeded.
- * A failed join never blocks the already-loaded room: it is marked ready here,
- * so read and send still work, with no live push until a reconnect joins it.
+ * Makes one bounded attempt to join the live subscription. It resolves true once the join succeeds, and false when the
+ * join fails or does not settle within JOIN_TIMEOUT_MS on the room's own clock. It never marks the room ready: the
+ * caller does, so the room is ready after its first attempt either way.
  * @param {MountableRoom} room
- * @param {HTMLElement} roomElement
  * @param {SubscriptionClient} subscriptionClient
  * @returns {Promise<boolean>} whether the join succeeded
  */
-export async function attemptInitialSubscribe(
-  room,
-  roomElement,
-  subscriptionClient,
-) {
-  try {
-    await subscribeToRoom(room, subscriptionClient);
-    return true;
-  } catch {
-    roomElement.dataset["connectionState"] = "ready";
-    return false;
+export async function attemptInitialSubscribe(room, subscriptionClient) {
+  /** @type {{abandoned: boolean}} */
+  const attempt = { abandoned: false };
+  /** @type {unknown} */
+  let timer = null;
+  /** @type {Promise<boolean>} */
+  const deadline = new Promise((resolve) => {
+    timer = room.clock.setTimer(() => resolve(false), JOIN_TIMEOUT_MS);
+  });
+  const joined = await Promise.race([
+    joinOutcome(room, subscriptionClient, attempt),
+    deadline,
+  ]);
+  room.clock.clearTimer(timer);
+  // A timed-out attempt is abandoned: whatever its join answers later is cancelled, so no second subscription stays open.
+  attempt.abandoned = !joined;
+  return joined;
+}
+
+/**
+ * Records the outcome of one join attempt: a success catches the room up. Returns whether the join succeeded, so the
+ * caller can schedule the next attempt when it did not.
+ * @param {MountableRoom} room
+ * @param {boolean} joined
+ * @returns {boolean}
+ */
+export function continueAfterJoin(room, joined) {
+  setJoinDown(room, !joined);
+  if (joined) {
+    void catchUpAfterJoin(room);
   }
+  return joined;
+}
+
+/**
+ * Joins again after a delay that grows with each failed attempt (computeBackoffDelayMs: 1 s, 2 s, 4 s and so on, up to
+ * 60 s, jittered), until one attempt succeeds.
+ * @param {MountableRoom} room
+ * @param {SubscriptionClient} subscriptionClient
+ * @param {number} attemptNumber - the 1-based number of the retry this schedules
+ */
+export function scheduleJoinRetry(room, subscriptionClient, attemptNumber) {
+  room.clock.setTimer(
+    () => {
+      void (async () => {
+        const joined = await attemptInitialSubscribe(room, subscriptionClient);
+        if (!continueAfterJoin(room, joined)) {
+          scheduleJoinRetry(room, subscriptionClient, attemptNumber + 1);
+        }
+      })();
+    },
+    computeBackoffDelayMs(attemptNumber, room.clock.random),
+  );
 }

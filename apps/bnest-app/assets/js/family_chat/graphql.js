@@ -171,14 +171,11 @@ function createSubscriptionState(connectSocket) {
 }
 
 /**
+ * Opens the room's socket and wires its lifecycle. Called once per socket: a later control join reuses it.
  * @param {SubscriptionState} state
- * @returns {Promise<PhxChannel>}
+ * @returns {Promise<PhxSocket>}
  */
-async function ensureControlChannel(state) {
-  if (state.controlChannel) {
-    return state.controlChannel;
-  }
-
+async function openControlSocket(state) {
   const socket = await state.connectSocket(SOCKET_PATH);
   state.socket = socket;
   // `phoenix`'s own exponential-backoff reconnect fires `onOpen` again after
@@ -204,13 +201,27 @@ async function ensureControlChannel(state) {
     }
   });
   socket.connect();
+  return socket;
+}
 
+/**
+ * @param {SubscriptionState} state
+ * @returns {Promise<PhxChannel>}
+ */
+async function ensureControlChannel(state) {
+  if (state.controlChannel) {
+    return state.controlChannel;
+  }
+
+  // The socket is opened once, and wired once. A control join that fails, or never answers, is not kept: the next
+  // subscribe joins again on the same socket, instead of waiting on a channel that never joined.
+  const socket = state.socket ?? (await openControlSocket(state));
   const joinedChannel = socket.channel(CONTROL_TOPIC, {});
-  state.controlChannel = joinedChannel;
   await new Promise((resolve, reject) => {
     // oxlint-disable-next-line unicorn/require-array-join-separator -- Phoenix Channel#join takes a timeout, not a separator
     joinedChannel.join().receive("ok", resolve).receive("error", reject);
   });
+  state.controlChannel = joinedChannel;
   return joinedChannel;
 }
 
@@ -349,11 +360,10 @@ function createSubscribeMethod(state) {
    */
   return async function subscribe(query, variables, onData) {
     const channel = await ensureControlChannel(state);
-    // `ensureControlChannel` always sets `socket` together with
-    // `controlChannel` (never one without the other); this narrows the
-    // mutable state field to a `const` the callback below can safely
-    // capture, since control-flow narrowing does not persist across an
-    // async callback boundary on its own.
+    // `ensureControlChannel` opens `socket` before it joins the control
+    // channel; this narrows the mutable state field to a `const` the
+    // callback below can safely capture, since control-flow narrowing does
+    // not persist across an async callback boundary on its own.
     const activeSocket = state.socket;
     if (!activeSocket) {
       throw new Error("family chat socket missing after control channel join");
