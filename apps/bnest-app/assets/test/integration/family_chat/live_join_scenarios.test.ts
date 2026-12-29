@@ -51,6 +51,8 @@ const FIRST_RETRY_MAX_MS = 1200;
 const SECOND_RETRY_MIN_MS = 1600;
 // The manual clock moves in steps this size; a delay is measured to within one step.
 const STEP_MS = 50;
+/** Clock steps the late-join test lets pass after the late answer, so the room reacts to it. */
+const SETTLE_STEPS = 5;
 // The most manual time one wait may take before it is a failure.
 const WAIT_LIMIT_MS = 60_000;
 // The clock's random source: the middle of the jitter range.
@@ -59,7 +61,6 @@ const FIRST_ATTEMPT = 1;
 const RETRIES_BEFORE_SUCCESS = 2;
 const ATTEMPTS_NEEDED = 3;
 // A subscription that was opened and then cancelled, plus the one that stays open.
-const SUBSCRIPTIONS_OPENED = 2;
 // Messages beyond one page, so a resumed window stops short of the newest message.
 const UNREAD_EXTRA = 5;
 const visitor = { displayName: "You", id: "test-user-live-join-visitor" };
@@ -158,7 +159,8 @@ interface PushLike {
 }
 
 interface ChannelLike {
-  readonly join: () => PushLike;
+  readonly join: (timeoutMs?: number) => PushLike;
+  readonly leave: () => void;
   readonly push: (
     event: string,
     payload: unknown,
@@ -201,15 +203,33 @@ async function deliverAfter(
   deliver();
 }
 
-// A reply the server has answered, delivered once `until` resolves.
-function heldPush(push: PushLike, until: Promise<void>): PushLike {
+/** How long phoenix waits for a channel join before it counts the join as timed out. */
+const CONTROL_JOIN_TIMEOUT_MS = 10_000;
+
+// A reply the server has answered, delivered once `until` resolves. A join that has not been answered when `timeoutMs`
+// has passed on the clock times out, as phoenix's join does; its late answer then reaches only the channel's receivers.
+function heldPush(
+  push: PushLike,
+  until: Promise<void>,
+  clock: ManualClock,
+  timeoutMs: number,
+): PushLike {
+  const receivers = new Map<string, (reply: unknown) => void>();
+  let answered = false;
+  push.receive("ok", (reply) => {
+    void deliverAfter(until, () => {
+      answered = true;
+      receivers.get("ok")?.(reply);
+    });
+  });
+  clock.setTimer(() => {
+    if (!answered) {
+      receivers.get("timeout")?.({});
+    }
+  }, timeoutMs);
   const held: PushLike = {
     receive: (status, onReply) => {
-      push.receive(status, (reply) => {
-        void deliverAfter(until, () => {
-          onReply(reply);
-        });
-      });
+      receivers.set(status, onReply);
       return held;
     },
   };
@@ -314,7 +334,11 @@ function liveRoom(options: RoomOptions): LiveRoom {
   const sockets: SocketLike[] = [];
 
   // A join on the control channel is the live join: each one is numbered, and answered as the policy says.
-  const joinOn = (topic: string, channel: ChannelLike): PushLike => {
+  const joinOn = (
+    topic: string,
+    channel: ChannelLike,
+    timeoutMs: number = CONTROL_JOIN_TIMEOUT_MS,
+  ): PushLike => {
     if (topic !== CONTROL_TOPIC) {
       return startJoin(channel);
     }
@@ -324,7 +348,9 @@ function liveRoom(options: RoomOptions): LiveRoom {
       return failingPush();
     }
     const push = startJoin(channel);
-    return outcome.kind === "hold" ? heldPush(push, outcome.until) : push;
+    return outcome.kind === "hold"
+      ? heldPush(push, outcome.until, clock, timeoutMs)
+      : push;
   };
 
   const connector = async (): Promise<unknown> => {
@@ -335,7 +361,7 @@ function liveRoom(options: RoomOptions): LiveRoom {
       const channel = channelOf(topic, params);
       return {
         ...channel,
-        join: () => joinOn(topic, channel),
+        join: (timeoutMs?: number) => joinOn(topic, channel, timeoutMs),
         push: (event, payload, onReply) => {
           if (event === "unsubscribe") {
             cancels.count += 1;
@@ -704,12 +730,59 @@ describe("the live-join scenarios, through the production client and the server'
     await waitUntil(room, () => room.docs.count >= 1, "the retry to subscribe");
     expect(room.docs.count).toBe(1);
 
+    // The late join answers after the room gave up on it: the room has left that channel, so nothing it answers opens a
+    // second subscription, and none is left to cancel.
     late.release();
+    await settleRoom();
+    room.clock.advance(STEP_MS * SETTLE_STEPS);
+    await settleRoom();
+    expect(room.docs.count).toBe(1);
+    expect(room.cancels.count).toBe(0);
+    expect(room.docs.count - room.cancels.count).toBe(1);
+  });
+
+  it("delivers a live message once a refused live join has recovered", async () => {
+    // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A live message still arrives once a failed or timed-out live join has recovered
+    const room = liveRoom({
+      policy: (attempt) => (attempt === FIRST_ATTEMPT ? { kind: "fail" } : OK),
+      seededCount: 1,
+    });
+    room.mount();
     await waitUntil(
       room,
-      () => room.docs.count >= SUBSCRIPTIONS_OPENED && room.cancels.count >= 1,
-      "the stale subscription to be cancelled",
+      () => room.joinTimes.length > FIRST_ATTEMPT && !room.bannerShown(),
+      "the live join to recover",
     );
-    expect(room.docs.count - room.cancels.count).toBe(1);
+
+    room.post("live");
+    await waitUntil(
+      room,
+      () => rowIncludes(room, "live"),
+      "the live message to arrive",
+    );
+  });
+
+  it("delivers a live message once a live join that timed out has recovered", async () => {
+    // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A live message still arrives once a failed or timed-out live join has recovered
+    const room = liveRoom({
+      policy: (attempt) =>
+        attempt === FIRST_ATTEMPT
+          ? { kind: "hold", until: neverSettles() }
+          : OK,
+      seededCount: 1,
+    });
+    room.mount();
+    await waitUntil(
+      room,
+      () => room.joinTimes.length > FIRST_ATTEMPT && !room.bannerShown(),
+      "the live join to recover after its timeout",
+    );
+
+    room.post("live");
+    await waitUntil(
+      room,
+      () => rowIncludes(room, "live"),
+      "the live message to arrive",
+    );
   });
 });

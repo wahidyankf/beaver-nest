@@ -30,6 +30,11 @@ export interface GraphqlServer {
   setSendOutcome: (memberId: string, outcome: SendOutcome) => void;
   /** Answers every held send, in order, with a commit. */
   releaseHeld: () => void;
+  /** Fails the next `count` family chat message queries (the catch-ups), as a dropped network does. */
+  failQueries: (count: number) => void;
+  /** Holds every request until releaseQueries, as a slow network does. */
+  holdQueries: () => void;
+  releaseQueries: () => void;
   /** How many of a member's sends are being held unanswered. */
   heldFor: (memberId: string) => number;
   /**
@@ -66,6 +71,8 @@ export interface ServerState extends GraphqlServer {
   committedByClientId: Map<string, ServerMessage>;
   outcomes: Map<string, SendOutcome>;
   held: { memberId: string; release: () => void }[];
+  queryFailures: number;
+  queryHold: { held: number; holding: boolean; release: (() => void)[] };
   schema: SchemaSnapshot;
   nextId: number;
 }

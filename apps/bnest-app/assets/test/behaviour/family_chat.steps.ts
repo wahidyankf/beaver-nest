@@ -14,6 +14,7 @@ import "./family_chat_send.steps";
 import "./family_chat_queue.steps";
 import "./family_chat_queue_controls.steps";
 import "./family_chat_socket.steps";
+import "./family_chat_join_recovery.steps";
 import "./family_chat_offline.steps";
 import "./family_chat_unread.steps";
 import "./family_chat_focus.steps";

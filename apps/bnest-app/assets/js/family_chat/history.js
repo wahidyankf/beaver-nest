@@ -78,21 +78,31 @@ export { CONTEXT_PAGE_SIZE, MESSAGE_PAGE_SIZE } from "./page_source.js";
 
 /**
  * @typedef {object} Pager
- * @property {() => Promise<void>} loadNewer
+ * @property {() => Promise<string | null>} loadNewer
  * @property {() => void} rememberNewest
  * @property {() => Promise<LoadResult>} renderLatest
  */
 
 /**
  * @typedef {object} Navigation
- * @property {() => Promise<void>} jumpToLatest
- * @property {() => Promise<void>} loadNewer
+ * @property {() => Promise<LoadResult>} jumpToLatest
+ * @property {() => Promise<string | null>} loadNewer
  * @property {() => Promise<void>} loadOlder
  * @property {() => void} noteArrival
- * @property {() => Promise<void>} reportScrolledToBottom
+ * @property {() => Promise<string | null>} reportScrolledToBottom
  */
 
 /** @typedef {{jumpToMessage: (messageId: string) => ReturnType<typeof jumpToMessage>}} JumpMethod */
+
+/**
+ * The server id of the last message a page listed (pages list messages oldest first), or null for an empty page.
+ * @param {readonly {id?: string}[] | undefined} nodes
+ * @returns {string | null}
+ */
+function lastIdOf(nodes) {
+  const id = nodes?.at(-1)?.id;
+  return typeof id === "string" ? id : null;
+}
 
 /**
  * @param {HistoryOptions} options
@@ -110,18 +120,24 @@ function createPager({ fetchPage, store, readMarker }) {
     // The latest page is rendered at the bottom, so its newest message is on
     // screen by construction.
     rememberNewest();
-    return { mode: "latest", newestId: store.newestId() };
+    return { mode: "latest", newestId: lastIdOf(page.nodes) };
   }
 
+  /**
+   * Loads the next page after the newest message the window holds. Returns the page's newest server id once the page
+   * reaches the newest message, so the caller can move its cursor there; null while more pages are left.
+   * @returns {Promise<string | null>}
+   */
   async function loadNewer() {
     if (!store.hasNewer()) {
-      return;
+      return null;
     }
     const page = await fetchPage({
       afterId: store.newestId(),
       limit: MESSAGE_PAGE_SIZE,
     });
     store.appendNewer(page.nodes ?? [], page.hasNewer ?? false);
+    return page.hasNewer ? null : lastIdOf(page.nodes);
   }
 
   return { loadNewer, rememberNewest, renderLatest };
@@ -183,9 +199,12 @@ function createInitialLoad({ fetchPage, store, readMarker }, pager) {
  */
 function createNavigation({ fetchPage, store }, pager) {
   return {
-    /** Abandons the resumed window and lands on the newest page instead. */
+    /**
+     * Abandons the resumed window and lands on the newest page instead.
+     * @returns {Promise<LoadResult>} the page's newest message, if it has one
+     */
     async jumpToLatest() {
-      await pager.renderLatest();
+      return pager.renderLatest();
     },
 
     loadNewer: pager.loadNewer,
@@ -215,13 +234,16 @@ function createNavigation({ fetchPage, store }, pager) {
      * than more that has been read, so the newer page is fetched and the
      * stored position deliberately left where it was.
      */
+    /**
+     * @returns {Promise<string | null>} the newest id of a newer page that reached the newest message, else null
+     */
     async reportScrolledToBottom() {
       store.scrolledToBottom();
       if (store.hasNewer()) {
-        await pager.loadNewer();
-        return;
+        return pager.loadNewer();
       }
       pager.rememberNewest();
+      return null;
     },
   };
 }

@@ -11,7 +11,10 @@ import { createHistory } from "../../../js/family_chat/history.js";
 import { MESSAGE_PAGE_SIZE } from "../../../js/family_chat/page_source.js";
 import { createRealStore } from "../../../js/family_chat/real_store.js";
 import { createReconnect } from "../../../js/family_chat/reconnect.js";
-import { JOIN_TIMEOUT_MS } from "../../../js/family_chat/mount_browser_sync.js";
+import {
+  JOIN_TIMEOUT_MS,
+  reachedBottom,
+} from "../../../js/family_chat/mount_browser_sync.js";
 import { createFakeClock } from "../../support/fake_clock";
 import { asDouble, must } from "../../support/boundary";
 
@@ -246,6 +249,8 @@ interface Options {
 
 interface RoomHarness {
   cancellations: { count: number };
+  reconnectOnly: () => void;
+  scrollToBottom: () => Promise<void>;
   openSubscriptions: () => number;
   subscribeTimes: number[];
   client: {
@@ -255,7 +260,12 @@ interface RoomHarness {
   };
   clock: ReturnType<typeof createFakeClock>;
   elements: RoomElements;
-  flags: { failReads: boolean; readGate: Promise<void> | null };
+  flags: {
+    failReads: boolean;
+    historyGate: Promise<void> | null;
+    readGate: Promise<void> | null;
+    readQueue: Promise<void>[];
+  };
   history: ReturnType<typeof createHistory>;
   joins: (() => Promise<void>)[];
   live: (message: Readonly<Committed>) => void;
@@ -281,9 +291,16 @@ function mountRoom(options: Readonly<Options>): RoomHarness {
   const subscribeTimes: number[] = [];
   const subscriptions = new Set<object>();
   const cancellations = { count: 0 };
-  const flags: { failReads: boolean; readGate: Promise<void> | null } = {
+  const flags: {
+    failReads: boolean;
+    historyGate: Promise<void> | null;
+    readGate: Promise<void> | null;
+    readQueue: Promise<void>[];
+  } = {
     failReads: false,
+    historyGate: null,
     readGate: null,
+    readQueue: [],
   };
   let liveHandler: ((raw: unknown) => void) | null = null;
   const store = createRealStore({
@@ -293,7 +310,14 @@ function mountRoom(options: Readonly<Options>): RoomHarness {
     roomSlug: "ruang-keluarga",
   });
   const history = createHistory({
-    fetchPage: async (cursor) => pageOf(server, cursor),
+    fetchPage: async (cursor) => {
+      // The page is taken from the server when it is asked for, and handed back once the gate lets it through.
+      const page = pageOf(server, cursor);
+      if (flags.historyGate) {
+        await flags.historyGate;
+      }
+      return page;
+    },
     readMarker: {
       forget: (): void => {
         // Nothing is forgotten in these cases.
@@ -344,8 +368,10 @@ function mountRoom(options: Readonly<Options>): RoomHarness {
     reconnect: createReconnect({ socketClient: null }),
     request: async (_document: string, variables: Readonly<PageRequest>) => {
       requests.push(variables.afterId ?? null);
-      if (flags.readGate) {
-        await flags.readGate;
+      // Each queued gate holds one request, in the order the requests are made; the rest wait on readGate.
+      const gate = flags.readQueue.shift() ?? flags.readGate;
+      if (gate) {
+        await gate;
       }
       if (flags.failReads) {
         throw new Error("no network");
@@ -382,11 +408,20 @@ function mountRoom(options: Readonly<Options>): RoomHarness {
       await settleRoom(clock);
     },
     reconnectHandlers: (): number => reconnects.length,
+    reconnectOnly: (): void => {
+      // The reconnect's own callbacks, without letting the clock run on.
+      for (const reconnectNow of reconnects) {
+        reconnectNow();
+      }
+    },
     rendered: (): (string | undefined)[] =>
       [...elements.list.querySelectorAll<HTMLElement>("[data-message-id]")].map(
         (row) => row.dataset["messageId"],
       ),
     requests,
+    scrollToBottom: async (): Promise<void> => {
+      await reachedBottom(asDouble<never>(room));
+    },
     server,
     settle: async (): Promise<void> => {
       await settleRoom(clock);
@@ -426,7 +461,7 @@ describe("a message committed around the live join", () => {
   });
 
   // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A missed message is still fetched after its catch-up fails
-  it("keeps the cursor before a missed message when its catch-up fails, so the next reconnect fetches it", async () => {
+  it("keeps the cursor before a missed message when its catch-up fails, so its retry fetches it", async () => {
     const room = mountRoom({ committedIds: [LOADED_ID] });
     room.flags.failReads = true;
     const mounted = room.mounted();
@@ -445,7 +480,7 @@ describe("a message committed around the live join", () => {
       String(LATE_ID),
       String(LIVE_ID),
     ]);
-    expect(room.requests.at(-1)).toBe(String(LOADED_ID));
+    expect(room.requests).toContain(String(LOADED_ID));
     expect(room.elements.offlineBanner.hidden).toBe(true);
   });
 
@@ -624,5 +659,136 @@ describe("a join that is retried, or that answers after its timeout", () => {
 
     expect(room.openSubscriptions()).toBe(1);
     expect(room.cancellations.count).toBe(0);
+  });
+});
+
+describe("the cursor and the recovery paths", () => {
+  it("catches up from the last message the feed delivered, not from one the member sent over HTTP", async () => {
+    const room = mountRoom({ committedIds: [LOADED_ID] });
+    await room.mounted();
+    await room.settle();
+
+    // The socket drops. Another member's message is committed while it is down, and the member's own message goes over HTTP.
+    room.server.push(committed(LATE_ID), committed(LIVE_ID));
+    room.store.renderPending(
+      asDouble<never>({
+        body: "Mine",
+        clientMessageId: "client-1",
+        senderDisplayName: "Ayah",
+        senderId: "u-me",
+      }),
+    );
+    room.store.reconcile("client-1", asDouble<never>(committed(LIVE_ID)));
+    await room.reconnect();
+
+    expect(room.requests).not.toContain(String(LIVE_ID));
+    expect(room.rendered()).toEqual([
+      String(LOADED_ID),
+      String(LATE_ID),
+      String(LIVE_ID),
+    ]);
+  });
+
+  it("catches up once a page still loading when the join lands reaches the newest message", async () => {
+    const room = mountRoom({
+      committedIds: idsUpTo(PAGE + WINDOW_EXTRA),
+      lastRead: LAST_READ_ID,
+    });
+    const join = deferred();
+    room.joins.push(async () => {
+      await join.promise;
+    });
+    const mounted = room.mounted();
+    await flush();
+
+    // The member reaches the bottom: the newer page is served now, and held on its way back.
+    const pageGate = deferred();
+    room.flags.historyGate = pageGate.promise;
+    const reaching = room.scrollToBottom();
+    await flush();
+
+    // The join lands while that page is in flight, and a message is committed after the page was served.
+    join.resolve();
+    await mounted;
+    const posted = committed(PAGE + WINDOW_EXTRA + 1);
+    room.server.push(posted);
+    pageGate.resolve();
+    await reaching;
+    await room.settle();
+
+    expect(room.rendered()).toContain(posted.id);
+  });
+
+  it("retries a catch-up that failed, without waiting for a reconnect", async () => {
+    const room = mountRoom({ committedIds: [LOADED_ID] });
+    room.flags.failReads = true;
+    const mounted = room.mounted();
+    await flush();
+    room.server.push(committed(LATE_ID));
+    await mounted;
+    await room.settle();
+    expect(room.elements.offlineBanner.hidden).toBe(false);
+
+    room.flags.failReads = false;
+    await room.settle();
+
+    expect(room.rendered()).toEqual([String(LOADED_ID), String(LATE_ID)]);
+    expect(room.elements.offlineBanner.hidden).toBe(true);
+  });
+
+  it("shows the banner when the resubscribe after a reconnect fails, and joins again until the feed is live", async () => {
+    const room = mountRoom({ committedIds: [LOADED_ID] });
+    await room.mounted();
+    room.joins.push(async () => {
+      throw new Error("the join was refused");
+    });
+
+    room.reconnectOnly();
+    await flush();
+    expect(room.elements.offlineBanner.hidden).toBe(false);
+
+    await room.settle();
+    expect(room.elements.offlineBanner.hidden).toBe(true);
+    room.live(committed(LIVE_ID));
+    await room.settle();
+    expect(room.rendered()).toEqual([String(LOADED_ID), String(LIVE_ID)]);
+  });
+
+  it("does not let a catch-up started for an older gap close the gap a newer join opened", async () => {
+    const room = mountRoom({ committedIds: [LOADED_ID] });
+    // The first catch-up, for the gap the first join opened, is held until the test lets it finish.
+    const olderCatchUp = deferred();
+    room.flags.readQueue.push(olderCatchUp.promise);
+    const newerGap = deferred();
+    room.flags.readGate = newerGap.promise;
+    await room.mounted();
+    await room.settle();
+
+    // A reconnect opens a newer gap. Its catch-up waits on the gate the test holds for it.
+    await room.reconnect();
+
+    // The older catch-up finishes now, with nothing new to bring back.
+    olderCatchUp.resolve();
+    await room.settle();
+
+    // While the newer gap is still open, a commit the feed delivers does not move the cursor past the commit the room
+    // has not fetched yet.
+    room.server.push(committed(LATE_ID), committed(LIVE_ID));
+    room.live(committed(LIVE_ID));
+    await room.settle();
+
+    // The socket drops and comes back. The catch-up must resume from the last message the room holds in order, and so
+    // bring back the commit it missed.
+    const reconnected = deferred();
+    room.flags.readGate = reconnected.promise;
+    await room.reconnect();
+    reconnected.resolve();
+    await room.settle();
+
+    expect(room.rendered()).toEqual([
+      String(LOADED_ID),
+      String(LATE_ID),
+      String(LIVE_ID),
+    ]);
   });
 });

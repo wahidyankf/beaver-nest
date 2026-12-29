@@ -26,7 +26,7 @@ import {
   createResumeRenderMethods,
 } from "./real_store_render.js";
 import { createRovingFocus, withRovingRefresh } from "./roving_focus.js";
-import { removeKeepingFocus, replaceKeepingFocus } from "./row_focus.js";
+import { removeKeepingFocus } from "./row_focus.js";
 
 /** @typedef {import("./message_render.js").RenderableMessage} RenderableMessage */
 /** @typedef {import("./real_store_render.js").RealStoreState} RealStoreState */
@@ -252,10 +252,11 @@ function createReconcileMethod(elements, state, currentUserId) {
         pending: false,
       });
       if (pendingNode) {
-        replaceKeepingFocus(pendingNode, node);
+        // The committed row goes where its server id belongs: a newer committed message may have arrived while our own
+        // send was pending, and it must stay before the row this send becomes.
         state.rendered.delete(clientMessageId);
-        recordCommitted(state, committedKey, node);
-        elements.empty.hidden = state.rendered.size > 0;
+        placeCommitted(elements, state, committedKey, node);
+        removeKeepingFocus(pendingNode, node);
       } else {
         state.rendered.delete(clientMessageId);
         placeCommitted(elements, state, committedKey, node);

@@ -288,6 +288,7 @@ Then(
 );
 
 // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A missed message is still fetched after its catch-up fails
+// @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A live message still arrives once a failed or timed-out live join has recovered
 Then(
   "the room shows the message committed while the room was live",
   async ({ page }) => {

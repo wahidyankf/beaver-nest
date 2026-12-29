@@ -90,6 +90,22 @@ describe("the real store: committed messages", () => {
   });
 
   // @scenario specs/apps/bnest/app-fe/behaviours/family_chat.feature: A message that arrives early is shown in its server order
+  it("places an own message reconciled after a newer message in server order, not where it was typed", async () => {
+    const s = store();
+    s.renderPending(
+      asDouble<never>({
+        body: "Mine",
+        clientMessageId: "client-1",
+        senderDisplayName: "Bunda",
+        senderId: "u-me",
+      }),
+    );
+    await s.receiveRemoteMessage(message("6"));
+    s.reconcile("client-1", message("7"));
+
+    expect(shownIds()).toEqual(["6", "7"]);
+  });
+
   it("never moves the newest id back when an older message is reconciled late", async () => {
     const s = store();
     s.renderInitial([message("5")], false);

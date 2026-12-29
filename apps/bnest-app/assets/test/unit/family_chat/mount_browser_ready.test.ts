@@ -272,7 +272,8 @@ describe("the browser mount: readiness follows the live subscription", () => {
     expect(h.roomElement.dataset["connectionState"]).toBe("ready");
 
     await settle(h.clock);
-    expect(h.requests.count).toBe(INITIAL_LOAD_ATTEMPTS);
+    // The fill keeps trying on a growing delay: it never gives up while the banner says the room is behind.
+    expect(h.requests.count).toBeGreaterThanOrEqual(INITIAL_LOAD_ATTEMPTS);
     expect(h.received).toEqual([]);
     expect(h.elements.offlineBanner.hidden).toBe(false);
   });

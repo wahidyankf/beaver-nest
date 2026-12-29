@@ -47,8 +47,10 @@ function socketFor(page: Page) {
       channel: (topic: string, params: unknown) => {
         const channel = asDouble<RawChannel>(raw.channel(topic, params));
         return {
-          // oxlint-disable-next-line unicorn/require-array-join-separator -- this is the Phoenix channel's join, not Array#join
-          join: () => channel.join(),
+          join: (timeoutMs?: number) => channel.join(timeoutMs),
+          leave: (): void => {
+            channel.leave();
+          },
           off: (event: string): void => {
             channel.off(event);
           },

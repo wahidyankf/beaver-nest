@@ -11,6 +11,7 @@ import {
 } from "./operations.js";
 import { MESSAGE_PAGE_SIZE, messagesPageOf } from "./page_source.js";
 import { isRenderableMessage } from "./message_render.js";
+import { compareMessageIds } from "./real_store.js";
 
 /** @typedef {import("./mount_browser.js").MountableRoom} MountableRoom */
 /** @typedef {import("./mount_browser.js").SubscriptionClient} SubscriptionClient */
@@ -25,6 +26,7 @@ import { isRenderableMessage } from "./message_render.js";
  * @property {HTMLElement | null} banner
  * @property {boolean} catchUpDown
  * @property {string | null} cursor
+ * @property {number} epoch - the gap generation; each opened gap is a new one
  * @property {boolean} gapOpen
  * @property {boolean} joinDown
  * @property {boolean} loaded
@@ -47,6 +49,7 @@ function linkOf(room) {
     banner: null,
     catchUpDown: false,
     cursor: null,
+    epoch: 0,
     gapOpen: false,
     joinDown: false,
     loaded: false,
@@ -81,50 +84,81 @@ export function refreshBanner(room) {
 }
 
 /**
- * The id a catch-up asks the server for everything after: the cursor while a gap is open, else the newest message the
- * room renders. A message the room renders is never a reason to fetch an older one.
+ * The id a catch-up asks the server for everything after: the cursor, which only the server's answers move (see
+ * `advanceCursor`). A message the member sent over HTTP never moves it, so it cannot skip a message another member sent.
  * @param {MountableRoom} room
  * @returns {string | null}
  */
 export function resumeCursorOf(room) {
-  const link = linkOf(room);
-  if (link.gapOpen) {
-    return link.cursor;
-  }
-  return room.store.newestId() ?? link.cursor;
+  return linkOf(room).cursor;
 }
 
 /**
- * The live feed can deliver from now on, so a gap opens at the newest message the room holds.
+ * The live feed can deliver from now on, so a gap opens: the room is not caught up until a fetch covers everything after the
+ * cursor. Each opening is a new generation, so a catch-up started for an older gap cannot close this one.
  * @param {MountableRoom} room
  */
-function openGap(room) {
+export function openGap(room) {
   const link = linkOf(room);
-  if (link.gapOpen) {
-    return;
-  }
-  link.cursor = room.store.newestId() ?? link.cursor;
+  link.epoch += 1;
   link.gapOpen = true;
 }
 
+/** @type {WeakMap<object, number>} the gap generation each fetched batch was started for */
+const epochOfBatch = new WeakMap();
+
 /**
- * The room holds every message up to its newest one: a window at its newest message, or one a fetch has just brought
- * up to date, has no gap to keep.
- * @param {MountableRoom} room
+ * Moves the cursor forward to `id`, never back. Only ids the server answered with may move it.
+ * @param {LinkState} link
+ * @param {string | null} id
  */
-export function settleCursorAtNewest(room) {
-  const link = linkOf(room);
-  link.cursor = room.store.newestId() ?? link.cursor;
-  link.gapOpen = false;
+function advanceCursor(link, id) {
+  if (id === null) {
+    return;
+  }
+  if (link.cursor === null || compareMessageIds(id, link.cursor) > 0) {
+    link.cursor = id;
+  }
 }
 
 /**
- * A fetch covered the gap: the room holds everything up to its newest message, and the outage it showed is over.
+ * A commit the live feed delivers moves the cursor, once no gap is open: the feed delivers in order, so the room holds
+ * everything up to it. While a gap is open the catch-up decides where the cursor goes.
  * @param {MountableRoom} room
+ * @param {string | null} id
  */
-function closeGap(room) {
-  settleCursorAtNewest(room);
-  linkOf(room).catchUpDown = false;
+function advanceCursorFromFeed(room, id) {
+  const link = linkOf(room);
+  if (!link.gapOpen) {
+    advanceCursor(link, id);
+  }
+}
+
+/**
+ * The room holds every message up to `id`: the newest message of a page the server answered, or of a window the member
+ * reached. The gap, if any, is left for its own catch-up to close.
+ * @param {MountableRoom} room
+ * @param {string | null} id
+ */
+export function settleCursorAtNewest(room, id) {
+  advanceCursor(linkOf(room), id);
+}
+
+/**
+ * A fetch covered the gap it was started for: the room holds everything up to its last message, and the outage it showed
+ * is over. A fetch that finishes after a newer gap opened leaves that gap to its own catch-up.
+ * @param {MountableRoom} room
+ * @param {string | null} lastId - the newest message the fetch brought, or null when it brought none
+ * @param {number} epoch - the gap generation the fetch was started for
+ */
+function closeGap(room, lastId, epoch) {
+  const link = linkOf(room);
+  if (link.epoch !== epoch) {
+    return;
+  }
+  advanceCursor(link, lastId);
+  link.gapOpen = false;
+  link.catchUpDown = false;
   refreshBanner(room);
 }
 
@@ -210,6 +244,7 @@ function handleSubscriptionData(room, rawResult) {
   // `hasRendered` also absorbs the rare race where this push beats our own
   // mutation response (see `reconcile`'s matching guard in `real_store.js`
   // for that race).
+  advanceCursorFromFeed(room, message.id ?? null);
   if (room.store.hasRendered(message.id ?? "")) {
     return;
   }
@@ -265,7 +300,6 @@ export async function subscribeToRoom(room, subscriptionClient) {
     { roomSlug: room.roomSlug },
     (rawResult) => handleSubscriptionData(room, rawResult),
   );
-  openGap(room);
   return subscription;
 }
 
@@ -332,17 +366,29 @@ async function renderInOrder(room, messages) {
 }
 
 /**
+ * Renders a fetched batch in server order, then closes the gap the fetch covered.
+ * @param {MountableRoom} room
+ * @param {unknown[]} rawMessages
+ * @param {number} epoch - the gap generation the fetch was started for
+ */
+async function mergeBatch(room, rawMessages, epoch) {
+  const messages = rawMessages.filter((raw) => isRenderableMessage(raw));
+  await renderInOrder(room, messages);
+  closeGap(room, messages.at(-1)?.id ?? null, epoch);
+}
+
+/**
  * Real merge-by-server-ID step: renders each fetched message the room does not show yet, in server-id order, then
  * closes the gap the fetch covered. Rows are awaited one at a time, so they land in the order the server listed them.
  * @param {MountableRoom} room
  * @param {unknown[]} rawMessages
  */
 export async function mergeMissedMessages(room, rawMessages) {
-  await renderInOrder(
+  await mergeBatch(
     room,
-    rawMessages.filter((raw) => isRenderableMessage(raw)),
+    rawMessages,
+    epochOfBatch.get(rawMessages) ?? linkOf(room).epoch,
   );
-  closeGap(room);
 }
 
 /**
@@ -356,37 +402,20 @@ async function fetchGapPages(room, afterId) {
   if (room.store.hasNewer()) {
     return [];
   }
+  const { epoch } = linkOf(room);
   try {
     const missed = await retryWithBackoff(room, () =>
       fetchMissedMessages(room, afterId),
     );
+    epochOfBatch.set(missed, epoch);
     if (missed.length === 0) {
-      closeGap(room);
+      closeGap(room, null, epoch);
     }
     return missed;
   } catch (error) {
     markCatchUpDown(room);
     throw error;
   }
-}
-
-/**
- * @param {MountableRoom} room
- * @param {SubscriptionClient} subscriptionClient
- */
-export function bindReconnectCallbacks(room, subscriptionClient) {
-  room.reconnect.bindBrowserCallbacks({
-    fetchMissed: (afterId) => fetchGapPages(room, afterId),
-    mergeMessages: (rawMessages) => mergeMissedMessages(room, rawMessages),
-    // Pausing/resuming the outbox's own drain (not just reconnect's
-    // internal flag) is what actually stops a send from racing ahead of
-    // the catch-up gap-fill (tech-doc 003).
-    onPause: () => room.outbox.pauseDrain(),
-    onResume: () => room.outbox.resumeDrain(),
-    resubscribe: async () => {
-      await subscribeToRoom(room, subscriptionClient);
-    },
-  });
 }
 
 /**
@@ -474,6 +503,7 @@ export async function loadInitialMessages(room) {
     if (newestId !== null) {
       room.reconnect.setHighestCommittedId(newestId);
     }
+    advanceCursor(linkOf(room), newestId);
     linkOf(room).loaded = true;
     return true;
   } catch {
@@ -483,24 +513,43 @@ export async function loadInitialMessages(room) {
 }
 
 /**
+ * One catch-up of the open gap. A failure is retried on a growing delay: the banner says the room is behind, so the room
+ * keeps trying instead of waiting for the next reconnect.
+ * @param {MountableRoom} room
+ * @param {number} attemptNumber - the 1-based attempt this is
+ * @returns {Promise<void>}
+ */
+async function catchUpAttempt(room, attemptNumber) {
+  const link = linkOf(room);
+  if (!link.loaded || !link.gapOpen || room.store.hasNewer()) {
+    return;
+  }
+  const { epoch } = link;
+  try {
+    const missed = await retryWithBackoff(room, () =>
+      fetchMissedMessages(room, resumeCursorOf(room)),
+    );
+    await mergeBatch(room, missed, epoch);
+  } catch {
+    // The banner tells the member the room is behind; the next try runs after a delay that grows with each failure.
+    markCatchUpDown(room);
+    room.clock.setTimer(
+      () => {
+        void catchUpAttempt(room, attemptNumber + 1);
+      },
+      computeBackoffDelayMs(attemptNumber, room.clock.random),
+    );
+  }
+}
+
+/**
  * The catch-up after a successful join: it fills what the room missed before the feed opened, from the cursor the room
  * held at the join. It skips a window that stops short of the newest message, and a room whose first load gave up.
  * @param {MountableRoom} room
  * @returns {Promise<void>}
  */
-export async function catchUpAfterJoin(room) {
-  if (!linkOf(room).loaded || room.store.hasNewer()) {
-    return;
-  }
-  try {
-    const missed = await retryWithBackoff(room, () =>
-      fetchMissedMessages(room, resumeCursorOf(room)),
-    );
-    await mergeMissedMessages(room, missed);
-  } catch {
-    // The banner tells the member the room is behind. The next reconnect's catch-up fills the gap from the cursor.
-    markCatchUpDown(room);
-  }
+export function catchUpAfterJoin(room) {
+  return catchUpAttempt(room, 1);
 }
 
 /**
@@ -511,9 +560,13 @@ export async function catchUpAfterJoin(room) {
  */
 export async function reachedBottom(room) {
   const wasShort = room.store.hasNewer();
-  await room.history.reportScrolledToBottom();
-  if (wasShort && !room.store.hasNewer()) {
-    settleCursorAtNewest(room);
+  const newest = await room.history.reportScrolledToBottom();
+  if (!wasShort || room.store.hasNewer()) {
+    return;
+  }
+  settleCursorAtNewest(room, newest);
+  if (linkOf(room).gapOpen) {
+    await catchUpAfterJoin(room);
   }
 }
 
@@ -523,8 +576,11 @@ export async function reachedBottom(room) {
  * @returns {Promise<void>}
  */
 export async function jumpToNewest(room) {
-  await room.history.jumpToLatest();
-  settleCursorAtNewest(room);
+  const { newestId } = await room.history.jumpToLatest();
+  settleCursorAtNewest(room, newestId);
+  if (linkOf(room).gapOpen) {
+    await catchUpAfterJoin(room);
+  }
 }
 
 /**
@@ -548,6 +604,7 @@ async function joinOutcome(room, subscriptionClient, attempt) {
       subscription?.unsubscribe();
       return false;
     }
+    openGap(room);
     return true;
   } catch {
     return false;
@@ -615,4 +672,27 @@ export function scheduleJoinRetry(room, subscriptionClient, attemptNumber) {
     },
     computeBackoffDelayMs(attemptNumber, room.clock.random),
   );
+}
+
+/**
+ * @param {MountableRoom} room
+ * @param {SubscriptionClient} subscriptionClient
+ */
+export function bindReconnectCallbacks(room, subscriptionClient) {
+  room.reconnect.bindBrowserCallbacks({
+    fetchMissed: (afterId) => fetchGapPages(room, afterId),
+    mergeMessages: (rawMessages) => mergeMissedMessages(room, rawMessages),
+    // Pausing/resuming the outbox's own drain (not just reconnect's
+    // internal flag) is what actually stops a send from racing ahead of
+    // the catch-up gap-fill (tech-doc 003).
+    onPause: () => room.outbox.pauseDrain(),
+    onResume: () => room.outbox.resumeDrain(),
+    resubscribe: async () => {
+      const joined = await attemptInitialSubscribe(room, subscriptionClient);
+      if (!continueAfterJoin(room, joined)) {
+        scheduleJoinRetry(room, subscriptionClient, 1);
+        throw new Error("the live subscription did not rejoin");
+      }
+    },
+  });
 }
