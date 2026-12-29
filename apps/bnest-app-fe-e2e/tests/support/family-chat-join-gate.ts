@@ -89,7 +89,7 @@ function isSubscriptionReply(frame: string): boolean {
   ) {
     return false;
   }
-  const response = payload.response;
+  const { response } = payload;
   return (
     typeof response === "object" &&
     response !== null &&
@@ -100,19 +100,24 @@ function isSubscriptionReply(frame: string): boolean {
 
 // The reply to a subscription document the room sent: the unsubscribe reply carries a subscription id too, so only the
 // reply to a document's own ref counts.
-function isDocReply(frame: string, docRefs: Set<string>): boolean {
+function isDocReply(
+  frame: string,
+  isDocRef: (ref: string) => boolean,
+): boolean {
   return (
-    isSubscriptionReply(frame) &&
-    docRefs.has(String(frameField(frame, FRAME_REF)))
+    isSubscriptionReply(frame) && isDocRef(String(frameField(frame, FRAME_REF)))
   );
 }
 
 // A control-channel join's reply: it answers the ref of a join the room sent on the control channel.
-function isControlJoinReply(frame: string, joinRefs: Set<string>): boolean {
+function isControlJoinReply(
+  frame: string,
+  isJoinRef: (ref: string) => boolean,
+): boolean {
   return (
     frameField(frame, FRAME_EVENT) === "phx_reply" &&
     frameField(frame, FRAME_TOPIC) === CONTROL_TOPIC &&
-    joinRefs.has(String(frameField(frame, FRAME_REF)))
+    isJoinRef(String(frameField(frame, FRAME_REF)))
   );
 }
 
@@ -143,14 +148,14 @@ export async function installJoinGate(page: Page): Promise<JoinGate> {
     cancelled: 0,
     catchUpsFail: false,
     catchUpsHold: false,
+    docRefs: new Set(),
     failsLeft: 0,
     held: [],
     heldCatchUps: [],
+    heldSubscriptions: [],
     holdNext: false,
     holdNextSubscription: false,
-    heldSubscriptions: [],
     joinRefs: new Set(),
-    docRefs: new Set(),
     joinSent: [],
     joined: false,
     sockets: [],
@@ -185,7 +190,7 @@ export async function installJoinGate(page: Page): Promise<JoinGate> {
     });
     server.onMessage((message) => {
       const frame = String(message);
-      if (isControlJoinReply(frame, state.joinRefs)) {
+      if (isControlJoinReply(frame, (ref) => state.joinRefs.has(ref))) {
         state.joinRefs.delete(String(frameField(frame, FRAME_REF)));
         if (state.failsLeft > 0) {
           state.failsLeft -= 1;
@@ -199,14 +204,17 @@ export async function installJoinGate(page: Page): Promise<JoinGate> {
         }
         state.joined = true;
       }
-      if (isDocReply(frame, state.docRefs) && state.holdNextSubscription) {
+      if (
+        isDocReply(frame, (ref) => state.docRefs.has(ref)) &&
+        state.holdNextSubscription
+      ) {
         state.holdNextSubscription = false;
         state.docRefs.delete(String(frameField(frame, FRAME_REF)));
         state.heldSubscriptions.push({ frame, socket });
         return;
       }
       // Only a subscription document's reply is an acknowledged subscription.
-      if (isDocReply(frame, state.docRefs)) {
+      if (isDocReply(frame, (ref) => state.docRefs.has(ref))) {
         state.docRefs.delete(String(frameField(frame, FRAME_REF)));
         state.acknowledged += 1;
       }
@@ -255,12 +263,6 @@ export async function installJoinGate(page: Page): Promise<JoinGate> {
     holdNextSubscription: () => {
       state.holdNextSubscription = true;
     },
-    releaseHeldSubscriptions: async () => {
-      for (const { frame, socket } of state.heldSubscriptions.splice(0)) {
-        state.acknowledged += 1;
-        socket.send(frame);
-      }
-    },
     joinSentAt: () => [...state.joinSent],
     releaseCatchUps: async () => {
       state.catchUpsHold = false;
@@ -273,6 +275,12 @@ export async function installJoinGate(page: Page): Promise<JoinGate> {
     releaseHeldJoins: async () => {
       for (const { frame, socket } of state.held.splice(0)) {
         state.joined = true;
+        socket.send(frame);
+      }
+    },
+    releaseHeldSubscriptions: async () => {
+      for (const { frame, socket } of state.heldSubscriptions.splice(0)) {
+        state.acknowledged += 1;
         socket.send(frame);
       }
     },
