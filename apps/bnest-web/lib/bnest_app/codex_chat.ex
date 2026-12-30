@@ -64,10 +64,12 @@ defmodule BnestApp.CodexChat do
   every refusal (ADR 002, Decision 2). `path` is the repository-relative path as decoded from the
   request. The path is checked before the port is asked for anything; the port's bytes are
   checked for size and signature before they are returned. A path under the pre-rename folder
-  `apps/bnest-app/` is also tried under `apps/bnest-web/`, so a reply saved before the rename keeps its
-  image. Every refusal on the requested path moves on to the next path, which then meets every
-  rule itself. A `repository_images:` option replaces the
-  configured `:repository_images` adapter.
+  `apps/bnest-app/` is also tried under `apps/bnest-web/`, so a reply saved before the rename keeps
+  its image. The renamed path is tried only when the port answers `{:error, :not_found}` for the
+  requested path (missing file, symbolic link, over the size limit, or read error). If the port
+  returns bytes for the requested path and they then fail the signature or size check, the request
+  is refused without trying the renamed path. A `repository_images:` option replaces the configured
+  `:repository_images` adapter.
   """
   @spec repository_image(String.t(), [{:repository_images, module()}]) ::
           {:ok, String.t(), binary()} | :error
@@ -86,8 +88,9 @@ defmodule BnestApp.CodexChat do
     end
   end
 
-  # The port answers {:error, :not_found} for every refusal, so any refusal moves on to the next
-  # reference, which then meets every rule itself. Bytes the port returns over the limit are refused.
+  # Only {:error, :not_found} from the port moves on to the next reference, which then meets every
+  # rule itself. Bytes the port returns are never retried under another reference: an over-limit
+  # result, or a later signature failure, is refused.
   defp read_first_reference([reference | rest], repository_images, max_bytes) do
     case repository_images.read(reference, max_bytes) do
       {:ok, bytes} when byte_size(bytes) <= max_bytes ->
