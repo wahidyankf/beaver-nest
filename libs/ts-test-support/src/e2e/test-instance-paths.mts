@@ -4,7 +4,7 @@ import path from "node:path";
 const SHORT_ID_LENGTH = 8;
 
 // Mirrors BnestApp.TestInstance.Paths.derive/4 in apps/bnest-web/test/support/test_instance_paths.ex.
-// The shared fixture apps/bnest-web/test/fixtures/test_instance_paths.json pins both sides, so a change
+// The shared fixture libs/ts-test-support/fixtures/test_instance_paths.json pins both sides, so a change
 // to either implementation must change the fixture as well. Checks run in the Elixir order: run id,
 // instance id, flat root, SQLite root. Nothing here touches the filesystem.
 

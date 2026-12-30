@@ -12,8 +12,11 @@ import {
   plannedAccount,
 } from "../support/test-instance-lifecycle.mts";
 import { testUsername } from "../support/test-instance-accounts.mts";
-import { TestingControlError } from "../support/testing-control.mts";
-import type { SeedResult, TestingSeed } from "../support/testing-control.mts";
+import { TestingControlError } from "../../../../libs/ts-test-support/src/e2e/testing-control.mts";
+import type {
+  SeedResult,
+  TestingSeed,
+} from "../../../../libs/ts-test-support/src/e2e/testing-control.mts";
 
 // Bindings for test_isolation.feature, the seed-once and 409-conflict scenarios.
 // Split from test-isolation.steps.ts (max-lines): scenarios never span the two

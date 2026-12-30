@@ -16,16 +16,17 @@ import {
   createTestingControlClient,
 } from "./testing-control.mts";
 import type { TestingControlClient } from "./testing-control.mts";
+import { parseJsonRecord } from "./json-object.mts";
+
+// The random bytes of a run id suffix, and of a run's test-control secret.
+const RUN_ID_BYTES = 8;
+const SECRET_BYTES = 32;
 
 export interface TestRuntime {
   readonly path: string;
   readonly sqlitePath: string;
   readonly runId: string;
 }
-
-// Eight random bytes name a run; a test-control secret is 32 random bytes.
-const RUN_ID_BYTES = 8;
-const SECRET_BYTES = 32;
 
 const repositoryRoot = path.resolve(process.cwd());
 const runsRoot = path.join(repositoryRoot, "data/test/runs");
@@ -108,19 +109,16 @@ export function cleanupTestRuntime(runtime: TestRuntime): void {
   assertSqliteCandidate(runtime.sqlitePath);
 
   for (const root of [runtime.path, runtime.sqlitePath]) {
-    const marker: unknown = JSON.parse(
+    const marker = parseJsonRecord(
       readFileSync(path.join(root, ".bnest-test-run.json"), "utf8"),
+      "the test run marker",
     );
-    const markerField = (key: string): unknown =>
-      typeof marker === "object" && marker !== null
-        ? Reflect.get(marker, key)
-        : undefined;
 
     if (
-      markerField("schemaVersion") !== 1 ||
-      markerField("recordType") !== "bnest-test-run" ||
-      markerField("runId") !== runtime.runId ||
-      markerField("owner") !== "bnest-test-harness"
+      marker["schemaVersion"] !== 1 ||
+      marker["recordType"] !== "bnest-test-run" ||
+      marker["runId"] !== runtime.runId ||
+      marker["owner"] !== "bnest-test-harness"
     ) {
       throw new Error("Refusing cleanup for an invalid Bnest test marker");
     }
@@ -219,9 +217,39 @@ export function runBaseLeaks(runtime: TestRuntime): string[] {
   return leaks;
 }
 
+function entriesUnder(entry: string): string[] {
+  const info = lstatOrUndefined(entry);
+  if (info === undefined) {
+    return [];
+  }
+  if (!info.isDirectory()) {
+    return [entry];
+  }
+  return readdirSync(entry)
+    .toSorted()
+    .flatMap((name) => entriesUnder(path.join(entry, name)));
+}
+
+// Every account, username, and user file under a flat root (ADR 001, section 1). A flat-primary instance keeps its
+// accounts and user records in files, so a row count of its SQLite database proves nothing about them. The root must
+// be a real directory, so an absent root cannot pass as empty. Entries are listed and never followed.
+export function flatAccountFiles(root: string): string[] {
+  const info = lstatOrUndefined(root);
+  if (info === undefined || !info.isDirectory()) {
+    throw new Error("the flat root is not a directory");
+  }
+  return [
+    path.join(root, "users"),
+    path.join(root, "system", "accounts"),
+    path.join(root, "system", "usernames"),
+  ].flatMap((directory) => entriesUnder(directory));
+}
+
 interface TeardownInput {
   readonly runtime: TestRuntime;
-  readonly client: Pick<TestingControlClient, "state" | "deleteInstance">;
+  readonly client: Readonly<
+    Pick<TestingControlClient, "state" | "deleteInstance">
+  >;
 }
 
 // Runs while the server is still up: deletes the current instance, then checks the base. It does not
@@ -247,7 +275,11 @@ export async function tearDownTestInstances({
   }
 }
 
-export async function globalTeardown(): Promise<void> {
+// The suite's global teardown supplies the backend port it owns. The port is read only after the run
+// checks pass, so a run that never started needs none.
+export async function globalTeardown(
+  resolveBackendPort: () => string,
+): Promise<void> {
   const runtimePath = process.env["BNEST_E2E_RUNTIME_ROOT"];
   const runId = process.env["BNEST_E2E_RUN_ID"];
 
@@ -269,15 +301,10 @@ export async function globalTeardown(): Promise<void> {
   };
   assertSqliteCandidate(runtime.sqlitePath);
 
-  // The FE config sets this to the backend port (frontend port + 100) before teardown runs. Missing
-  // means the config did not load, so the teardown fails rather than guessing a port.
-  const backendPort = process.env["BNEST_E2E_BACKEND_PORT"];
-  if (backendPort === undefined) {
-    throw new Error("BNEST_E2E_BACKEND_PORT is not set for global teardown");
-  }
-
   await tearDownTestInstances({
-    client: createTestingControlClient({ origin: backendOrigin(backendPort) }),
+    client: createTestingControlClient({
+      origin: backendOrigin(resolveBackendPort()),
+    }),
     runtime,
   });
 }

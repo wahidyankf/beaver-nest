@@ -5,9 +5,12 @@ import {
   createInstanceLifecycle,
 } from "./test-instance-lifecycle.mts";
 import type { LifecycleClient } from "./test-instance-lifecycle.mts";
-import { createTestingControlClient } from "./testing-control.mts";
-import { TestingControlError } from "./testing-control-error.mts";
-import { errorOf, withStandIn } from "./testing-control-stand-in.mts";
+import { createTestingControlClient } from "../../../../libs/ts-test-support/src/e2e/testing-control.mts";
+import { TestingControlError } from "../../../../libs/ts-test-support/src/e2e/testing-control-error.mts";
+import {
+  errorOf,
+  withStandIn,
+} from "../../../../libs/ts-test-support/src/e2e/testing-control-stand-in.mts";
 import {
   beginWith,
   fakeClient,
@@ -16,7 +19,7 @@ import {
   spawnedFor,
 } from "./test-instance-lifecycle-fakes.mts";
 import type { EchoedSpawn } from "./test-instance-lifecycle-fakes.mts";
-import { isRecord } from "./json-object.mts";
+import { isRecord } from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 
 // A 64-character test-control secret, the length a run's secret has.
 const SECRET_SEGMENTS = 4;

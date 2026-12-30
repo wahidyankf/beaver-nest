@@ -57,10 +57,7 @@ function fixtureOf(value: unknown): Fixture {
 const fixture = fixtureOf(
   JSON.parse(
     readFileSync(
-      new URL(
-        "../../../bnest-web/test/fixtures/test_instance_paths.json",
-        import.meta.url,
-      ),
+      new URL("../../fixtures/test_instance_paths.json", import.meta.url),
       "utf8",
     ),
   ),

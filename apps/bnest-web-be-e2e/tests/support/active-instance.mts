@@ -13,12 +13,12 @@ import type {
   InstanceEnvironment,
   InstanceLifecycle,
 } from "./test-instance-lifecycle.mts";
-import type { SpawnedInstance } from "./testing-control-records.mts";
+import type { SpawnedInstance } from "../../../../libs/ts-test-support/src/e2e/testing-control-records.mts";
 import {
   backendOrigin,
   createTestingControlClient,
-} from "./testing-control.mts";
-import type { TestingControlClient } from "./testing-control.mts";
+} from "../../../../libs/ts-test-support/src/e2e/testing-control.mts";
+import type { TestingControlClient } from "../../../../libs/ts-test-support/src/e2e/testing-control.mts";
 
 // The one test instance the current scenario uses (ADR 001, sections 1 and 6 step 6). Scenarios run one at a time
 // on one worker, so one lifecycle per process is enough. Every secondary process (`mix run -e` reads) takes its

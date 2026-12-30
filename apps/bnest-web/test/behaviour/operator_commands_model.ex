@@ -6,7 +6,7 @@ defmodule BnestApp.Behaviour.OperatorCommandsModel do
   adapter feeds it the scenario's own data over the in-memory doubles, which
   proves the scenario logic; the integration adapter feeds it values read back
   from an isolated run base with the real adapters, which proves the
-  implementation. The Node suites in `apps/bnest-web/tools/test-data-cleanup.test.mjs`
+  implementation. The Node suites in `libs/ts-test-support/src/cleanup/test-data-cleanup.test.mjs`
   prove the same contracts against the real script with temporary trees.
   """
 

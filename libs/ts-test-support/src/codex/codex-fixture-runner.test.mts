@@ -7,20 +7,14 @@ import {
   CONTINUATION_PROMPT,
   RESUMED_REPLY_HOLD_MS,
   holdMsFor,
-} from "../../../bnest-web/test/support/codex_fixture_hold.mjs";
+} from "./codex_fixture_hold.mjs";
 
 // The fixture runner the e2e primary server starts. A resumed turn is held on the primary and answered at once on a
 // candidate, so a "still streaming" step has a real window (chat.feature, the live socket drop scenarios).
-const RUNNER = path.resolve(
-  import.meta.dirname,
-  "../../../bnest-web/test/support/codex_fixture_runner.mjs",
-);
+const RUNNER = path.resolve(import.meta.dirname, "./codex_fixture_runner.mjs");
 const REPLIES: unknown = JSON.parse(
   readFileSync(
-    path.resolve(
-      import.meta.dirname,
-      "../../../bnest-web/test/support/codex_fixture_replies.json",
-    ),
+    path.resolve(import.meta.dirname, "./codex_fixture_replies.json"),
     "utf8",
   ),
 );

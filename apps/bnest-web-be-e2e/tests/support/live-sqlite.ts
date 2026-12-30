@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { currentInstanceEnvironment } from "./active-instance.mts";
-import { secondaryEnvironment } from "./secondary-environment.mts";
+import { secondaryEnvironment } from "../../../../libs/ts-test-support/src/e2e/secondary-environment.mts";
 
 // Secondary `mix run -e` processes for the reads a test still makes through Elixir (ADR 001, section 2). Each one
 // takes its runtime and storage environment from the current instance, so it reads only that instance's database.

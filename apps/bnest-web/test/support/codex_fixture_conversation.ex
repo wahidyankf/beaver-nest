@@ -26,7 +26,10 @@ defmodule BnestApp.Test.CodexFixtureConversation do
   }
 
   # The canned replies `codex_fixture_runner.mjs` sends, read from the same file so the two stay in step.
-  @replies_path Path.expand("codex_fixture_replies.json", __DIR__)
+  @replies_path Path.expand(
+                  "../../../../libs/ts-test-support/src/codex/codex_fixture_replies.json",
+                  __DIR__
+                )
   @external_resource @replies_path
   @replies @replies_path |> File.read!() |> Jason.decode!()
 

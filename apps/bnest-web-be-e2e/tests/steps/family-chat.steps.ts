@@ -23,7 +23,7 @@ import {
   selectedPageNodes,
   sendFamilyChatMessage,
 } from "../support/graphql";
-import { stringAt } from "../support/json-object.mts";
+import { stringAt } from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 import {
   closeFamilyChatSubscription,
   connectFamilyChatSubscription,

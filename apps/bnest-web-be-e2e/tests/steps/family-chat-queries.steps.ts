@@ -39,7 +39,7 @@ import {
   isArray,
   isRecord,
   stringAt,
-} from "../support/json-object.mts";
+} from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 
 // The history Given commits five messages; the cursor steps use the middle three (the second to the fourth).
 const HISTORY_MESSAGES = 5;

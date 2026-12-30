@@ -6,7 +6,7 @@ import { login } from "../support/authentication";
 import { requireIdentity, scenario } from "../support/family-chat-state";
 import { dataField, postGraphQl, selectedPageNodes } from "../support/graphql";
 import type { GraphQlResponse } from "../support/graphql";
-import { stringAt } from "../support/json-object.mts";
+import { stringAt } from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 import {
   INTROSPECTION,
   introspectionOf,

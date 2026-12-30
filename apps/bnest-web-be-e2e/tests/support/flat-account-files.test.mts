@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { flatAccountFiles } from "./test-runtime.mts";
+import { flatAccountFiles } from "../../../../libs/ts-test-support/src/e2e/test-runtime.mts";
 
 // Only this project audits a flat-primary instance root, so these tests live here and not in the shared
 // run-base-leaks suite. Each test uses a temporary directory, never data/test or ~/bnest.

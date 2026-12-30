@@ -4,8 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import type { TestInfo } from "@playwright/test";
 import type { StorageScenario } from "./sqlite-storage";
-import { cleanupTestRuntime, createTestRuntime } from "./test-runtime.mts";
-import type { TestRuntime } from "./test-runtime.mts";
+import {
+  cleanupTestRuntime,
+  createTestRuntime,
+} from "../../../../libs/ts-test-support/src/e2e/test-runtime.mts";
+import type { TestRuntime } from "../../../../libs/ts-test-support/src/e2e/test-runtime.mts";
 
 // The isolated storage scenario of the identity cutover steps. sqlite-identity.ts runs the evidence against it.
 

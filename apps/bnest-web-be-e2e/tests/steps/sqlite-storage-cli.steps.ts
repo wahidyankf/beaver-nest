@@ -26,7 +26,7 @@ import {
   themeMigrationRows,
 } from "../support/sqlite-migration-evidence";
 import type { MigrationRows } from "../support/sqlite-migration-evidence";
-import { parseJsonRecord } from "../support/json-object.mts";
+import { parseJsonRecord } from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 
 // The records the migration fixture holds, as the task's "accepted=2" line counts them.
 const MIGRATED_RECORDS = 2;

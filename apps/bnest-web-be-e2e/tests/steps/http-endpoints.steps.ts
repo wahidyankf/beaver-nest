@@ -6,7 +6,7 @@ import { instanceRecordState } from "../support/instance-records";
 import { liveProbe } from "../support/test-isolation-probes";
 import type { LiveReply } from "../support/test-isolation-probes";
 import { putThemeAnswer } from "../support/theme-preference";
-import { isRecord } from "../support/json-object.mts";
+import { isRecord } from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 
 // Two fetched files are compared, so each must carry its own content.
 const COMPARED_FILES = 2;

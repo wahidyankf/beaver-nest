@@ -1,8 +1,8 @@
 import { backendOriginFromEnv, runId } from "./active-instance.mts";
 import { liveRuntimeRoot } from "./sqlite-storage";
 import { sqliteRunRoot } from "./live-sqlite";
-import { isRecord } from "./testing-control-records.mts";
-import type { TestRuntime } from "./test-runtime.mts";
+import { isRecord } from "../../../../libs/ts-test-support/src/e2e/testing-control-records.mts";
+import type { TestRuntime } from "../../../../libs/ts-test-support/src/e2e/test-runtime.mts";
 
 const HTTP_OK = 200;
 

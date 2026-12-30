@@ -6,7 +6,12 @@ defmodule BnestApp.CodexChat.CodexPortSessionAttachmentsTest do
   alias BnestApp.CodexChat.Adapters.CodexPortSession
 
   setup do
-    runner = Path.expand("../../../support/codex_fixture_runner.mjs", __DIR__)
+    runner =
+      Path.expand(
+        "../../../../../../libs/ts-test-support/src/codex/codex_fixture_runner.mjs",
+        __DIR__
+      )
+
     previous = System.get_env("BNEST_CODEX_RUNNER")
     System.put_env("BNEST_CODEX_RUNNER", runner)
 

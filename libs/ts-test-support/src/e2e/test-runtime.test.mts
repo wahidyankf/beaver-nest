@@ -244,3 +244,18 @@ await test("global teardown no longer removes the roots while the server may wri
 
   assert.equal(teardown.includes("cleanupTestRuntime("), false);
 });
+
+// Each suite's global teardown names its own backend port. The shared teardown reads no port of its
+// own, so the BE default cannot reach the FE run.
+await test("global teardown takes its backend port from the suite that calls it", () => {
+  const source = readFileSync(
+    new URL("test-runtime.mts", import.meta.url),
+    "utf8",
+  );
+  const start = source.indexOf("export async function globalTeardown");
+  assert.notEqual(start, -1);
+  const teardown = source.slice(start);
+
+  assert.doesNotMatch(teardown, /BNEST_BE_E2E_PORT|4030/u);
+  assert.match(teardown, /resolveBackendPort\(\)/u);
+});

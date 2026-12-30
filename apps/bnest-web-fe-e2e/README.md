@@ -43,7 +43,7 @@ pnpm exec playwright install chromium
 3. `test:unit` runs the Node unit tests of the testing-control client, the instance path mirror, the runtime helpers,
    and the per-scenario test-instance lifecycle (its state machine and cleanup order). The client runs against a
    loopback stand-in server, and the path mirror is checked against the shared fixture
-   `apps/bnest-web/test/fixtures/test_instance_paths.json`.
+   `libs/ts-test-support/fixtures/test_instance_paths.json`.
 4. `behaviour:verify` checks the browser adapter this project owns against the exact `web-fe` recursive corpus. It
    runs the compliance self-tests, generates Playwright tests, and rejects undefined, ambiguous, unused, or incorrectly
    shaped browser bindings and scenarios. `bnest-web` runs the matching verify target for its unit and integration
@@ -254,7 +254,7 @@ database through production routes, except the `mix run -e` reads and writes lis
 - `tests/support/test-instance-lifecycle.mts` owns the pure instance helpers (scenario labels, the `@flat-primary`
   phase, instance ids, the synthetic usernames and account plan, the run config paths, and the cleanup order) and the
   lifecycle state machine. The delete waits a bounded time while the server answers `instance_busy`
-  (`tests/support/delete-when-idle.mts`), and the `@open-setup` and `@backup-repository` tags are read in
+  (`libs/ts-test-support/src/e2e/delete-when-idle.mts`), and the `@open-setup` and `@backup-repository` tags are read in
   `tests/support/scenario-tags.mts`. The lifecycle talks to the server only through an injected client, so
   `tests/support/test-instance-lifecycle.test.mts` and `tests/support/test-instance-lifecycle-state.test.mts` test it
   without a server.
@@ -267,8 +267,8 @@ database through production routes, except the `mix run -e` reads and writes lis
 - `tests/support/instance-identities.ts` gives steps the current instance's synthetic accounts and seeds the extra
   accounts a load scenario needs.
 - `tests/support/instance-records.ts` reads one record of the current instance through a `mix run -e` process with that
-  instance's environment. The read expression and its parser are in `tests/support/instance-record-read.mts`, which the
-  BE project keeps byte-identical.
+  instance's environment. The read expression and its parser are in
+  `libs/ts-test-support/src/e2e/instance-record-read.mts`, which the BE project imports the same file from the library.
 - `tests/support/authentication.ts` owns connected-LiveView setup/login helpers and synthetic identities, and digests
   the current instance's database files.
 - `tests/support/routed-rollout.ts` owns Caddy blue/green candidate promotion, stopping rollout candidates, and
@@ -276,24 +276,25 @@ database through production routes, except the `mix run -e` reads and writes lis
 - `tests/support/sifat-allah-progress.ts` owns saving a synthetic learner's Sifat Allah progress on the server.
 - `tests/support/codex-chat-transcript.ts` owns saving a synthetic user's chat on the Codex thread whose fixture runner
   has exited, through the seed route.
-- `tests/support/testing-control.mts` is the typed Node `fetch` client for the test-only `/__bnest_testing/v1` routes.
-  It reads the per-run secret from the environment on each call and never logs it. `testing-control-records.mts` holds
-  the record guards, `testing-control-error.mts` the typed errors, and `testing-control-stand-in.mts` the loopback
-  server its unit tests use. The client talks to the backend loopback port, never through Caddy.
-- `tests/support/test-instance-paths.mts` mirrors `BnestApp.TestInstance.Paths.derive/4`. Its parity test reads
-  `apps/bnest-web/test/fixtures/test_instance_paths.json`.
-- `tests/support/test-runtime.mts` owns the paired marked runtime roots, the leak audit that lists instances left under
-  them, and the global teardown. The teardown deletes the current instance while the server is still up, then checks
-  that the run base holds no account or SQLite file. It does not remove the roots.
+- `libs/ts-test-support/src/e2e/testing-control.mts` is the typed Node `fetch` client for the test-only
+  `/__bnest_testing/v1` routes. It reads the per-run secret from the environment on each call and never logs it.
+  `testing-control-records.mts` holds the record guards, `testing-control-error.mts` the typed errors, and
+  `testing-control-stand-in.mts` the loopback server its unit tests use. The client talks to the backend loopback port,
+  never through Caddy.
+- `libs/ts-test-support/src/e2e/test-instance-paths.mts` mirrors `BnestApp.TestInstance.Paths.derive/4`. Its parity test
+  reads `libs/ts-test-support/fixtures/test_instance_paths.json`.
+- `libs/ts-test-support/src/e2e/test-runtime.mts` owns the paired marked runtime roots, the leak audit that lists
+  instances left under them, and the global teardown. The teardown deletes the current instance while the server is
+  still up, then checks that the run base holds no account or SQLite file. It does not remove the roots.
 - `tools/run-e2e.mts` owns the guarded runtime lifecycle around the canonical Playwright target. It generates a 32-byte
   secret per run and passes it only through the environment of the Playwright process, which the primary server inherits
   through its webServer. It also passes the run's storage and backup config paths to Playwright.
-- Least privilege for the secret: only the Playwright process (the steps and the control client) and the primary
-  `mix phx.server` carry `BNEST_TEST_CONTROL_SECRET`. Browsers and the Caddy process (`browserEnvironment` in
+- Least privilege for the secret: only the Playwright process (the steps and the control client) and the primary `mix
+  phx.server` carry `BNEST_TEST_CONTROL_SECRET`. Browsers and the Caddy process (`browserEnvironment` in
   `playwright.config.mts`) start without it. Rollout candidates and every `mix run -e` read start from
-  `routedEnvironment()`, which uses `secondaryEnvironment` in `tests/support/secondary-environment.mts`, so none of them
-  can call the control routes. After Playwright and its servers exit, it fails the run on any instance left under either
-  root, then removes the validated pair.
+  `routedEnvironment()`, which uses `secondaryEnvironment` in `libs/ts-test-support/src/e2e/secondary-environment.mts`,
+  so none of them can call the control routes. After Playwright and its servers exit, it fails the run on any instance
+  left under either root, then removes the validated pair.
 - `.features-gen/` contains ignored, disposable generated Playwright tests.
 
 ### Remaining `mix run -e` Reads and Writes

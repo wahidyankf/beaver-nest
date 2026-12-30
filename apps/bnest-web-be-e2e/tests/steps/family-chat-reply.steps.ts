@@ -32,7 +32,7 @@ import {
   sendFamilyChatMessage,
 } from "../support/graphql";
 import type { FamilyChatMessage } from "../support/graphql";
-import { stringAt } from "../support/json-object.mts";
+import { stringAt } from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 import { familyChatSubscriptionEvents } from "../support/subscriptions.mts";
 
 // How long a push that must not happen is given to arrive.

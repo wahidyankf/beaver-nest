@@ -37,11 +37,11 @@ function launchCandidate(
 ): ChildProcess {
   const codexRunner = path.join(
     appDirectory,
-    "test/support/codex_fixture_runner.mjs",
+    "../../libs/ts-test-support/src/codex/codex_fixture_runner.mjs",
   );
   const codexModelsRunner = path.join(
     appDirectory,
-    "test/support/codex_fixture_models.mjs",
+    "../../libs/ts-test-support/src/codex/codex_fixture_models.mjs",
   );
   candidateLogs.set(port, "");
   return spawn("mix", ["phx.server"], {

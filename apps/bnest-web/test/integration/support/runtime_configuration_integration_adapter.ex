@@ -313,8 +313,18 @@ defmodule BnestApp.Behaviour.RuntimeConfiguration.IntegrationAdapter do
   @spec derive_runners(map()) :: term()
   def derive_runners(context) do
     %{runner: runner, models_runner: models_runner} = context.runtime
-    fixture_chat = Path.expand("../support/codex_fixture_runner.mjs", __DIR__)
-    fixture_models = Path.expand("../../support/codex_fixture_models.mjs", __DIR__)
+
+    fixture_chat =
+      Path.expand(
+        "../../../../../libs/ts-test-support/src/codex/codex_fixture_runner.mjs",
+        __DIR__
+      )
+
+    fixture_models =
+      Path.expand(
+        "../../../../../libs/ts-test-support/src/codex/codex_fixture_models.mjs",
+        __DIR__
+      )
 
     chat_path =
       case runner do

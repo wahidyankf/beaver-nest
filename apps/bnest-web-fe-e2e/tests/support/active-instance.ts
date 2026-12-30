@@ -4,7 +4,7 @@ import type { Browser } from "@playwright/test";
 // on one worker, so one lifecycle per process is enough. Every secondary process (rollout candidates and
 // `mix run -e` reads) takes its environment from the instance that is current here.
 
-import type { SpawnedInstance } from "./testing-control-records.mts";
+import type { SpawnedInstance } from "../../../../libs/ts-test-support/src/e2e/testing-control-records.mts";
 import {
   createInstanceLifecycle,
   instanceEnvironment,
@@ -14,7 +14,7 @@ import { waitForPagesIdle } from "./pages-idle.mts";
 import {
   backendOrigin,
   createTestingControlClient,
-} from "./testing-control.mts";
+} from "../../../../libs/ts-test-support/src/e2e/testing-control.mts";
 
 let lifecycle: InstanceLifecycle | undefined;
 

@@ -12,7 +12,7 @@ import {
   runConfigPaths,
   scenarioLabel,
 } from "../support/test-instance-lifecycle.mts";
-import { deriveTestInstancePaths } from "../support/test-instance-paths.mts";
+import { deriveTestInstancePaths } from "../../../../libs/ts-test-support/src/e2e/test-instance-paths.mts";
 
 // Storage status, migration and folder-lock flows (feature scenarios 11-13).
 // State that only the host can arrange — a malformed flat source, a repaired

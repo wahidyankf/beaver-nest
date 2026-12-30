@@ -17,7 +17,7 @@ import {
 } from "../support/family-chat-state";
 import { dataField, postGraphQl } from "../support/graphql";
 import type { GraphQlResponse } from "../support/graphql";
-import { isRecord } from "../support/json-object.mts";
+import { isRecord } from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 import { introspectedFieldNames } from "../support/public-schema.mts";
 
 // A Web Push subscription's auth secret is 16 random bytes; its p256dh key is an uncompressed P-256 point of 65 bytes.

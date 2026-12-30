@@ -14,8 +14,8 @@ import {
   stockNotFoundReply,
 } from "../support/test-isolation-probes";
 import type { ProbeReply } from "../support/test-isolation-probes";
-import { TestingControlError } from "../support/testing-control.mts";
-import { listTestInstanceLeaks } from "../support/test-runtime.mts";
+import { TestingControlError } from "../../../../libs/ts-test-support/src/e2e/testing-control.mts";
+import { listTestInstanceLeaks } from "../../../../libs/ts-test-support/src/e2e/test-runtime.mts";
 
 const HTTP_NOT_FOUND = 404;
 

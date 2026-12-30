@@ -24,7 +24,7 @@
       "options": {
         "commands": [
           {
-            "command": "node --test --test-skip-pattern=\"development commands integration: start serves the app on its loopback port\" tools/release-scenarios-*.test.mjs tools/continuity-contract.test.mjs tools/test-data-cleanup.test.mjs tools/test-data-cleanup-legacy.test.mjs",
+            "command": "node --test --test-skip-pattern=\"development commands integration: start serves the app on its loopback port\" tools/release-scenarios-*.test.mjs tools/continuity-contract.test.mjs",
             "forwardAllArgs": false
           },
           {
@@ -213,10 +213,6 @@
           },
           {
             "command": "pnpm exec tsc --project priv/codex/tsconfig.json --noEmit",
-            "forwardAllArgs": false
-          },
-          {
-            "command": "pnpm exec tsc --project test/support/tsconfig.json --noEmit",
             "forwardAllArgs": false
           },
           {
@@ -436,6 +432,18 @@
             "forwardAllArgs": false
           },
           {
+            "command": "pnpm exec nx run -p ts-test-support -t typecheck",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p ts-test-support -t lint",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p ts-test-support -t test:unit",
+            "forwardAllArgs": false
+          },
+          {
             "command": "pnpm exec nx run -p bnest-web -t test:unit",
             "forwardAllArgs": false
           },
@@ -460,5 +468,6 @@
       }
     }
   },
-  "tags": []
+  "tags": [],
+  "implicitDependencies": ["ts-test-support"]
 }

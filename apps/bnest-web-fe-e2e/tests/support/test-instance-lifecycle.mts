@@ -13,10 +13,13 @@ import type {
   SpawnRequest,
   TestingPhase,
   TestingSeed,
-} from "./testing-control-records.mts";
-import { defaultBusyWait, deleteWhenIdle } from "./delete-when-idle.mts";
-import type { BusyWait } from "./delete-when-idle.mts";
-import type { TestingControlClient } from "./testing-control.mts";
+} from "../../../../libs/ts-test-support/src/e2e/testing-control-records.mts";
+import {
+  defaultBusyWait,
+  deleteWhenIdle,
+} from "../../../../libs/ts-test-support/src/e2e/delete-when-idle.mts";
+import type { BusyWait } from "../../../../libs/ts-test-support/src/e2e/delete-when-idle.mts";
+import type { TestingControlClient } from "../../../../libs/ts-test-support/src/e2e/testing-control.mts";
 
 export type TestRole = "admin" | "child" | "child-admin" | "parent";
 

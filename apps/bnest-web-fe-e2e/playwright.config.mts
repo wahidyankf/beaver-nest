@@ -6,11 +6,11 @@ import { browserEnvironment } from "./tests/support/browser-environment.mts";
 const appDirectory = path.resolve(import.meta.dirname, "../bnest-web");
 const codexRunner = path.resolve(
   appDirectory,
-  "test/support/codex_fixture_runner.mjs",
+  "../../libs/ts-test-support/src/codex/codex_fixture_runner.mjs",
 );
 const codexModelsRunner = path.resolve(
   appDirectory,
-  "test/support/codex_fixture_models.mjs",
+  "../../libs/ts-test-support/src/codex/codex_fixture_models.mjs",
 );
 const port = process.env["BNEST_E2E_PORT"] ?? "4010";
 // The integration layer (tools/run-integration.mts) has no reverse proxy: the primary server serves the public port

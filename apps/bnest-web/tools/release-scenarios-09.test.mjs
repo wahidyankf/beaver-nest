@@ -256,10 +256,10 @@ await test("deployment: release steps run one step each against the immutable ar
  * Runs release:build against a detached worktree that carries the given source folders, and returns
  * every command the build ran. A refusal is returned, not thrown, so the caller can assert on it.
  * @param {string[]} folders
- * @returns {Promise<{ runs: { command: string, args: readonly string[], cwd?: string }[], worktree: string, printed?: string, error?: unknown }>}
+ * @returns {Promise<{ runs: { command: string, args: readonly string[], cwd?: string | undefined }[], worktree: string, printed?: string, error?: unknown }>}
  */
 async function buildFromSourceFolders(folders) {
-  /** @type {{ command: string, args: readonly string[], cwd?: string }[]} */
+  /** @type {{ command: string, args: readonly string[], cwd?: string | undefined }[]} */
   const runs = [];
   const worktree = deploymentTempRoot("deploy-source-worktree");
   const root = deploymentTempRoot("deploy-source-build");
@@ -290,7 +290,7 @@ async function buildFromSourceFolders(folders) {
     },
     service: recordingService([]),
   });
-  /** @type {{ runs: { command: string, args: readonly string[], cwd?: string }[], worktree: string, printed?: string, error?: unknown }} */
+  /** @type {{ runs: { command: string, args: readonly string[], cwd?: string | undefined }[], worktree: string, printed?: string, error?: unknown }} */
   const result = { runs, worktree };
   await withEnvironment({ BNEST_DEPLOY_WORKTREE: worktree }, () => {
     // A refusal sets exit code 1 before it throws; restore it, as expectDeploymentFailure does.

@@ -6,9 +6,9 @@ import {
   createTestRuntime,
   generateTestControlSecret,
   listTestInstanceLeaks,
-} from "../tests/support/test-runtime.mts";
+} from "../../../libs/ts-test-support/src/e2e/test-runtime.mts";
 import { runConfigPaths } from "../tests/support/test-instance-lifecycle.mts";
-import { cleanupStaleTestData } from "../../bnest-web/tools/test-data-cleanup.mjs";
+import { cleanupStaleTestData } from "../../../libs/ts-test-support/src/cleanup/test-data-cleanup.mjs";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "../../..");
 // The node binary and this script come first in process.argv, before the arguments that are passed on.

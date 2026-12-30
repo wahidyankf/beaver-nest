@@ -7,7 +7,7 @@ import {
   restorePrimaryRoute,
   stopRoutedCandidates,
 } from "../support/routed-rollout";
-import { initializeBackupRepository } from "../support/backup-repository.mts";
+import { initializeBackupRepository } from "../../../../libs/ts-test-support/src/e2e/backup-repository.mts";
 import {
   backupRepositoryOf,
   needsBackupRepository,

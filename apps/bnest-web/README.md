@@ -796,12 +796,12 @@ belong in representative evals with outcome-based graders.
   Six specs whose scenarios assert on shipped source or a shipped command carry a per-file
   `no-restricted-imports` waiver, with the reason on line 1. `assets/test/integration/` holds the Vitest specs that
   need repository files or child processes; `test:integration` runs them.
-- `test/support/` contains marked runtime-root and synthetic-identity helpers, plus deterministic Codex runners. The
-  canned Codex replies in `codex_fixture_replies.json` are shared by the fixture runner and
-  `BnestApp.Test.CodexFixtureConversation`, and `BnestApp.Test.CodexReplyPage` reads a rendered reply for the unit and
-  integration drivers. The test-instance helpers are `BnestApp.TestInstance`, which spawns and drops one fresh migrated
-  SQLite instance (`spawn!/2`, `drop!/1`, `state/0`, and the leak audits `audit/0` and `base_audit/0`) through the
-  switch in `BnestApp.TestInstance.Switch`, using only the release migration entry points; the pure
+- `test/support/` contains marked runtime-root and synthetic-identity helpers. The deterministic Codex runners and their
+  canned replies in `codex_fixture_replies.json` live in `libs/ts-test-support/src/codex/`, shared by the fixture runner
+  and `BnestApp.Test.CodexFixtureConversation`, and `BnestApp.Test.CodexReplyPage` reads a rendered reply for the unit
+  and integration drivers. The test-instance helpers are `BnestApp.TestInstance`, which spawns and drops one fresh
+  migrated SQLite instance (`spawn!/2`, `drop!/1`, `state/0`, and the leak audits `audit/0` and `base_audit/0`) through
+  the switch in `BnestApp.TestInstance.Switch`, using only the release migration entry points; the pure
   `BnestApp.TestInstance.Paths` derives its paths and the storage pointer; `BnestApp.TestInstance.Fingerprint` hashes a
   database's schema objects and applied migration versions, so the schema-parity test can compare a spawned instance
   with a database the release entry points build; `BnestApp.TestInstance.Timing` gives the nearest-rank percentiles used

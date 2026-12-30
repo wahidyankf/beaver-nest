@@ -300,7 +300,8 @@ end
 # runner inherited from the shell, fails closed to the fixture session, so a test run never
 # starts a real Codex. The file is compared by identity, so a relative or symlinked path to
 # the fixture still counts. The transcript store stays record-backed.
-codex_fixture_runner = Path.expand("../test/support/codex_fixture_runner.mjs", __DIR__)
+codex_fixture_runner =
+  Path.expand("../../../libs/ts-test-support/src/codex/codex_fixture_runner.mjs", __DIR__)
 
 fixture_codex_runner? =
   with runner when runner not in [nil, ""] <- System.get_env("BNEST_CODEX_RUNNER"),

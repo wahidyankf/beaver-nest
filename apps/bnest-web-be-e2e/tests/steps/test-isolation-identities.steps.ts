@@ -8,7 +8,7 @@ import {
   plannedAccount,
   shortIdOf,
 } from "../support/test-instance-lifecycle.mts";
-import type { SpawnedInstance } from "../support/testing-control-records.mts";
+import type { SpawnedInstance } from "../../../../libs/ts-test-support/src/e2e/testing-control-records.mts";
 
 // Bindings for the "Seeded accounts are test identities only" rule of test_isolation.feature. A spawn with two planned
 // accounts must list exactly those accounts, each with the test-user prefix and the instance's short id. Control calls

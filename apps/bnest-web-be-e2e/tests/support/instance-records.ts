@@ -8,15 +8,21 @@ import {
   parseRecordState,
   quotedUserId,
   recordReadExpression,
-} from "./instance-record-read.mts";
-import type { RecordKind, RecordState } from "./instance-record-read.mts";
-import { isRecord } from "./json-object.mts";
+} from "../../../../libs/ts-test-support/src/e2e/instance-record-read.mts";
+import type {
+  RecordKind,
+  RecordState,
+} from "../../../../libs/ts-test-support/src/e2e/instance-record-read.mts";
+import { isRecord } from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 
 // Reads one of the current instance's records through production code, in a secondary `mix run -e` process
 // (ADR 001, section 2: reads that tests still make through Elixir stay on `mix run -e`, now instance-aware). The
 // expression and its parser live in instance-record-read.mts, which the FE project keeps identical.
 
-export type { RecordKind, RecordState } from "./instance-record-read.mts";
+export type {
+  RecordKind,
+  RecordState,
+} from "../../../../libs/ts-test-support/src/e2e/instance-record-read.mts";
 
 // The record the server holds for one user, or the reason it holds none.
 export function instanceRecordState(

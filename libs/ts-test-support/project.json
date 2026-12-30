@@ -1,0 +1,51 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "ts-test-support",
+  "projectType": "library",
+  "root": "libs/ts-test-support",
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          {
+            "command": "pnpm exec tsc --project libs/ts-test-support/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          }
+        ],
+        "forwardAllArgs": false,
+        "parallel": false
+      }
+    },
+    "lint": {
+      "command": "pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware --report-unused-disable-directives libs/ts-test-support"
+    },
+    "test:unit": {
+      "command": "node --test libs/ts-test-support/src/e2e/backup-repository.test.mts libs/ts-test-support/src/e2e/browser-environment.test.mts libs/ts-test-support/src/e2e/delete-when-idle.test.mts libs/ts-test-support/src/e2e/instance-record-read.test.mts libs/ts-test-support/src/e2e/run-base-leaks.test.mts libs/ts-test-support/src/e2e/secondary-environment.test.mts libs/ts-test-support/src/e2e/test-instance-paths.test.mts libs/ts-test-support/src/e2e/test-runtime.test.mts libs/ts-test-support/src/e2e/testing-control-errors.test.mts libs/ts-test-support/src/e2e/testing-control.test.mts libs/ts-test-support/src/cleanup/test-data-cleanup.test.mjs libs/ts-test-support/src/cleanup/test-data-cleanup-legacy.test.mjs libs/ts-test-support/src/codex/codex-fixture-runner.test.mts",
+      "cache": false
+    },
+    "test:quick": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          {
+            "command": "pnpm exec nx run -p ts-test-support -t typecheck",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p ts-test-support -t lint",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p ts-test-support -t test:unit",
+            "forwardAllArgs": false
+          }
+        ],
+        "forwardAllArgs": false,
+        "parallel": false
+      },
+      "cache": false
+    }
+  },
+  "tags": []
+}

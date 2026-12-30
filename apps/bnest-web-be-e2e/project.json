@@ -3,7 +3,7 @@
   "name": "bnest-web-be-e2e",
   "projectType": "application",
   "root": "apps/bnest-web-be-e2e",
-  "implicitDependencies": ["bnest-web"],
+  "implicitDependencies": ["bnest-web", "ts-test-support"],
   "targets": {
     "typecheck": {
       "executor": "nx:run-commands",
@@ -28,7 +28,8 @@
         "{projectRoot}/**/*",
         "{workspaceRoot}/specs/apps/bnest/web-be/behaviours/**/*.feature",
         "{workspaceRoot}/package.json",
-        "{workspaceRoot}/pnpm-lock.yaml"
+        "{workspaceRoot}/pnpm-lock.yaml",
+        "{workspaceRoot}/libs/ts-test-support/**/*"
       ],
       "outputs": ["{projectRoot}/.features-gen"],
       "options": {
@@ -79,7 +80,7 @@
       "cache": false
     },
     "test:unit": {
-      "command": "node --test apps/bnest-web-be-e2e/tests/support/test-instance-paths.test.mts apps/bnest-web-be-e2e/tests/support/testing-control.test.mts apps/bnest-web-be-e2e/tests/support/testing-control-errors.test.mts apps/bnest-web-be-e2e/tests/support/test-runtime.test.mts apps/bnest-web-be-e2e/tests/support/browser-environment.test.mts apps/bnest-web-be-e2e/tests/support/run-base-leaks.test.mts apps/bnest-web-be-e2e/tests/support/shared-support-parity.test.mts apps/bnest-web-be-e2e/tests/support/test-instance-lifecycle.test.mts apps/bnest-web-be-e2e/tests/support/test-instance-lifecycle-state.test.mts apps/bnest-web-be-e2e/tests/support/instance-record-read.test.mts apps/bnest-web-be-e2e/tests/support/secondary-environment.test.mts apps/bnest-web-be-e2e/tests/support/flat-account-files.test.mts apps/bnest-web-be-e2e/tests/support/flat-import-count.test.mts apps/bnest-web-be-e2e/tests/support/subscriptions.test.mts apps/bnest-web-be-e2e/tests/support/backup-repository.test.mts apps/bnest-web-be-e2e/tests/support/delete-when-idle.test.mts apps/bnest-web-be-e2e/tests/support/instance-host-files.test.mts apps/bnest-web-be-e2e/tests/support/interrupted-import-check.test.mts apps/bnest-web-be-e2e/tests/support/graphql-decode.test.mts apps/bnest-web-be-e2e/tests/support/sqlite-migration-evidence.test.mts",
+      "command": "node --test apps/bnest-web-be-e2e/tests/support/browser-environment-config.test.mts apps/bnest-web-be-e2e/tests/support/test-instance-lifecycle.test.mts apps/bnest-web-be-e2e/tests/support/test-instance-lifecycle-state.test.mts apps/bnest-web-be-e2e/tests/support/flat-account-files.test.mts apps/bnest-web-be-e2e/tests/support/flat-import-count.test.mts apps/bnest-web-be-e2e/tests/support/subscriptions.test.mts apps/bnest-web-be-e2e/tests/support/instance-host-files.test.mts apps/bnest-web-be-e2e/tests/support/interrupted-import-check.test.mts apps/bnest-web-be-e2e/tests/support/graphql-decode.test.mts apps/bnest-web-be-e2e/tests/support/sqlite-migration-evidence.test.mts",
       "cache": false
     },
     "test:quick": {
@@ -122,6 +123,14 @@
           },
           {
             "command": "pnpm exec nx run -p bnest-web-be-e2e -t lint",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p ts-test-support -t typecheck",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p ts-test-support -t lint",
             "forwardAllArgs": false
           }
         ],

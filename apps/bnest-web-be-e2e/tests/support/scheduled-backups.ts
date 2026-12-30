@@ -15,7 +15,7 @@ import { login } from "./authentication";
 import { backupConfigPath, runLiveMix } from "./live-sqlite";
 import { currentIdentities } from "./instance-identities";
 import type { TestIdentity } from "./instance-identities";
-import { parseJsonRecord } from "./json-object.mts";
+import { parseJsonRecord } from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 
 // A scalar JSON value as text, and "" for a missing or structured one.
 function scalarText(value: unknown): string {

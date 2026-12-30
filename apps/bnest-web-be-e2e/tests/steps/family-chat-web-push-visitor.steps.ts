@@ -9,7 +9,7 @@ import { expect } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { dataField, postGraphQl } from "../support/graphql";
 import type { GraphQlResponse } from "../support/graphql";
-import { isRecord } from "../support/json-object.mts";
+import { isRecord } from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 import { instanceRowCounts } from "../support/instance-records";
 
 // A Web Push subscription's auth secret is 16 random bytes; its p256dh key is an uncompressed P-256 point of 65 bytes.

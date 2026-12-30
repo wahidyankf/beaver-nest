@@ -3,7 +3,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { runStorageCommand } from "./sqlite-storage";
 import type { StorageScenario } from "./sqlite-storage";
-import { arrayAt, isRecord, rowsAt } from "./json-object.mts";
+import {
+  arrayAt,
+  isRecord,
+  rowsAt,
+} from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 
 // Evidence the CLI storage scenarios read from their own isolated database: the schema it
 // holds, the committed migration set it was built from, and one source's ledger and record

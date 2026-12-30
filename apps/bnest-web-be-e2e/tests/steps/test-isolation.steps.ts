@@ -23,8 +23,11 @@ import {
   presentHostFiles,
 } from "../support/instance-host-files.mts";
 import type { InstanceHostFiles } from "../support/instance-host-files.mts";
-import { flatAccountFiles, runBaseLeaks } from "../support/test-runtime.mts";
-import type { SpawnedInstance } from "../support/testing-control-records.mts";
+import {
+  flatAccountFiles,
+  runBaseLeaks,
+} from "../../../../libs/ts-test-support/src/e2e/test-runtime.mts";
+import type { SpawnedInstance } from "../../../../libs/ts-test-support/src/e2e/testing-control-records.mts";
 
 const HTTP_OK = 200;
 

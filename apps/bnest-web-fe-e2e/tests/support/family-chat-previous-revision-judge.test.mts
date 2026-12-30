@@ -29,7 +29,7 @@ const HTTP_SERVER_ERROR = 500;
 // The frozen rolled-back schema, and the previous bundle's documents that the wire replays against it.
 const FIXTURE = path.resolve(
   import.meta.dirname,
-  "../../../bnest-web/assets/test/support/family_chat_previous_revision.json",
+  "../../../../libs/ts-test-support/fixtures/family_chat_previous_revision.json",
 );
 const fixture = previousRevisionFixture(
   JSON.parse(readFileSync(FIXTURE, "utf8")),

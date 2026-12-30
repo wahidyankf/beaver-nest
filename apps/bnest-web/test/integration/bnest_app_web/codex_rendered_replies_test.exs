@@ -22,7 +22,10 @@ defmodule BnestAppWeb.CodexRenderedRepliesTest do
   alias BnestAppWeb.ChatMarkdown
   alias Phoenix.HTML.Safe
 
-  @fixture Path.expand("../../support/codex_fixture_replies.json", __DIR__)
+  @fixture Path.expand(
+             "../../../../../libs/ts-test-support/src/codex/codex_fixture_replies.json",
+             __DIR__
+           )
   @rendered Path.expand("../../../assets/test/support/codex_rendered_replies.json", __DIR__)
 
   test "every pinned reply is what the renderer returns for its fixture text" do

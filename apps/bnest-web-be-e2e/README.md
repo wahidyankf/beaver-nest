@@ -37,7 +37,7 @@ pnpm exec playwright install chromium
 2. `lint` runs Oxlint's correctness, suspicious, pedantic, and performance rules and rejects explicit `any`.
 3. `test:unit` runs the Node unit tests of the testing-control client, the instance path mirror and the runtime helpers.
    The client runs against a loopback stand-in server, and the path mirror is checked against the shared fixture
-   `apps/bnest-web/test/fixtures/test_instance_paths.json`.
+   `libs/ts-test-support/fixtures/test_instance_paths.json`.
 4. `behaviour:verify` checks the browser adapter this project owns against the exact `web-be` recursive corpus. It
    runs the compliance self-tests, generates Playwright tests, and rejects undefined, ambiguous, unused, or incorrectly
    shaped browser bindings and scenarios.
@@ -95,37 +95,37 @@ never reuses a development server or production data.
   holds the process-wide lifecycle and the shared control client.
 - `tests/support/instance-identities.ts` names the current instance's accounts. `tests/support/instance-records.ts` and
   `tests/support/live-sqlite.ts` run the secondary `mix run -e` reads with that instance's environment.
-  `tests/support/instance-record-read.mts` holds the read expression and its parser; the FE project keeps a
-  byte-identical copy, enforced by `shared-support-parity.test.mts`.
+  `libs/ts-test-support/src/e2e/instance-record-read.mts` holds the read expression and its parser; the FE project
+  imports the same file.
 - `tests/support/test-isolation-probes.ts` probes the testing routes (missing, wrong, and forwarded headers) and
   `/health/ready` with Node `fetch`.
 - `tests/support/live-sqlite.ts` gives secondary `mix run -e` processes the current instance's environment, and the
   backup configuration path under the SQLite run root. It starts from `secondaryEnvironment` in
-  `tests/support/secondary-environment.mts`, so the inherited test-control secret is removed.
-- `tests/support/secondary-environment.mts` holds the secret filter for every process that step code starts
-  (`mix run -e` reads, storage CLI runs, rollout candidates). It repeats `browserEnvironment`'s filter on purpose: the
-  Playwright config imports `browser-environment.mts`, and a module the config imports cannot be loaded by step code
-  through CommonJS. `secondary-environment.test.mts` keeps the two filters equal.
+  `libs/ts-test-support/src/e2e/secondary-environment.mts`, so the inherited test-control secret is removed.
+- `libs/ts-test-support/src/e2e/secondary-environment.mts` holds the secret filter for every process that step code
+  starts (`mix run -e` reads, storage CLI runs, rollout candidates). It repeats `browserEnvironment`'s filter on
+  purpose: the Playwright config imports `browser-environment.mts`, and a module the config imports cannot be loaded by
+  step code through CommonJS. `secondary-environment.test.mts` keeps the two filters equal.
 - `tests/support/browser-environment.mts` gives browsers the environment without `BNEST_TEST_CONTROL_SECRET`. Only the
   Playwright process and the primary `mix phx.server` keep the secret, because the control client and the probes call
   the routes from Playwright's process.
 - `tests/support/sqlite-storage.ts`, `tests/support/sqlite-identity.ts` and `tests/support/sqlite-identity-scenario.ts`
-  own isolated, self-contained storage-migration fixtures. `tests/support/json-object.mts` checks the JSON they read
-  back before any field is used.
+  own isolated, self-contained storage-migration fixtures. `libs/ts-test-support/src/e2e/json-object.mts` checks the
+  JSON they read back before any field is used.
 - `tests/support/graphql-answers.mts` checks every GraphQL answer the family chat steps read: the envelope, the
   message shapes, the subscription events. `graphql.ts` re-exports it, and `graphql-decode.test.mts` runs it on
   fake answers.
-- `tests/support/testing-control.mts` is the typed Node `fetch` client for the test-only `/__bnest_testing/v1` routes.
-  It reads the per-run secret from the environment on each call and never logs it. `testing-control-records.mts` holds
-  the record guards, `testing-control-error.mts` the typed errors, and `testing-control-stand-in.mts` the loopback
-  server its unit tests use.
-- `tests/support/test-instance-paths.mts` mirrors `BnestApp.TestInstance.Paths.derive/4`. Its parity test reads
-  `apps/bnest-web/test/fixtures/test_instance_paths.json`.
-- `tests/support/test-runtime.mts` owns the paired marked run roots, the leak audit that lists instances left under
-  them, and the global teardown. The teardown deletes the current instance while the server is still up, then checks
-  that the run base holds no account or SQLite file. It does not remove the roots. `flatAccountFiles` lists the account,
-  username, and user files of a flat-primary instance root, which the empty-database scenario checks next to its row
-  counts.
+- `libs/ts-test-support/src/e2e/testing-control.mts` is the typed Node `fetch` client for the test-only
+  `/__bnest_testing/v1` routes. It reads the per-run secret from the environment on each call and never logs it.
+  `testing-control-records.mts` holds the record guards, `testing-control-error.mts` the typed errors, and
+  `testing-control-stand-in.mts` the loopback server its unit tests use.
+- `libs/ts-test-support/src/e2e/test-instance-paths.mts` mirrors `BnestApp.TestInstance.Paths.derive/4`. Its parity test
+  reads `libs/ts-test-support/fixtures/test_instance_paths.json`.
+- `libs/ts-test-support/src/e2e/test-runtime.mts` owns the paired marked run roots, the leak audit that lists instances
+  left under them, and the global teardown. The teardown deletes the current instance while the server is still up, then
+  checks that the run base holds no account or SQLite file. It does not remove the roots. `flatAccountFiles` lists the
+  account, username, and user files of a flat-primary instance root, which the empty-database scenario checks next to
+  its row counts.
 - `tools/run-e2e.mts` owns the guarded runtime lifecycle around the canonical Playwright target. It generates a 32-byte
   secret per run and passes it only through the environment. After Playwright and its servers exit, it fails the run on
   any instance left under either root, then removes the validated pair.

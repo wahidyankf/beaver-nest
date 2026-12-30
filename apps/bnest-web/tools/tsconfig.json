@@ -31,10 +31,8 @@
   "include": [
     "**/*.mjs",
     "**/*.mts",
-    "../test/support/codex_fixture_*.mjs",
-    "../test/support/codex_fixture_*.mts",
     "../assets/vitest*.mts",
     "../priv/codex/*.mjs"
   ],
-  "exclude": ["fixtures/**", "caddy-config.d.mts", "test-data-cleanup.d.mts"]
+  "exclude": ["fixtures/**", "caddy-config.d.mts"]
 }

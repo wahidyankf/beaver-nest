@@ -7,11 +7,11 @@ import { browserEnvironment } from "./tests/support/browser-environment.mts";
 const appDirectory = path.resolve(import.meta.dirname, "../bnest-web");
 const codexRunner = path.resolve(
   appDirectory,
-  "test/support/codex_fixture_runner.mjs",
+  "../../libs/ts-test-support/src/codex/codex_fixture_runner.mjs",
 );
 const codexModelsRunner = path.resolve(
   appDirectory,
-  "test/support/codex_fixture_models.mjs",
+  "../../libs/ts-test-support/src/codex/codex_fixture_models.mjs",
 );
 // No Caddy in front of this project: it proves backend-boundary behaviour
 // directly against a single mix phx.server, never the blue/green rollout

@@ -180,6 +180,7 @@ engine coverage runs in its own repository.
 apps/bnest-web/  Phoenix LiveView application
 apps/bnest-web-be-e2e/  Playwright E2E proving backend boundary behaviour (no reverse proxy)
 apps/bnest-web-fe-e2e/  Playwright E2E proving frontend/PWA behaviour (full Caddy rollout)
+libs/        Shared libraries that applications import (libs/ts-test-support: shared TypeScript test code)
 scripts/rhino-consumer/  Nx targets composing the pinned RHINO documentation gate
 .muse/, .pi/  Agent-time guards for the Muse and Pi agents
 specs/apps/  Canonical application architecture and behaviour specifications

@@ -1,6 +1,6 @@
 import path from "node:path";
 import { currentInstanceEnvironment } from "./active-instance";
-import { secondaryEnvironment } from "./secondary-environment.mts";
+import { secondaryEnvironment } from "../../../../libs/ts-test-support/src/e2e/secondary-environment.mts";
 import { runConfigPaths } from "./test-instance-lifecycle.mts";
 
 // Shared config/env constants for the routed-rollout candidate infrastructure

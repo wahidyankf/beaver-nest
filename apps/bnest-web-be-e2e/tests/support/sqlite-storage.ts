@@ -12,8 +12,12 @@ import os from "node:os";
 import path from "node:path";
 import type { TestInfo } from "@playwright/test";
 import { sqliteRunRoot } from "./live-sqlite";
-import { withoutControlSecret } from "./secondary-environment.mts";
-import { parseJsonRecord, recordAt, rowsAt } from "./json-object.mts";
+import { withoutControlSecret } from "../../../../libs/ts-test-support/src/e2e/secondary-environment.mts";
+import {
+  parseJsonRecord,
+  recordAt,
+  rowsAt,
+} from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 
 // The parts of a spawnSync result read here. spawnSync leaves stdout and stderr undefined when the command cannot
 // start, which its declared return type omits.

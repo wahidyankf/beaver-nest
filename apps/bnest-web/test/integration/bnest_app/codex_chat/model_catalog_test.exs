@@ -9,7 +9,7 @@ defmodule BnestApp.CodexChat.ModelCatalogTest do
   alias BnestApp.CodexChat.ModelCatalog
 
   @workspace Path.expand("../../../../../..", __DIR__)
-  @fixture_runner Path.join(@workspace, "apps/bnest-web/test/support/codex_fixture_models.mjs")
+  @fixture_runner Path.join(@workspace, "libs/ts-test-support/src/codex/codex_fixture_models.mjs")
 
   test "discovers and normalizes every picker model from a local runner" do
     catalog =

@@ -127,7 +127,10 @@ interface PreviousRevision {
 
 export const PREVIOUS_REVISION = fromJson<PreviousRevision>(
   readFileSync(
-    path.resolve(ASSETS, "test/support/family_chat_previous_revision.json"),
+    path.resolve(
+      ASSETS,
+      "../../../libs/ts-test-support/fixtures/family_chat_previous_revision.json",
+    ),
     "utf8",
   ),
 );

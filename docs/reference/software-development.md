@@ -15,6 +15,9 @@ in each project's README.
 - **[bnest-web-fe-e2e](../../apps/bnest-web-fe-e2e/README.md)**
   - Kind: app
   - Stacks: TypeScript
+- **[ts-test-support](../../libs/ts-test-support/README.md)**
+  - Kind: library
+  - Stacks: TypeScript
 - **[rhino-consumer](../../scripts/rhino-consumer/README.md)**
   - Kind: tooling
   - Stacks: Nx

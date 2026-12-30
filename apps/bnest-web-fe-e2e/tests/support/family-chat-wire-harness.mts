@@ -55,7 +55,7 @@ const { previousRevisionFixture } =
 // The frozen previous bundle's documents: the wire replays these in place of what the page sends.
 const FIXTURE = path.resolve(
   import.meta.dirname,
-  "../../../bnest-web/assets/test/support/family_chat_previous_revision.json",
+  "../../../../libs/ts-test-support/fixtures/family_chat_previous_revision.json",
 );
 const fixture = previousRevisionFixture(
   JSON.parse(readFileSync(FIXTURE, "utf8")),

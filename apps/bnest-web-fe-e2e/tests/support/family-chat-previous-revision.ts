@@ -16,7 +16,7 @@ import { repositoryRoot } from "./routed-rollout-env";
 // (HTTP and socket) replays the previous bundle's documents, judges each against the frozen schema, and logs answers.
 
 const FIXTURE =
-  "apps/bnest-web/assets/test/support/family_chat_previous_revision.json";
+  "libs/ts-test-support/fixtures/family_chat_previous_revision.json";
 const PREVIOUS_REVISION = previousRevisionFixture(
   JSON.parse(readFileSync(path.join(repositoryRoot, FIXTURE), "utf8")),
 );

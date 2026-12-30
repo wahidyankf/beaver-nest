@@ -10,7 +10,7 @@ import type {
   SpawnedInstance,
   SpawnRequest,
   TestingPhase,
-} from "./testing-control-records.mts";
+} from "../../../../libs/ts-test-support/src/e2e/testing-control-records.mts";
 
 export const instanceId = "a1b2c3d4e5f6g7h8";
 export const otherId = "zz99yy88xx77ww66";

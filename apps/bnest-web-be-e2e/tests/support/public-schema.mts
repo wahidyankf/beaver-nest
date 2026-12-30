@@ -5,7 +5,10 @@
 // no value names cannot be exercised, and is reported so, never skipped. The application
 // test support's `BnestApp.Test.PublicMutationProbe` does the same below HTTP.
 
-import { isArray, isRecord } from "./json-object.mts";
+import {
+  isArray,
+  isRecord,
+} from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 
 export const INTROSPECTION = `{
   __schema {

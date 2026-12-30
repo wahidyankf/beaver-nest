@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { deriveTestInstancePaths } from "./test-instance-paths.mts";
+import { deriveTestInstancePaths } from "../../../../libs/ts-test-support/src/e2e/test-instance-paths.mts";
 
 // The host files one test instance makes, derived from the same pure paths the server uses (ADR 001, section 3).
 // A scenario checks them after the delete, so teardown is proved on the filesystem and not only through the server's

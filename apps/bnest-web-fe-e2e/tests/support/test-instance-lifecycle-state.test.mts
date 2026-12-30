@@ -10,7 +10,7 @@ import type {
   LifecycleClient,
 } from "./test-instance-lifecycle.mts";
 import { settleAll } from "./settle-all.mts";
-import type { SpawnedInstance } from "./testing-control-records.mts";
+import type { SpawnedInstance } from "../../../../libs/ts-test-support/src/e2e/testing-control-records.mts";
 
 const instanceId = "a1b2c3d4e5f6g7h8";
 const otherInstanceId = "b1b2c3d4e5f6g7h8";

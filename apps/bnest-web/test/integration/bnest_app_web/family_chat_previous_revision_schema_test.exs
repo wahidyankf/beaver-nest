@@ -14,7 +14,10 @@ defmodule BnestAppWeb.FamilyChatPreviousRevisionSchemaTest do
   use ExUnit.Case, async: true
 
   @support_dir Path.expand("../../../assets/test/support", __DIR__)
-  @previous_revision_path Path.join(@support_dir, "family_chat_previous_revision.json")
+  @previous_revision_path Path.expand(
+                            "../../../../../libs/ts-test-support/fixtures/family_chat_previous_revision.json",
+                            __DIR__
+                          )
   @previous_revision_sources [
     "family_chat_previous_revision.4ee4027.schema.ex",
     "family_chat_previous_revision.4ee4027.family_chat_types.ex",

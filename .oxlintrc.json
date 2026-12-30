@@ -682,6 +682,186 @@
           }
         ]
       }
+    },
+    {
+      "files": ["libs/ts-test-support/src/e2e/**"],
+      "env": {
+        "browser": true
+      },
+      "rules": {
+        "import/no-nodejs-modules": "off",
+        "node/no-sync": "off",
+        "node/no-process-env": "off",
+        "import/no-relative-parent-imports": "off",
+        "typescript/prefer-readonly-parameter-types": [
+          "error",
+          {
+            "ignoreInferredTypes": true,
+            "allow": [
+              {
+                "from": "package",
+                "package": "playwright-core",
+                "name": [
+                  "Page",
+                  "Locator",
+                  "Browser",
+                  "BrowserContext",
+                  "Route",
+                  "Request",
+                  "Response",
+                  "ElementHandle",
+                  "Frame",
+                  "APIRequestContext",
+                  "APIResponse",
+                  "BrowserContextOptions"
+                ]
+              },
+              {
+                "from": "package",
+                "package": "playwright",
+                "name": ["TestInfo"]
+              },
+              {
+                "from": "lib",
+                "name": [
+                  "HTMLElement",
+                  "HTMLImageElement",
+                  "HTMLButtonElement",
+                  "Element",
+                  "SVGElement",
+                  "HTMLFormElement",
+                  "HTMLInputElement",
+                  "HTMLTextAreaElement",
+                  "MessageEvent",
+                  "Promise",
+                  "ReadonlyMap"
+                ]
+              },
+              {
+                "from": "package",
+                "package": "@types/node",
+                "name": ["Buffer", "ChildProcess"]
+              },
+              {
+                "from": "file",
+                "name": ["IntegrityWorld", "ScheduledBackupWorld"]
+              }
+            ]
+          }
+        ],
+        "eslint/no-duplicate-imports": [
+          "error",
+          {
+            "allowSeparateTypeImports": true
+          }
+        ]
+      }
+    },
+    {
+      "files": ["libs/ts-test-support/src/cleanup/**"],
+      "rules": {
+        "import/no-nodejs-modules": "off",
+        "node/no-sync": "off",
+        "node/no-process-env": "off"
+      }
+    },
+    {
+      "files": ["libs/ts-test-support/src/codex/codex_fixture_*"],
+      "rules": {
+        "unicorn/no-process-exit": "off",
+        "unicorn/filename-case": [
+          "error",
+          {
+            "case": "snakeCase"
+          }
+        ],
+        "import/no-nodejs-modules": "off",
+        "node/no-sync": "off",
+        "node/no-process-env": "off"
+      }
+    },
+    {
+      "files": ["libs/ts-test-support/src/codex/codex-fixture-runner.test.mts"],
+      "env": {
+        "browser": true
+      },
+      "rules": {
+        "import/no-nodejs-modules": "off",
+        "node/no-sync": "off",
+        "node/no-process-env": "off",
+        "import/no-relative-parent-imports": "off",
+        "typescript/prefer-readonly-parameter-types": [
+          "error",
+          {
+            "ignoreInferredTypes": true,
+            "allow": [
+              {
+                "from": "package",
+                "package": "playwright-core",
+                "name": [
+                  "Page",
+                  "Locator",
+                  "Browser",
+                  "BrowserContext",
+                  "Route",
+                  "Request",
+                  "Response",
+                  "ElementHandle",
+                  "Frame",
+                  "APIRequestContext",
+                  "APIResponse",
+                  "BrowserContextOptions"
+                ]
+              },
+              {
+                "from": "package",
+                "package": "playwright",
+                "name": ["TestInfo"]
+              },
+              {
+                "from": "lib",
+                "name": [
+                  "HTMLElement",
+                  "HTMLImageElement",
+                  "HTMLButtonElement",
+                  "Element",
+                  "SVGElement",
+                  "HTMLFormElement",
+                  "HTMLInputElement",
+                  "HTMLTextAreaElement",
+                  "MessageEvent",
+                  "Promise",
+                  "ReadonlyMap"
+                ]
+              },
+              {
+                "from": "package",
+                "package": "@types/node",
+                "name": ["Buffer", "ChildProcess"]
+              },
+              {
+                "from": "file",
+                "name": ["IntegrityWorld", "ScheduledBackupWorld"]
+              }
+            ]
+          }
+        ],
+        "eslint/no-duplicate-imports": [
+          "error",
+          {
+            "allowSeparateTypeImports": true
+          }
+        ],
+        "unicorn/filename-case": [
+          "error",
+          {
+            "cases": {
+              "kebabCase": true,
+              "snakeCase": true
+            }
+          }
+        ]
+      }
     }
   ],
   // node_modules, worktrees, and local-tmp are not source. apps/bnest-web/assets/vendor holds third-party code that

@@ -6,8 +6,8 @@ import {
   createTestRuntime,
   generateTestControlSecret,
   listTestInstanceLeaks,
-} from "../tests/support/test-runtime.mts";
-import { cleanupStaleTestData } from "../../bnest-web/tools/test-data-cleanup.mjs";
+} from "../../../libs/ts-test-support/src/e2e/test-runtime.mts";
+import { cleanupStaleTestData } from "../../../libs/ts-test-support/src/cleanup/test-data-cleanup.mjs";
 
 // The process.argv array holds node and this script before the arguments a caller passes on.
 const FIRST_USER_ARGUMENT = 2;

@@ -7,7 +7,10 @@ defmodule BnestApp.TestInstance.PathsParityTest do
 
   alias BnestApp.TestInstance.Paths
 
-  @fixture Path.expand("../../../fixtures/test_instance_paths.json", __DIR__)
+  @fixture Path.expand(
+             "../../../../../../libs/ts-test-support/fixtures/test_instance_paths.json",
+             __DIR__
+           )
   @external_resource @fixture
 
   test "every parity fixture case derives the expected paths or error" do

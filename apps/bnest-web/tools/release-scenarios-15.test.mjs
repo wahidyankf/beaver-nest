@@ -60,7 +60,6 @@ await test("development commands: each Nx target runs the checks it names, in or
         "pnpm exec tsc --project assets/tsconfig.service-worker.json --noEmit",
         "pnpm exec tsc --project tools/tsconfig.json --noEmit",
         "pnpm exec tsc --project priv/codex/tsconfig.json --noEmit",
-        "pnpm exec tsc --project test/support/tsconfig.json --noEmit",
         "pnpm exec tsc --project ../../scripts/tsconfig.json --noEmit",
         "pnpm exec tsc --project ../../tsconfig.json --noEmit",
       ],
@@ -73,6 +72,9 @@ await test("development commands: each Nx target runs the checks it names, in or
       [
         "pnpm exec nx run -p bnest-web -t typecheck",
         "pnpm exec nx run -p bnest-web -t lint",
+        "pnpm exec nx run -p ts-test-support -t typecheck",
+        "pnpm exec nx run -p ts-test-support -t lint",
+        "pnpm exec nx run -p ts-test-support -t test:unit",
         "pnpm exec nx run -p bnest-web -t test:unit",
         "pnpm exec nx run -p bnest-web -t behaviour:verify",
         "pnpm exec nx run -p bnest-web -t test:behaviour:coverage",
@@ -100,7 +102,7 @@ await test("development commands: each Nx target runs the checks it names, in or
     [
       "release:test",
       [
-        'node --test --test-skip-pattern="development commands integration: start serves the app on its loopback port" tools/release-scenarios-*.test.mjs tools/continuity-contract.test.mjs tools/test-data-cleanup.test.mjs tools/test-data-cleanup-legacy.test.mjs',
+        'node --test --test-skip-pattern="development commands integration: start serves the app on its loopback port" tools/release-scenarios-*.test.mjs tools/continuity-contract.test.mjs',
         "node --check tools/deployment.mjs",
         "node --check tools/verify-liveview.mjs",
       ],

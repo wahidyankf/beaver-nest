@@ -1,4 +1,8 @@
-import { arrayAt, isArray, isRecord } from "./json-object.mts";
+import {
+  arrayAt,
+  isArray,
+  isRecord,
+} from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 
 // The GraphQL answers the family chat steps read, checked before any field is used: the envelope of every answer,
 // and the message shapes the send, the page query and the subscription select. A malformed answer fails with a

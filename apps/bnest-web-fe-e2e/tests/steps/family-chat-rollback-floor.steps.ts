@@ -45,7 +45,7 @@ import {
 // held bundle talking to the newly routed revision.
 //
 // The held bundle's wire is judged against the frozen contract in
-// apps/bnest-web/assets/test/support/family_chat_previous_revision.json. The older page's documents are replayed as
+// libs/ts-test-support/fixtures/family_chat_previous_revision.json. The older page's documents are replayed as
 // the previous bundle sends them, and every document the held page sends is judged against the frozen rolled-back
 // schema. Both promoted candidates are one build, so the fixture is the only earlier contract these scenarios can see.
 //

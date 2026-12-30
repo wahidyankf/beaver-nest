@@ -2,10 +2,14 @@ import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, renameSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { withoutControlSecret } from "./secondary-environment.mts";
+import { withoutControlSecret } from "../../../../libs/ts-test-support/src/e2e/secondary-environment.mts";
 import { chatPayload, learningPayload } from "./centralized-data";
 import { runStorageCommand } from "./sqlite-storage";
-import { parseJsonRecord, recordAt, stringAt } from "./json-object.mts";
+import {
+  parseJsonRecord,
+  recordAt,
+  stringAt,
+} from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 import { flatSourceName } from "./sqlite-identity-scenario";
 import type { IdentityStorageScenario } from "./sqlite-identity-scenario";
 

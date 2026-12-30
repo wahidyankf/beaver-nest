@@ -15,7 +15,7 @@ import {
   sendFamilyChatMessageResultOf,
 } from "./graphql";
 import type { FamilyChatMessage } from "./graphql";
-import { isRecord } from "./json-object.mts";
+import { isRecord } from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 
 const HTTP_CREATED = 201;
 

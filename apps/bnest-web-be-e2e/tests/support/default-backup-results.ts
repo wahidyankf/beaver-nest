@@ -5,7 +5,7 @@ import path from "node:path";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { DefaultBackupWorld } from "./default-backup-destination";
-import { parseJsonRecord } from "./json-object.mts";
+import { parseJsonRecord } from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 import { readLivePointer } from "./sqlite-storage";
 
 // The default-destination scenario's save over the live server, and the checks of the folder, the receipt and the

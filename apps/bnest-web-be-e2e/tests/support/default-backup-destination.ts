@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { currentInstance } from "./active-instance.mts";
-import { initializeBackupRepository } from "./backup-repository.mts";
+import { initializeBackupRepository } from "../../../../libs/ts-test-support/src/e2e/backup-repository.mts";
 import { login } from "./authentication";
 import { currentIdentities } from "./instance-identities";
 import { readLivePointer } from "./sqlite-storage";

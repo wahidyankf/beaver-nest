@@ -4,7 +4,7 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { currentInstance } from "./active-instance";
 import { runConfigPaths } from "./test-instance-lifecycle.mts";
-import { deriveTestInstancePaths } from "./test-instance-paths.mts";
+import { deriveTestInstancePaths } from "../../../../libs/ts-test-support/src/e2e/test-instance-paths.mts";
 import { runId } from "./routed-rollout-env";
 
 export interface InitialAccount {

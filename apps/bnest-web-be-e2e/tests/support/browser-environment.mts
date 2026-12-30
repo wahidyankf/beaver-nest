@@ -1,18 +1,3 @@
-// The test-control secret must never reach a browser. Playwright starts browsers with `launchOptions.env`,
-// and that defaults to the whole `process.env`, so the Playwright configs pass this filtered copy instead.
-// The Phoenix webServer and the test steps still read the secret from `process.env`.
-const testControlSecretName = "BNEST_TEST_CONTROL_SECRET";
-
-export function browserEnvironment(
-  environment: Readonly<NodeJS.ProcessEnv>,
-): Record<string, string> {
-  const browser: Record<string, string> = {};
-
-  for (const [name, value] of Object.entries(environment)) {
-    if (name !== testControlSecretName && value !== undefined) {
-      browser[name] = value;
-    }
-  }
-
-  return browser;
-}
+// The browser environment filter lives in the ts-test-support library, which both E2E suites share. The Playwright
+// config imports it through this re-export, so the config keeps one local path.
+export { browserEnvironment } from "../../../../libs/ts-test-support/src/e2e/browser-environment.mts";

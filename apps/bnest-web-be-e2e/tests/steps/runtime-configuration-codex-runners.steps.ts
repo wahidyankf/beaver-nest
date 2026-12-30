@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { runId, testingControl } from "../support/active-instance.mts";
-import { isRecord } from "../support/json-object.mts";
+import { isRecord } from "../../../../libs/ts-test-support/src/e2e/json-object.mts";
 
 // E2E bindings for runtime_configuration.feature's
 // `BNEST_CODEX_RUNNER and BNEST_CODEX_MODELS_RUNNER choose the chat and model-discovery runners` outline (BN-CFG-06).
@@ -40,7 +40,7 @@ function required<T>(value: T | undefined, what: string): T {
 // The scripts both e2e servers are started with: each Playwright config resolves these same repo-relative paths
 // into BNEST_CODEX_RUNNER and BNEST_CODEX_MODELS_RUNNER for its server.
 function fixtureRunners(): { chat: string; models: string } {
-  const support = path.join(process.cwd(), "apps/bnest-web/test/support");
+  const support = path.join(process.cwd(), "libs/ts-test-support/src/codex");
   return {
     chat: path.join(support, "codex_fixture_runner.mjs"),
     models: path.join(support, "codex_fixture_models.mjs"),

@@ -580,6 +580,21 @@ gates:
       run-on:
         pull-request:
           reason: "C8: each project's quick suite runs in its own parallel pull-request job."
+    - id: test-quick-ts-test-support
+      type: check
+      command:
+        executable: pnpm
+        args:
+          - { literal: exec }
+          - { literal: nx }
+          - { literal: run }
+          - { literal: -p }
+          - { literal: ts-test-support }
+          - { literal: -t }
+          - { literal: test:quick }
+      run-on:
+        pull-request:
+          reason: "C8: each project's quick suite runs in its own parallel pull-request job."
     - id: test-integration
       type: check
       command:
@@ -675,6 +690,10 @@ extensions:
       bnest-web-fe-e2e:
         path: apps/bnest-web-fe-e2e
         kind: app
+        stacks: [typescript]
+      ts-test-support:
+        path: libs/ts-test-support
+        kind: library
         stacks: [typescript]
       rhino-consumer:
         path: scripts/rhino-consumer

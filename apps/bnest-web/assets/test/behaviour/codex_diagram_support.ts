@@ -12,7 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 const FIXTURE_PATH = path.resolve(
   here,
-  "../../../test/support/codex_fixture_replies.json",
+  "../../../../../libs/ts-test-support/src/codex/codex_fixture_replies.json",
 );
 
 // The production rendering of each pinned reply, from `codex_rendered_replies.json`. This binding reads the stored pin,
