@@ -684,71 +684,24 @@
       }
     },
     {
+      // (c) it bans the platform the code runs on, scoped here to the e2e helpers and tests that run under Node.
       "files": ["libs/ts-test-support/src/e2e/**"],
-      "env": {
-        "browser": true
-      },
       "rules": {
+        // The helpers and their tests import Node's child process, file system, path, and test runner modules.
         "import/no-nodejs-modules": "off",
+        // The helpers and their tests prepare and read test directories with synchronous file calls.
         "node/no-sync": "off",
+        // The helpers read the test run's runtime settings from process.env.
         "node/no-process-env": "off",
-        "import/no-relative-parent-imports": "off",
+        // Node's stream callbacks deliver Buffer chunks, which the helpers take as parameters.
         "typescript/prefer-readonly-parameter-types": [
           "error",
           {
             "ignoreInferredTypes": true,
-            "allow": [
-              {
-                "from": "package",
-                "package": "playwright-core",
-                "name": [
-                  "Page",
-                  "Locator",
-                  "Browser",
-                  "BrowserContext",
-                  "Route",
-                  "Request",
-                  "Response",
-                  "ElementHandle",
-                  "Frame",
-                  "APIRequestContext",
-                  "APIResponse",
-                  "BrowserContextOptions"
-                ]
-              },
-              {
-                "from": "package",
-                "package": "playwright",
-                "name": ["TestInfo"]
-              },
-              {
-                "from": "lib",
-                "name": [
-                  "HTMLElement",
-                  "HTMLImageElement",
-                  "HTMLButtonElement",
-                  "Element",
-                  "SVGElement",
-                  "HTMLFormElement",
-                  "HTMLInputElement",
-                  "HTMLTextAreaElement",
-                  "MessageEvent",
-                  "Promise",
-                  "ReadonlyMap"
-                ]
-              },
-              {
-                "from": "package",
-                "package": "@types/node",
-                "name": ["Buffer", "ChildProcess"]
-              },
-              {
-                "from": "file",
-                "name": ["IntegrityWorld", "ScheduledBackupWorld"]
-              }
-            ]
+            "allow": [{ "from": "package", "package": "@types/node", "name": ["Buffer"] }]
           }
         ],
+        // A separate type-only import is the form that import/consistent-type-specifier-style asks for.
         "eslint/no-duplicate-imports": [
           "error",
           {
@@ -758,107 +711,51 @@
       }
     },
     {
+      // (c) it bans the platform the code runs on, scoped here to the test-data cleanup modules that run under Node.
       "files": ["libs/ts-test-support/src/cleanup/**"],
       "rules": {
+        // The cleanup modules and their tests use Node's file system and path modules.
         "import/no-nodejs-modules": "off",
-        "node/no-sync": "off",
-        "node/no-process-env": "off"
+        // The cleanup modules and their tests create and write files with synchronous calls.
+        "node/no-sync": "off"
       }
     },
     {
+      // (c) it bans the platform the code runs on, scoped here to the Codex fixture runner modules that run under Node.
       "files": ["libs/ts-test-support/src/codex/codex_fixture_*"],
       "rules": {
+        // The fixture runner imports Node's file system and readline modules to read its replies and its stdin.
+        "import/no-nodejs-modules": "off",
+        // The fixture runner reads its replies file with a synchronous call.
+        "node/no-sync": "off",
+        // The fixture runner reads BNEST_DEPLOY_SLOT from process.env, which its tests set for each run.
+        "node/no-process-env": "off",
+        // The fixture runner ends its own process with exit codes, such as RUNNER_GONE_STATUS.
         "unicorn/no-process-exit": "off",
+        // The runner and its tests load the fixture modules by their snake_case paths.
         "unicorn/filename-case": [
           "error",
           {
             "case": "snakeCase"
           }
-        ],
-        "import/no-nodejs-modules": "off",
-        "node/no-sync": "off",
-        "node/no-process-env": "off"
+        ]
       }
     },
     {
+      // (c) it bans the platform the code runs on, scoped here to the Codex fixture runner test that runs under Node.
       "files": ["libs/ts-test-support/src/codex/codex-fixture-runner.test.mts"],
-      "env": {
-        "browser": true
-      },
       "rules": {
+        // The test starts the fixture runner with node:child_process and reads its files with node:fs.
         "import/no-nodejs-modules": "off",
+        // The test reads the replies file with a synchronous call.
         "node/no-sync": "off",
+        // The test passes a copy of process.env to the runner it starts.
         "node/no-process-env": "off",
-        "import/no-relative-parent-imports": "off",
+        // Node's child process stream delivers Buffer chunks to its data callback.
         "typescript/prefer-readonly-parameter-types": [
           "error",
           {
-            "ignoreInferredTypes": true,
-            "allow": [
-              {
-                "from": "package",
-                "package": "playwright-core",
-                "name": [
-                  "Page",
-                  "Locator",
-                  "Browser",
-                  "BrowserContext",
-                  "Route",
-                  "Request",
-                  "Response",
-                  "ElementHandle",
-                  "Frame",
-                  "APIRequestContext",
-                  "APIResponse",
-                  "BrowserContextOptions"
-                ]
-              },
-              {
-                "from": "package",
-                "package": "playwright",
-                "name": ["TestInfo"]
-              },
-              {
-                "from": "lib",
-                "name": [
-                  "HTMLElement",
-                  "HTMLImageElement",
-                  "HTMLButtonElement",
-                  "Element",
-                  "SVGElement",
-                  "HTMLFormElement",
-                  "HTMLInputElement",
-                  "HTMLTextAreaElement",
-                  "MessageEvent",
-                  "Promise",
-                  "ReadonlyMap"
-                ]
-              },
-              {
-                "from": "package",
-                "package": "@types/node",
-                "name": ["Buffer", "ChildProcess"]
-              },
-              {
-                "from": "file",
-                "name": ["IntegrityWorld", "ScheduledBackupWorld"]
-              }
-            ]
-          }
-        ],
-        "eslint/no-duplicate-imports": [
-          "error",
-          {
-            "allowSeparateTypeImports": true
-          }
-        ],
-        "unicorn/filename-case": [
-          "error",
-          {
-            "cases": {
-              "kebabCase": true,
-              "snakeCase": true
-            }
+            "allow": [{ "from": "package", "package": "@types/node", "name": ["Buffer"] }]
           }
         ]
       }
