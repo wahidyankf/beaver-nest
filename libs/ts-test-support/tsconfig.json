@@ -24,7 +24,8 @@
     "noUnusedParameters": true,
     "strict": true,
     "target": "ES2023",
-    "types": ["node"]
+    "types": ["node"],
+    "verbatimModuleSyntax": true
   },
   "include": ["src/**/*.mts", "src/**/*.mjs"],
   "exclude": ["src/cleanup/test-data-cleanup.d.mts"]
