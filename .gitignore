@@ -16,6 +16,13 @@ migrate_working_dir/
 /local-tmp/
 /generated-reports/
 
+# Pre-rename folders. Ignored build output left under them by an older checkout would otherwise show as
+# untracked after a pull, and release preflight (apps/bnest-web/tools/release-assertions.mjs) requires a clean
+# checkout. Remove these lines once no checkout still holds those folders.
+/apps/bnest-app/
+/apps/bnest-app-be-e2e/
+/apps/bnest-app-fe-e2e/
+
 # Every path scripts/muse-pi-guard/agent-policy.json protects, in any letter case, so that a
 # search which follows ignore rules returns none of them. Only the example
 # templates are tracked. Never re-include a protected path in a nested ignore file.

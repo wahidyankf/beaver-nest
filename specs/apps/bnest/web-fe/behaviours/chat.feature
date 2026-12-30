@@ -1585,6 +1585,7 @@ Feature: Beaver Nest chat
     Examples:
       | setup                                         | request                                                                                             | result                                              |
       | the repository holds its logo                 | the visitor requests the repository image "apps/bnest-web/priv/static/images/beaver-nest-logo.png" | the image response has status 200                   |
+      | the repository holds its logo                 | the visitor requests the repository image "apps/bnest-app/priv/static/images/beaver-nest-logo.png" | the image response has status 200                   |
       | the repository holds its logo                 | the visitor requests the repository image "docs/missing-logo.png"                                  | the image response is an empty not found response    |
       | a generated image "exec-served.png" is saved  | the visitor requests the generated image "exec-served.png"                                         | the image response has status 200                   |
       | no generated image is saved                   | the visitor requests the generated image "exec-absent.png"                                         | the image response is an empty not found response    |

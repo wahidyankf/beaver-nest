@@ -63,8 +63,11 @@ defmodule BnestApp.CodexChat do
   The repository image a Codex reply may show, as `{:ok, content_type, bytes}`, or `:error` for
   every refusal (ADR 002, Decision 2). `path` is the repository-relative path as decoded from the
   request. The path is checked before the port is asked for anything; the port's bytes are
-  checked for size and signature before they are returned. A `repository_images:` option
-  replaces the configured `:repository_images` adapter.
+  checked for size and signature before they are returned. A path under the pre-rename folder
+  `apps/bnest-app/` is also tried under `apps/bnest-web/`, so a reply saved before the rename keeps its
+  image. Every refusal on the requested path moves on to the next path, which then meets every
+  rule itself. A `repository_images:` option replaces the
+  configured `:repository_images` adapter.
   """
   @spec repository_image(String.t(), [{:repository_images, module()}]) ::
           {:ok, String.t(), binary()} | :error
@@ -74,13 +77,27 @@ defmodule BnestApp.CodexChat do
 
     max_bytes = RepositoryImage.max_bytes()
 
-    with {:ok, reference} <- RepositoryImage.reference(path),
-         {:ok, bytes} when byte_size(bytes) <= max_bytes <-
-           repository_images.read(reference, max_bytes),
+    with {:ok, references} <- RepositoryImage.references(path),
+         {:ok, bytes} <- read_first_reference(references, repository_images, max_bytes),
          {:ok, content_type} <- RepositoryImage.signature(bytes) do
       {:ok, content_type, bytes}
     else
       _refused -> :error
+    end
+  end
+
+  # The port answers {:error, :not_found} for every refusal, so any refusal moves on to the next
+  # reference, which then meets every rule itself. Bytes the port returns over the limit are refused.
+  defp read_first_reference([reference | rest], repository_images, max_bytes) do
+    case repository_images.read(reference, max_bytes) do
+      {:ok, bytes} when byte_size(bytes) <= max_bytes ->
+        {:ok, bytes}
+
+      {:error, :not_found} when rest != [] ->
+        read_first_reference(rest, repository_images, max_bytes)
+
+      _refused ->
+        :error
     end
   end
 

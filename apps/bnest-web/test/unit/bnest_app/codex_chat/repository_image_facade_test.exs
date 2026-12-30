@@ -7,7 +7,9 @@ defmodule BnestApp.CodexChat.RepositoryImageFacadeTest do
   alias BnestApp.Test.InMemory.RepositoryImages, as: InMemoryRepositoryImages
 
   @logo "apps/bnest-web/priv/static/images/beaver-nest-logo.png"
+  @old_logo "apps/bnest-app/priv/static/images/beaver-nest-logo.png"
   @png <<0x89, "PNG\r\n", 0x1A, "\n">> <> "synthetic image"
+  @renamed_png <<0x89, "PNG\r\n", 0x1A, "\n">> <> "renamed image"
 
   defmodule RaisingRepositoryImages do
     @moduledoc false
@@ -122,6 +124,48 @@ defmodule BnestApp.CodexChat.RepositoryImageFacadeTest do
 
     max_bytes = RepositoryImage.max_bytes()
     assert_received {:port_read, @logo, ^max_bytes}
+  end
+
+  test "reads an image named under the old apps/bnest-app folder from the renamed folder" do
+    InMemoryRepositoryImages.put_file(@logo, @png)
+
+    assert CodexChat.repository_image(@old_logo, repository_images: InMemoryRepositoryImages) ==
+             {:ok, "image/png", @png}
+  end
+
+  test "reads the requested path first, and the renamed one only when the requested file is absent" do
+    InMemoryRepositoryImages.put_file(@old_logo, @png)
+    InMemoryRepositoryImages.put_file(@logo, @renamed_png)
+
+    assert CodexChat.repository_image(@old_logo, repository_images: InMemoryRepositoryImages) ==
+             {:ok, "image/png", @png}
+  end
+
+  test "applies the size and signature checks to the renamed file too" do
+    too_large = @png <> :binary.copy(<<0>>, RepositoryImage.max_bytes())
+    InMemoryRepositoryImages.put_file(@logo, too_large)
+
+    assert CodexChat.repository_image(@old_logo, repository_images: InMemoryRepositoryImages) ==
+             :error
+
+    InMemoryRepositoryImages.put_file(@logo, "<html>not an image</html>")
+
+    assert CodexChat.repository_image(@old_logo, repository_images: InMemoryRepositoryImages) ==
+             :error
+  end
+
+  test "refuses traversal and denied segments behind the old prefix before the port reads anything" do
+    for path <- [
+          "apps/bnest-app/../../config/secret.png",
+          "apps/bnest-app/../bnest-web/priv/static/images/beaver-nest-logo.png",
+          "apps/bnest-app/data/prod/a.png",
+          "apps/bnest-app/.env/beaver-nest-logo.png",
+          "apps/bnest-app/Data/prod/a.png"
+        ] do
+      assert CodexChat.repository_image(path, repository_images: RaisingRepositoryImages) ==
+               :error,
+             "accepted #{inspect(path)}"
+    end
   end
 
   test "refuses bytes over the limit even when the port returns them" do

@@ -4,8 +4,9 @@ defmodule BnestApp.CodexChat.Domain.RepositoryImage do
   which bytes are a raster image, and how large a file may be (ADR 002, Decision 2). Pure: no
   file or process access.
 
-  `reference/1` is rule 1 and `signature/1` is rule 4. The containment and size checks that
-  need the file system (rules 2 and 3) live in the file adapter.
+  `reference/1` is rule 1 and `signature/1` is rule 4. `references/1` adds the path a reply saved before
+  the rename to `apps/bnest-web/` names: the old `apps/bnest-app/` folder is tried after the requested path.
+  The containment and size checks that need the file system (rules 2 and 3) live in the file adapter.
   """
 
   @max_bytes 5 * 1024 * 1024
@@ -29,6 +30,18 @@ defmodule BnestApp.CodexChat.Domain.RepositoryImage do
   def reference(path), do: path |> drop_leading_dot_slash() |> validate()
 
   @doc """
+  The references to try for a path, in order: the path itself, then, for a path under `apps/bnest-app/`,
+  the same path under `apps/bnest-web/`. Each one passed `reference/1`, so the renamed one meets the same
+  rules; a path refused by `reference/1` yields no candidates at all.
+  """
+  @spec references(String.t()) :: {:ok, [String.t(), ...]} | :error
+  def references(path) do
+    with {:ok, reference} <- reference(path) do
+      {:ok, [reference | renamed_reference(reference)]}
+    end
+  end
+
+  @doc """
   Returns the media type of bytes that start with a raster signature: PNG, JPEG, GIF87a or
   GIF89a, or a WebP container (`RIFF` size `WEBP`). Anything else, including SVG, HTML and
   text, is refused, whatever its file name says.
@@ -44,6 +57,9 @@ defmodule BnestApp.CodexChat.Domain.RepositoryImage do
   @doc "The largest repository image served, in bytes (5 MiB)."
   @spec max_bytes() :: pos_integer()
   def max_bytes, do: @max_bytes
+
+  defp renamed_reference("apps/bnest-app/" <> rest), do: ["apps/bnest-web/" <> rest]
+  defp renamed_reference(_reference), do: []
 
   defp drop_leading_dot_slash("./" <> path), do: path
   defp drop_leading_dot_slash(path), do: path

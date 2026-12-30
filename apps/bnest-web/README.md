@@ -638,7 +638,9 @@ belong in representative evals with outcome-based graders.
   and model discovery. The repository image rules for chat replies are the pure `Domain.RepositoryImage` (path syntax,
   content signature and size limit); `Ports.RepositoryImages` reads the files, and `Adapters.RepositoryImageFiles`
   serves them from the configured working directory after refusing symbolic links below it. The facade is
-  `BnestApp.CodexChat.repository_image/1`. The photos a visitor attaches to a message follow the same split: the pure
+  `BnestApp.CodexChat.repository_image/1`. A path under the pre-rename folder `apps/bnest-app/` is also tried under
+  `apps/bnest-web/`, so a reply saved before the rename keeps its image. The photos a visitor attaches to a message
+  follow the same split: the pure
   `Domain.Attachment` holds the limits, the byte checks, the photo ids and the refusal wording; `Ports.AttachmentStore`
   writes, reads, deletes and prunes the files; and `Adapters.AttachmentFiles` keeps them under the `codex-attachments`
   folder beside the database, in one directory per owner (named by the SHA-256 of the owner's id), with `lstat` checks
