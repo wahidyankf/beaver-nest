@@ -1,4 +1,4 @@
 {
-  "elixirLS.projectDir": "apps/bnest-app",
+  "elixirLS.projectDir": "apps/bnest-web",
   "elixirLS.mixEnv": "dev"
 }

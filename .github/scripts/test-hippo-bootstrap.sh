@@ -59,7 +59,7 @@ grep -Fq 'drain or' "$resource_rule"
 tier_findings=$(git -C "$repository_root" grep -n -E \
 	'\./hippo run --class (ephemeral|service|transactional)' -- \
 	. ':(exclude).github/scripts/test-hippo-bootstrap.sh' \
-	':(exclude)apps/bnest-app/test/unit/behaviour/development_commands_test.exs' | \
+	':(exclude)apps/bnest-web/test/unit/behaviour/development_commands_test.exs' | \
 	grep -v -- '--resource-tier' || true)
 if [ -n "$tier_findings" ]; then
 	printf '%s\n%s\n' 'HIPPO commands missing --resource-tier:' "$tier_findings" >&2

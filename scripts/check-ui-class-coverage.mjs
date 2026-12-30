@@ -5,14 +5,14 @@
 // Usage: scripts/check-ui-class-coverage.mjs
 //
 // Bound (documented, deliberate):
-//   templates: apps/bnest-app/lib/bnest_app_web/live/**/*.ex(.heex) and
-//     apps/bnest-app/lib/bnest_app_web/components/**/*.ex(.heex). Other
+//   templates: apps/bnest-web/lib/bnest_app_web/live/**/*.ex(.heex) and
+//     apps/bnest-web/lib/bnest_app_web/components/**/*.ex(.heex). Other
 //     templates (layouts outside components/, emails) are out of scope.
-//   definitions: apps/bnest-app/assets/css/*.css (the committed sources) plus
-//     the built bundle the tailwind rule in apps/bnest-app/config/config.exs
+//   definitions: apps/bnest-web/assets/css/*.css (the committed sources) plus
+//     the built bundle the tailwind rule in apps/bnest-web/config/config.exs
 //     writes (priv/static/assets/css/app.css). The bundle is required: Tailwind
 //     generates utilities into it from @source scans, so without it every
-//     utility would read as missing. Build it with `nx run bnest-app:assets:build`.
+//     utility would read as missing. Build it with `nx run bnest-web:assets:build`.
 //   extraction: `class="..."` literals, plus string literals inside
 //     `class={...}` (HEEx list/map forms). Interpolated fragments
 //     (`is-#{kind}`) and `@assign` passthroughs are dynamic by construction:
@@ -56,12 +56,12 @@ const splitPaths = (value) =>
 
 /** @type {string[]} */
 const defaultTemplates = [
-  "apps/bnest-app/lib/bnest_app_web/live",
-  "apps/bnest-app/lib/bnest_app_web/components",
+  "apps/bnest-web/lib/bnest_app_web/live",
+  "apps/bnest-web/lib/bnest_app_web/components",
 ].map((p) => path.join(root, p));
 
 /** @type {string[]} */
-const defaultCss = [path.join(root, "apps/bnest-app/assets/css")];
+const defaultCss = [path.join(root, "apps/bnest-web/assets/css")];
 
 /** @type {string[]} */
 const templates = process.env["UI_COVERAGE_TEMPLATES"]
@@ -75,7 +75,7 @@ const cssFiles = process.env["UI_COVERAGE_CSS"]
   : defaultCss;
 const bundle = process.env["UI_COVERAGE_BUNDLE"]
   ? path.resolve(root, process.env["UI_COVERAGE_BUNDLE"])
-  : path.join(root, "apps/bnest-app/priv/static/assets/css/app.css");
+  : path.join(root, "apps/bnest-web/priv/static/assets/css/app.css");
 const allowlistPath = process.env["UI_COVERAGE_ALLOWLIST"]
   ? path.resolve(root, process.env["UI_COVERAGE_ALLOWLIST"])
   : path.join(root, "scripts/ui-class-coverage-allowlist.txt");
@@ -254,8 +254,8 @@ if (existsSync(bundle)) {
   readDefinitions(bundle);
 } else {
   fail(
-    `bundle not found: ${rel(bundle)} (the tailwind rule in apps/bnest-app/config/config.exs writes it); ` +
-      `build it with \`nx run bnest-app:assets:build\` and re-run`,
+    `bundle not found: ${rel(bundle)} (the tailwind rule in apps/bnest-web/config/config.exs writes it); ` +
+      `build it with \`nx run bnest-web:assets:build\` and re-run`,
   );
 }
 if (process.exitCode) {

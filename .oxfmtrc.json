@@ -9,9 +9,9 @@
   "proseWrap": "preserve",
   "sortPackageJson": false,
   "ignorePatterns": [
-    "apps/bnest-app/assets/vendor/",
-    "apps/bnest-app/deps/",
-    "apps/bnest-app/_build/",
+    "apps/bnest-web/assets/vendor/",
+    "apps/bnest-web/deps/",
+    "apps/bnest-web/_build/",
     "**/*.feature.md",
     "specs/fixtures/",
     ".claude/agents/",

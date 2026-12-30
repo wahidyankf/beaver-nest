@@ -94,5 +94,5 @@ real room against in-process doubles.
 
 - The canonical rule: the Hexagonal Architecture standard, held by the command center.
 - Bnest's contexts and how they depend on each other: the component view in the
-  [backend architecture specification](../../specs/apps/bnest/app-be/architecture.md).
+  [backend architecture specification](../../specs/apps/bnest/web-be/architecture.md).
 - How a stack applies it: the Elixir and Phoenix LiveView standards, held by the command center.

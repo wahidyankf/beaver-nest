@@ -20,7 +20,7 @@ pnpm test                        # Phoenix unit suite
 Run other compute under one HIPPO boundary:
 
 ```sh
-./hippo run --class ephemeral --resource-tier standard --disk-path . -- pnpm exec nx run -p bnest-app -t test:quick
+./hippo run --class ephemeral --resource-tier standard --disk-path . -- pnpm exec nx run -p bnest-web -t test:quick
 ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
   ./rhino gate run --surface pull-request --base "$(git merge-base origin/main HEAD)" --head HEAD
 ```

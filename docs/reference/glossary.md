@@ -34,8 +34,8 @@ one exists, links to the document that owns the detail.
 
 ## Testing
 
-- **Behaviour corpus** — the complete set of `.feature` files under `specs/apps/bnest/app-be/behaviours/` and
-  `specs/apps/bnest/app-fe/behaviours/`, discovered recursively and treated as one body per root. A behaviour is
+- **Behaviour corpus** — the complete set of `.feature` files under `specs/apps/bnest/web-be/behaviours/` and
+  `specs/apps/bnest/web-fe/behaviours/`, discovered recursively and treated as one body per root. A behaviour is
   described once here, not once per test layer.
 - **Behaviour adapter** — a layer that binds the corpus to a runtime: Elixir unit and integration adapters in the
   application project, a browser adapter in the end-to-end project. An adapter that cannot drive a scenario is
