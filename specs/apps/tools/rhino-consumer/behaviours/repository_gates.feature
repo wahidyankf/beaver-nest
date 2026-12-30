@@ -57,14 +57,14 @@ Feature: Repository gates
     Examples:
       | path                          | suite          | value |
       | AGENTS.md                     | governed       | true  |
-      | specs/apps/bnest/app-be/behaviours/chat.feature | governed | true |
+      | specs/apps/bnest/web-be/behaviours/chat.feature | governed | true |
       | hippo                         | hippo_consumer | true  |
       | rhino                         | rhino_consumer | true  |
       | .github/workflows/pr-quality-gate.yml | all named | true |
-      | apps/bnest-app/src/unrelated.ts | none       | false |
+      | apps/bnest-web/src/unrelated.ts | none       | false |
 
   # Behaviour: BN-GATE-05
-  # Exemption(e2e): this workflow runs the E2E suites; alternative-proof: bnest-app:test:unit / The scheduled gates run at 06:00 and 18:00 WIB and run each end-to-end suite as its own job
+  # Exemption(e2e): this workflow runs the E2E suites; alternative-proof: bnest-web:test:unit / The scheduled gates run at 06:00 and 18:00 WIB and run each end-to-end suite as its own job
   @e2e-exempt
   Scenario: The scheduled gates run at 06:00 and 18:00 WIB and run each end-to-end suite as its own job
     Given the scheduled-quality-gates workflow declares cron 0 6,18 * * * with timezone Asia/Jakarta
@@ -95,13 +95,13 @@ Feature: Repository gates
   # Integration is bound by test/behaviour/verify.exs against a temp corpus holding one unbound scenario.
   # E2E is bound by construction for the E2E adapters: Playwright BDD fails on an undefined step, and
   # check-behaviour-compliance.mts has its own test.
-  # Exemption(integration): the corpus proof runs as a whole-file verify; alternative-proof: bnest-app:test:behaviour:verify
+  # Exemption(integration): the corpus proof runs as a whole-file verify; alternative-proof: bnest-web:behaviour:verify
   @integration-exempt
-  # Exemption(e2e): the bindings-coverage proof runs below every e2e boundary; e2e steps exercise the product while the proof that they cover the corpus is the verify run itself; alternative-proof: bnest-app:test:behaviour:verify / test:behaviour:verify proves the adapters cover the whole scenario corpus
+  # Exemption(e2e): the bindings-coverage proof runs below every e2e boundary; e2e steps exercise the product while the proof that they cover the corpus is the verify run itself; alternative-proof: bnest-web:behaviour:verify / behaviour:verify proves the adapters cover the whole scenario corpus
   @e2e-exempt
-  Scenario Outline: test:behaviour:verify proves the adapters cover the whole scenario corpus
+  Scenario Outline: behaviour:verify proves the adapters cover the whole scenario corpus
     Given the corpus and bindings are "<state>"
-    When test:behaviour:verify runs
+    When behaviour:verify runs
     Then it exits "<status>" and names the unbound scenario when one exists, refusing File, System or non-memory adapters in unit steps
 
     Examples:

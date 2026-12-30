@@ -7,7 +7,7 @@ purpose and direction connected to OSE Public. The application uses Phoenix Live
 with Codex. Working rules for coding agents are in [AGENTS.md](AGENTS.md).
 
 <p align="center">
-  <img src="./apps/bnest-app/priv/static/images/beaver-nest-512.png" alt="Beaver Nest logo" width="220">
+  <img src="./apps/bnest-web/priv/static/images/beaver-nest-512.png" alt="Beaver Nest logo" width="220">
 </p>
 
 ## The `ose-projects` repositories
@@ -62,7 +62,7 @@ Beaver Nest is in its first implementation stage.
   centralized chat/learning/theme records, and recoverable browser import.
 - Centralized records move from flat files into a private local SQLite database through a headless, checksum-verified
   migration
-  (`./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm exec nx run -p bnest-app -t
+  (`./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm exec nx run -p bnest-web -t
   storage:migrate -- --activate`).
   The stable pointer remains configuration at `~/.config/bnest/storage.json`, production data defaults to
   `~/bnest/data/prod/bnest.sqlite3`, and verified legacy flat files are retired only after the routed service proves the
@@ -116,7 +116,7 @@ To keep private HTTPS routing available independently from Phoenix, install Cadd
 endpoint through Tailscale without storing the machine-derived URL in the repository:
 
 ```sh
-BNEST_DEPLOY_ROOT=/machine-local/path pnpm exec nx run -p bnest-app -t proxy:install
+BNEST_DEPLOY_ROOT=/machine-local/path pnpm exec nx run -p bnest-web -t proxy:install
 pnpm run tailnet:up
 pnpm run tailnet:status
 ```
@@ -156,19 +156,19 @@ opens a fresh thread.
 ```sh
 pnpm test
 ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  pnpm exec nx run -p bnest-app -t test:integration
+  pnpm exec nx run -p bnest-web -t test:integration
 ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  pnpm exec nx run -p bnest-app -t test:behaviour:verify
+  pnpm exec nx run -p bnest-web -t behaviour:verify
 ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
-  pnpm exec nx run -p bnest-app -t test:behaviour:coverage
-pnpm exec nx run -p bnest-app-fe-e2e -t test:e2e -- --grep "An automatic LiveView reconnect preserves"
+  pnpm exec nx run -p bnest-web -t test:behaviour:coverage
+pnpm exec nx run -p bnest-web-fe-e2e -t test:e2e -- --grep "An automatic LiveView reconnect preserves"
 ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
   pnpm exec nx run -p rhino-consumer -t test:integration
 ```
 
 `pnpm test` runs the Phoenix unit suite through Nx. Executable unit and integration tests live in separate layer
 directories; public-boundary E2E tests live in dedicated Nx apps. Bnest's unit, integration, and browser adapters
-consume the same recursively discovered feature corpus; each project's `test:behaviour:verify` proves that the adapters
+consume the same recursively discovered feature corpus; each project's `behaviour:verify` proves that the adapters
 it owns bind that corpus completely, and `test:behaviour:coverage` statically checks the declared corpus with RHINO. Run
 only affected end-to-end cases during development. At 06:00 and 18:00 WIB, scheduled GitHub Actions runs the back-end
 E2E suite and each front-end browser project as separate jobs; integration runs on every pull request, and ExBdd's own
@@ -177,10 +177,10 @@ engine coverage runs in its own repository.
 ## Repository layout
 
 ```text
-apps/bnest-app/  Phoenix LiveView application
-apps/bnest-app-be-e2e/  Playwright E2E proving backend boundary behaviour (no reverse proxy)
-apps/bnest-app-fe-e2e/  Playwright E2E proving frontend/PWA behaviour (full Caddy rollout)
-apps/rhino-consumer/  Nx targets composing the pinned RHINO documentation gate
+apps/bnest-web/  Phoenix LiveView application
+apps/bnest-web-be-e2e/  Playwright E2E proving backend boundary behaviour (no reverse proxy)
+apps/bnest-web-fe-e2e/  Playwright E2E proving frontend/PWA behaviour (full Caddy rollout)
+scripts/rhino-consumer/  Nx targets composing the pinned RHINO documentation gate
 .muse/, .pi/  Agent-time guards for the Muse and Pi agents
 specs/apps/  Canonical application architecture and behaviour specifications
 data/        Ignored legacy production sources and isolated flat-file test fixtures

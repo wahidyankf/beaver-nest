@@ -1,5 +1,5 @@
 {
-  "extends": "../apps/bnest-app/tools/tsconfig.json",
+  "extends": "../apps/bnest-web/tools/tsconfig.json",
   "include": ["*.mjs"],
   "exclude": ["check-js-toolchain.mjs"]
 }

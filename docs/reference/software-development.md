@@ -6,16 +6,16 @@ in each project's README.
 
 ## Projects
 
-- **[bnest-app](../../apps/bnest-app/README.md)**
+- **[bnest-web](../../apps/bnest-web/README.md)**
   - Kind: app
   - Stacks: Elixir, Phoenix LiveView, JavaScript, TypeScript
-- **[bnest-app-be-e2e](../../apps/bnest-app-be-e2e/README.md)**
+- **[bnest-web-be-e2e](../../apps/bnest-web-be-e2e/README.md)**
   - Kind: app
   - Stacks: TypeScript
-- **[bnest-app-fe-e2e](../../apps/bnest-app-fe-e2e/README.md)**
+- **[bnest-web-fe-e2e](../../apps/bnest-web-fe-e2e/README.md)**
   - Kind: app
   - Stacks: TypeScript
-- **[rhino-consumer](../../apps/rhino-consumer/README.md)**
+- **[rhino-consumer](../../scripts/rhino-consumer/README.md)**
   - Kind: tooling
   - Stacks: Nx
 - **[public-safety](../../scripts/public-safety/README.md)**
@@ -31,5 +31,5 @@ in each project's README.
 ## Standards
 
 The command center holds the standards for these stacks, for type and boundary safety, for meaningful coverage, and for
-hexagonal architecture. [Hexagonal architecture](../explanation/hexagonal-architecture.md) explains how `bnest-app`
+hexagonal architecture. [Hexagonal architecture](../explanation/hexagonal-architecture.md) explains how `bnest-web`
 applies the last one.

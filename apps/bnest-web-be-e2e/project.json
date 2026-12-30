@@ -1,0 +1,135 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "bnest-web-be-e2e",
+  "projectType": "application",
+  "root": "apps/bnest-web-be-e2e",
+  "implicitDependencies": ["bnest-web"],
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          {
+            "command": "pnpm exec tsc --project apps/bnest-web-be-e2e/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          }
+        ],
+        "forwardAllArgs": false,
+        "parallel": false
+      }
+    },
+    "lint": {
+      "command": "pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware --report-unused-disable-directives apps/bnest-web-be-e2e"
+    },
+    "behaviour:verify": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*",
+        "{workspaceRoot}/specs/apps/bnest/web-be/behaviours/**/*.feature",
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/pnpm-lock.yaml"
+      ],
+      "outputs": ["{projectRoot}/.features-gen"],
+      "options": {
+        "commands": [
+          {
+            "command": "node --test apps/bnest-web-be-e2e/tools/behaviour-compliance.test.mts",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "node apps/bnest-web-be-e2e/tools/check-behaviour-compliance.mts",
+            "forwardAllArgs": false
+          }
+        ],
+        "forwardAllArgs": false,
+        "parallel": false
+      }
+    },
+    "test:behaviour:coverage": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/repo-config.yml",
+        "{workspaceRoot}/rhino",
+        "{workspaceRoot}/rhino.lock",
+        "{workspaceRoot}/specs/**/*"
+      ],
+      "options": {
+        "commands": [
+          {
+            "command": "./rhino behaviour coverage validate",
+            "forwardAllArgs": false
+          }
+        ],
+        "forwardAllArgs": false,
+        "parallel": false
+      }
+    },
+    "test:e2e": {
+      "command": "BNEST_BE_E2E_PORT=${BNEST_BE_E2E_PORT:-4030} ./hippo run --class ephemeral --resource-tier standard --disk-path . --lease-port ${BNEST_BE_E2E_PORT:-4030} --lease-owner be-e2e --lease-min 4030 --lease-max 4039 -- node apps/bnest-web-be-e2e/tools/run-e2e.mts",
+      "dependsOn": [
+        "behaviour:verify",
+        {
+          "projects": ["bnest-web"],
+          "target": "assets:build"
+        }
+      ],
+      "cache": false
+    },
+    "test:unit": {
+      "command": "node --test apps/bnest-web-be-e2e/tests/support/test-instance-paths.test.mts apps/bnest-web-be-e2e/tests/support/testing-control.test.mts apps/bnest-web-be-e2e/tests/support/testing-control-errors.test.mts apps/bnest-web-be-e2e/tests/support/test-runtime.test.mts apps/bnest-web-be-e2e/tests/support/browser-environment.test.mts apps/bnest-web-be-e2e/tests/support/run-base-leaks.test.mts apps/bnest-web-be-e2e/tests/support/shared-support-parity.test.mts apps/bnest-web-be-e2e/tests/support/test-instance-lifecycle.test.mts apps/bnest-web-be-e2e/tests/support/test-instance-lifecycle-state.test.mts apps/bnest-web-be-e2e/tests/support/instance-record-read.test.mts apps/bnest-web-be-e2e/tests/support/secondary-environment.test.mts apps/bnest-web-be-e2e/tests/support/flat-account-files.test.mts apps/bnest-web-be-e2e/tests/support/flat-import-count.test.mts apps/bnest-web-be-e2e/tests/support/subscriptions.test.mts apps/bnest-web-be-e2e/tests/support/backup-repository.test.mts apps/bnest-web-be-e2e/tests/support/delete-when-idle.test.mts apps/bnest-web-be-e2e/tests/support/instance-host-files.test.mts apps/bnest-web-be-e2e/tests/support/interrupted-import-check.test.mts apps/bnest-web-be-e2e/tests/support/graphql-decode.test.mts apps/bnest-web-be-e2e/tests/support/sqlite-migration-evidence.test.mts",
+      "cache": false
+    },
+    "test:quick": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          {
+            "command": "pnpm exec nx run -p bnest-web-be-e2e -t typecheck",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p bnest-web-be-e2e -t lint",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p bnest-web-be-e2e -t test:unit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p bnest-web-be-e2e -t behaviour:verify",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p bnest-web-be-e2e -t test:behaviour:coverage",
+            "forwardAllArgs": false
+          }
+        ],
+        "forwardAllArgs": false,
+        "parallel": false
+      },
+      "cache": false
+    },
+    "test:release-quick": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          {
+            "command": "pnpm exec nx run -p bnest-web-be-e2e -t typecheck",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p bnest-web-be-e2e -t lint",
+            "forwardAllArgs": false
+          }
+        ],
+        "forwardAllArgs": false,
+        "parallel": false
+      },
+      "cache": false
+    }
+  },
+  "tags": []
+}

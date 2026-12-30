@@ -1,0 +1,464 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "bnest-web",
+  "projectType": "application",
+  "root": "apps/bnest-web",
+  "targets": {
+    "assets:build": {
+      "command": "MIX_ENV=test mix assets.build",
+      "options": {
+        "cwd": "apps/bnest-web"
+      },
+      "cache": false
+    },
+    "dev": {
+      "command": "BNEST_STABLE=${BNEST_STABLE:-true} PORT=${BNEST_DEV_PORT:-4020} ../../hippo run --class service --resource-tier standard --disk-path ../.. --lease-port ${BNEST_DEV_PORT:-4020} --lease-owner development --lease-min 4020 --lease-max 4029 -- mix phx.server",
+      "options": {
+        "cwd": "apps/bnest-web"
+      },
+      "continuous": true,
+      "cache": false
+    },
+    "release:test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          {
+            "command": "node --test --test-skip-pattern=\"development commands integration: start serves the app on its loopback port\" tools/release-scenarios-*.test.mjs tools/continuity-contract.test.mjs tools/test-data-cleanup.test.mjs tools/test-data-cleanup-legacy.test.mjs",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "node --check tools/deployment.mjs",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "node --check tools/verify-liveview.mjs",
+            "forwardAllArgs": false
+          }
+        ],
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": false,
+        "parallel": false
+      },
+      "cache": false
+    },
+    "release:integration": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          {
+            "command": "node --test --test-name-pattern=integration tools/release-scenarios-*.test.mjs",
+            "forwardAllArgs": false
+          }
+        ],
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": false,
+        "parallel": false
+      },
+      "cache": false
+    },
+    "release:run": {
+      "command": "../../hippo run --class transactional --resource-tier standard --disk-path ../.. -- node tools/release.mjs",
+      "options": {
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": true
+      },
+      "cache": false
+    },
+    "tailnet:up": {
+      "command": "tailscale serve --bg --yes --https=443 --set-path=/ 4100",
+      "cache": false
+    },
+    "tailnet:status": {
+      "command": "tailscale serve status",
+      "cache": false
+    },
+    "tailnet:down": {
+      "command": "tailscale serve --https=443 --set-path=/ off",
+      "cache": false
+    },
+    "proxy:install": {
+      "command": "node tools/deployment.mjs proxy:install",
+      "options": {
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": false
+      },
+      "cache": false
+    },
+    "proxy:status": {
+      "command": "node tools/deployment.mjs proxy:status",
+      "options": {
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": false
+      },
+      "cache": false
+    },
+    "release:build": {
+      "command": "node tools/deployment.mjs release:build",
+      "options": {
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": false
+      },
+      "cache": false
+    },
+    "deploy:prepare": {
+      "command": "node tools/deployment.mjs deploy:prepare",
+      "options": {
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": true
+      },
+      "cache": false
+    },
+    "deploy:promote": {
+      "command": "node tools/deployment.mjs deploy:promote",
+      "options": {
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": true
+      },
+      "cache": false
+    },
+    "deploy:rollback": {
+      "command": "node tools/deployment.mjs deploy:rollback",
+      "options": {
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": false
+      },
+      "cache": false
+    },
+    "deploy:retire": {
+      "command": "node tools/deployment.mjs deploy:retire",
+      "options": {
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": true
+      },
+      "cache": false
+    },
+    "schema:audit": {
+      "command": "BNEST_STABLE=true MIX_ENV=dev mix bnest.schema.audit",
+      "options": {
+        "cwd": "apps/bnest-web"
+      },
+      "cache": false
+    },
+    "identity:benchmark": {
+      "command": "BNEST_STABLE=true MIX_ENV=dev mix bnest.identity.benchmark",
+      "options": {
+        "cwd": "apps/bnest-web"
+      },
+      "cache": false
+    },
+    "storage:migrate": {
+      "command": "BNEST_STABLE=true MIX_ENV=dev mix bnest.storage.migrate",
+      "options": {
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": true
+      },
+      "cache": false
+    },
+    "storage:relocate": {
+      "command": "BNEST_STABLE=true MIX_ENV=dev mix bnest.storage.relocate",
+      "options": {
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": true
+      },
+      "cache": false
+    },
+    "storage:retire": {
+      "command": "BNEST_STABLE=true MIX_ENV=dev mix bnest.storage.retire",
+      "options": {
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": true
+      },
+      "cache": false
+    },
+    "storage:purge-test-data": {
+      "command": "BNEST_STABLE=true MIX_ENV=dev mix bnest.storage.purge_test_data",
+      "options": {
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": true
+      },
+      "cache": false
+    },
+    "test-data:cleanup": {
+      "command": "node tools/test-data-cleanup.mjs",
+      "options": {
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": true
+      },
+      "cache": false
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          {
+            "command": "MIX_ENV=test mix compile --warnings-as-errors --force",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "MIX_ENV=test mix dialyzer --no-compile --format short",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec tsc --project assets/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec tsc --project assets/tsconfig.service-worker.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec tsc --project tools/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec tsc --project priv/codex/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec tsc --project test/support/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec tsc --project ../../scripts/tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec tsc --project ../../tsconfig.json --noEmit",
+            "forwardAllArgs": false
+          }
+        ],
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": false,
+        "parallel": false
+      },
+      "cache": false
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "inputs": ["default", "{workspaceRoot}/.oxlintrc.json"],
+      "options": {
+        "commands": [
+          {
+            "command": "mix format --check-formatted",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "mix credo --strict",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "cd ../.. && pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware --report-unused-disable-directives apps/bnest-web",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "mix deps.unlock --check-unused",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "mix hex.audit --check-unused-ignores",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "node --test tools/hex-audit-waivers.test.mjs",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "mix deps.audit",
+            "forwardAllArgs": false
+          }
+        ],
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": false,
+        "parallel": false
+      }
+    },
+    "test:unit:be": {
+      "command": "BNEST_TEST_LAYER=unit MIX_ENV=test mix do compile --warnings-as-errors + test --warnings-as-errors --no-start --cover test/unit",
+      "inputs": [
+        "default",
+        "{workspaceRoot}/specs/apps/bnest/web-be/behaviours/**/*.feature",
+        "{workspaceRoot}/specs/apps/bnest/web-fe/behaviours/**/*.feature"
+      ],
+      "options": {
+        "cwd": "apps/bnest-web"
+      },
+      "outputs": ["{projectRoot}/cover/unit"]
+    },
+    "test:unit:fe": {
+      "command": "pnpm exec vitest run --coverage",
+      "inputs": [
+        "default",
+        "{workspaceRoot}/specs/apps/bnest/web-fe/behaviours/**/*.feature"
+      ],
+      "options": {
+        "cwd": "apps/bnest-web/assets"
+      }
+    },
+    "test:unit:architecture": {
+      "command": "BNEST_TEST_LAYER=unit MIX_ENV=test mix test --no-start --warnings-as-errors test/integration/architecture",
+      "inputs": [
+        "default",
+        "{workspaceRoot}/specs/apps/bnest/web-be/behaviours/**/*.feature"
+      ],
+      "options": {
+        "cwd": "apps/bnest-web"
+      },
+      "cache": false
+    },
+    "test:unit": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "{workspaceRoot}/specs/apps/bnest/web-be/behaviours/**/*.feature",
+        "{workspaceRoot}/specs/apps/bnest/web-fe/behaviours/**/*.feature"
+      ],
+      "options": {
+        "commands": [
+          {
+            "command": "pnpm exec nx run -p bnest-web -t test:unit:be",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p bnest-web -t test:unit:fe",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p bnest-web -t release:test",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p bnest-web -t test:unit:architecture",
+            "forwardAllArgs": false
+          }
+        ],
+        "forwardAllArgs": false,
+        "parallel": false
+      },
+      "cache": false
+    },
+    "test:integration": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["test-data:cleanup"],
+      "options": {
+        "commands": [
+          {
+            "command": "tools/test-integration-denied.sh",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec vitest run --root assets --config vitest.integration.config.mts",
+            "forwardAllArgs": false
+          }
+        ],
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": false,
+        "parallel": false
+      },
+      "inputs": [
+        "default",
+        "{workspaceRoot}/specs/apps/bnest/web-be/behaviours/**/*.feature",
+        "{workspaceRoot}/specs/apps/bnest/web-fe/behaviours/**/*.feature"
+      ]
+    },
+    "test:live": {
+      "dependsOn": ["test-data:cleanup"],
+      "command": "BNEST_TEST_LAYER=integration MIX_ENV=test mix do compile --warnings-as-errors + test --warnings-as-errors --only ci-exempt --max-cases 1 test/integration/bnest_app/codex_chat/live_codex_test.exs",
+      "inputs": [
+        "default",
+        "{workspaceRoot}/specs/apps/bnest/web-be/behaviours/**/*.feature",
+        "{workspaceRoot}/specs/apps/bnest/web-fe/behaviours/**/*.feature"
+      ],
+      "options": {
+        "cwd": "apps/bnest-web"
+      },
+      "cache": false
+    },
+    "behaviour:verify": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "{workspaceRoot}/specs/apps/bnest/web-be/behaviours/**/*.feature",
+        "{workspaceRoot}/specs/apps/bnest/web-fe/behaviours/**/*.feature"
+      ],
+      "options": {
+        "commands": [
+          {
+            "command": "MIX_ENV=test mix run --no-start test/behaviour/verify.exs",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec vitest run test/behaviour/verify.ts --root assets --config vitest.config.mts --testNamePattern \"binding coverage\"",
+            "forwardAllArgs": false
+          }
+        ],
+        "cwd": "apps/bnest-web",
+        "forwardAllArgs": false,
+        "parallel": false
+      }
+    },
+    "test:behaviour:coverage": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/repo-config.yml",
+        "{workspaceRoot}/rhino",
+        "{workspaceRoot}/rhino.lock",
+        "{workspaceRoot}/specs/**/*"
+      ],
+      "options": {
+        "commands": [
+          {
+            "command": "./rhino behaviour coverage validate",
+            "forwardAllArgs": false
+          }
+        ],
+        "forwardAllArgs": false,
+        "parallel": false
+      }
+    },
+    "test:quick": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "{workspaceRoot}/specs/apps/bnest/web-be/behaviours/**/*.feature",
+        "{workspaceRoot}/specs/apps/bnest/web-fe/behaviours/**/*.feature"
+      ],
+      "options": {
+        "commands": [
+          {
+            "command": "pnpm exec nx run -p bnest-web -t typecheck",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p bnest-web -t lint",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p bnest-web -t test:unit",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p bnest-web -t behaviour:verify",
+            "forwardAllArgs": false
+          },
+          {
+            "command": "pnpm exec nx run -p bnest-web -t test:behaviour:coverage",
+            "forwardAllArgs": false
+          }
+        ],
+        "forwardAllArgs": false,
+        "parallel": false
+      },
+      "cache": false
+    },
+    "format": {
+      "command": "mix format --check-formatted",
+      "options": {
+        "cwd": "apps/bnest-web"
+      }
+    }
+  },
+  "tags": []
+}

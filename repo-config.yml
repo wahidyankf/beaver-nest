@@ -108,29 +108,29 @@ policies:
   # Playwright BDD steps and the two bootstrap scripts. ExBdd and the Vitest binder are not listed.
   behaviour:
     corpus:
-      - specs/apps/bnest/app-be/behaviours
-      - specs/apps/bnest/app-fe/behaviours
+      - specs/apps/bnest/web-be/behaviours
+      - specs/apps/bnest/web-fe/behaviours
       - specs/apps/tools/hippo-consumer/behaviours
       - specs/apps/tools/rhino-consumer/behaviours
     fixtures:
       - specs/fixtures
     levels:
       unit:
-        - apps/bnest-app/test/unit/**/*.exs
-        - apps/bnest-app/assets/test/behaviour/**/*.ts
-        - apps/bnest-app/assets/test/unit/**/*.test.ts
+        - apps/bnest-web/test/unit/**/*.exs
+        - apps/bnest-web/assets/test/behaviour/**/*.ts
+        - apps/bnest-web/assets/test/unit/**/*.test.ts
       integration:
-        - apps/bnest-app/test/integration/**/*.exs
-        - apps/bnest-app/assets/test/integration/**/*.test.ts
-        - apps/bnest-app-fe-e2e/tests/integration/**/*.ts
+        - apps/bnest-web/test/integration/**/*.exs
+        - apps/bnest-web/assets/test/integration/**/*.test.ts
+        - apps/bnest-web-fe-e2e/tests/integration/**/*.ts
         - .github/scripts/test-hippo-bootstrap.sh
         - .github/scripts/test-rhino-bootstrap.sh
       e2e:
-        - apps/bnest-app-be-e2e/tests/steps/**/*.ts
-        - apps/bnest-app-fe-e2e/tests/steps/**/*.ts
+        - apps/bnest-web-be-e2e/tests/steps/**/*.ts
+        - apps/bnest-web-fe-e2e/tests/steps/**/*.ts
     whole-file:
-      - apps/bnest-app-be-e2e/tests/steps/**/*.ts
-      - apps/bnest-app-fe-e2e/tests/steps/**/*.ts
+      - apps/bnest-web-be-e2e/tests/steps/**/*.ts
+      - apps/bnest-web-fe-e2e/tests/steps/**/*.ts
       - .github/scripts/test-hippo-bootstrap.sh
       - .github/scripts/test-rhino-bootstrap.sh
   governance:
@@ -465,7 +465,7 @@ gates:
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
-          - { literal: bnest-app }
+          - { literal: bnest-web }
           - { literal: -t }
           - { literal: format }
       run-on:
@@ -535,7 +535,7 @@ gates:
           reason: "C6: the repository contract that pre-push used to run now runs at pull-request."
     # Per-project and per-level test entries. The pull-request workflow runs each
     # one in its own parallel job, selected with `--entry`.
-    - id: test-quick-bnest-app
+    - id: test-quick-bnest-web
       type: check
       command:
         executable: pnpm
@@ -544,13 +544,13 @@ gates:
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
-          - { literal: bnest-app }
+          - { literal: bnest-web }
           - { literal: -t }
           - { literal: test:quick }
       run-on:
         pull-request:
           reason: "C8: each project's quick suite runs in its own parallel pull-request job."
-    - id: test-quick-bnest-app-be-e2e
+    - id: test-quick-bnest-web-be-e2e
       type: check
       command:
         executable: pnpm
@@ -559,13 +559,13 @@ gates:
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
-          - { literal: bnest-app-be-e2e }
+          - { literal: bnest-web-be-e2e }
           - { literal: -t }
           - { literal: test:quick }
       run-on:
         pull-request:
           reason: "C8: each project's quick suite runs in its own parallel pull-request job."
-    - id: test-quick-bnest-app-fe-e2e
+    - id: test-quick-bnest-web-fe-e2e
       type: check
       command:
         executable: pnpm
@@ -574,7 +574,7 @@ gates:
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
-          - { literal: bnest-app-fe-e2e }
+          - { literal: bnest-web-fe-e2e }
           - { literal: -t }
           - { literal: test:quick }
       run-on:
@@ -601,7 +601,7 @@ gates:
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
-          - { literal: bnest-app-be-e2e }
+          - { literal: bnest-web-be-e2e }
           - { literal: -t }
           - { literal: test:e2e }
           - { literal: -- }
@@ -617,7 +617,7 @@ gates:
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
-          - { literal: bnest-app-fe-e2e }
+          - { literal: bnest-web-fe-e2e }
           - { literal: -t }
           - { literal: test:e2e }
           - { literal: -- }
@@ -634,7 +634,7 @@ gates:
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
-          - { literal: bnest-app-fe-e2e }
+          - { literal: bnest-web-fe-e2e }
           - { literal: -t }
           - { literal: test:e2e }
           - { literal: -- }
@@ -651,7 +651,7 @@ gates:
           - { literal: nx }
           - { literal: run }
           - { literal: -p }
-          - { literal: bnest-app-fe-e2e }
+          - { literal: bnest-web-fe-e2e }
           - { literal: -t }
           - { literal: test:e2e }
           - { literal: -- }
@@ -664,20 +664,20 @@ extensions:
   # The stack packs convention defines this inventory; each project names the stacks it uses.
   software-development:
     projects:
-      bnest-app:
-        path: apps/bnest-app
+      bnest-web:
+        path: apps/bnest-web
         kind: app
         stacks: [elixir, phoenix-liveview, javascript, typescript]
-      bnest-app-be-e2e:
-        path: apps/bnest-app-be-e2e
+      bnest-web-be-e2e:
+        path: apps/bnest-web-be-e2e
         kind: app
         stacks: [typescript]
-      bnest-app-fe-e2e:
-        path: apps/bnest-app-fe-e2e
+      bnest-web-fe-e2e:
+        path: apps/bnest-web-fe-e2e
         kind: app
         stacks: [typescript]
       rhino-consumer:
-        path: apps/rhino-consumer
+        path: scripts/rhino-consumer
         kind: tooling
         stacks: [nx]
       repo-scripts:

@@ -72,13 +72,13 @@ jobs:
         run: ./hippo run --class transactional --resource-tier standard --disk-path . -- bash scripts/install-beam-tools.sh
 
       - name: Install Phoenix dependencies
-        run: ./hippo run --class transactional --resource-tier standard --cwd apps/bnest-app --disk-path apps/bnest-app -- mix deps.get
+        run: ./hippo run --class transactional --resource-tier standard --cwd apps/bnest-web --disk-path apps/bnest-web -- mix deps.get
 
       # The UI class gate reads the built Tailwind bundle, so the shipped stylesheet is
-      # built first. The build runs `MIX_ENV=test mix assets.build` in apps/bnest-app,
+      # built first. The build runs `MIX_ENV=test mix assets.build` in apps/bnest-web,
       # so it needs the Elixir toolchain and the Phoenix dependencies installed above.
       - name: Build the shipped stylesheet bundle
-        run: ./hippo run --class ephemeral --resource-tier standard --disk-path . -- pnpm exec nx run bnest-app:assets:build
+        run: ./hippo run --class ephemeral --resource-tier standard --disk-path . -- pnpm exec nx run bnest-web:assets:build
 
       # The `rhino-bootstrap-lint` entry lints the RHINO bootstrap. Pinned to the version this
       # workstation runs: the runner image ships an older ShellCheck that emits SC2015 for
@@ -178,7 +178,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [bnest-app, bnest-app-be-e2e, bnest-app-fe-e2e]
+        project: [bnest-web, bnest-web-be-e2e, bnest-web-fe-e2e]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
@@ -198,7 +198,7 @@ jobs:
         run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
       - name: Set up Erlang and Elixir
-        if: matrix.project == 'bnest-app'
+        if: matrix.project == 'bnest-web'
         uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
           otp-version: "29.2"
@@ -208,29 +208,29 @@ jobs:
           install-rebar: false
 
       - name: Build the pinned Hex and Rebar tools
-        if: matrix.project == 'bnest-app'
+        if: matrix.project == 'bnest-web'
         run: ./hippo run --class transactional --resource-tier standard --disk-path . -- bash scripts/install-beam-tools.sh
 
       - name: Install Phoenix dependencies
-        if: matrix.project == 'bnest-app'
-        run: ./hippo run --class transactional --resource-tier standard --cwd apps/bnest-app --disk-path apps/bnest-app -- mix deps.get
+        if: matrix.project == 'bnest-web'
+        run: ./hippo run --class transactional --resource-tier standard --cwd apps/bnest-web --disk-path apps/bnest-web -- mix deps.get
 
       # `test:quick` runs `mix dialyzer`, which rebuilds its PLT from the whole OTP
       # and dependency set on a cold runner. The key tracks the exact toolchain and
       # dependency set the PLT is derived from.
       - name: Cache the Dialyzer PLT
-        if: matrix.project == 'bnest-app'
+        if: matrix.project == 'bnest-web'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: apps/bnest-app/_build/test/*.plt*
-          key: plt-bnest-app-otp29.2-ex1.20.5-${{ hashFiles('apps/bnest-app/mix.lock') }}
+          path: apps/bnest-web/_build/test/*.plt*
+          key: plt-bnest-web-otp29.2-ex1.20.5-${{ hashFiles('apps/bnest-web/mix.lock') }}
           restore-keys: |
-            plt-bnest-app-otp29.2-ex1.20.5-
+            plt-bnest-web-otp29.2-ex1.20.5-
 
       # The fe-e2e unit target launches Chromium under the denial wrapper, as the
       # integration job does (see that job for the reason).
       - name: Prepare network denial
-        if: matrix.project == 'bnest-app-fe-e2e'
+        if: matrix.project == 'bnest-web-fe-e2e'
         run: |
           set -eu
           sudo apt-get update
@@ -239,7 +239,7 @@ jobs:
           bwrap --unshare-net --bind / / --proc /proc --dev /dev true
 
       - name: Install Chromium and system dependencies
-        if: matrix.project == 'bnest-app-fe-e2e'
+        if: matrix.project == 'bnest-web-fe-e2e'
         run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm exec playwright install --with-deps chromium
 
       - name: Run the project's quick suite
@@ -283,7 +283,7 @@ jobs:
         run: ./hippo run --class transactional --resource-tier standard --disk-path . -- bash scripts/install-beam-tools.sh
 
       - name: Install Phoenix dependencies
-        run: ./hippo run --class transactional --resource-tier standard --cwd apps/bnest-app --disk-path apps/bnest-app -- mix deps.get
+        run: ./hippo run --class transactional --resource-tier standard --cwd apps/bnest-web --disk-path apps/bnest-web -- mix deps.get
 
       - name: Install Chromium and system dependencies
         run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm exec playwright install --with-deps chromium
@@ -336,7 +336,7 @@ jobs:
 
       - name: Print failing scenarios from the run summary
         if: failure()
-        run: node scripts/e2e-failure-summary.mjs apps/bnest-app-fe-e2e/test-results/e2e-summary.json
+        run: node scripts/e2e-failure-summary.mjs apps/bnest-web-fe-e2e/test-results/e2e-summary.json
 
       - name: Upload end-to-end output on failure
         if: failure()
@@ -344,8 +344,8 @@ jobs:
         with:
           name: e2e-integration
           path: |
-            apps/bnest-app-fe-e2e/test-results/
-            apps/bnest-app-fe-e2e/playwright-report/
+            apps/bnest-web-fe-e2e/test-results/
+            apps/bnest-web-fe-e2e/playwright-report/
           retention-days: 2
           if-no-files-found: ignore
 
@@ -388,7 +388,7 @@ jobs:
         run: ./hippo run --class transactional --resource-tier standard --disk-path . -- bash scripts/install-beam-tools.sh
 
       - name: Install Phoenix dependencies
-        run: ./hippo run --class transactional --resource-tier standard --cwd apps/bnest-app --disk-path apps/bnest-app -- mix deps.get
+        run: ./hippo run --class transactional --resource-tier standard --cwd apps/bnest-web --disk-path apps/bnest-web -- mix deps.get
 
       - name: Verify the formatting entries
         env:

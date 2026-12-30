@@ -70,7 +70,7 @@ route_case() {
 route_case .claude/settings.json 'governed=false
 hippo_consumer=false
 rhino_consumer=false'
-route_case specs/apps/bnest/app-be/behaviours/authentication.feature 'governed=true
+route_case specs/apps/bnest/web-be/behaviours/authentication.feature 'governed=true
 hippo_consumer=false
 rhino_consumer=false'
 route_case repo-config.yml 'governed=true
@@ -97,7 +97,7 @@ rhino_consumer=true'
 route_case .github/workflows/pr-quality-gate.yml 'governed=true
 hippo_consumer=true
 rhino_consumer=true'
-route_case apps/bnest-app/src/unrelated.ts 'governed=false
+route_case apps/bnest-web/src/unrelated.ts 'governed=false
 hippo_consumer=false
 rhino_consumer=false'
 printf 'PR quality routing: %s passed, %s failed\n' "$pass" "$fail"

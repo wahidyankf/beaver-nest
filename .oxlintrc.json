@@ -139,17 +139,17 @@
       // The browser bundle, its Vitest tests under happy-dom, and the Playwright page callbacks run in a browser and
       // read browser globals. This sets the environment; it turns no rule off.
       "files": [
-        "apps/bnest-app/assets/js/**",
-        "apps/bnest-app/assets/test/**",
-        "apps/bnest-app/assets/types/**",
-        "apps/bnest-app-fe-e2e/tests/**",
-        "apps/bnest-app-be-e2e/tests/**"
+        "apps/bnest-web/assets/js/**",
+        "apps/bnest-web/assets/test/**",
+        "apps/bnest-web/assets/types/**",
+        "apps/bnest-web-fe-e2e/tests/**",
+        "apps/bnest-web-be-e2e/tests/**"
       ],
       "env": { "browser": true }
     },
     {
       // The service worker runs in the service-worker global scope. This sets the environment; it turns no rule off.
-      "files": ["apps/bnest-app/priv/static/service-worker.js"],
+      "files": ["apps/bnest-web/priv/static/service-worker.js"],
       "env": { "serviceworker": true },
       // (c) it bans the platform the code runs on, scoped here to the classic service-worker script.
       "rules": {
@@ -159,7 +159,7 @@
     },
     {
       // The Codex runners and the Codex fixture runners, which the Elixir app starts by path as child processes.
-      "files": ["apps/bnest-app/priv/codex/**", "apps/bnest-app/test/support/**"],
+      "files": ["apps/bnest-web/priv/codex/**", "apps/bnest-web/test/support/**"],
       // (c) it bans the platform the code runs on, scoped here to the runner processes.
       "rules": {
         // A runner ends its own process on EPIPE and with the fixture exit status that a test checks.
@@ -172,12 +172,12 @@
       // This repository's Node tooling: the release tool, the Codex runners, the Playwright suites and their runners,
       // and the Vitest configuration.
       "files": [
-        "apps/bnest-app/tools/**",
-        "apps/bnest-app/priv/codex/**",
-        "apps/bnest-app/test/support/**",
-        "apps/bnest-app/assets/vitest*.mts",
-        "apps/bnest-app-be-e2e/**",
-        "apps/bnest-app-fe-e2e/**"
+        "apps/bnest-web/tools/**",
+        "apps/bnest-web/priv/codex/**",
+        "apps/bnest-web/test/support/**",
+        "apps/bnest-web/assets/vitest*.mts",
+        "apps/bnest-web-be-e2e/**",
+        "apps/bnest-web-fe-e2e/**"
       ],
       // (c) it bans the platform the code runs on, scoped here to the Node tooling paths above.
       "rules": {
@@ -191,7 +191,7 @@
     },
     {
       // The Playwright suites: their step, support, and integration files, and the fe-e2e runner tools.
-      "files": ["apps/bnest-app-be-e2e/tests/**", "apps/bnest-app-fe-e2e/tests/**", "apps/bnest-app-fe-e2e/tools/**"],
+      "files": ["apps/bnest-web-be-e2e/tests/**", "apps/bnest-web-fe-e2e/tests/**", "apps/bnest-web-fe-e2e/tools/**"],
       // (b) it bans a language feature the code legitimately uses.
       "rules": {
         // Steps import ../support and the runner tools import ../tests, and the suites have no path alias.
@@ -247,7 +247,7 @@
       }
     },
     {
-      "files": ["apps/bnest-app-be-e2e/tests/steps/**", "apps/bnest-app-fe-e2e/tests/steps/**"],
+      "files": ["apps/bnest-web-be-e2e/tests/steps/**", "apps/bnest-web-fe-e2e/tests/steps/**"],
       "rules": {
         // playwright-bdd step builders like Given, When, Then, and BeforeStep are capitalised, not constructors.
         "eslint/new-cap": [
@@ -257,14 +257,14 @@
       }
     },
     {
-      "files": ["apps/bnest-app-fe-e2e/tests/**"],
+      "files": ["apps/bnest-web-fe-e2e/tests/**"],
       "rules": {
         // READMEs, docs, other steps, and Elixir and asset files name the snake_case step and support files by path.
         "unicorn/filename-case": ["error", { "cases": { "kebabCase": true, "snakeCase": true } }]
       }
     },
     {
-      "files": ["apps/bnest-app/assets/**"],
+      "files": ["apps/bnest-web/assets/**"],
       "rules": {
         // Phoenix names asset modules in snake_case, and Elixir, esbuild, and the tests load them by that path.
         "unicorn/filename-case": ["error", { "case": "snakeCase" }],
@@ -276,7 +276,7 @@
     },
     {
       // The Vitest unit, integration, and behaviour tests of the browser bundle.
-      "files": ["apps/bnest-app/assets/test/**"],
+      "files": ["apps/bnest-web/assets/test/**"],
       // (b) it bans a language feature the code legitimately uses.
       "rules": {
         // Tests import the code under test through ../../js, and the bundle has no path alias.
@@ -363,14 +363,14 @@
     {
       // The unit specs whose scenarios assert on a shipped file or start the shipped Node command.
       "files": [
-        "apps/bnest-app/assets/test/unit/backup_label_widths.test.ts",
-        "apps/bnest-app/assets/test/unit/chat_attachment_css_support.ts",
-        "apps/bnest-app/assets/test/unit/home_header_hero.test.ts",
-        "apps/bnest-app/assets/test/unit/phone_drawer_reach.test.ts",
-        "apps/bnest-app/assets/test/unit/proxy_commands.test.ts",
-        "apps/bnest-app/assets/test/unit/service_worker.test.ts",
-        "apps/bnest-app/assets/test/unit/service_worker_support.ts",
-        "apps/bnest-app/assets/test/unit/caddy_configuration.test.ts"
+        "apps/bnest-web/assets/test/unit/backup_label_widths.test.ts",
+        "apps/bnest-web/assets/test/unit/chat_attachment_css_support.ts",
+        "apps/bnest-web/assets/test/unit/home_header_hero.test.ts",
+        "apps/bnest-web/assets/test/unit/phone_drawer_reach.test.ts",
+        "apps/bnest-web/assets/test/unit/proxy_commands.test.ts",
+        "apps/bnest-web/assets/test/unit/service_worker.test.ts",
+        "apps/bnest-web/assets/test/unit/service_worker_support.ts",
+        "apps/bnest-web/assets/test/unit/caddy_configuration.test.ts"
       ],
       // (c) it bans the platform the code runs on, scoped here to the specs that read shipped files under Node.
       "rules": {
@@ -383,10 +383,10 @@
     {
       // Playwright loads its configuration and the global teardown through their default exports.
       "files": [
-        "apps/bnest-app-be-e2e/playwright.config.mts",
-        "apps/bnest-app-be-e2e/tests/support/global-teardown.ts",
-        "apps/bnest-app-fe-e2e/playwright.config.mts",
-        "apps/bnest-app-fe-e2e/tests/support/global-teardown.ts"
+        "apps/bnest-web-be-e2e/playwright.config.mts",
+        "apps/bnest-web-be-e2e/tests/support/global-teardown.ts",
+        "apps/bnest-web-fe-e2e/playwright.config.mts",
+        "apps/bnest-web-fe-e2e/tests/support/global-teardown.ts"
       ],
       // (c) it bans the platform the code runs on, scoped here to the files the Playwright loader reads.
       "rules": {
@@ -396,15 +396,15 @@
     },
     {
       // The be-e2e runner tools, which start the suite's runtime and the shared test-data cleanup.
-      "files": ["apps/bnest-app-be-e2e/tools/**"],
+      "files": ["apps/bnest-web-be-e2e/tools/**"],
       // (b) it bans a language feature the code legitimately uses.
       "rules": {
-        // The runner imports ../tests/support and the bnest-app cleanup tool, and the workspace has no path alias.
+        // The runner imports ../tests/support and the bnest-web cleanup tool, and the workspace has no path alias.
         "import/no-relative-parent-imports": "off"
       }
     },
     {
-      "files": ["apps/bnest-app/assets/js/photo_format_checks.js"],
+      "files": ["apps/bnest-web/assets/js/photo_format_checks.js"],
       // (a) it contradicts another enabled rule or oxfmt.
       "rules": {
         // oxfmt lowercases hexadecimal digits, and this rule asks for uppercase ones.
@@ -417,7 +417,7 @@
       }
     },
     {
-      "files": ["apps/bnest-app/assets/types/phoenix_html.d.ts"],
+      "files": ["apps/bnest-web/assets/types/phoenix_html.d.ts"],
       // (a) it contradicts another enabled rule or oxfmt.
       "rules": {
         // The module declaration has no import or export, which the declaration-file rules require of an ambient stub.
@@ -427,10 +427,10 @@
     {
       // Vitest, the diagram engine loader, and the mermaid type declaration read these modules by their default export.
       "files": [
-        "apps/bnest-app/assets/vitest.config.mts",
-        "apps/bnest-app/assets/vitest.integration.config.mts",
-        "apps/bnest-app/assets/js/diagrams/elk_disabled.js",
-        "apps/bnest-app/assets/types/mermaid.d.ts"
+        "apps/bnest-web/assets/vitest.config.mts",
+        "apps/bnest-web/assets/vitest.integration.config.mts",
+        "apps/bnest-web/assets/js/diagrams/elk_disabled.js",
+        "apps/bnest-web/assets/types/mermaid.d.ts"
       ],
       // (c) it bans the platform the code runs on, scoped here to the modules a tool loads by default export.
       "rules": {
@@ -439,7 +439,7 @@
       }
     },
     {
-      "files": ["apps/bnest-app/assets/js/**"],
+      "files": ["apps/bnest-web/assets/js/**"],
       // (b) it bans a language feature the code legitimately uses.
       "rules": {
         // The bundle imports sibling directories through ../, and its esbuild alias is unknown to tsconfig and Vitest.
@@ -447,7 +447,7 @@
       }
     },
     {
-      "files": ["apps/bnest-app/assets/js/app.js"],
+      "files": ["apps/bnest-web/assets/js/app.js"],
       // (d) a layout, declaration-form, ordering, length, or description style rule: a contested style choice (rule 13).
       "rules": {
         // The Phoenix entry file wires every hook and module of the bundle, so it imports more than ten.
@@ -455,7 +455,7 @@
       }
     },
     {
-      "files": ["apps/bnest-app/assets/js/app.js"],
+      "files": ["apps/bnest-web/assets/js/app.js"],
       // (c) it bans the platform the code runs on, scoped here to the Phoenix bundle entry file.
       "rules": {
         // The entry file imports the stylesheet and topbar for their side effects, as the Phoenix bundle requires.
@@ -468,22 +468,22 @@
       // The Vitest suites that read shipped files or run under Node: the integration tests, the shared support, and the
       // behaviour runner, its support modules, and the steps that read a shipped file.
       "files": [
-        "apps/bnest-app/assets/test/integration/**",
-        "apps/bnest-app/assets/test/support/**",
-        "apps/bnest-app/assets/test/behaviour/support/**",
-        "apps/bnest-app/assets/test/behaviour/**/*support*.ts",
-        "apps/bnest-app/assets/test/behaviour/family_chat_phone_1.steps.ts",
-        "apps/bnest-app/assets/test/behaviour/family_chat_layout_1.steps.ts",
-        "apps/bnest-app/assets/test/behaviour/codex_layout.part1.steps.ts",
-        "apps/bnest-app/assets/test/behaviour/codex_layout.part8.steps.ts",
-        "apps/bnest-app/assets/test/behaviour/codex_layout.part5.steps.ts",
-        "apps/bnest-app/assets/test/behaviour/codex_composer_2.steps.ts",
-        "apps/bnest-app/assets/test/behaviour/codex_composer_3.steps.ts",
-        "apps/bnest-app/assets/test/behaviour/codex_composer_4.steps.ts",
-        "apps/bnest-app/assets/test/behaviour/codex_composer_5.steps.ts",
-        "apps/bnest-app/assets/test/behaviour/codex_sticky_1.steps.ts",
-        "apps/bnest-app/assets/test/behaviour/corpus_runner.ts",
-        "apps/bnest-app/assets/test/behaviour/verify.ts"
+        "apps/bnest-web/assets/test/integration/**",
+        "apps/bnest-web/assets/test/support/**",
+        "apps/bnest-web/assets/test/behaviour/support/**",
+        "apps/bnest-web/assets/test/behaviour/**/*support*.ts",
+        "apps/bnest-web/assets/test/behaviour/family_chat_phone_1.steps.ts",
+        "apps/bnest-web/assets/test/behaviour/family_chat_layout_1.steps.ts",
+        "apps/bnest-web/assets/test/behaviour/codex_layout.part1.steps.ts",
+        "apps/bnest-web/assets/test/behaviour/codex_layout.part8.steps.ts",
+        "apps/bnest-web/assets/test/behaviour/codex_layout.part5.steps.ts",
+        "apps/bnest-web/assets/test/behaviour/codex_composer_2.steps.ts",
+        "apps/bnest-web/assets/test/behaviour/codex_composer_3.steps.ts",
+        "apps/bnest-web/assets/test/behaviour/codex_composer_4.steps.ts",
+        "apps/bnest-web/assets/test/behaviour/codex_composer_5.steps.ts",
+        "apps/bnest-web/assets/test/behaviour/codex_sticky_1.steps.ts",
+        "apps/bnest-web/assets/test/behaviour/corpus_runner.ts",
+        "apps/bnest-web/assets/test/behaviour/verify.ts"
       ],
       // (c) it bans the platform the code runs on, scoped here to the test files that run under Node.
       "rules": {
@@ -494,7 +494,7 @@
       }
     },
     {
-      "files": ["apps/bnest-app/assets/test/behaviour/**"],
+      "files": ["apps/bnest-web/assets/test/behaviour/**"],
       "rules": {
         // A Gherkin step module registers its steps when it loads, so the corpus imports step modules for that effect.
         "import/no-unassigned-import": ["error", { "allow": ["**/*.steps"] }]
@@ -503,7 +503,7 @@
     {
       // Unit tests are hermetic (decision D10): no file system, process, network, clock, or randomness. These rules add
       // checks on top of the profile; they turn nothing off.
-      "files": ["apps/bnest-app/assets/test/unit/**/*.ts"],
+      "files": ["apps/bnest-web/assets/test/unit/**/*.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -684,17 +684,17 @@
       }
     }
   ],
-  // node_modules, worktrees, and local-tmp are not source. apps/bnest-app/assets/vendor holds third-party code that
+  // node_modules, worktrees, and local-tmp are not source. apps/bnest-web/assets/vendor holds third-party code that
   // this repository copies in unchanged, and deps, _build, the built static assets, and coverage reports are generated.
   "ignorePatterns": [
     "node_modules/**",
     "worktrees/**",
     "local-tmp/**",
     "specs/fixtures/**",
-    "apps/bnest-app/assets/vendor/**",
-    "apps/bnest-app/deps/**",
-    "apps/bnest-app/_build/**",
-    "apps/bnest-app/priv/static/assets/**",
+    "apps/bnest-web/assets/vendor/**",
+    "apps/bnest-web/deps/**",
+    "apps/bnest-web/_build/**",
+    "apps/bnest-web/priv/static/assets/**",
     "**/coverage/**",
     "cover/**",
     "tmp/**"
