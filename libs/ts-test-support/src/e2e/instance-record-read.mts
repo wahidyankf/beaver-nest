@@ -1,7 +1,7 @@
 // Pure helpers for the reads a test makes through a secondary `mix run -e` process (ADR 001, section 2). The Elixir
 // code names only a record kind and a user id that this module validates, so no test value reaches the code text
-// except those two checked values. Both E2E projects keep a byte-identical copy (shared-support-parity.test.mts), so
-// the read and its parser cannot drift apart.
+// except those two checked values. Both E2E projects import this one module, so the read and its parser cannot
+// drift apart.
 
 export type RecordKind = "account" | "chat" | "sifat_allah" | "theme";
 

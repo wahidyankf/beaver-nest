@@ -52,8 +52,8 @@ function fixtureOf(value: unknown): Fixture {
   };
 }
 
-// The same JSON file is read by the Elixir test. It lives in bnest-web so that
-// both implementations are pinned to one source of expected values.
+// The same JSON file, libs/ts-test-support/fixtures/test_instance_paths.json, is read by the
+// Elixir parity test, so both implementations are pinned to one source of expected values.
 const fixture = fixtureOf(
   JSON.parse(
     readFileSync(
