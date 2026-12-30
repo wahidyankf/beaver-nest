@@ -23,19 +23,39 @@ The OSV EEF-CVE-2026-133565 record reports OTP 29.2 despite its published fix. T
 and its referenced fix commit is an ancestor of that exact tag. The built runtime passes a packet bounds regression
 check. No CVE waiver is introduced for these toolchain pins.
 
-| Package           | Locked | Released   | Age (days) | Reason                                        |
-| ----------------- | ------ | ---------- | ---------- | --------------------------------------------- |
-| phoenix           | 1.8.18 | 2026-12-10 | 2          | Closes 3 advisories of 1.8.11                 |
-| phoenix_live_view | 1.2.17 | 2026-12-14 | 4          | Closes 3 advisories of 1.2.16                 |
-| absinthe          | 1.14.2 | 2026-12-11 | 7          | Closes 9 advisories of 1.12.0                 |
-| hpax              | 1.1.1  | 2026-12-11 | 1          | Closes 3 advisories of 1.0.4                  |
-| yaml_elixir       | 2.13.0 | 2026-12-03 | 9          | Closes 1 advisory of 2.12.2                   |
-| mdex              | 0.15.1 | 2026-12-04 | 8          | Closes 10 advisories of 0.14.6                |
-| mdex_native       | 0.3.6  | 2026-12-04 | 8          | Required by mdex 0.15.1                       |
-| mint              | 1.12.2 | 2026-12-28 | 1          | Closes 5 advisories of 1.10.2 and 1 of 1.12.0 |
+| Package                         | Locked  | Released   | Age (days) | Reason                                        |
+| ------------------------------- | ------- | ---------- | ---------- | --------------------------------------------- |
+| phoenix                         | 1.8.18  | 2026-12-10 | 2          | Closes 3 advisories of 1.8.11                 |
+| phoenix_live_view               | 1.2.17  | 2026-12-14 | 4          | Closes 3 advisories of 1.2.16                 |
+| absinthe                        | 1.14.2  | 2026-12-11 | 7          | Closes 9 advisories of 1.12.0                 |
+| hpax                            | 1.1.1   | 2026-12-11 | 1          | Closes 3 advisories of 1.0.4                  |
+| yaml_elixir                     | 2.13.0  | 2026-12-03 | 9          | Closes 1 advisory of 2.12.2                   |
+| mdex                            | 0.15.1  | 2026-12-04 | 8          | Closes 10 advisories of 0.14.6                |
+| mdex_native                     | 0.3.6   | 2026-12-04 | 8          | Required by mdex 0.15.1                       |
+| mint                            | 1.12.2  | 2026-12-28 | 1          | Closes 5 advisories of 1.10.2 and 1 of 1.12.0 |
+| minimatch                       | 11.0.25 | 2026-12-25 | 5          | Path C: GHSA-p9q2-3w37-w9wr, see below        |
+| @isaacs/nonrecursive-glob-match | 1.1.13  | 2026-12-25 | 5          | Path C: required by minimatch 11.0.25         |
+
+## Path C: minimatch 11.0.25 (2026-12-30)
+
+- Published: minimatch 11.0.25 on 2026-12-25 at 21:29Z, and `@isaacs/nonrecursive-glob-match` 1.1.13 on 2026-12-25 at
+  17:58Z. Ages in the table are counted on 2026-12-30.
+- Closes: GHSA-p9q2-3w37-w9wr (CVE-2026-162207, Medium), a superlinear CPU denial of service in minimatch 11.0.0 to
+  11.0.24.
+- Path C: no clean release is seven days old, so the release-age rule needs an exception.
+- Owner: approved minimatch 11.0.25 on 2026-12-30, until 2027-01-01T21:29Z.
+- Companion: `@isaacs/nonrecursive-glob-match` 1.1.13 is excluded only as the required dependency of that patch. The
+  owner did not approve it separately.
+- Removal: after 2027-01-01T21:29Z, remove both `minimumReleaseAgeExclude` entries in `pnpm-workspace.yaml` and the two
+  rows above.
+- Known residual: GHSA-j45f-28x4-x885 (Low, published 2026-12-29, affects 11.0.0 to 11.0.30, fixed in 11.0.31) still
+  applies to 11.0.25. `pnpm audit` does not report it at this time. This exception does not cover 11.0.31.
+  11.0.25 is not clean of all advisories.
 
 ## Advisory IDs
 
+- minimatch 11.0.0 to 11.0.30: GHSA-j45f-28x4-x885 (Low), still open on 11.0.25; fixed in 11.0.31.
+- minimatch 11.0.0 to 11.0.24: GHSA-p9q2-3w37-w9wr (CVE-2026-162207), closed by 11.0.25.
 - phoenix 1.8.11: EEF-CVE-2026-121807, EEF-CVE-2026-128361, EEF-CVE-2026-129344.
 - phoenix_live_view 1.2.9: EEF-CVE-2026-126334, EEF-CVE-2026-144442. Closed by 1.2.16, which 1.2.17 replaces.
 - phoenix_live_view 1.2.16: EEF-CVE-2026-134907, EEF-CVE-2026-144882, EEF-CVE-2026-147458.
@@ -62,13 +82,13 @@ check. No CVE waiver is introduced for these toolchain pins.
   release. Neither absinthe_plug nor absinthe_phoenix needed a bump.
 - minimatch 11.0.12 was kept for the ESLint lint tool on the owner's direction. That tool is gone with the move to
   oxlint, so the row is retired. The pnpm tree lifts minimatch 7.x to 10.x through an override to 11.0.10 (18 days),
-  which `pnpm audit` reports clean.
+  which `pnpm audit` reported clean. Superseded on 2026-12-30 by the 11.0.25 override (see Path C above).
 - The pnpm migration (2026-12-19) bumps nx to 23.3.0 (72 days), happy-dom to 21.0.4 (59 days), and vitest and
   @vitest/coverage-v8 to 5.0.5 (64 days), and sets `@types/node` to 26.6.5 (71 days). Overrides in
   `pnpm-workspace.yaml` lift transitive packages to the lowest release that closes every advisory `pnpm audit`
   reported: dompurify 3.5.0 (26 days), fast-uri 3.1.9 (60), js-yaml 4.3.2 (114), katex 0.18.2 (132), minimatch 11.0.10
-  (18), semver 7.8.6 (46), source-map-js 1.2.2 (79), undici 7.30.1 (64), vite 8.3.7 (39), and ws 8.23.0 (36). Ages are
-  counted on 2026-12-19; each is at least 14 days old, so none needs a waiver.
+  (18, since superseded), semver 7.8.6 (46), source-map-js 1.2.2 (79), undici 7.30.1 (64), vite 8.3.7 (39), and ws
+  8.23.0 (36). Ages are counted on 2026-12-19; each is at least 14 days old, so none needs a waiver.
 - The `es-toolkit` override to 1.53.1, added on 2026-12-23, closes GHSA-mc5p-3gj7-h877, which affects 1.26.0 up to but
   not including 1.53.1. 1.53.1 was published on 2026-10-30, so it was 54 days old and needs no waiver.
 - cross-spawn 7.1.1 was published on 2026-11-28 at 23:09 UTC. The owner's date rule accepts it, but by clock time it is
