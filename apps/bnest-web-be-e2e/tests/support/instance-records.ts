@@ -17,7 +17,7 @@ import { isRecord } from "../../../../libs/ts-test-support/src/e2e/json-object.m
 
 // Reads one of the current instance's records through production code, in a secondary `mix run -e` process
 // (ADR 001, section 2: reads that tests still make through Elixir stay on `mix run -e`, now instance-aware). The
-// expression and its parser live in instance-record-read.mts, which the FE project keeps identical.
+// expression and its parser live in the shared instance-record-read.mts, which the FE project also imports.
 
 export type {
   RecordKind,
