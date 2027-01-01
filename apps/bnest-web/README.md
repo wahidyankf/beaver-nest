@@ -75,7 +75,10 @@ Run project tasks from the repository root:
     `PATH`; none of them binds the Caddy admin port (2019).
   - `release:integration` runs only the integration-named tests, selected by name, including the excluded test.
 - **Run one deterministic release**
-  - Command: `pnpm exec nx run -p bnest-web -t release:run -- --revision <sha>`
+  - Command: `./hippo run --class transactional --resource-tier standard --disk-path . --
+    pnpm exec nx run -p bnest-web -t release:run -- --revision <sha>`
+  - Run from the repository root. The target holds no HIPPO admission of its own; the release runbook supplies the
+    transactional admission shown here.
 - **Start an inactive release slot**
   - Command: `pnpm exec nx run -p bnest-web -t deploy:prepare -- --slot green --revision <sha>`
 - **Gracefully promote a release slot**

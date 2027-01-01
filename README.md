@@ -121,11 +121,10 @@ pnpm run tailnet:up
 pnpm run tailnet:status
 ```
 
-A routine release runs `release:run` through the release runbook that the command center holds; do not stop Caddy or
-reconfigure Tailscale for normal deploys. Caddy stays bound to loopback while accepting the Host header forwarded by
-Tailscale Serve. Run
-`pnpm run tailnet:down` when private HTTPS access should be removed. The first `tailnet:up` may require tailnet approval
-for HTTPS certificates.
+A routine release runs `release:run` through the release runbook that the command center holds. The runbook wraps the
+target in a transactional `./hippo run` admission. Do not stop Caddy or reconfigure Tailscale for normal deploys. Caddy
+stays bound to loopback while accepting the Host header forwarded by Tailscale Serve. Run `pnpm run tailnet:down` when
+private HTTPS access should be removed. The first `tailnet:up` may require tailnet approval for HTTPS certificates.
 
 An explicitly isolated `BNEST_STABLE=false` server may recompile normal Elixir and HEEx changes and run asset watchers.
 The default stable server needs a restart for configuration, dependency, or supervision changes.
