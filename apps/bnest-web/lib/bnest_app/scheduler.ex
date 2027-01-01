@@ -238,7 +238,7 @@ defmodule BnestApp.Scheduler do
   @impl GenServer
   def handle_info({:tick, origin}, state) do
     dispatch(state.clock.(), dispatch_push?: origin != :boot)
-    if state.automatic?, do: Process.send_after(self(), {:tick, :interval}, @tick_ms)
+    _timer = if state.automatic?, do: Process.send_after(self(), {:tick, :interval}, @tick_ms)
     {:noreply, state}
   end
 

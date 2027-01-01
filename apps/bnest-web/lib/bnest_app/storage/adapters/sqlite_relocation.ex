@@ -58,9 +58,9 @@ defmodule BnestApp.Storage.Adapters.SqliteRelocation do
       rescue
         error ->
           SqliteCoordinator.stop()
-          File.rm(temporary)
-          File.rm(destination)
-          FileConfigStore.restore!(config)
+          _temporary_removed = File.rm(temporary)
+          _destination_removed = File.rm(destination)
+          _restored_config = FileConfigStore.restore!(config)
           SqliteCoordinator.ensure_started!(source)
           reraise error, __STACKTRACE__
       end
@@ -71,8 +71,8 @@ defmodule BnestApp.Storage.Adapters.SqliteRelocation do
     SqliteCoordinator.ensure_started!(source)
     source_proof = proof(SqliteRepo)
     ensure_integrity!(source_proof)
-    SqliteRepo.query!("PRAGMA wal_checkpoint(FULL)")
-    SqliteRepo.query!("VACUUM INTO ?", [temporary])
+    _checkpoint_rows = SqliteRepo.query!("PRAGMA wal_checkpoint(FULL)")
+    _vacuum_rows = SqliteRepo.query!("VACUUM INTO ?", [temporary])
     File.chmod!(temporary, 0o600)
 
     SqliteCoordinator.stop()

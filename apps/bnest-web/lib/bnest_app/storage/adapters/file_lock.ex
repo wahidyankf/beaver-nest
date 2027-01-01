@@ -24,12 +24,13 @@ defmodule BnestApp.Storage.Adapters.FileLock do
     exclusive = acquire_exclusive(deadline())
 
     try do
-      wait_for_shared_leases(deadline())
+      _drained = wait_for_shared_leases(deadline())
       fun.()
     after
-      exclusive
-      |> Path.join("owner")
-      |> File.rm()
+      _owner_removed =
+        exclusive
+        |> Path.join("owner")
+        |> File.rm()
 
       File.rmdir(exclusive)
     end
@@ -45,7 +46,7 @@ defmodule BnestApp.Storage.Adapters.FileLock do
       :ok = File.mkdir(lease)
 
       if File.exists?(exclusive_path()) do
-        File.rmdir(lease)
+        _lease_removed = File.rmdir(lease)
         retry!(:shared, deadline)
       else
         lease

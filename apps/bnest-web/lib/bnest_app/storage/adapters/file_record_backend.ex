@@ -212,7 +212,7 @@ defmodule BnestApp.Storage.Adapters.FileRecordBackend do
         _failure -> {:error, :atomic_replace_failed}
       end
 
-    if File.exists?(temporary), do: File.rm(temporary)
+    _temporary_removed = if File.exists?(temporary), do: File.rm(temporary)
     result
   end
 

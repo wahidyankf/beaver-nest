@@ -21,7 +21,7 @@ defmodule BnestApp.Storage.Adapters.SqliteMigration do
 
   @impl BnestApp.Storage.Ports.MigrationLedger
   def start_run!(run) do
-    SqliteRepo.insert_all("bnest_migration_runs", [run])
+    _inserted_runs = SqliteRepo.insert_all("bnest_migration_runs", [run])
     :ok
   end
 
@@ -54,10 +54,11 @@ defmodule BnestApp.Storage.Adapters.SqliteMigration do
 
   @impl BnestApp.Storage.Ports.MigrationLedger
   def put_item!(item) do
-    SqliteRepo.insert_all("bnest_migration_items", [item],
-      on_conflict: {:replace, [:source_sha256, :target_sha256, :outcome, :error_category]},
-      conflict_target: [:migration_id, :source_relative_path]
-    )
+    _inserted_items =
+      SqliteRepo.insert_all("bnest_migration_items", [item],
+        on_conflict: {:replace, [:source_sha256, :target_sha256, :outcome, :error_category]},
+        conflict_target: [:migration_id, :source_relative_path]
+      )
 
     :ok
   end
@@ -72,26 +73,27 @@ defmodule BnestApp.Storage.Adapters.SqliteMigration do
 
   @impl BnestApp.Storage.Ports.MigrationLedger
   def put_record!(classification, record, target_sha256, now) do
-    SqliteRepo.insert_all(
-      "bnest_records",
-      [
-        %{
-          record_type: classification.record_type,
-          record_key: classification.record_key,
-          owner_id: classification.owner_id,
-          schema_version: record["schemaVersion"],
-          revision: record["revision"],
-          payload_json: Jason.encode!(record),
-          payload_sha256: target_sha256,
-          inserted_at: now,
-          updated_at: now
-        }
-      ],
-      on_conflict:
-        {:replace,
-         [:owner_id, :schema_version, :revision, :payload_json, :payload_sha256, :updated_at]},
-      conflict_target: [:record_type, :record_key]
-    )
+    _inserted_records =
+      SqliteRepo.insert_all(
+        "bnest_records",
+        [
+          %{
+            record_type: classification.record_type,
+            record_key: classification.record_key,
+            owner_id: classification.owner_id,
+            schema_version: record["schemaVersion"],
+            revision: record["revision"],
+            payload_json: Jason.encode!(record),
+            payload_sha256: target_sha256,
+            inserted_at: now,
+            updated_at: now
+          }
+        ],
+        on_conflict:
+          {:replace,
+           [:owner_id, :schema_version, :revision, :payload_json, :payload_sha256, :updated_at]},
+        conflict_target: [:record_type, :record_key]
+      )
 
     :ok
   end
@@ -104,10 +106,11 @@ defmodule BnestApp.Storage.Adapters.SqliteMigration do
 
   @impl BnestApp.Storage.Ports.MigrationLedger
   def put_recovery_source!(recovery_source) do
-    SqliteRepo.insert_all("bnest_recovery_sources", [recovery_source],
-      on_conflict: :nothing,
-      conflict_target: [:owner_kind, :owner_key, :import_id]
-    )
+    _inserted_sources =
+      SqliteRepo.insert_all("bnest_recovery_sources", [recovery_source],
+        on_conflict: :nothing,
+        conflict_target: [:owner_kind, :owner_key, :import_id]
+      )
 
     :ok
   end
@@ -136,10 +139,10 @@ defmodule BnestApp.Storage.Adapters.SqliteMigration do
 
   @spec restore_rehearsal(String.t(), module()) :: boolean()
   def restore_rehearsal(destination_path, repo \\ SqliteRepo) do
-    File.rm(destination_path)
+    _stale_removed = File.rm(destination_path)
     {:ok, _result} = repo.query("VACUUM INTO ?", [destination_path])
     ok = File.exists?(destination_path)
-    File.rm(destination_path)
+    _rehearsal_removed = File.rm(destination_path)
     ok
   end
 end

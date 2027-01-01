@@ -20,7 +20,7 @@ defmodule BnestApp.Release.Migrations.PersistentSchedules do
   def apply_and_verify!(%DateTime{} = now) do
     with_repository(fn ->
       Storage.with_exclusive_lock(fn ->
-        Ecto.Migrator.run(SqliteRepo, migrations_path(), :up, all: true)
+        _applied_versions = Ecto.Migrator.run(SqliteRepo, migrations_path(), :up, all: true)
         reconcile_seed!(now)
         verify!()
       end)
@@ -84,32 +84,33 @@ defmodule BnestApp.Release.Migrations.PersistentSchedules do
       |> Policy.latest_slot(now)
       |> iso8601()
 
-    SqliteRepo.query!(
-      """
-      INSERT OR IGNORE INTO bnest_schedules (
-        schedule_key, handler_key, schedule_context, cadence, daily_at_utc, enabled,
-        expiration_kind, expires_at, max_occurrences, claimed_occurrences, expired_at,
-        next_run_at, revision, inserted_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      """,
-      [
-        @schedule_key,
-        "prod_sqlite_backup",
-        "admin_system",
-        "daily",
-        "19:00",
-        1,
-        "never",
-        nil,
-        nil,
-        0,
-        nil,
-        next_run_at,
-        1,
-        timestamp,
-        timestamp
-      ]
-    )
+    _seed_rows =
+      SqliteRepo.query!(
+        """
+        INSERT OR IGNORE INTO bnest_schedules (
+          schedule_key, handler_key, schedule_context, cadence, daily_at_utc, enabled,
+          expiration_kind, expires_at, max_occurrences, claimed_occurrences, expired_at,
+          next_run_at, revision, inserted_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+          @schedule_key,
+          "prod_sqlite_backup",
+          "admin_system",
+          "daily",
+          "19:00",
+          1,
+          "never",
+          nil,
+          nil,
+          0,
+          nil,
+          next_run_at,
+          1,
+          timestamp,
+          timestamp
+        ]
+      )
 
     :ok
   end
