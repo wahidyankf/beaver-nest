@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 
 // The part of a page the control wait reads. A Playwright Page satisfies it.
 export interface ControlledPage {
-  evaluate(pageFunction: () => unknown): Promise<unknown>;
+  readonly evaluate: (pageFunction: () => unknown) => Promise<unknown>;
 }
 
 /**
@@ -14,7 +14,7 @@ export interface ControlledPage {
  * @param {ControlledPage} page - The page under test.
  */
 export async function expectServiceWorkerControl(
-  page: ControlledPage,
+  page: Readonly<ControlledPage>,
 ): Promise<void> {
   await page.evaluate(async () => navigator.serviceWorker.ready);
   await expect
