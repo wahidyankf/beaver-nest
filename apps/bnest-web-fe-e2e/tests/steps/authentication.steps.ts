@@ -10,6 +10,7 @@ import { ensureCandidate } from "../support/candidate-pool";
 import { instanceIdentities } from "../support/instance-identities";
 import { candidatePort } from "../support/routed-rollout-env";
 import { restorePrimaryRoute } from "../support/routed-rollout";
+import { openLoginPage } from "../support/login-page.mts";
 
 // Trimmed from bnest-app-e2e's authentication.steps.ts to this project's
 // owned scenarios (unauthenticated redirect, logged-out home, the
@@ -148,8 +149,7 @@ Then(
 
 Given("an approved user account exists", async ({ page }) => {
   await page.context().clearCookies();
-  await page.goto("/login");
-  await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
+  await openLoginPage(page);
 });
 
 When("the user logs in with valid credentials", async ({ page }) => {
@@ -191,8 +191,7 @@ When(
       returnTo === "(empty)"
         ? "/login?return_to="
         : `/login?return_to=${encodeURIComponent(returnTo)}`;
-    await page.goto(target);
-    await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
+    await openLoginPage(page, target);
     const { admin } = instanceIdentities();
     await page.getByLabel("Username").fill(admin.username);
     await page.getByLabel("Password").fill(admin.password);
@@ -214,8 +213,7 @@ async function attemptLogin(
   password: string,
 ): Promise<void> {
   await page.context().clearCookies();
-  await page.goto("/login");
-  await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
+  await openLoginPage(page);
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Log in" }).click();

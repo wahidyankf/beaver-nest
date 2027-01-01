@@ -91,7 +91,7 @@
       "cache": false
     },
     "test:unit": {
-      "command": "node --test apps/bnest-web-fe-e2e/tests/support/browser-environment-config.test.mts apps/bnest-web-fe-e2e/tests/support/test-instance-lifecycle.test.mts apps/bnest-web-fe-e2e/tests/support/test-instance-lifecycle-state.test.mts apps/bnest-web-fe-e2e/tests/support/scenario-tags.test.mts apps/bnest-web-fe-e2e/tests/support/pages-idle.test.mts apps/bnest-web-fe-e2e/tests/support/family-chat-previous-revision-judge.test.mts apps/bnest-web-fe-e2e/tests/support/family-chat-previous-revision.test.mts apps/bnest-web-fe-e2e/tests/support/family-chat-previous-revision-judged.test.mts apps/bnest-web-fe-e2e/tests/support/integration-denial.test.mts apps/bnest-web-fe-e2e/tests/support/network-state.test.mts",
+      "command": "node --test apps/bnest-web-fe-e2e/tests/support/browser-environment-config.test.mts apps/bnest-web-fe-e2e/tests/support/test-instance-lifecycle.test.mts apps/bnest-web-fe-e2e/tests/support/test-instance-lifecycle-state.test.mts apps/bnest-web-fe-e2e/tests/support/scenario-tags.test.mts apps/bnest-web-fe-e2e/tests/support/pages-idle.test.mts apps/bnest-web-fe-e2e/tests/support/service-worker-control.test.mts apps/bnest-web-fe-e2e/tests/support/family-chat-previous-revision-judge.test.mts apps/bnest-web-fe-e2e/tests/support/family-chat-previous-revision.test.mts apps/bnest-web-fe-e2e/tests/support/family-chat-previous-revision-judged.test.mts apps/bnest-web-fe-e2e/tests/support/integration-denial.test.mts apps/bnest-web-fe-e2e/tests/support/network-state.test.mts",
       "cache": false
     },
     "test:quick": {
