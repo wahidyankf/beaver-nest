@@ -6,19 +6,20 @@ defmodule BnestApp.CodexChat.Adapters.TranscriptRecordKind do
 
   @behaviour BnestApp.Storage.Ports.RecordKind
 
-  alias BnestApp.CodexChat.Domain.{Conversations, TranscriptRecord}
+  alias BnestApp.CodexChat.Domain.Conversations
+  alias BnestApp.CodexChat.Domain.TranscriptRecord
   alias BnestApp.Storage.Domain.RecordSchema
 
-  @impl true
+  @impl BnestApp.Storage.Ports.RecordKind
   def kind, do: :chat
 
-  @impl true
+  @impl BnestApp.Storage.Ports.RecordKind
   def record_type, do: TranscriptRecord.record_type()
 
-  @impl true
+  @impl BnestApp.Storage.Ports.RecordKind
   def source, do: {"sessionStorage", "bnest.chat.v1"}
 
-  @impl true
+  @impl BnestApp.Storage.Ports.RecordKind
   def valid?(record) do
     RecordSchema.exact?(record, ["state" | RecordSchema.envelope_fields()]) and
       match?(
@@ -27,7 +28,7 @@ defmodule BnestApp.CodexChat.Adapters.TranscriptRecordKind do
       )
   end
 
-  @impl true
+  @impl BnestApp.Storage.Ports.RecordKind
   def normalize(source) do
     # A source written before conversations existed is a single transcript, which
     # restores into one conversation; anything newer round-trips as it is.

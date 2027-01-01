@@ -34,9 +34,12 @@ defmodule BnestApp.Scheduler.Domain.Policy do
   def wib_to_utc(value) do
     with {:ok, time} <- parse_time(value) do
       {seconds_after_midnight, _microseconds} = Time.to_seconds_after_midnight(time)
-      seconds = seconds_after_midnight - @wib_offset_seconds
-      seconds = Integer.mod(seconds, 86_400)
-      {:ok, seconds |> Time.from_seconds_after_midnight() |> Calendar.strftime("%H:%M")}
+      wib_seconds = Integer.mod(seconds_after_midnight - @wib_offset_seconds, 86_400)
+
+      {:ok,
+       wib_seconds
+       |> Time.from_seconds_after_midnight()
+       |> Calendar.strftime("%H:%M")}
     end
   end
 
@@ -52,7 +55,9 @@ defmodule BnestApp.Scheduler.Domain.Policy do
   def eligible?(%{expiration_kind: "never"}, %DateTime{}), do: true
 
   def eligible?(%{expiration_kind: "at", expires_at: expires_at}, %DateTime{} = now) do
-    DateTime.compare(parse_datetime!(expires_at), now) == :gt
+    expires_at
+    |> parse_datetime!()
+    |> DateTime.compare(now) == :gt
   end
 
   def eligible?(
@@ -163,7 +168,10 @@ defmodule BnestApp.Scheduler.Domain.Policy do
 
   @spec wib_date(DateTime.t()) :: Date.t()
   def wib_date(%DateTime{} = instant),
-    do: instant |> DateTime.add(@wib_offset_seconds) |> DateTime.to_date()
+    do:
+      instant
+      |> DateTime.add(@wib_offset_seconds)
+      |> DateTime.to_date()
 
   @spec parse_datetime!(DateTime.t() | String.t()) :: DateTime.t()
   def parse_datetime!(%DateTime{} = value), do: value
@@ -200,7 +208,11 @@ defmodule BnestApp.Scheduler.Domain.Policy do
 
   defp parse_revision(_value), do: {:error, :invalid_revision}
 
-  defp iso8601(value), do: value |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+  defp iso8601(value) do
+    value
+    |> DateTime.truncate(:second)
+    |> DateTime.to_iso8601()
+  end
 
   defp slot_on(date, daily_at_utc) do
     {:ok, time} = parse_time(daily_at_utc)

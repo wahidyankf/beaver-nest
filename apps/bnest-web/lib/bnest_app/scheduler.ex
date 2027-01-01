@@ -39,7 +39,10 @@ defmodule BnestApp.Scheduler do
   @doc "The configured value under `key`: the one seam that reads this context's configuration."
   @spec adapter(atom()) :: term()
   def adapter(key),
-    do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(key)
+    do:
+      :bnest_app
+      |> Application.fetch_env!(__MODULE__)
+      |> Keyword.fetch!(key)
 
   @doc "A handle over the configured schedule store."
   @spec store() :: ScheduleStore.handle()
@@ -128,7 +131,10 @@ defmodule BnestApp.Scheduler do
 
   @spec family_inventory() :: [map()]
   def family_inventory,
-    do: store() |> ScheduleStore.inventory() |> Enum.filter(&(&1.schedule_context == "family"))
+    do:
+      store()
+      |> ScheduleStore.inventory()
+      |> Enum.filter(&(&1.schedule_context == "family"))
 
   @doc """
   Applies an operator's daily edit (`"daily_time_wib"`, `"enabled"`, `"revision"`) to an
@@ -232,7 +238,7 @@ defmodule BnestApp.Scheduler do
   @impl GenServer
   def handle_info({:tick, origin}, state) do
     dispatch(state.clock.(), dispatch_push?: origin != :boot)
-    _ = if state.automatic?, do: Process.send_after(self(), {:tick, :interval}, @tick_ms)
+    _timer = if state.automatic?, do: Process.send_after(self(), {:tick, :interval}, @tick_ms)
     {:noreply, state}
   end
 
@@ -268,7 +274,9 @@ defmodule BnestApp.Scheduler do
   # avoids that self-heal firing at the one moment another in-flight
   # operation cannot tolerate the shared connection being redirected.
   defp run_tick_handlers do
-    Enum.each(configuration(:tick_handlers), fn {module, function, arguments} ->
+    handlers = configuration(:tick_handlers)
+
+    Enum.each(handlers, fn {module, function, arguments} ->
       Task.Supervisor.start_child(BnestApp.Scheduler.Tasks, fn ->
         apply(module, function, arguments)
       end)

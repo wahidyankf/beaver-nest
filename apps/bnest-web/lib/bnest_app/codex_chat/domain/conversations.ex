@@ -41,7 +41,11 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
   def new(options \\ []) do
     now = Keyword.fetch!(options, :now)
     id = Keyword.fetch!(options, :id)
-    title = options |> Keyword.get(:title, @placeholder_title) |> new_title()
+
+    title =
+      options
+      |> Keyword.get(:title, @placeholder_title)
+      |> new_title()
 
     %{selected_id: nil, conversations: %{}}
     |> put_entry(
@@ -65,7 +69,7 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
       now = Keyword.fetch!(options, :now)
 
       {:ok, id,
-       %{state | selected_id: id} |> put_entry(id, Transcript.new(), @placeholder_title, now)}
+       put_entry(%{state | selected_id: id}, id, Transcript.new(), @placeholder_title, now)}
     end
   end
 
@@ -101,7 +105,7 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
             )
 
           state.selected_id == id ->
-            %{state | conversations: remaining} |> select_newest_fallback()
+            select_newest_fallback(%{state | conversations: remaining})
 
           true ->
             %{state | conversations: remaining}
@@ -123,7 +127,7 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
     with {:ok, _entry} <- fetch(conversations, id),
          {:ok, trimmed} <- clean_title(title) do
       now = Keyword.fetch!(options, :now)
-      %{title: _, transcript: transcript} = Map.fetch!(conversations, id)
+      %{title: _title, transcript: transcript} = Map.fetch!(conversations, id)
       {:ok, put_entry(state, id, transcript, trimmed, now)}
     end
   end
@@ -272,7 +276,9 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
   # always becomes the selection.
   defp select_newest_fallback(%{conversations: conversations} = state) do
     newest =
-      conversations |> Enum.max_by(fn {_id, %{updated_at: at}} -> at end, DateTime) |> elem(0)
+      conversations
+      |> Enum.max_by(fn {_id, %{updated_at: at}} -> at end, DateTime)
+      |> elem(0)
 
     %{state | selected_id: newest}
   end
@@ -287,7 +293,9 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
   defp fetch(_conversations, _id), do: {:error, :unknown_conversation}
 
   defp new_title(title) when is_binary(title) do
-    case title |> String.trim() |> cap_title() do
+    case title
+         |> String.trim()
+         |> cap_title() do
       "" -> @placeholder_title
       trimmed -> trimmed
     end
@@ -296,7 +304,9 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
   defp new_title(_title), do: @placeholder_title
 
   defp clean_title(title) when is_binary(title) do
-    case title |> String.trim() |> cap_title() do
+    case title
+         |> String.trim()
+         |> cap_title() do
       "" -> {:error, :invalid_title}
       trimmed -> {:ok, trimmed}
     end
@@ -305,7 +315,10 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
   defp clean_title(_title), do: {:error, :invalid_title}
 
   defp cap_title(title) do
-    title |> String.codepoints() |> Enum.take(@max_title_scalars) |> Enum.join()
+    title
+    |> String.codepoints()
+    |> Enum.take(@max_title_scalars)
+    |> Enum.join()
   end
 
   defp or_photo_title("", 1), do: "Photo"
@@ -313,7 +326,7 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
   defp or_photo_title("", _photo_count), do: @placeholder_title
   defp or_photo_title(title, _photo_count), do: title
 
-  defp legacy_title(%{messages: [%{role: :visitor, content: content} | _]}),
+  defp legacy_title(%{messages: [%{role: :visitor, content: content} | _rest]}),
     do: title_for(content)
 
   defp legacy_title(_transcript), do: @placeholder_title
@@ -335,7 +348,10 @@ defmodule BnestApp.CodexChat.Domain.Conversations do
       {:ok,
        %{
          "title" => trimmed,
-         "updated_at" => updated_at |> DateTime.truncate(:second) |> DateTime.to_iso8601(),
+         "updated_at" =>
+           updated_at
+           |> DateTime.truncate(:second)
+           |> DateTime.to_iso8601(),
          "transcript" => transcript_snapshot
        }}
     else

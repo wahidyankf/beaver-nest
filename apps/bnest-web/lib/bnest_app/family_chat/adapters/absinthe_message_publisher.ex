@@ -10,7 +10,7 @@ defmodule BnestApp.FamilyChat.Adapters.AbsintheMessagePublisher do
 
   @behaviour BnestApp.FamilyChat.Ports.MessagePublisher
 
-  @impl true
+  @impl BnestApp.FamilyChat.Ports.MessagePublisher
   def publish(message, topic) do
     publish_to(endpoint(), message, topic)
     :ok
@@ -28,5 +28,8 @@ defmodule BnestApp.FamilyChat.Adapters.AbsintheMessagePublisher do
 
   # The web endpoint comes from the composition root, so this adapter names no web module.
   defp endpoint,
-    do: :bnest_app |> Application.fetch_env!(BnestApp.FamilyChat) |> Keyword.fetch!(:endpoint)
+    do:
+      :bnest_app
+      |> Application.fetch_env!(BnestApp.FamilyChat)
+      |> Keyword.fetch!(:endpoint)
 end

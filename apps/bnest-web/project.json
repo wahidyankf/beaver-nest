@@ -58,7 +58,7 @@
       "cache": false
     },
     "release:run": {
-      "command": "../../hippo run --class transactional --resource-tier standard --disk-path ../.. -- node tools/release.mjs",
+      "command": "node tools/release.mjs",
       "options": {
         "cwd": "apps/bnest-web",
         "forwardAllArgs": true

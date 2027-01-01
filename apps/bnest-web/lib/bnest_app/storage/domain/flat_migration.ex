@@ -38,7 +38,11 @@ defmodule BnestApp.Storage.Domain.FlatMigration do
 
   @doc "The checksum of the committed schema migration sources, given in version order."
   @spec ddl_checksum([binary()]) :: String.t()
-  def ddl_checksum(schema_sources), do: schema_sources |> Enum.join() |> sha256()
+  def ddl_checksum(schema_sources) do
+    schema_sources
+    |> Enum.join()
+    |> sha256()
+  end
 
   @doc """
   How a pass treats a source, given the item an earlier pass recorded for it: an accepted
@@ -152,7 +156,11 @@ defmodule BnestApp.Storage.Domain.FlatMigration do
   end
 
   @spec sha256(binary()) :: String.t()
-  def sha256(bytes), do: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
+  def sha256(bytes),
+    do:
+      :sha256
+      |> :crypto.hash(bytes)
+      |> Base.encode16(case: :lower)
 
   defp assess_recognized_record(classification, source_bytes, source_sha256, kinds) do
     with {:ok, record} <- Jason.decode(source_bytes),

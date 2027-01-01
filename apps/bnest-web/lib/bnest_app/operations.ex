@@ -46,7 +46,11 @@ defmodule BnestApp.Operations do
 
   @doc "The configured adapter for an Operations port: `:release_environment`."
   @spec adapter(atom()) :: module()
-  def adapter(port), do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(port)
+  def adapter(port) do
+    :bnest_app
+    |> Application.fetch_env!(__MODULE__)
+    |> Keyword.fetch!(port)
+  end
 
   @doc "The revision the deployment released, or `\"development\"` when it named none."
   @spec revision() :: String.t()

@@ -21,7 +21,9 @@ defmodule BnestAppWeb.ChatImageController do
 
   @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def show(conn, %{"path" => segments}) do
-    case CodexChat.repository_image(Enum.join(segments, "/")) do
+    image_path = Enum.join(segments, "/")
+
+    case CodexChat.repository_image(image_path) do
       {:ok, content_type, bytes} ->
         conn
         |> put_security_headers()

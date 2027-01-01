@@ -32,7 +32,11 @@ defmodule BnestApp.Identity do
   `:session_notifier` or `:subscription_revoker`.
   """
   @spec adapter(atom()) :: module()
-  def adapter(port), do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(port)
+  def adapter(port) do
+    :bnest_app
+    |> Application.fetch_env!(__MODULE__)
+    |> Keyword.fetch!(port)
+  end
 
   @doc """
   Starts the Identity process. `store:` fixes the identity store handle it works on;
@@ -146,7 +150,9 @@ defmodule BnestApp.Identity do
         :error -> :active
       end
 
-    case Bootstrap.recover(resolve_store(source)) do
+    case source
+         |> resolve_store()
+         |> Bootstrap.recover() do
       :ok -> {:ok, %{source: source}}
       {:error, reason} -> {:stop, {:identity_recovery_failed, reason}}
     end
@@ -154,10 +160,18 @@ defmodule BnestApp.Identity do
 
   @impl GenServer
   def handle_call({:bootstrap, accounts}, _from, state),
-    do: {:reply, Bootstrap.create(resolve_store(state.source), accounts), state}
+    do:
+      {:reply,
+       state.source
+       |> resolve_store()
+       |> Bootstrap.create(accounts), state}
 
   def handle_call(:setup_status, _from, state),
-    do: {:reply, Bootstrap.status(resolve_store(state.source)), state}
+    do:
+      {:reply,
+       state.source
+       |> resolve_store()
+       |> Bootstrap.status(), state}
 
   defp resolve_store({:fixed, store}), do: store
   defp resolve_store(:active), do: active_store()

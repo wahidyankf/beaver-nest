@@ -20,7 +20,7 @@ defmodule BnestApp.Release.Migrations.PersistentSchedules do
   def apply_and_verify!(%DateTime{} = now) do
     with_repository(fn ->
       Storage.with_exclusive_lock(fn ->
-        _ = Ecto.Migrator.run(SqliteRepo, migrations_path(), :up, all: true)
+        _applied_versions = Ecto.Migrator.run(SqliteRepo, migrations_path(), :up, all: true)
         reconcile_seed!(now)
         verify!()
       end)
@@ -78,9 +78,13 @@ defmodule BnestApp.Release.Migrations.PersistentSchedules do
 
   defp reconcile_seed!(now) do
     timestamp = iso8601(now)
-    next_run_at = "19:00" |> Policy.latest_slot(now) |> iso8601()
 
-    _ =
+    next_run_at =
+      "19:00"
+      |> Policy.latest_slot(now)
+      |> iso8601()
+
+    _seed_rows =
       SqliteRepo.query!(
         """
         INSERT OR IGNORE INTO bnest_schedules (
@@ -121,7 +125,9 @@ defmodule BnestApp.Release.Migrations.PersistentSchedules do
         @required_objects
       )
 
-    if Enum.map(objects, &hd/1) |> Enum.sort() != Enum.sort(@required_objects) do
+    if objects
+       |> Enum.map(&hd/1)
+       |> Enum.sort() != Enum.sort(@required_objects) do
       raise "persistent schedules migration verification failed"
     end
 
@@ -166,5 +172,10 @@ defmodule BnestApp.Release.Migrations.PersistentSchedules do
 
   defp placeholders(values), do: Enum.map_join(values, ",", fn _value -> "?" end)
   defp migrations_path, do: Application.app_dir(:bnest_app, "priv/sqlite_repo/migrations")
-  defp iso8601(value), do: value |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+
+  defp iso8601(value) do
+    value
+    |> DateTime.truncate(:second)
+    |> DateTime.to_iso8601()
+  end
 end

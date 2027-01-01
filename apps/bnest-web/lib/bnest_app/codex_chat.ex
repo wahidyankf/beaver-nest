@@ -21,15 +21,13 @@ defmodule BnestApp.CodexChat do
     deps: [Logger, BnestApp.Clock, BnestApp.Entropy],
     exports: [{Domain, []}, {Ports, []}]
 
-  alias BnestApp.CodexChat.Domain.{
-    Attachment,
-    Conversations,
-    GeneratedImage,
-    ModelAccess,
-    RepositoryAccess,
-    RepositoryImage,
-    Transcript
-  }
+  alias BnestApp.CodexChat.Domain.Attachment
+  alias BnestApp.CodexChat.Domain.Conversations
+  alias BnestApp.CodexChat.Domain.GeneratedImage
+  alias BnestApp.CodexChat.Domain.ModelAccess
+  alias BnestApp.CodexChat.Domain.RepositoryAccess
+  alias BnestApp.CodexChat.Domain.RepositoryImage
+  alias BnestApp.CodexChat.Domain.Transcript
 
   alias BnestApp.CodexChat.Domain.TranscriptRecord
   alias BnestApp.CodexChat.ModelCatalog
@@ -57,7 +55,11 @@ defmodule BnestApp.CodexChat do
   `:transcript_store`.
   """
   @spec adapter(atom()) :: module()
-  def adapter(port), do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(port)
+  def adapter(port) do
+    :bnest_app
+    |> Application.fetch_env!(__MODULE__)
+    |> Keyword.fetch!(port)
+  end
 
   @doc """
   The repository image a Codex reply may show, as `{:ok, content_type, bytes}`, or `:error` for
@@ -253,7 +255,10 @@ defmodule BnestApp.CodexChat do
   @spec load_transcript(String.t(), [option()]) ::
           {:ok, Transcript.t(), map()} | {:error, atom()}
   def load_transcript(owner_id, options \\ []) do
-    with {:ok, record} <- TranscriptStore.read(store(options), owner_id) do
+    with {:ok, record} <-
+           options
+           |> store()
+           |> TranscriptStore.read(owner_id) do
       case Transcript.restore(record["state"]) do
         {:ok, transcript} -> {:ok, transcript, record}
         :error -> {:error, :unrestorable}
@@ -276,8 +281,9 @@ defmodule BnestApp.CodexChat do
     with {:ok, snapshot} <- Transcript.snapshot(transcript) do
       now = Keyword.get_lazy(options, :now, &BnestApp.Clock.utc_now/0)
 
-      case TranscriptStore.write(
-             store(options),
+      case options
+           |> store()
+           |> TranscriptStore.write(
              owner_id,
              TranscriptRecord.expected_revision(previous),
              TranscriptRecord.record(owner_id, snapshot, previous, now)
@@ -301,7 +307,10 @@ defmodule BnestApp.CodexChat do
   def load_conversations(owner_id, options \\ []) do
     now = Keyword.get_lazy(options, :now, &BnestApp.Clock.utc_now/0)
 
-    with {:ok, record} <- TranscriptStore.read(store(options), owner_id) do
+    with {:ok, record} <-
+           options
+           |> store()
+           |> TranscriptStore.read(owner_id) do
       case Conversations.restore(record["state"], now, id: BnestApp.Entropy.hex_id()) do
         {:ok, conversations} -> {:ok, conversations, record}
         :error -> {:error, :unrestorable}
@@ -325,8 +334,9 @@ defmodule BnestApp.CodexChat do
     with {:ok, snapshot} <- Conversations.snapshot(conversations) do
       now = Keyword.get_lazy(options, :now, &BnestApp.Clock.utc_now/0)
 
-      case TranscriptStore.write(
-             store(options),
+      case options
+           |> store()
+           |> TranscriptStore.write(
              owner_id,
              TranscriptRecord.expected_revision(previous),
              TranscriptRecord.record(owner_id, snapshot, previous, now)
@@ -374,7 +384,11 @@ defmodule BnestApp.CodexChat do
 
   @doc "A fresh conversation set with one selected conversation, with a new id unless `id:` is given."
   @spec new_conversations(keyword()) :: Conversations.t()
-  def new_conversations(options), do: Conversations.new(with_id(options))
+  def new_conversations(options) do
+    options
+    |> with_id()
+    |> Conversations.new()
+  end
 
   @doc "Renames the conversation `id` in `conversations`."
   @spec rename_conversation(Conversations.t(), String.t(), String.t(), keyword()) ::
@@ -411,7 +425,7 @@ defmodule BnestApp.CodexChat do
       {:ok, session} ->
         {:ok, session, transcript}
 
-      {:error, _reason} when not is_nil(transcript.thread_id) ->
+      {:error, _reason} when transcript.thread_id != nil ->
         fresh = %{transcript | thread_id: nil, error: @fresh_conversation}
 
         case open(agent_session, fresh, nil, repository_mode) do

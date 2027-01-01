@@ -138,16 +138,4 @@ export async function expectStored(
   return row;
 }
 
-/**
- * Waits until the page is controlled by the service worker.
- *
- * @param {Page} page - The page under test.
- */
-export async function expectServiceWorkerControl(page: Page): Promise<void> {
-  await page.evaluate(async () => navigator.serviceWorker.ready);
-  await expect
-    .poll(async () =>
-      page.evaluate(() => navigator.serviceWorker.controller !== null),
-    )
-    .toBe(true);
-}
+export { expectServiceWorkerControl } from "./service-worker-control.mts";

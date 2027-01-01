@@ -46,7 +46,11 @@ defmodule BnestApp.Identity.Sessions do
   # A digest collision with an existing session retries with a fresh token.
   defp create(store, user_id, attempts) do
     token = BnestApp.Entropy.url_token(32)
-    record = Session.new(Session.digest(token), user_id, timestamp())
+
+    record =
+      token
+      |> Session.digest()
+      |> Session.new(user_id, timestamp())
 
     case IdentityStore.put_session(store, record) do
       {:ok, ^record} -> {:ok, token}
@@ -56,5 +60,8 @@ defmodule BnestApp.Identity.Sessions do
   end
 
   defp timestamp,
-    do: BnestApp.Clock.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    do:
+      BnestApp.Clock.utc_now()
+      |> DateTime.truncate(:second)
+      |> DateTime.to_iso8601()
 end

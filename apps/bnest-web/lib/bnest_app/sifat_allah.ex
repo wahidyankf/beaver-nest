@@ -23,15 +23,22 @@ defmodule BnestApp.SifatAllah do
 
   @doc "The configured adapter for a Sifat Allah port: `:progress_store`."
   @spec adapter(atom()) :: module()
-  def adapter(port), do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(port)
+  def adapter(port) do
+    :bnest_app
+    |> Application.fetch_env!(__MODULE__)
+    |> Keyword.fetch!(port)
+  end
 
   @doc """
   The `sifat-allah-progress` record `owner_id` saved last, or the store's error:
   `{:error, :missing}` when they saved none.
   """
   @spec load_progress(String.t(), [option()]) :: {:ok, map()} | {:error, atom()}
-  def load_progress(owner_id, options \\ []),
-    do: ProgressStore.read(store(options), owner_id)
+  def load_progress(owner_id, options \\ []) do
+    options
+    |> store()
+    |> ProgressStore.read(owner_id)
+  end
 
   @doc """
   Saves the learning `snapshot` (the progress with the learner's session under `"session"`)
@@ -47,8 +54,9 @@ defmodule BnestApp.SifatAllah do
   def save_progress(owner_id, snapshot, previous, options \\ []) do
     now = Keyword.get_lazy(options, :now, &BnestApp.Clock.utc_now/0)
 
-    ProgressStore.write(
-      store(options),
+    options
+    |> store()
+    |> ProgressStore.write(
       owner_id,
       ProgressRecord.expected_revision(previous),
       ProgressRecord.record(owner_id, snapshot, previous, now)

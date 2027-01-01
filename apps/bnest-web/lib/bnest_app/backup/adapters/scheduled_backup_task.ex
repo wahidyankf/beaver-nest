@@ -18,11 +18,11 @@ defmodule BnestApp.Backup.Adapters.ScheduledBackupTask do
 
   @behaviour BnestApp.Scheduler.Ports.Task
 
-  require Logger
-
   alias BnestApp.Backup
   alias BnestApp.Backup.Domain.Reconciliation
   alias BnestApp.Scheduler
+
+  require Logger
 
   @handler_key "prod_sqlite_backup"
 
@@ -30,21 +30,32 @@ defmodule BnestApp.Backup.Adapters.ScheduledBackupTask do
   def execute(claim, %DateTime{} = now) do
     with {:ok, location} <- Backup.destination(),
          :ok <- destination_matches(claim, location),
-         {:ok, artifact} <- run_backup(claim, location, now),
+         {:ok, receipt} <- run_and_complete(claim, location, now) do
+      finish_run(claim, location, receipt)
+    else
+      {:error, :destination_changed} -> skip_changed_destination(claim, now)
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp run_and_complete(claim, location, now) do
+    with {:ok, artifact} <- run_backup(claim, location, now),
          {:ok, receipt} <- Backup.record_receipt(claim, location, now, artifact),
          :ok <- Scheduler.complete_run(claim.run_id, claim.attempt, receipt, now) do
-      warn_incomplete_photos(receipt)
-      {:ok, _retained} = Backup.retain_owned(location.directory, claim.run_id)
-      reconcile(location.directory)
       {:ok, receipt}
-    else
-      {:error, :destination_changed} ->
-        _result = Scheduler.skip_run(claim.run_id, claim.attempt, :destination_changed, now)
-        {:skipped, :destination_changed}
-
-      {:error, reason} ->
-        {:error, reason}
     end
+  end
+
+  defp finish_run(claim, location, receipt) do
+    warn_incomplete_photos(receipt)
+    {:ok, _retained} = Backup.retain_owned(location.directory, claim.run_id)
+    reconcile(location.directory)
+    {:ok, receipt}
+  end
+
+  defp skip_changed_destination(claim, now) do
+    _result = Scheduler.skip_run(claim.run_id, claim.attempt, :destination_changed, now)
+    {:skipped, :destination_changed}
   end
 
   # A run whose photos were not copied still backed up the database. The receipt the run recorded says so, and this
@@ -86,10 +97,14 @@ defmodule BnestApp.Backup.Adapters.ScheduledBackupTask do
       Map.take(report, [:summary, :problems, :exit_status])
     )
 
-    Logger.log(
-      if(report.exit_status == 0, do: :info, else: :error),
-      Enum.join(Reconciliation.render(report), "\n")
-    )
+    level = if(report.exit_status == 0, do: :info, else: :error)
+
+    rendered =
+      report
+      |> Reconciliation.render()
+      |> Enum.join("\n")
+
+    Logger.log(level, rendered)
   end
 
   defp destination_matches(%{claim_kind: "setup", claim_key: "setup:" <> claimed}, location) do

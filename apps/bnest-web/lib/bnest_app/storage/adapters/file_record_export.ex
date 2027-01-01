@@ -6,14 +6,11 @@ defmodule BnestApp.Storage.Adapters.FileRecordExport do
   @spec preserve(map(), {:app, String.t()} | {:user, String.t()}, String.t(), binary()) ::
           {:ok, map()} | {:error, atom()}
   def preserve(store, owner, import_id, bytes) when is_binary(bytes) do
-    with {:ok, relative} <- recovery_path(owner, import_id),
-         destination <- Path.expand(relative, store.root),
-         true <- String.starts_with?(destination, store.root <> "/"),
-         :ok <- write_immutable(destination, bytes),
-         {:ok, ^bytes} <- File.read(destination) do
+    with {:ok, relative, destination} <- immutable_destination(store, owner, import_id),
+         :ok <- write_and_verify(destination, bytes) do
       {:ok, %{relative_path: relative, sha256: digest(bytes), byte_size: byte_size(bytes)}}
     else
-      false -> {:error, :path_escape}
+      {:error, :path_escape} -> {:error, :path_escape}
       {:error, :eexist} -> verify_existing(store, owner, import_id, bytes)
       {:error, reason} when is_atom(reason) -> {:error, normalize_error(reason)}
       _failure -> {:error, :read_back_failed}
@@ -26,7 +23,10 @@ defmodule BnestApp.Storage.Adapters.FileRecordExport do
           {:ok, binary()} | {:error, atom()}
   def read(store, owner, import_id, expected_sha256) do
     with {:ok, relative} <- recovery_path(owner, import_id),
-         {:ok, bytes} <- File.read(Path.join(store.root, relative)),
+         {:ok, bytes} <-
+           store.root
+           |> Path.join(relative)
+           |> File.read(),
          true <- digest(bytes) == expected_sha256 do
       {:ok, bytes}
     else
@@ -36,13 +36,39 @@ defmodule BnestApp.Storage.Adapters.FileRecordExport do
     end
   end
 
-  defp write_immutable(path, bytes) do
-    File.mkdir_p!(Path.dirname(path))
+  defp immutable_destination(store, owner, import_id) do
+    with {:ok, relative} <- recovery_path(owner, import_id),
+         {:ok, destination} <- contained_destination(store, relative) do
+      {:ok, relative, destination}
+    end
+  end
 
-    File.open(path, [:write, :binary, :exclusive], fn device ->
-      with :ok <- IO.binwrite(device, bytes), do: :file.sync(device)
-    end)
-    |> case do
+  defp write_and_verify(destination, bytes) do
+    with :ok <- write_immutable(destination, bytes),
+         {:ok, ^bytes} <- File.read(destination) do
+      :ok
+    end
+  end
+
+  defp contained_destination(store, relative) do
+    destination = Path.expand(relative, store.root)
+
+    if String.starts_with?(destination, store.root <> "/"),
+      do: {:ok, destination},
+      else: {:error, :path_escape}
+  end
+
+  defp write_immutable(path, bytes) do
+    path
+    |> Path.dirname()
+    |> File.mkdir_p!()
+
+    outcome =
+      File.open(path, [:write, :binary, :exclusive], fn device ->
+        with :ok <- IO.binwrite(device, bytes), do: :file.sync(device)
+      end)
+
+    case outcome do
       {:ok, :ok} -> :ok
       {:error, :eexist} -> {:error, :eexist}
       _failure -> {:error, :write_failed}
@@ -85,7 +111,12 @@ defmodule BnestApp.Storage.Adapters.FileRecordExport do
   defp recovery_path(_owner, _import_id), do: {:error, :invalid_owner}
 
   defp id?(value), do: is_binary(value) and Regex.match?(@id_pattern, value)
-  defp digest(bytes), do: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
+
+  defp digest(bytes) do
+    hash = :crypto.hash(:sha256, bytes)
+    Base.encode16(hash, case: :lower)
+  end
+
   defp normalize_error(:write_failed), do: :write_failed
   defp normalize_error(reason), do: reason
 end

@@ -49,7 +49,10 @@ defmodule BnestApp.Backup.Domain.Location do
   @doc "Refuses a destination inside, or containing, the directory of the live database."
   @spec outside_source(String.t(), String.t()) :: :ok | {:error, :source_overlap}
   def outside_source(directory, source_path) do
-    source_directory = source_path |> Path.expand() |> Path.dirname()
+    source_directory =
+      source_path
+      |> Path.expand()
+      |> Path.dirname()
 
     if inside?(directory, source_directory) or inside?(source_directory, directory),
       do: {:error, :source_overlap},
@@ -82,14 +85,19 @@ defmodule BnestApp.Backup.Domain.Location do
       "schemaVersion" => 1,
       "ownershipScope" => @scope,
       "destinationId" => destination_id,
-      "createdAt" => now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+      "createdAt" =>
+        now
+        |> DateTime.truncate(:second)
+        |> DateTime.to_iso8601()
     }
   end
 
   @doc "Whether a stored marker is a valid ownership marker of this application."
   @spec valid_marker?(map()) :: boolean()
   def valid_marker?(marker) do
-    Map.keys(marker) |> Enum.sort() ==
+    marker
+    |> Map.keys()
+    |> Enum.sort() ==
       Enum.sort(~w(schemaVersion ownershipScope destinationId createdAt)) and
       marker["schemaVersion"] == 1 and marker["ownershipScope"] == @scope and
       is_binary(marker["destinationId"]) and String.length(marker["destinationId"]) == 22 and

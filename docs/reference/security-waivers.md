@@ -91,6 +91,14 @@ check. No CVE waiver is introduced for these toolchain pins.
   8.23.0 (36). Ages are counted on 2026-12-19; each is at least 14 days old, so none needs a waiver.
 - The `es-toolkit` override to 1.53.1, added on 2026-12-23, closes GHSA-mc5p-3gj7-h877, which affects 1.26.0 up to but
   not including 1.53.1. 1.53.1 was published on 2026-10-30, so it was 54 days old and needs no waiver.
+- The 2027-01-01 patches use overrides that lift js-yaml 4.x below 4.3.3 to 4.3.3, and ws 8.x below 8.23.4 to 8.23.4.
+  Ages are counted on 2027-01-01. js-yaml 4.3.3 (published 2026-12-06, 26 days) closes GHSA-2xrw-5p2q-h55j. ws 8.23.4
+  (published 2026-12-18, 14 days) closes GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, and
+  GHSA-25qv-j4h4-x525. Both meet the 14-day floor, so neither needs a waiver.
+- The repository's HIPPO pin, the owner's own tool, moves to v0.15.0 (commit
+  `d3fcdfce108da22f24616006752566020e0f5fea`, published 2027-01-01 11:51 UTC, digests from its `checksums.txt`). The
+  owner authorized this exception on 2026-12-31: the minimum age does not hold back the repin of the owner's own HIPPO
+  release. It covers HIPPO v0.15.0 only.
 - cross-spawn 7.1.1 was published on 2026-11-28 at 23:09 UTC. The owner's date rule accepts it, but by clock time it is
   about 13.5 days old on 2026-12-12, which is the closest case. The owner can ask for 7.1.0 instead.
 - Packages that need no waiver: swoosh 1.30.0 (24 days, the oldest release that accepts idna 8.x), idna 8.0.0 (30 days),

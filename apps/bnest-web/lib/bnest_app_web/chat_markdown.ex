@@ -29,8 +29,13 @@ defmodule BnestAppWeb.ChatMarkdown do
   an ordinary code block with a note that says why. The browser draws only the marked fences.
   """
 
-  alias BnestApp.CodexChat.Domain.{GeneratedImage, RepositoryImage}
-  alias MDEx.{CodeBlock, Image, Link, Raw, Text}
+  alias BnestApp.CodexChat.Domain.GeneratedImage
+  alias BnestApp.CodexChat.Domain.RepositoryImage
+  alias MDEx.CodeBlock
+  alias MDEx.Image
+  alias MDEx.Link
+  alias MDEx.Raw
+  alias MDEx.Text
 
   @default_parse_time_ms 250
   @image_route "/chat/images/"
@@ -105,8 +110,13 @@ defmodule BnestAppWeb.ChatMarkdown do
     codex_images? = Keyword.get(options, :codex_images, false)
 
     case render(content, streaming?, budget, hard_breaks?, codex_images?) do
-      {:ok, html} -> Phoenix.HTML.raw(sorted_attributes(html))
-      {:error, _reason} -> escaped_reply(content)
+      {:ok, html} ->
+        html
+        |> sorted_attributes()
+        |> Phoenix.HTML.raw()
+
+      {:error, _reason} ->
+        escaped_reply(content)
     end
   end
 
@@ -189,7 +199,10 @@ defmodule BnestAppWeb.ChatMarkdown do
   end
 
   defp attribute_name(attribute) do
-    attribute |> String.trim_leading() |> String.split("=", parts: 2) |> hd()
+    attribute
+    |> String.trim_leading()
+    |> String.split("=", parts: 2)
+    |> hd()
   end
 
   # The native parser raises, instead of returning an error, on bytes that are not UTF-8, so
@@ -301,7 +314,10 @@ defmodule BnestAppWeb.ChatMarkdown do
   end
 
   defp line_count(literal) do
-    literal |> String.trim_trailing("\n") |> String.split("\n") |> length()
+    literal
+    |> String.trim_trailing("\n")
+    |> String.split("\n")
+    |> length()
   end
 
   # The first line that is neither blank nor a `%%` comment names the diagram type. The type must be one
@@ -424,8 +440,14 @@ defmodule BnestAppWeb.ChatMarkdown do
   defp inline_https?(url) do
     String.length(url) <= @max_https_length and
       not Regex.match?(~r/[\x{00}-\x{20}\x{7F}-\x{9F}]/u, url) and
-      not String.contains?(authority(url), "@") and
+      not authority_has_user_info?(url) and
       host?(URI.parse(url))
+  end
+
+  defp authority_has_user_info?(url) do
+    url
+    |> authority()
+    |> String.contains?("@")
   end
 
   # The text between `//` and the path. A browser reads a backslash as a slash in an https address,
@@ -467,14 +489,23 @@ defmodule BnestAppWeb.ChatMarkdown do
   # page served over https would block or upgrade it. The link text says the image is not shown; with
   # no alt text, the address stands in for it.
   defp link_only(href, alt) do
-    label = alt |> plain_text() |> String.trim()
-    label = if label == "", do: href, else: label
+    text =
+      alt
+      |> plain_text()
+      |> String.trim()
+
+    label = if text == "", do: href, else: text
     %Link{url: href, nodes: [%Text{literal: label <> " (image not shown)"}]}
   end
 
   # An image the reply may not show keeps its alt text inside a note that says it is not shown.
   defp withheld_text(alt) do
-    case alt |> plain_text() |> String.trim() do
+    text =
+      alt
+      |> plain_text()
+      |> String.trim()
+
+    case text do
       "" -> %Text{literal: "[image not shown]"}
       label -> %Text{literal: "[image not shown: " <> label <> "]"}
     end
@@ -482,7 +513,12 @@ defmodule BnestAppWeb.ChatMarkdown do
 
   # Each segment is encoded on its own, so the slashes stay literal and the route splits them.
   defp image_route(path) do
-    @image_route <> Enum.map_join(String.split(path, "/"), "/", &encode_segment/1)
+    segments =
+      path
+      |> String.split("/")
+      |> Enum.map_join("/", &encode_segment/1)
+
+    @image_route <> segments
   end
 
   defp generated_image_route(thread, file) do
@@ -504,7 +540,10 @@ defmodule BnestAppWeb.ChatMarkdown do
 
   # Browsers ignore control characters and spaces inside a scheme, so the check ignores them too.
   defp scheme_of(url) do
-    normalized = url |> String.replace(~r/[\x00-\x20\x7F]/, "") |> String.downcase()
+    normalized =
+      url
+      |> String.replace(~r/[\x00-\x20\x7F]/, "")
+      |> String.downcase()
 
     case Regex.run(~r/\A([a-z][a-z0-9+.\-]*):/, normalized, capture: :all_but_first) do
       [scheme] -> scheme
@@ -523,7 +562,11 @@ defmodule BnestAppWeb.ChatMarkdown do
 
   # The fallback must be valid UTF-8 too, so bytes that are not UTF-8 are replaced before escaping.
   defp escaped_reply(content) do
-    {:safe, escaped} = content |> String.replace_invalid() |> Phoenix.HTML.html_escape()
+    {:safe, escaped} =
+      content
+      |> String.replace_invalid()
+      |> Phoenix.HTML.html_escape()
+
     {:safe, [~s(<p class="whitespace-pre-wrap">), escaped, "</p>"]}
   end
 end

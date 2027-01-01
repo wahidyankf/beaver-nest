@@ -28,7 +28,8 @@ if System.get_env("BNEST_TEST_LAYER") == "integration" do
   run_id =
     System.get_env("BNEST_TEST_RUN_ID") ||
       "mix-" <>
-        (:crypto.strong_rand_bytes(8)
+        (8
+         |> :crypto.strong_rand_bytes()
          |> Base.url_encode64(padding: false)
          |> String.downcase())
 
@@ -45,11 +46,20 @@ if System.get_env("BNEST_TEST_LAYER") == "integration" do
   # and marked here; the instance root is checked for its place under that base and nothing is written into it.
   instance_root =
     if System.get_env("BNEST_TEST_INSTANCE_ID") != nil and
-         Path.basename(Path.dirname(Path.expand(runtime_root))) == "instances",
+         runtime_root
+         |> Path.expand()
+         |> Path.dirname()
+         |> Path.basename() == "instances",
        do: Path.expand(runtime_root)
 
   run_base_root =
-    if instance_root, do: Path.dirname(Path.dirname(instance_root)), else: runtime_root
+    if instance_root do
+      instance_root
+      |> Path.dirname()
+      |> Path.dirname()
+    else
+      runtime_root
+    end
 
   if instance_root do
     instance_id = System.get_env("BNEST_TEST_INSTANCE_ID")
@@ -115,11 +125,13 @@ if System.get_env("BNEST_TEST_LAYER") == "integration" do
     end
   )
 
+  created_at = DateTime.utc_now(:second)
+
   marker = %{
     "schemaVersion" => 1,
     "recordType" => "bnest-test-run",
     "runId" => Path.basename(run_base_root),
-    "createdAt" => DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601(),
+    "createdAt" => DateTime.to_iso8601(created_at),
     "owner" => "bnest-test-harness"
   }
 
@@ -141,8 +153,14 @@ if System.get_env("BNEST_TEST_LAYER") == "integration" do
     )
 
   encoded_marker = JSON.encode!(marker)
-  File.write!(Path.join(run_base_root, ".bnest-test-run.json"), encoded_marker)
-  File.write!(Path.join(sqlite_root, ".bnest-test-run.json"), encoded_marker)
+
+  run_base_root
+  |> Path.join(".bnest-test-run.json")
+  |> File.write!(encoded_marker)
+
+  sqlite_root
+  |> Path.join(".bnest-test-run.json")
+  |> File.write!(encoded_marker)
 
   # The storage pointer and the backup configuration live in the SQLite run base, beside the
   # instance databases, so the flat base stays data-free (see BnestApp.TestInstance.Paths).
@@ -167,7 +185,10 @@ else
   unit_run_id =
     System.get_env("BNEST_TEST_RUN_ID") ||
       "unit-" <>
-        (:crypto.strong_rand_bytes(8) |> Base.url_encode64(padding: false) |> String.downcase())
+        (8
+         |> :crypto.strong_rand_bytes()
+         |> Base.url_encode64(padding: false)
+         |> String.downcase())
 
   # A headless CLI scenario may opt into production's default pointer location
   # (`~/.config/bnest/storage.json`) with `BNEST_TEST_DEFAULT_POINTER=1`, honoured only when
@@ -175,7 +196,13 @@ else
   # file and the operator's real pointer can never be resolved.
   scratch_default_pointer? =
     System.get_env("BNEST_TEST_DEFAULT_POINTER") == "1" and
-      String.starts_with?(Path.expand("~"), Path.expand(System.tmp_dir!()) <> "/")
+      "~"
+      |> Path.expand()
+      |> String.starts_with?(
+        System.tmp_dir!()
+        |> Path.expand()
+        |> Kernel.<>("/")
+      )
 
   config :bnest_app,
     runtime_root: nil,
@@ -260,7 +287,10 @@ end
 family_chat_run_id =
   System.get_env("BNEST_TEST_RUN_ID") ||
     "unit-" <>
-      (:crypto.strong_rand_bytes(8) |> Base.url_encode64(padding: false) |> String.downcase())
+      (8
+       |> :crypto.strong_rand_bytes()
+       |> Base.url_encode64(padding: false)
+       |> String.downcase())
 
 unless System.get_env("BNEST_TEST_LAYER") == "integration" do
   config :bnest_app,

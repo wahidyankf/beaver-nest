@@ -16,10 +16,10 @@ defmodule BnestApp.Backup.Adapters.FileConfigStore do
 
   @compiled_repository_root Path.expand("../../../../../..", __DIR__)
 
-  @impl true
+  @impl BnestApp.Backup.Ports.ConfigStore
   def new, do: %{adapter: __MODULE__}
 
-  @impl true
+  @impl BnestApp.Backup.Ports.ConfigStore
   def read(_store) do
     case File.read(config_path()) do
       {:ok, bytes} ->
@@ -38,7 +38,7 @@ defmodule BnestApp.Backup.Adapters.FileConfigStore do
 
   # The parent directory is made private only when it is the operator's own (no
   # `BNEST_BACKUP_CONFIG`); an explicitly named file's directory is left as its owner set it.
-  @impl true
+  @impl BnestApp.Backup.Ports.ConfigStore
   def write(_store, document) do
     path = config_path()
     parent = Path.dirname(path)
@@ -57,10 +57,10 @@ defmodule BnestApp.Backup.Adapters.FileConfigStore do
     File.Error -> {:error, :config_write_failed}
   end
 
-  @impl true
+  @impl BnestApp.Backup.Ports.ConfigStore
   def config_path(_store), do: config_path()
 
-  @impl true
+  @impl BnestApp.Backup.Ports.ConfigStore
   def repository_root(_store), do: repository_root()
 
   @doc "The repository whose ignored `data/backup` is the default destination."
@@ -87,5 +87,8 @@ defmodule BnestApp.Backup.Adapters.FileConfigStore do
     )
   end
 
-  defp random_id, do: Base.url_encode64(:crypto.strong_rand_bytes(8), padding: false)
+  defp random_id do
+    bytes = :crypto.strong_rand_bytes(8)
+    Base.url_encode64(bytes, padding: false)
+  end
 end

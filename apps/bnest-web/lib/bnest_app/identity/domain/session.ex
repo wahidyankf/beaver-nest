@@ -6,7 +6,11 @@ defmodule BnestApp.Identity.Domain.Session do
 
   @doc "The lowercase hex SHA-256 digest a session is stored and announced under."
   @spec digest(String.t()) :: String.t()
-  def digest(token), do: :crypto.hash(:sha256, token) |> Base.encode16(case: :lower)
+  def digest(token),
+    do:
+      :sha256
+      |> :crypto.hash(token)
+      |> Base.encode16(case: :lower)
 
   @doc "A live session record for `user_id`, issued at `now`."
   @spec new(String.t(), String.t(), String.t()) :: map()

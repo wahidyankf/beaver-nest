@@ -3,6 +3,8 @@ defmodule BnestApp.SqliteRepo.Migrations.AddFamilyChat do
 
   use Ecto.Migration
 
+  @spec up() :: any()
+
   def up do
     execute(
       """
@@ -169,6 +171,8 @@ defmodule BnestApp.SqliteRepo.Migrations.AddFamilyChat do
       "DROP INDEX family_chat_push_deliveries_purge"
     )
   end
+
+  @spec down() :: any()
 
   def down do
     %{rows: [[room_count]]} = repo().query!("SELECT COUNT(*) FROM family_chat_rooms")

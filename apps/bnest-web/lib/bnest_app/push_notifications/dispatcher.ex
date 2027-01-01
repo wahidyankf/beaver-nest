@@ -61,8 +61,8 @@ defmodule BnestApp.PushNotifications.Dispatcher do
           message.room_slug
         )
 
-      PushNotifications.adapter(:push_sender).send(subscription, payload)
-      |> Policy.classify_result()
+      result = PushNotifications.adapter(:push_sender).send(subscription, payload)
+      Policy.classify_result(result)
     else
       nil -> :terminal
     end

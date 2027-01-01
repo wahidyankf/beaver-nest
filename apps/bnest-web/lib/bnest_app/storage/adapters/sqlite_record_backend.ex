@@ -3,13 +3,13 @@ defmodule BnestApp.Storage.Adapters.SqliteRecordBackend do
 
   @behaviour BnestApp.Storage.Ports.RecordBackend
 
+  import Ecto.Query
+
   alias BnestApp.SqliteRepo
   alias BnestApp.Storage
   alias BnestApp.Storage.Domain.CanonicalJson
   alias BnestApp.Storage.Domain.RecordMap
   alias BnestApp.Storage.Domain.RecordSchema
-
-  import Ecto.Query
 
   @type t :: %{backend: module(), repo: module()}
 
@@ -85,10 +85,12 @@ defmodule BnestApp.Storage.Adapters.SqliteRecordBackend do
       {:ok, ^expected} ->
         {:ok, ids} = RecordMap.identity_for(type, identity)
 
-        from(r in "bnest_records",
-          where: r.record_type == ^ids.record_type and r.record_key == ^ids.record_key
-        )
-        |> store.repo.delete_all()
+        query =
+          from(r in "bnest_records",
+            where: r.record_type == ^ids.record_type and r.record_key == ^ids.record_key
+          )
+
+        store.repo.delete_all(query)
 
         :ok
 
@@ -104,11 +106,13 @@ defmodule BnestApp.Storage.Adapters.SqliteRecordBackend do
   end
 
   defp fetch_row(store, record_type, record_key) do
-    from(r in "bnest_records",
-      where: r.record_type == ^record_type and r.record_key == ^record_key,
-      select: %{payload_json: r.payload_json, revision: r.revision}
-    )
-    |> store.repo.one()
+    query =
+      from(r in "bnest_records",
+        where: r.record_type == ^record_type and r.record_key == ^record_key,
+        select: %{payload_json: r.payload_json, revision: r.revision}
+      )
+
+    store.repo.one(query)
   end
 
   defp revision_matches(nil, nil), do: :ok
@@ -116,7 +120,8 @@ defmodule BnestApp.Storage.Adapters.SqliteRecordBackend do
   defp revision_matches(_existing, _expected), do: {:error, :stale}
 
   defp upsert(store, ids, record) do
-    now = DateTime.utc_now() |> DateTime.to_iso8601()
+    utc_now = DateTime.utc_now()
+    now = DateTime.to_iso8601(utc_now)
     payload = Jason.encode!(record)
     checksum = CanonicalJson.sha256(record)
 

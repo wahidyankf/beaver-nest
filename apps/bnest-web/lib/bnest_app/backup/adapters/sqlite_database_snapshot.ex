@@ -15,13 +15,13 @@ defmodule BnestApp.Backup.Adapters.SqliteDatabaseSnapshot do
   @cancel_grace_ms 5_000
   @restore_root_prefix "bnest-restore-"
 
-  @impl true
+  @impl BnestApp.Backup.Ports.DatabaseSnapshot
   def new, do: %{adapter: __MODULE__}
 
-  @impl true
+  @impl BnestApp.Backup.Ports.DatabaseSnapshot
   def source_path(_snapshot), do: Storage.database_path()
 
-  @impl true
+  @impl BnestApp.Backup.Ports.DatabaseSnapshot
   def source_generation(_snapshot), do: Storage.database_generation()
 
   # A dedicated, non-pooled connection: a `VACUUM INTO` that ran on a
@@ -32,7 +32,7 @@ defmodule BnestApp.Backup.Adapters.SqliteDatabaseSnapshot do
   # `set_progress_handler_steps/2` (both required for `cancel/1` to reach a
   # busy-wait or long-running statement -- see their own docs), is what
   # makes the deadline below a genuine abort rather than an unbounded wait.
-  @impl true
+  @impl BnestApp.Backup.Ports.DatabaseSnapshot
   def vacuum_into(_snapshot, partial_path, timeout_ms) do
     sql = "VACUUM INTO '" <> escape_sql_literal(partial_path) <> "'"
     execute_within_deadline(SqliteRepo.main_database_path(), sql, timeout_ms)
@@ -72,7 +72,10 @@ defmodule BnestApp.Backup.Adapters.SqliteDatabaseSnapshot do
 
         nil ->
           :ok = Exqlite.Sqlite3.cancel(connection)
-          _ = Task.yield(task, @cancel_grace_ms) || Task.shutdown(task, :brutal_kill)
+
+          _yielded_or_killed =
+            Task.yield(task, @cancel_grace_ms) || Task.shutdown(task, :brutal_kill)
+
           {:error, :timeout}
       end
 
@@ -80,7 +83,7 @@ defmodule BnestApp.Backup.Adapters.SqliteDatabaseSnapshot do
     outcome
   end
 
-  @impl true
+  @impl BnestApp.Backup.Ports.DatabaseSnapshot
   def prove(_snapshot, path) do
     {:ok, connection} = Exqlite.Sqlite3.open(path, mode: :readonly)
 
@@ -115,7 +118,7 @@ defmodule BnestApp.Backup.Adapters.SqliteDatabaseSnapshot do
   # The root is created before anything that may fail, and removed whatever happens; any
   # failure after it exists is reported as a failed restore. A copy that is not whole is refused
   # before any of its facts are read.
-  @impl true
+  @impl BnestApp.Backup.Ports.DatabaseSnapshot
   def restore(_snapshot, artifact_path) do
     root = isolated_restore_root!()
     restored_path = Path.join(root, "restored.sqlite3")
@@ -140,7 +143,7 @@ defmodule BnestApp.Backup.Adapters.SqliteDatabaseSnapshot do
     end
   end
 
-  @impl true
+  @impl BnestApp.Backup.Ports.DatabaseSnapshot
   def restore_roots(_snapshot) do
     System.tmp_dir!()
     |> File.ls!()
@@ -162,7 +165,12 @@ defmodule BnestApp.Backup.Adapters.SqliteDatabaseSnapshot do
       File.stat!(path).size == pragma(connection, "page_count") * pragma(connection, "page_size")
   end
 
-  defp pragma(connection, name), do: connection |> query_rows("PRAGMA #{name}") |> hd() |> hd()
+  defp pragma(connection, name) do
+    connection
+    |> query_rows("PRAGMA #{name}")
+    |> hd()
+    |> hd()
+  end
 
   defp query_rows(connection, sql) do
     {:ok, statement} = Exqlite.Sqlite3.prepare(connection, sql)
@@ -208,7 +216,10 @@ defmodule BnestApp.Backup.Adapters.SqliteDatabaseSnapshot do
       |> Enum.map(&hd/1)
 
     subscription_count =
-      connection |> query_rows("SELECT COUNT(*) FROM web_push_subscriptions") |> hd() |> hd()
+      connection
+      |> query_rows("SELECT COUNT(*) FROM web_push_subscriptions")
+      |> hd()
+      |> hd()
 
     delivery_states =
       connection
@@ -229,17 +240,17 @@ defmodule BnestApp.Backup.Adapters.SqliteDatabaseSnapshot do
   end
 
   defp isolated_restore_root! do
-    root =
-      Path.join(
-        System.tmp_dir!(),
-        @restore_root_prefix <> Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
-      )
+    random = :crypto.strong_rand_bytes(12)
+    suffix = Base.url_encode64(random, padding: false)
+    tmp = System.tmp_dir!()
+    root = Path.join(tmp, @restore_root_prefix <> suffix)
 
     File.mkdir_p!(root)
     File.chmod!(root, 0o700)
 
-    File.write!(
-      Path.join(root, ".bnest-restore-root.json"),
+    root
+    |> Path.join(".bnest-restore-root.json")
+    |> File.write!(
       Jason.encode!(%{"schemaVersion" => 1, "ownershipScope" => "bnest-production-restores-v1"})
     )
 

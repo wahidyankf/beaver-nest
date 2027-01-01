@@ -66,7 +66,7 @@ defmodule BnestApp.Backup.Domain.Receipt do
   @doc "The receipt of `claim`'s run, verified at `now` into `artifact` at `location`."
   @spec build(map(), map(), DateTime.t(), map()) :: term()
   def build(claim, location, %DateTime{} = now, artifact) do
-    %{
+    base = %{
       "schemaVersion" => 1,
       "ownershipScope" => @scope,
       "destinationId" => location.destination_id,
@@ -76,7 +76,10 @@ defmodule BnestApp.Backup.Domain.Receipt do
       "scheduledFor" => nullable_iso(claim.scheduled_for),
       "runId" => claim.run_id,
       "scheduleRevision" => claim.schedule_revision,
-      "createdAt" => now |> DateTime.truncate(:second) |> DateTime.to_iso8601(),
+      "createdAt" =>
+        now
+        |> DateTime.truncate(:second)
+        |> DateTime.to_iso8601(),
       "sourceGeneration" => artifact.source_generation,
       "artifactBasename" => artifact.basename,
       "artifactSha256" => artifact.sha256,
@@ -85,7 +88,8 @@ defmodule BnestApp.Backup.Domain.Receipt do
       "schemaVersions" => artifact.schema_versions,
       "logicalProofSha256" => artifact.logical_proof_sha256
     }
-    |> Map.merge(attachment_counts(artifact))
+
+    Map.merge(base, attachment_counts(artifact))
   end
 
   defp attachment_counts(%{attachment_files: files, attachment_bytes: bytes}),
@@ -148,5 +152,10 @@ defmodule BnestApp.Backup.Domain.Receipt do
   end
 
   defp nullable_iso(nil), do: nil
-  defp nullable_iso(value), do: value |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+
+  defp nullable_iso(value) do
+    value
+    |> DateTime.truncate(:second)
+    |> DateTime.to_iso8601()
+  end
 end

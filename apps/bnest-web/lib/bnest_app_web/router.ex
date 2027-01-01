@@ -159,9 +159,8 @@ defmodule BnestAppWeb.Router do
   # `:dev_routes` value, captured once at compile time: the `if` below compiles the dev-only
   # scopes in or out on it, so a production build carries no such route at all. Exposed so
   # tests can hold the compiled routes against the same decision.
-  @dev_routes_mounted? BnestAppWeb.DevRoutes.mounted?(
-                         Application.compile_env(:bnest_app, :dev_routes)
-                       )
+  dev_routes_setting = Application.compile_env(:bnest_app, :dev_routes)
+  @dev_routes_mounted? BnestAppWeb.DevRoutes.mounted?(dev_routes_setting)
 
   @doc false
   @spec dev_routes_enabled?() :: boolean()

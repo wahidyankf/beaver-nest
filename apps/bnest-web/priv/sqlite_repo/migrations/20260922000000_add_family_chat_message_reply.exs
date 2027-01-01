@@ -3,6 +3,8 @@ defmodule BnestApp.SqliteRepo.Migrations.AddFamilyChatMessageReply do
 
   use Ecto.Migration
 
+  @spec up() :: any()
+
   def up do
     # `ADD COLUMN` with a `REFERENCES` clause is permitted only because the
     # column's default is NULL. It rewrites the table header rather than the
@@ -25,6 +27,8 @@ defmodule BnestApp.SqliteRepo.Migrations.AddFamilyChatMessageReply do
       "DROP INDEX family_chat_messages_reply_to"
     )
   end
+
+  @spec down() :: any()
 
   def down do
     %{rows: [[reply_count]]} =

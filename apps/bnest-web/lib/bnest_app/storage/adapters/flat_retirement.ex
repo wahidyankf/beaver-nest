@@ -64,12 +64,13 @@ defmodule BnestApp.Storage.Adapters.FlatRetirement do
   end
 
   defp verified_flat_files(flat_root) do
-    evidence =
+    rows =
       SqliteRepo.query!(
         "SELECT source_relative_path, source_sha256 FROM bnest_migration_items WHERE migration_id = ? AND outcome = 'accepted'",
         [FlatMigration.migration_id()]
       ).rows
-      |> Map.new(fn [relative, checksum] -> {relative, checksum} end)
+
+    evidence = Map.new(rows, fn [relative, checksum] -> {relative, checksum} end)
 
     with {:ok, files, directories} <- runtime_files(flat_root) do
       if Enum.all?(files, &verified_file?(&1, flat_root, evidence)) do
@@ -169,5 +170,8 @@ defmodule BnestApp.Storage.Adapters.FlatRetirement do
 
   defp retire_legacy_database(_config), do: :ok
 
-  defp sha256(bytes), do: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
+  defp sha256(bytes) do
+    hash = :crypto.hash(:sha256, bytes)
+    Base.encode16(hash, case: :lower)
+  end
 end

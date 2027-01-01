@@ -5,12 +5,12 @@ defmodule BnestAppWeb.AdminSettingsLive do
 
   alias BnestApp.Operations
 
-  @impl true
+  @impl Phoenix.LiveView
   def mount(_params, _session, socket) do
     {:ok, assign(socket, page_title: "Admin settings", panels: Operations.admin_panels())}
   end
 
-  @impl true
+  @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
     <main class="admin-settings-shell" aria-labelledby="admin-settings-title">

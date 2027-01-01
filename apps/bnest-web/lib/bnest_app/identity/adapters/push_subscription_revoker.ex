@@ -11,7 +11,7 @@ defmodule BnestApp.Identity.Adapters.PushSubscriptionRevoker do
   # logout is not reported as success." An error raised here (e.g. an unavailable database)
   # propagates out of `BnestApp.Identity.logout/1` before the session is revoked, so the
   # session stays valid for a retry rather than being revoked ahead of a failed deactivation.
-  @impl true
+  @impl BnestApp.Identity.Ports.SubscriptionRevoker
   def revoke(user_id, session_digest),
     do: BnestApp.PushNotifications.disable_subscription(user_id, session_digest)
 end

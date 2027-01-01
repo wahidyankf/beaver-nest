@@ -1,12 +1,11 @@
 defmodule Mix.Tasks.Bnest.Storage.Relocate do
+  @shortdoc "Relocates authoritative SQLite data out of the configuration directory"
   @moduledoc false
 
   use Mix.Task
   use Boundary, classify_to: BnestAppCli
 
   alias BnestApp.Storage
-
-  @shortdoc "Relocates authoritative SQLite data out of the configuration directory"
 
   @usage "usage: mix bnest.storage.relocate [--destination <directory>]"
 

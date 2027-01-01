@@ -31,7 +31,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
   @room_columns ~w(id slug name room_kind member_posting_enabled created_at created_by updated_at updated_by)a
   @message_columns ~w(id room_id sender_kind sender_id sender_display_name idempotency_key body committed_at reply_to_message_id attachment_ids)a
 
-  @impl true
+  @impl BnestApp.FamilyChat.Ports.RoomStore
   def new, do: %{adapter: __MODULE__, database_path: nil}
 
   @doc "A handle over the SQLite database at `database_path:`."
@@ -39,7 +39,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
   def new(options),
     do: %{adapter: __MODULE__, database_path: Keyword.fetch!(options, :database_path)}
 
-  @impl true
+  @impl BnestApp.FamilyChat.Ports.RoomStore
   def list_active_rooms(store) do
     ensure_ready!(store)
 
@@ -51,7 +51,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
     Enum.map(rows, &room_row/1)
   end
 
-  @impl true
+  @impl BnestApp.FamilyChat.Ports.RoomStore
   def get_active_room(store, slug) when is_binary(slug) do
     ensure_ready!(store)
     fetch_active_room_by_slug(slug)
@@ -73,7 +73,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
     end
   end
 
-  @impl true
+  @impl BnestApp.FamilyChat.Ports.RoomStore
   def list_messages(store, room_id, before_id, after_id, limit)
       when is_integer(room_id) and is_integer(limit) do
     ensure_ready!(store)
@@ -85,7 +85,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
     end
   end
 
-  @impl true
+  @impl BnestApp.FamilyChat.Ports.RoomStore
   def find_message(store, room_id, sender_kind, sender_id, idempotency_key) do
     ensure_ready!(store)
 
@@ -107,7 +107,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
   A `sender_kind` of `"system"` includes every active subscription (a system
   sender has no user-owned device to exclude).
   """
-  @impl true
+  @impl BnestApp.FamilyChat.Ports.RoomStore
   def insert_message!(
         store,
         room_id,
@@ -123,7 +123,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
       now = iso8601(DateTime.utc_now())
       actor = actor_for(sender_kind, sender_id)
 
-      _ =
+      _inserted_rows =
         SqliteRepo.query!(
           """
           INSERT INTO family_chat_messages (
@@ -172,7 +172,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
   reader is shown, so a row written any other way can never surface another
   room's text inside this room's page.
   """
-  @impl true
+  @impl BnestApp.FamilyChat.Ports.RoomStore
   def quotes_for(store, room_id, messages) when is_integer(room_id) and is_list(messages) do
     ids =
       messages
@@ -186,7 +186,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
 
       ids ->
         ensure_ready!(store)
-        placeholders = Enum.map_join(ids, ", ", fn _ -> "?" end)
+        placeholders = Enum.map_join(ids, ", ", fn _item -> "?" end)
 
         %{rows: rows} =
           SqliteRepo.query!(
@@ -201,7 +201,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
     end
   end
 
-  @impl true
+  @impl BnestApp.FamilyChat.Ports.RoomStore
   def message_holding_attachment(store, attachment_id) when is_binary(attachment_id) do
     ensure_ready!(store)
 
@@ -216,7 +216,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
     |> Enum.find(&(attachment_id in &1.attachment_ids))
   end
 
-  @impl true
+  @impl BnestApp.FamilyChat.Ports.RoomStore
   def committed_attachment_ids(store, sender_id) when is_binary(sender_id) do
     ensure_ready!(store)
 
@@ -232,7 +232,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
     Enum.flat_map(rows, fn [encoded] -> decode_attachment_ids(encoded) end)
   end
 
-  @impl true
+  @impl BnestApp.FamilyChat.Ports.RoomStore
   def message_by_id(store, room_id, message_id)
       when is_integer(room_id) and is_integer(message_id) do
     ensure_ready!(store)
@@ -269,10 +269,10 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
   first — the canonical room must exist for any normal read, not only after
   an explicit `:run_family_chat_migration` step.
   """
-  @impl true
+  @impl BnestApp.FamilyChat.Ports.RoomStore
   def ensure_ready!(store) do
     ensure_started!(store)
-    _ = Ecto.Migrator.run(SqliteRepo, migrations_path(), :up, all: true)
+    _applied_versions = Ecto.Migrator.run(SqliteRepo, migrations_path(), :up, all: true)
     seed_room!()
     seed_retention_schedule!()
     :ok
@@ -288,7 +288,11 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
     # `Application.ensure_all_started/1` is itself idempotent, so this is
     # cheap on every subsequent call once the apps are already running.
     ensure_database_apps_started!()
-    :ok = Storage.ensure_started!(database_path(store))
+
+    :ok =
+      store
+      |> database_path()
+      |> Storage.ensure_started!()
   end
 
   defp ensure_database_apps_started! do
@@ -316,7 +320,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
     store
     |> active_subscription_ids(excluded)
     |> Enum.map(fn subscription_id ->
-      _ =
+      _delivery_rows =
         SqliteRepo.query!(
           """
           INSERT INTO family_chat_push_deliveries (
@@ -334,7 +338,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
   defp seed_room! do
     now = iso8601(DateTime.utc_now())
 
-    _ =
+    _room_rows =
       SqliteRepo.query!(
         """
         INSERT OR IGNORE INTO family_chat_rooms (
@@ -368,7 +372,7 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
     now = iso8601(DateTime.utc_now())
     next_run_at = next_daily_slot_iso("17:15", DateTime.utc_now())
 
-    _ =
+    _schedule_rows =
       SqliteRepo.query!(
         """
         INSERT OR IGNORE INTO bnest_schedules (
@@ -385,8 +389,15 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
   end
 
   defp next_daily_slot_iso(daily_at_utc, now) do
-    [hour, minute] = daily_at_utc |> String.split(":") |> Enum.map(&String.to_integer/1)
-    {:ok, today_slot} = DateTime.new(DateTime.to_date(now), Time.new!(hour, minute, 0), "Etc/UTC")
+    [hour, minute] =
+      daily_at_utc
+      |> String.split(":")
+      |> Enum.map(&String.to_integer/1)
+
+    {:ok, today_slot} =
+      now
+      |> DateTime.to_date()
+      |> DateTime.new(Time.new!(hour, minute, 0), "Etc/UTC")
 
     next =
       if DateTime.compare(today_slot, now) == :gt,
@@ -401,7 +412,10 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
     {page, has_older} = split(rows, limit)
 
     %{
-      nodes: page |> Enum.reverse() |> Enum.map(&message_row/1),
+      nodes:
+        page
+        |> Enum.reverse()
+        |> Enum.map(&message_row/1),
       has_older: has_older,
       has_newer: false
     }
@@ -412,7 +426,10 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
     {page, has_older} = split(rows, limit)
 
     %{
-      nodes: page |> Enum.reverse() |> Enum.map(&message_row/1),
+      nodes:
+        page
+        |> Enum.reverse()
+        |> Enum.map(&message_row/1),
       has_older: has_older,
       has_newer: true
     }
@@ -516,14 +533,28 @@ defmodule BnestApp.FamilyChat.Adapters.SqliteRoomStore do
     |> String.trim_leading("[")
     |> String.trim_trailing("]")
     |> String.split(",", trim: true)
-    |> Enum.map(&String.trim/1)
-    |> Enum.map(&String.trim(&1, "\""))
+    |> Enum.map(fn item ->
+      item
+      |> String.trim()
+      |> String.trim("\"")
+    end)
     |> Enum.reject(&(&1 == ""))
   end
 
   defp columns(fields), do: Enum.map_join(fields, ", ", &to_string/1)
-  defp iso8601(value), do: value |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-  defp parse_datetime(value), do: DateTime.from_iso8601(value) |> elem(1)
+
+  defp iso8601(value) do
+    value
+    |> DateTime.truncate(:second)
+    |> DateTime.to_iso8601()
+  end
+
+  defp parse_datetime(value),
+    do:
+      value
+      |> DateTime.from_iso8601()
+      |> elem(1)
+
   defp migrations_path, do: Application.app_dir(:bnest_app, "priv/sqlite_repo/migrations")
 
   defp transaction(fun) do

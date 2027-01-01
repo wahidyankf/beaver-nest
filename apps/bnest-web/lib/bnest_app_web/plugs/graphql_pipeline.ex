@@ -61,7 +61,12 @@ defmodule BnestAppWeb.Plugs.GraphQLPipeline do
   defp check_body_size(conn) do
     case get_req_header(conn, "content-length") do
       [length] ->
-        case Integer.parse(String.trim(length)) do
+        parsed_length =
+          length
+          |> String.trim()
+          |> Integer.parse()
+
+        case parsed_length do
           {bytes, ""} when bytes > @max_body_bytes -> {:reject, 413, "PAYLOAD_TOO_LARGE"}
           _within_or_unknown -> :ok
         end
@@ -113,7 +118,8 @@ defmodule BnestAppWeb.Plugs.GraphQLPipeline do
   # (tech-doc 008). `Plug.CSRFProtection` reads it from the `x-csrf-token`
   # header when absent from params, matching the browser's fetch contract.
   defp check_csrf(conn) do
-    _ = Plug.CSRFProtection.call(conn, Plug.CSRFProtection.init([]))
+    csrf_options = Plug.CSRFProtection.init([])
+    _csrf_conn = Plug.CSRFProtection.call(conn, csrf_options)
     :ok
   rescue
     _invalid_csrf in [

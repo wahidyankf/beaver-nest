@@ -8,51 +8,53 @@ defmodule BnestApp.Storage.Adapters.SqliteMigration do
 
   @behaviour BnestApp.Storage.Ports.MigrationLedger
 
+  import Ecto.Query
+
   alias BnestApp.SqliteRepo
   alias BnestApp.Storage.Adapters.SqliteRecordBackend
 
-  import Ecto.Query
-
-  @impl true
+  @impl BnestApp.Storage.Ports.MigrationLedger
   def run_started?(migration_id) do
-    from(r in "bnest_migration_runs", where: r.migration_id == ^migration_id)
-    |> SqliteRepo.exists?()
+    query = from(r in "bnest_migration_runs", where: r.migration_id == ^migration_id)
+    SqliteRepo.exists?(query)
   end
 
-  @impl true
+  @impl BnestApp.Storage.Ports.MigrationLedger
   def start_run!(run) do
-    _ = SqliteRepo.insert_all("bnest_migration_runs", [run])
+    _inserted_runs = SqliteRepo.insert_all("bnest_migration_runs", [run])
     :ok
   end
 
-  @impl true
+  @impl BnestApp.Storage.Ports.MigrationLedger
   def update_run!(migration_id, state, fingerprint) do
-    from(r in "bnest_migration_runs", where: r.migration_id == ^migration_id)
-    |> SqliteRepo.update_all(set: [state: state, source_fingerprint: fingerprint])
+    query = from(r in "bnest_migration_runs", where: r.migration_id == ^migration_id)
+    SqliteRepo.update_all(query, set: [state: state, source_fingerprint: fingerprint])
 
     :ok
   end
 
-  @impl true
+  @impl BnestApp.Storage.Ports.MigrationLedger
   def mark_verified!(migration_id, verified_at) do
-    from(r in "bnest_migration_runs", where: r.migration_id == ^migration_id)
-    |> SqliteRepo.update_all(set: [state: "verified", verified_at: verified_at])
+    query = from(r in "bnest_migration_runs", where: r.migration_id == ^migration_id)
+    SqliteRepo.update_all(query, set: [state: "verified", verified_at: verified_at])
 
     :ok
   end
 
-  @impl true
+  @impl BnestApp.Storage.Ports.MigrationLedger
   def item(migration_id, relative_path) do
-    from(i in "bnest_migration_items",
-      where: i.migration_id == ^migration_id and i.source_relative_path == ^relative_path,
-      select: %{outcome: i.outcome, source_sha256: i.source_sha256}
-    )
-    |> SqliteRepo.one()
+    query =
+      from(i in "bnest_migration_items",
+        where: i.migration_id == ^migration_id and i.source_relative_path == ^relative_path,
+        select: %{outcome: i.outcome, source_sha256: i.source_sha256}
+      )
+
+    SqliteRepo.one(query)
   end
 
-  @impl true
+  @impl BnestApp.Storage.Ports.MigrationLedger
   def put_item!(item) do
-    _ =
+    _inserted_items =
       SqliteRepo.insert_all("bnest_migration_items", [item],
         on_conflict: {:replace, [:source_sha256, :target_sha256, :outcome, :error_category]},
         conflict_target: [:migration_id, :source_relative_path]
@@ -61,15 +63,17 @@ defmodule BnestApp.Storage.Adapters.SqliteMigration do
     :ok
   end
 
-  @impl true
+  @impl BnestApp.Storage.Ports.MigrationLedger
   def blocked? do
-    from(i in "bnest_migration_items", where: i.outcome in ["invalid", "changed", "failed"])
-    |> SqliteRepo.exists?()
+    query =
+      from(i in "bnest_migration_items", where: i.outcome in ["invalid", "changed", "failed"])
+
+    SqliteRepo.exists?(query)
   end
 
-  @impl true
+  @impl BnestApp.Storage.Ports.MigrationLedger
   def put_record!(classification, record, target_sha256, now) do
-    _ =
+    _inserted_records =
       SqliteRepo.insert_all(
         "bnest_records",
         [
@@ -94,13 +98,15 @@ defmodule BnestApp.Storage.Adapters.SqliteMigration do
     :ok
   end
 
-  @impl true
-  def read_record(type, identity),
-    do: SqliteRecordBackend.read(SqliteRecordBackend.new(SqliteRepo), type, identity)
+  @impl BnestApp.Storage.Ports.MigrationLedger
+  def read_record(type, identity) do
+    backend = SqliteRecordBackend.new(SqliteRepo)
+    SqliteRecordBackend.read(backend, type, identity)
+  end
 
-  @impl true
+  @impl BnestApp.Storage.Ports.MigrationLedger
   def put_recovery_source!(recovery_source) do
-    _ =
+    _inserted_sources =
       SqliteRepo.insert_all("bnest_recovery_sources", [recovery_source],
         on_conflict: :nothing,
         conflict_target: [:owner_kind, :owner_key, :import_id]
@@ -109,7 +115,7 @@ defmodule BnestApp.Storage.Adapters.SqliteMigration do
     :ok
   end
 
-  @impl true
+  @impl BnestApp.Storage.Ports.MigrationLedger
   def recovery_source(owner_kind, owner_key, import_id) do
     case SqliteRepo.query!(
            "SELECT payload_blob, payload_sha256, byte_size FROM bnest_recovery_sources WHERE owner_kind = ? AND owner_key = ? AND import_id = ?",
@@ -133,10 +139,10 @@ defmodule BnestApp.Storage.Adapters.SqliteMigration do
 
   @spec restore_rehearsal(String.t(), module()) :: boolean()
   def restore_rehearsal(destination_path, repo \\ SqliteRepo) do
-    _ = File.rm(destination_path)
+    _stale_removed = File.rm(destination_path)
     {:ok, _result} = repo.query("VACUUM INTO ?", [destination_path])
     ok = File.exists?(destination_path)
-    _ = File.rm(destination_path)
+    _rehearsal_removed = File.rm(destination_path)
     ok
   end
 end

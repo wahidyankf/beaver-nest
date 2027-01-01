@@ -24,10 +24,14 @@ defmodule BnestApp.Storage.Adapters.FileLock do
     exclusive = acquire_exclusive(deadline())
 
     try do
-      _ = wait_for_shared_leases(deadline())
+      _drained = wait_for_shared_leases(deadline())
       fun.()
     after
-      _ = File.rm(Path.join(exclusive, "owner"))
+      _owner_removed =
+        exclusive
+        |> Path.join("owner")
+        |> File.rm()
+
       File.rmdir(exclusive)
     end
   end
@@ -42,7 +46,7 @@ defmodule BnestApp.Storage.Adapters.FileLock do
       :ok = File.mkdir(lease)
 
       if File.exists?(exclusive_path()) do
-        _ = File.rmdir(lease)
+        _lease_removed = File.rmdir(lease)
         retry!(:shared, deadline)
       else
         lease
@@ -55,7 +59,10 @@ defmodule BnestApp.Storage.Adapters.FileLock do
 
     case File.mkdir(exclusive_path()) do
       :ok ->
-        File.write!(Path.join(exclusive_path(), "owner"), System.pid())
+        exclusive_path()
+        |> Path.join("owner")
+        |> File.write!(System.pid())
+
         exclusive_path()
 
       {:error, :eexist} ->
@@ -97,5 +104,9 @@ defmodule BnestApp.Storage.Adapters.FileLock do
   defp shared_path, do: Path.join(root_path(), "shared")
   defp exclusive_path, do: Path.join(root_path(), "exclusive")
   defp deadline, do: System.monotonic_time(:millisecond) + @timeout_ms
-  defp random_id, do: :crypto.strong_rand_bytes(12) |> Base.url_encode64(padding: false)
+
+  defp random_id do
+    bytes = :crypto.strong_rand_bytes(12)
+    Base.url_encode64(bytes, padding: false)
+  end
 end

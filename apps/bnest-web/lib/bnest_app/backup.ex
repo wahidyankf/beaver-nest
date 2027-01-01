@@ -60,7 +60,11 @@ defmodule BnestApp.Backup do
   `:database_snapshot`, `:capacity_probe` or `:ignore_check`.
   """
   @spec adapter(atom()) :: module()
-  def adapter(port), do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(port)
+  def adapter(port) do
+    :bnest_app
+    |> Application.fetch_env!(__MODULE__)
+    |> Keyword.fetch!(port)
+  end
 
   @doc """
   The destination backups go to: the saved override, or else the repository's ignored
@@ -105,8 +109,11 @@ defmodule BnestApp.Backup do
 
   @doc "The repository's default destination, used when no override is saved."
   @spec default_directory() :: String.t()
-  def default_directory,
-    do: Location.default_directory(ConfigStore.repository_root(config_store()))
+  def default_directory do
+    config_store()
+    |> ConfigStore.repository_root()
+    |> Location.default_directory()
+  end
 
   @doc "Validates `directory` as a destination without creating or saving anything."
   @spec validate_destination(Path.t()) :: {:ok, String.t()} | {:error, atom()}
@@ -206,7 +213,7 @@ defmodule BnestApp.Backup do
     end)
 
     owned = MapSet.new(receipts, &Path.basename(Receipt.attachments_path(&1["artifactBasename"])))
-    _ = sweep_photo_folders(artifacts, photos, directory, owned, in_flight_run_id)
+    _swept = sweep_photo_folders(artifacts, photos, directory, owned, in_flight_run_id)
 
     {:ok, kept}
   end
@@ -277,7 +284,13 @@ defmodule BnestApp.Backup do
     with {:ok, photos} <- inspect_photos(artifact_path),
          {:ok, facts} <- DatabaseSnapshot.restore(database_snapshot(), artifact_path) do
       facts = Map.put(facts, :photos, photos)
-      {:ok, %{evidence: Jason.encode!(RestoreEvidence.document(facts))}}
+
+      evidence =
+        facts
+        |> RestoreEvidence.document()
+        |> Jason.encode!()
+
+      {:ok, %{evidence: evidence}}
     end
   end
 
@@ -343,7 +356,12 @@ defmodule BnestApp.Backup do
   defp photo_plan(directory, measurement) do
     case measure_photos(directory) do
       {:ok, photos} ->
-        if CapacityPolicy.sufficient?(Map.put(measurement, :attachment_bytes, photos.bytes)),
+        sufficient? =
+          measurement
+          |> Map.put(:attachment_bytes, photos.bytes)
+          |> CapacityPolicy.sufficient?()
+
+        if sufficient?,
           do: :stage,
           else: {:incomplete, :io_failed}
 
@@ -564,9 +582,19 @@ defmodule BnestApp.Backup do
     config = config_store()
 
     case ConfigStore.read(config) do
-      {:ok, document} -> Location.configured_directory(document)
-      {:error, :absent} -> {:ok, Location.default_directory(ConfigStore.repository_root(config))}
-      {:error, reason} -> {:error, reason}
+      {:ok, document} ->
+        Location.configured_directory(document)
+
+      {:error, :absent} ->
+        directory =
+          config
+          |> ConfigStore.repository_root()
+          |> Location.default_directory()
+
+        {:ok, directory}
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 
@@ -586,7 +614,8 @@ defmodule BnestApp.Backup do
         {:ok, marker}
 
       {:error, :absent} ->
-        marker = Location.new_marker(random_id(16), now)
+        marker_id = random_id(16)
+        marker = Location.new_marker(marker_id, now)
         :ok = ArtifactStore.write_marker(artifacts, directory, marker)
         {:ok, marker}
 

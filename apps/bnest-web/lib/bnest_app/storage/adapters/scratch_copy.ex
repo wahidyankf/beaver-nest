@@ -41,7 +41,7 @@ defmodule BnestApp.Storage.Adapters.ScratchCopy do
   @spec close(map()) :: :ok
   def close(%{directory: directory, previous_pointer: previous}) do
     put_pointer_setting(previous)
-    _ = File.rm_rf!(directory)
+    _removed_paths = File.rm_rf!(directory)
     :ok
   end
 
@@ -82,5 +82,9 @@ defmodule BnestApp.Storage.Adapters.ScratchCopy do
   defp put_pointer_setting(nil), do: System.delete_env(@pointer_variable)
   defp put_pointer_setting(path), do: System.put_env(@pointer_variable, path)
 
-  defp random_id, do: 12 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
+  defp random_id do
+    12
+    |> :crypto.strong_rand_bytes()
+    |> Base.url_encode64(padding: false)
+  end
 end

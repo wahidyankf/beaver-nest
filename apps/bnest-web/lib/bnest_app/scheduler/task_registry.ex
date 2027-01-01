@@ -19,7 +19,7 @@ defmodule BnestApp.Scheduler.TaskRegistry do
   @spec entries() :: %{String.t() => map()}
   def entries, do: Scheduler.configuration(:tasks)
 
-  @impl true
+  @impl Scheduler.Ports.Task
   def execute(claim, %DateTime{} = now) do
     receipt = %{
       "artifactBasename" => nil,

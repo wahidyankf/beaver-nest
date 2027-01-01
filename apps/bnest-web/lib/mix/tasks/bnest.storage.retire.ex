@@ -1,12 +1,11 @@
 defmodule Mix.Tasks.Bnest.Storage.Retire do
+  @shortdoc "Removes verified legacy flat-file and SQLite storage"
   @moduledoc false
 
   use Mix.Task
   use Boundary, classify_to: BnestAppCli
 
   alias BnestApp.Storage
-
-  @shortdoc "Removes verified legacy flat-file and SQLite storage"
 
   @usage "usage: mix bnest.storage.retire --root <flat-root> --generation <generation> [--dry-run]"
 

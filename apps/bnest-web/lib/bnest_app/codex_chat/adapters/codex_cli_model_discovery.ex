@@ -14,7 +14,7 @@ defmodule BnestApp.CodexChat.Adapters.CodexCliModelDiscovery do
     Application.app_dir(:bnest_app, "priv/codex/list_models.mjs")
   end
 
-  @impl true
+  @impl BnestApp.CodexChat.Ports.ModelDiscovery
   def discover(options) do
     config = Application.fetch_env!(:bnest_app, :codex)
 
@@ -29,7 +29,8 @@ defmodule BnestApp.CodexChat.Adapters.CodexCliModelDiscovery do
 
     # The host Codex CLI, resolved past the npm shim like the chat runner's
     # `codexPathOverride`. The fixture runner ignores the extra argument.
-    system_codex = SystemCodex.resolve(System.get_env("PATH", "")) || ""
+    search_path = System.get_env("PATH", "")
+    system_codex = SystemCodex.resolve(search_path) || ""
 
     with executable when is_binary(executable) <- executable,
          # The command inherits the operator environment on purpose (PATH and the tool config). It

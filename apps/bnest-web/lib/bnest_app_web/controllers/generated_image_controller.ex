@@ -27,7 +27,9 @@ defmodule BnestAppWeb.GeneratedImageController do
     # segment can hold the slash: joining first makes both URL forms the same reference,
     # the way `ChatImageController` does. Only a strict two-segment `<thread>/<file>`
     # shape reaches the facade.
-    case String.split(Enum.join(segments, "/"), "/") do
+    joined = Enum.join(segments, "/")
+
+    case String.split(joined, "/") do
       [thread, file] ->
         case CodexChat.generated_image(thread, file) do
           {:ok, content_type, bytes} ->

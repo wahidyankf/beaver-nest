@@ -66,7 +66,10 @@ defmodule BnestApp.Backup.Domain.RestoreDrillReport do
 
   # Strictly ascending: an ID that repeats or goes back is an order the copy does not hold.
   defp ascending?(ids),
-    do: ids |> Enum.chunk_every(2, 1, :discard) |> Enum.all?(fn [a, b] -> a < b end)
+    do:
+      ids
+      |> Enum.chunk_every(2, 1, :discard)
+      |> Enum.all?(fn [a, b] -> a < b end)
 
   # No message has no order to state, and stating one would claim what was never read.
   defp messages_line(0, _ascending?), do: "Messages readable: 0"
@@ -83,5 +86,10 @@ defmodule BnestApp.Backup.Domain.RestoreDrillReport do
     do: "Photos readable: #{files} (#{bytes} bytes)"
 
   defp states([]), do: "none"
-  defp states(states), do: states |> Enum.sort() |> Enum.join(", ")
+
+  defp states(states) do
+    states
+    |> Enum.sort()
+    |> Enum.join(", ")
+  end
 end

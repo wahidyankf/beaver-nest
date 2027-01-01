@@ -1,12 +1,11 @@
 defmodule Mix.Tasks.Bnest.Identity.Benchmark do
+  @shortdoc "Measures the configured Argon2id work factor without printing secrets"
   @moduledoc false
 
   use Mix.Task
   use Boundary, classify_to: BnestAppCli
 
   alias BnestApp.Identity
-
-  @shortdoc "Measures the configured Argon2id work factor without printing secrets"
 
   @impl Mix.Task
   def run(_arguments) do
@@ -21,7 +20,8 @@ defmodule Mix.Tasks.Bnest.Identity.Benchmark do
           Mix.raise("configured password hasher did not produce Argon2id")
       end
 
-    Mix.shell().info(report_line(options, elapsed_ms))
+    line = report_line(options, elapsed_ms)
+    Mix.shell().info(line)
   end
 
   # The timing class and the printed line are pure over the configured cost

@@ -1,12 +1,11 @@
 defmodule Mix.Tasks.Bnest.Storage.Migrate do
+  @shortdoc "Runs the managed flat-file to SQLite storage migration without a browser visit"
   @moduledoc false
 
   use Mix.Task
   use Boundary, classify_to: BnestAppCli
 
   alias BnestApp.Storage
-
-  @shortdoc "Runs the managed flat-file to SQLite storage migration without a browser visit"
 
   @usage "usage: mix bnest.storage.migrate [--root <flat-root>] [--activate]"
 

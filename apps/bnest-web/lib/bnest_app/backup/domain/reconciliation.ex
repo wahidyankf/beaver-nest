@@ -96,7 +96,10 @@ defmodule BnestApp.Backup.Domain.Reconciliation do
   """
   @spec classify([run()], %{optional(String.t()) => artifact()}) :: [result()]
   def classify(runs, artifacts) do
-    expected_ids = runs |> expected() |> MapSet.new(& &1.run_id)
+    expected_ids =
+      runs
+      |> expected()
+      |> MapSet.new(& &1.run_id)
 
     runs
     |> Enum.sort_by(&age/1)
@@ -124,7 +127,11 @@ defmodule BnestApp.Backup.Domain.Reconciliation do
 
   def report({:ok, results}) do
     expected = Enum.reject(results, &(&1.state == :not_expected))
-    problems = expected |> Enum.filter(&(&1.state in [:missing, :changed])) |> sort_by_date()
+
+    problems =
+      expected
+      |> Enum.filter(&(&1.state in [:missing, :changed]))
+      |> sort_by_date()
 
     case {length(expected), length(problems)} do
       {0, 0} -> parts("no verified backup to check yet", [], 1)

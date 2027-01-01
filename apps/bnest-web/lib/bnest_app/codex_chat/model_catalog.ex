@@ -8,10 +8,11 @@ defmodule BnestApp.CodexChat.ModelCatalog do
 
   use GenServer
 
-  require Logger
-
   alias BnestApp.CodexChat
-  alias BnestApp.CodexChat.Domain.{ModelAccess, Settings}
+  alias BnestApp.CodexChat.Domain.ModelAccess
+  alias BnestApp.CodexChat.Domain.Settings
+
+  require Logger
 
   @efforts ~w(none minimal low medium high xhigh max ultra)
   # Named and specified as the local Codex lists Terra, so a failed discovery never offers an older id.
@@ -101,8 +102,13 @@ defmodule BnestApp.CodexChat.ModelCatalog do
   # The id is checked before the shape, so a malformed entry for a model the catalog does not offer is ignored
   # rather than emptying the catalog. A malformed offered entry, or no offered entry, falls back to Terra.
   defp normalize_or_fallback(models) when is_list(models) do
-    case models |> Enum.filter(&offered_entry?/1) |> normalize_all() do
-      {:ok, [_ | _] = normalized} ->
+    normalized_models =
+      models
+      |> Enum.filter(&offered_entry?/1)
+      |> normalize_all()
+
+    case normalized_models do
+      {:ok, [_first | _rest] = normalized} ->
         Enum.uniq_by(normalized, & &1.id)
 
       _invalid_or_empty ->
@@ -116,17 +122,23 @@ defmodule BnestApp.CodexChat.ModelCatalog do
     @fallback
   end
 
-  defp offered_entry?(model), do: is_map(model) and ModelAccess.offered?(value(model, :id))
+  defp offered_entry?(model) do
+    is_map(model) and
+      model
+      |> value(:id)
+      |> ModelAccess.offered?()
+  end
 
   defp normalize_all(models) do
-    models
-    |> Enum.reduce_while({:ok, []}, fn model, {:ok, result} ->
-      case normalize(model) do
-        {:ok, normalized_model} -> {:cont, {:ok, [normalized_model | result]}}
-        :error -> {:halt, :error}
-      end
-    end)
-    |> case do
+    outcome =
+      Enum.reduce_while(models, {:ok, []}, fn model, {:ok, result} ->
+        case normalize(model) do
+          {:ok, normalized_model} -> {:cont, {:ok, [normalized_model | result]}}
+          :error -> {:halt, :error}
+        end
+      end)
+
+    case outcome do
       {:ok, result} -> {:ok, Enum.reverse(result)}
       :error -> :error
     end

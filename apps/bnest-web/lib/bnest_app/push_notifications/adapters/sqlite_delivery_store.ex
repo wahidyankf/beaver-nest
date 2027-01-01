@@ -14,10 +14,10 @@ defmodule BnestApp.PushNotifications.Adapters.SqliteDeliveryStore do
 
   alias BnestApp.SqliteRepo
 
-  @impl true
+  @impl BnestApp.PushNotifications.Ports.DeliveryStore
   def new, do: %{adapter: __MODULE__}
 
-  @impl true
+  @impl BnestApp.PushNotifications.Ports.DeliveryStore
   def claim_due(_store, now, lease_until) do
     iso_now = iso8601(now)
 
@@ -38,7 +38,7 @@ defmodule BnestApp.PushNotifications.Adapters.SqliteDeliveryStore do
           nil
 
         %{rows: [[id, message_id, subscription_id, attempt_count, created_at]]} ->
-          _ =
+          _claimed_rows =
             SqliteRepo.query!(
               """
               UPDATE family_chat_push_deliveries
@@ -60,9 +60,9 @@ defmodule BnestApp.PushNotifications.Adapters.SqliteDeliveryStore do
     end)
   end
 
-  @impl true
+  @impl BnestApp.PushNotifications.Ports.DeliveryStore
   def retry!(_store, delivery_id, next_attempt_at, now) do
-    _ =
+    _retried_rows =
       SqliteRepo.query!(
         """
         UPDATE family_chat_push_deliveries
@@ -76,9 +76,9 @@ defmodule BnestApp.PushNotifications.Adapters.SqliteDeliveryStore do
     :ok
   end
 
-  @impl true
+  @impl BnestApp.PushNotifications.Ports.DeliveryStore
   def finalize!(_store, delivery_id, state, failure_category, provider_accepted_at, now) do
-    _ =
+    _finalized_rows =
       SqliteRepo.query!(
         """
         UPDATE family_chat_push_deliveries
@@ -92,7 +92,7 @@ defmodule BnestApp.PushNotifications.Adapters.SqliteDeliveryStore do
     :ok
   end
 
-  @impl true
+  @impl BnestApp.PushNotifications.Ports.DeliveryStore
   def message(_store, message_id) do
     case SqliteRepo.query!(
            """
@@ -112,7 +112,7 @@ defmodule BnestApp.PushNotifications.Adapters.SqliteDeliveryStore do
 
   # `limit` is interpolated into the text, as the batch size always was, so the statement
   # is unchanged; the guard admits only a positive integer into it.
-  @impl true
+  @impl BnestApp.PushNotifications.Ports.DeliveryStore
   def soft_delete_final!(_store, cutoff, now, limit) when is_integer(limit) and limit > 0 do
     %{num_rows: count} =
       SqliteRepo.query!(
@@ -131,7 +131,7 @@ defmodule BnestApp.PushNotifications.Adapters.SqliteDeliveryStore do
     count
   end
 
-  @impl true
+  @impl BnestApp.PushNotifications.Ports.DeliveryStore
   def purge_deleted!(_store, cutoff, limit) when is_integer(limit) and limit > 0 do
     %{num_rows: count} =
       SqliteRepo.query!(
@@ -149,7 +149,7 @@ defmodule BnestApp.PushNotifications.Adapters.SqliteDeliveryStore do
     count
   end
 
-  @impl true
+  @impl BnestApp.PushNotifications.Ports.DeliveryStore
   def count_active_unfinished(_store) do
     %{rows: [[count]]} =
       SqliteRepo.query!(
@@ -159,7 +159,7 @@ defmodule BnestApp.PushNotifications.Adapters.SqliteDeliveryStore do
     count
   end
 
-  @impl true
+  @impl BnestApp.PushNotifications.Ports.DeliveryStore
   def transaction(_store, fun), do: in_transaction("push notifications", fun)
 
   defp in_transaction(owner, fun) do
@@ -169,10 +169,18 @@ defmodule BnestApp.PushNotifications.Adapters.SqliteDeliveryStore do
     end
   end
 
-  defp iso8601(value), do: value |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+  defp iso8601(value) do
+    value
+    |> DateTime.truncate(:second)
+    |> DateTime.to_iso8601()
+  end
 
   defp iso8601_or_nil(nil), do: nil
   defp iso8601_or_nil(value), do: iso8601(value)
 
-  defp parse_datetime(value), do: DateTime.from_iso8601(value) |> elem(1)
+  defp parse_datetime(value),
+    do:
+      value
+      |> DateTime.from_iso8601()
+      |> elem(1)
 end

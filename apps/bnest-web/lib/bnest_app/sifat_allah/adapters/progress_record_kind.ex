@@ -12,16 +12,16 @@ defmodule BnestApp.SifatAllah.Adapters.ProgressRecordKind do
 
   @dashboard %{"mode" => "dashboard"}
 
-  @impl true
+  @impl BnestApp.Storage.Ports.RecordKind
   def kind, do: :sifat_allah
 
-  @impl true
+  @impl BnestApp.Storage.Ports.RecordKind
   def record_type, do: ProgressRecord.record_type()
 
-  @impl true
+  @impl BnestApp.Storage.Ports.RecordKind
   def source, do: {"localStorage", "bnest.sifat-allah.v1"}
 
-  @impl true
+  @impl BnestApp.Storage.Ports.RecordKind
   def valid?(record) do
     RecordSchema.exact?(record, ["progress", "session" | RecordSchema.envelope_fields()]) and
       valid_progress?(record["progress"]) and valid_learning_session?(record["session"])
@@ -29,7 +29,7 @@ defmodule BnestApp.SifatAllah.Adapters.ProgressRecordKind do
 
   # An unknown or damaged saved session falls back to the dashboard instead of failing the
   # whole import, so the learner keeps their progress.
-  @impl true
+  @impl BnestApp.Storage.Ports.RecordKind
   def normalize(source) do
     case Quiz.restore(source) do
       {:ok, progress} ->

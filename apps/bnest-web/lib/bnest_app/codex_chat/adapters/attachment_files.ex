@@ -17,15 +17,17 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
 
   alias BnestApp.CodexChat.Domain.Attachment
   alias BnestApp.Storage
-  alias BnestApp.Storage.Domain.Location, as: StorageLocation
+  alias BnestApp.Storage.Domain.Location
 
-  @extensions Enum.uniq(Map.values(Attachment.extensions()))
+  @extensions Attachment.extensions()
+              |> Map.values()
+              |> Enum.uniq()
 
-  @impl true
+  @impl BnestApp.CodexChat.Ports.AttachmentStore
   def read_upload(path), do: File.read(path)
 
   # Only an extension the domain allows names a stored file; any other is a caller's error, not a photo.
-  @impl true
+  @impl BnestApp.CodexChat.Ports.AttachmentStore
   def put(owner_id, extension, bytes) when extension in @extensions do
     dir = owner_directory(owner_id)
     id = BnestApp.Entropy.hex_id()
@@ -39,12 +41,12 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
       {:ok, id}
     else
       _failed ->
-        _ = File.rm(temporary)
+        _removed = File.rm(temporary)
         {:error, :write_failed}
     end
   end
 
-  @impl true
+  @impl BnestApp.CodexChat.Ports.AttachmentStore
   def read(owner_id, id, max_bytes) do
     with {:ok, file} <- locate(owner_id, id),
          {:ok, %File.Stat{type: :regular, size: size}} when size <= max_bytes <- File.lstat(file),
@@ -55,7 +57,7 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
     end
   end
 
-  @impl true
+  @impl BnestApp.CodexChat.Ports.AttachmentStore
   def path(owner_id, id) do
     case locate(owner_id, id) do
       {:ok, file} -> {:ok, file}
@@ -63,7 +65,7 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
     end
   end
 
-  @impl true
+  @impl BnestApp.CodexChat.Ports.AttachmentStore
   def delete(owner_id, id) do
     if Attachment.valid_id?(id) do
       dir = owner_directory(owner_id)
@@ -75,7 +77,7 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
 
   # A prune works only inside the owner's real directory. A link there could name files elsewhere, so it is refused
   # and its files are left alone.
-  @impl true
+  @impl BnestApp.CodexChat.Ports.AttachmentStore
   def prune(owner_id, keep_ids, min_age_seconds) do
     dir = owner_directory(owner_id)
 
@@ -89,14 +91,7 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
   defp prune_directory(dir, keep_ids, min_age_seconds) do
     case File.ls(dir) do
       {:ok, names} ->
-        removed =
-          for name <- names,
-              [id, extension] <- [String.split(name, ".", parts: 2)],
-              extension in @extensions,
-              id not in keep_ids,
-              Attachment.valid_id?(id),
-              old_enough?(Path.join(dir, name), min_age_seconds),
-              do: Path.join(dir, name)
+        removed = removable_files(dir, names, keep_ids, min_age_seconds)
 
         case remove_files(removed) do
           :ok -> {:ok, length(removed)}
@@ -109,6 +104,16 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
       {:error, _reason} ->
         {:error, :write_failed}
     end
+  end
+
+  defp removable_files(dir, names, keep_ids, min_age_seconds) do
+    for name <- names,
+        [id, extension] <- [String.split(name, ".", parts: 2)],
+        extension in @extensions,
+        id not in keep_ids,
+        Attachment.valid_id?(id),
+        old_enough?(Path.join(dir, name), min_age_seconds),
+        do: Path.join(dir, name)
   end
 
   # A photo younger than the minimum age may be another tab's unsent photo, so it is kept. The age is the
@@ -135,15 +140,20 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
   @doc "The ids of the photos kept for `owner_id`, for tests that inspect the store."
   @spec files(String.t()) :: [String.t()]
   def files(owner_id) do
-    case File.ls(owner_directory(owner_id)) do
-      {:ok, names} ->
-        dir = owner_directory(owner_id)
+    dir = owner_directory(owner_id)
 
+    case File.ls(dir) do
+      {:ok, names} ->
         for name <- names,
             [id, extension] <- [String.split(name, ".", parts: 2)],
             extension in @extensions,
             Attachment.valid_id?(id),
-            match?({:ok, %File.Stat{type: :regular}}, File.lstat(Path.join(dir, name))),
+            match?(
+              {:ok, %File.Stat{type: :regular}},
+              dir
+              |> Path.join(name)
+              |> File.lstat()
+            ),
             do: id
 
       {:error, _reason} ->
@@ -191,9 +201,10 @@ defmodule BnestApp.CodexChat.Adapters.AttachmentFiles do
   end
 
   defp owner_directory(owner_id) do
-    digest = :crypto.hash(:sha256, owner_id) |> Base.encode16(case: :lower)
+    hash = :crypto.hash(:sha256, owner_id)
+    digest = Base.encode16(hash, case: :lower)
     Path.join(root(), digest)
   end
 
-  defp root, do: StorageLocation.attachments_directory(Storage.database_path())
+  defp root, do: Location.attachments_directory(Storage.database_path())
 end

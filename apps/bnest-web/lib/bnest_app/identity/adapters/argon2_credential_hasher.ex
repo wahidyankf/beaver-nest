@@ -6,11 +6,11 @@ defmodule BnestApp.Identity.Adapters.Argon2CredentialHasher do
 
   @behaviour BnestApp.Identity.Ports.CredentialHasher
 
-  @impl true
+  @impl BnestApp.Identity.Ports.CredentialHasher
   @spec hash(String.t()) :: {:ok, String.t()}
   def hash(password), do: {:ok, Argon2.hash_pwd_salt(password)}
 
-  @impl true
+  @impl BnestApp.Identity.Ports.CredentialHasher
   @spec verify(String.t(), String.t()) :: boolean()
   def verify(password, verifier) when is_binary(password) and is_binary(verifier) do
     Argon2.verify_pass(password, verifier)
@@ -20,15 +20,19 @@ defmodule BnestApp.Identity.Adapters.Argon2CredentialHasher do
 
   def verify(_password, _verifier), do: false
 
-  @impl true
+  @impl BnestApp.Identity.Ports.CredentialHasher
   @spec no_user_verify() :: false
   def no_user_verify, do: Argon2.no_user_verify()
 
-  @impl true
+  @impl BnestApp.Identity.Ports.CredentialHasher
   @spec benchmark() :: {:ok, non_neg_integer()} | {:error, :not_argon2id}
   def benchmark do
     started = System.monotonic_time()
-    verifier = Argon2.hash_pwd_salt(:crypto.strong_rand_bytes(32))
+
+    verifier =
+      32
+      |> :crypto.strong_rand_bytes()
+      |> Argon2.hash_pwd_salt()
 
     elapsed_ms =
       System.convert_time_unit(System.monotonic_time() - started, :native, :millisecond)

@@ -3,6 +3,8 @@ defmodule BnestApp.SqliteRepo.Migrations.CreateBnestStorage do
 
   use Ecto.Migration
 
+  @spec up() :: any()
+
   def up do
     execute(
       """
@@ -83,6 +85,8 @@ defmodule BnestApp.SqliteRepo.Migrations.CreateBnestStorage do
       "DROP INDEX bnest_migration_items_outcome"
     )
   end
+
+  @spec down() :: any()
 
   def down do
     records_count = repo().aggregate("bnest_records", :count)

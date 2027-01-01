@@ -16,7 +16,9 @@ defmodule BnestAppWeb.HealthController do
         json(conn, health)
 
       {:error, _not_ready} ->
-        conn |> put_status(:service_unavailable) |> json(%{status: "not_ready"})
+        conn
+        |> put_status(:service_unavailable)
+        |> json(%{status: "not_ready"})
     end
   end
 end

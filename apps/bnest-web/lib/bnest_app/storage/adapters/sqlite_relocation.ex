@@ -49,22 +49,8 @@ defmodule BnestApp.Storage.Adapters.SqliteRelocation do
       temporary = destination <> ".relocating-" <> random_id()
 
       try do
-        SqliteCoordinator.ensure_started!(source)
-        source_proof = proof(SqliteRepo)
-        ensure_integrity!(source_proof)
-        _ = SqliteRepo.query!("PRAGMA wal_checkpoint(FULL)")
-        _ = SqliteRepo.query!("VACUUM INTO ?", [temporary])
-        File.chmod!(temporary, 0o600)
-
-        SqliteCoordinator.stop()
-        SqliteCoordinator.ensure_started!(temporary)
-        destination_proof = proof(SqliteRepo)
-        ensure_matching!(source_proof, destination_proof)
-        SqliteCoordinator.stop()
-
-        File.rename!(temporary, destination)
-        SqliteCoordinator.ensure_started!(destination)
-        ensure_matching!(source_proof, proof(SqliteRepo))
+        source_proof = stage_copy(source, temporary)
+        promote_copy(source_proof, temporary, destination)
 
         generation = random_id()
         updated = FileConfigStore.relocate!(destination_directory, generation)
@@ -72,13 +58,35 @@ defmodule BnestApp.Storage.Adapters.SqliteRelocation do
       rescue
         error ->
           SqliteCoordinator.stop()
-          _ = File.rm(temporary)
-          _ = File.rm(destination)
-          _ = FileConfigStore.restore!(config)
+          _temporary_removed = File.rm(temporary)
+          _destination_removed = File.rm(destination)
+          _restored_config = FileConfigStore.restore!(config)
           SqliteCoordinator.ensure_started!(source)
           reraise error, __STACKTRACE__
       end
     end
+  end
+
+  defp stage_copy(source, temporary) do
+    SqliteCoordinator.ensure_started!(source)
+    source_proof = proof(SqliteRepo)
+    ensure_integrity!(source_proof)
+    _checkpoint_rows = SqliteRepo.query!("PRAGMA wal_checkpoint(FULL)")
+    _vacuum_rows = SqliteRepo.query!("VACUUM INTO ?", [temporary])
+    File.chmod!(temporary, 0o600)
+
+    SqliteCoordinator.stop()
+    SqliteCoordinator.ensure_started!(temporary)
+    destination_proof = proof(SqliteRepo)
+    ensure_matching!(source_proof, destination_proof)
+    SqliteCoordinator.stop()
+    source_proof
+  end
+
+  defp promote_copy(source_proof, temporary, destination) do
+    File.rename!(temporary, destination)
+    SqliteCoordinator.ensure_started!(destination)
+    ensure_matching!(source_proof, proof(SqliteRepo))
   end
 
   defp proof(repo) do
@@ -112,6 +120,9 @@ defmodule BnestApp.Storage.Adapters.SqliteRelocation do
     if source != destination, do: raise("SQLite logical relocation proof failed")
   end
 
-  defp random_id,
-    do: :crypto.strong_rand_bytes(16) |> Base.url_encode64(padding: false)
+  defp random_id do
+    16
+    |> :crypto.strong_rand_bytes()
+    |> Base.url_encode64(padding: false)
+  end
 end

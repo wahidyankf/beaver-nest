@@ -76,10 +76,12 @@ defmodule BnestApp.Storage.Adapters.TestDataCleanup do
   end
 
   defp test_records do
-    SqliteRepo.query!(
-      "SELECT record_type, record_key, owner_id, payload_json FROM bnest_records ORDER BY record_type, record_key"
-    ).rows
-    |> Enum.reduce_while({:ok, []}, fn [type, key, owner_id, payload_json], {:ok, records} ->
+    rows =
+      SqliteRepo.query!(
+        "SELECT record_type, record_key, owner_id, payload_json FROM bnest_records ORDER BY record_type, record_key"
+      ).rows
+
+    Enum.reduce_while(rows, {:ok, []}, fn [type, key, owner_id, payload_json], {:ok, records} ->
       payload = Jason.decode!(payload_json)
 
       case disposition(type, key, owner_id, payload) do

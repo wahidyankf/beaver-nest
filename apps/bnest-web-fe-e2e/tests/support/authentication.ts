@@ -6,6 +6,7 @@ import { currentInstance } from "./active-instance";
 import { runConfigPaths } from "./test-instance-lifecycle.mts";
 import { deriveTestInstancePaths } from "../../../../libs/ts-test-support/src/e2e/test-instance-paths.mts";
 import { runId } from "./routed-rollout-env";
+import { openLoginPage } from "./login-page.mts";
 
 export interface InitialAccount {
   readonly username: string;
@@ -24,8 +25,7 @@ export async function login(
   page: Page,
   identity: Readonly<{ username: string; password: string }>,
 ): Promise<void> {
-  await page.goto("/login");
-  await expect(page.locator("[data-phx-main]")).toHaveClass(/phx-connected/u);
+  await openLoginPage(page);
   await page.getByLabel("Username").fill(identity.username);
   await page.getByLabel("Password").fill(identity.password);
   await Promise.all([

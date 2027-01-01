@@ -13,7 +13,12 @@ defmodule BnestApp.Storage.Adapters.FileConfigStore do
 
   @schema_version 1
 
-  @impl true
+  defp utc_timestamp do
+    now = DateTime.utc_now(:second)
+    DateTime.to_iso8601(now)
+  end
+
+  @impl Storage.Ports.ConfigStore
   def pointer_path do
     PointerPath.resolve(
       %{"BNEST_STORAGE_CONFIG" => System.get_env("BNEST_STORAGE_CONFIG")},
@@ -22,7 +27,7 @@ defmodule BnestApp.Storage.Adapters.FileConfigStore do
     )
   end
 
-  @impl true
+  @impl Storage.Ports.ConfigStore
   def read do
     with {:ok, bytes} <- File.read(pointer_path()),
          {:ok, config} <- Jason.decode(bytes),
@@ -34,7 +39,7 @@ defmodule BnestApp.Storage.Adapters.FileConfigStore do
     end
   end
 
-  @impl true
+  @impl Storage.Ports.ConfigStore
   def resolved_database_path do
     case read() do
       {:ok, config} ->
@@ -45,7 +50,7 @@ defmodule BnestApp.Storage.Adapters.FileConfigStore do
     end
   end
 
-  @impl true
+  @impl Storage.Ports.ConfigStore
   def phase do
     case read() do
       {:ok, %{"phase" => "sqlite_primary"}} -> :sqlite_primary
@@ -53,7 +58,7 @@ defmodule BnestApp.Storage.Adapters.FileConfigStore do
     end
   end
 
-  @impl true
+  @impl Storage.Ports.ConfigStore
   def database_generation do
     case read() do
       {:ok, config} -> config["databaseGeneration"]
@@ -61,11 +66,11 @@ defmodule BnestApp.Storage.Adapters.FileConfigStore do
     end
   end
 
-  @impl true
+  @impl Storage.Ports.ConfigStore
   def validate_directory(directory),
     do: Location.validate(directory, %{lstat: &File.lstat/1, stat: &File.stat/1})
 
-  @impl true
+  @impl Storage.Ports.ConfigStore
   def ensure_default! do
     case read() do
       {:ok, config} ->
@@ -85,7 +90,7 @@ defmodule BnestApp.Storage.Adapters.FileConfigStore do
     end
   end
 
-  @impl true
+  @impl Storage.Ports.ConfigStore
   def activate_sqlite_primary! do
     {:ok, config} = read()
     updated = Map.put(config, "phase", "sqlite_primary")
@@ -93,7 +98,7 @@ defmodule BnestApp.Storage.Adapters.FileConfigStore do
     updated
   end
 
-  @impl true
+  @impl Storage.Ports.ConfigStore
   def relocate!(directory, generation) when is_binary(generation) and generation != "" do
     {:ok, config} = read()
     {:ok, validated} = validate_directory(directory)
@@ -108,7 +113,7 @@ defmodule BnestApp.Storage.Adapters.FileConfigStore do
     updated
   end
 
-  @impl true
+  @impl Storage.Ports.ConfigStore
   def mark_legacy_retired! do
     {:ok, config} = read()
 
@@ -117,14 +122,14 @@ defmodule BnestApp.Storage.Adapters.FileConfigStore do
       |> Map.delete("legacyDatabaseDirectory")
       |> Map.put(
         "flatFilesRetiredAt",
-        DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+        utc_timestamp()
       )
 
     write!(updated)
     updated
   end
 
-  @impl true
+  @impl Storage.Ports.ConfigStore
   def restore!(config) when is_map(config) do
     if valid?(config) do
       write!(config)
@@ -134,12 +139,14 @@ defmodule BnestApp.Storage.Adapters.FileConfigStore do
     end
   end
 
-  @impl true
+  @impl Storage.Ports.ConfigStore
   def write!(config) do
     path = pointer_path()
-    File.mkdir_p!(Path.dirname(path))
-    File.chmod!(Path.dirname(path), 0o700)
-    temporary = path <> ".tmp-" <> Base.url_encode64(:crypto.strong_rand_bytes(8), padding: false)
+    directory = Path.dirname(path)
+    File.mkdir_p!(directory)
+    File.chmod!(directory, 0o700)
+    random = :crypto.strong_rand_bytes(8)
+    temporary = path <> ".tmp-" <> Base.url_encode64(random, padding: false)
     File.write!(temporary, Jason.encode!(config))
     File.chmod!(temporary, 0o600)
     File.rename!(temporary, path)

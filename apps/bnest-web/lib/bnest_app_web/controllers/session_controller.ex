@@ -41,7 +41,8 @@ defmodule BnestAppWeb.SessionController do
   end
 
   defp cookie_options do
-    Application.fetch_env!(:bnest_app, :session_cookie)
+    :bnest_app
+    |> Application.fetch_env!(:session_cookie)
     |> Keyword.take([:secure, :same_site, :max_age])
     |> Keyword.put(:http_only, true)
   end

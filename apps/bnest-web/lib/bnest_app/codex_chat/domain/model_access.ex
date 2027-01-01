@@ -164,7 +164,7 @@ defmodule BnestApp.CodexChat.Domain.ModelAccess do
 
   defp choose(discovered) do
     models = Enum.sort_by(discovered, &admin_rank/1)
-    [first | _] = models
+    [first | _rest] = models
 
     default =
       Enum.find(models, &(&1.id == @terra)) || Enum.find(models, & &1.is_default) || first

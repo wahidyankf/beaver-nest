@@ -35,8 +35,8 @@ defmodule BnestAppWeb.Schema.Complexity do
   @spec page(map(), non_neg_integer()) :: non_neg_integer()
   def page(args, child_complexity) do
     max = Cursor.max_limit()
-    size = Map.get(args, :limit, max)
-    size = if is_integer(size) and size in 1..max, do: size, else: max
+    requested = Map.get(args, :limit, max)
+    size = if is_integer(requested) and requested in 1..max, do: requested, else: max
     size * child_complexity
   end
 

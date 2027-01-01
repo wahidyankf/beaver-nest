@@ -17,7 +17,7 @@ defmodule BnestAppWeb.AdminScheduleSettingsLive do
   # `config :bnest_app, BnestAppWeb.AdminScheduleSettingsLive, integrity_ceiling_ms: <ms>`.
   @default_integrity_ceiling_ms 5_000
 
-  @impl true
+  @impl Phoenix.LiveView
   def mount(_params, _session, socket) do
     {:ok,
      socket
@@ -28,7 +28,7 @@ defmodule BnestAppWeb.AdminScheduleSettingsLive do
      |> start_integrity_check()}
   end
 
-  @impl true
+  @impl Phoenix.LiveView
   def handle_event("save_schedule", %{"schedule" => params}, socket) do
     case Scheduler.update_daily(@schedule_key, params, DateTime.utc_now()) do
       {:ok, _schedule} ->
@@ -64,7 +64,7 @@ defmodule BnestAppWeb.AdminScheduleSettingsLive do
     end
   end
 
-  @impl true
+  @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
     <main class="admin-settings-shell" aria-labelledby="schedules-title">
@@ -363,7 +363,7 @@ defmodule BnestAppWeb.AdminScheduleSettingsLive do
   # Which marker shows: read off the report, whose problems and exit status say what it found.
   defp integrity_state(:checking, _report), do: :checking
   defp integrity_state({:error, _reason}, _report), do: :could_not_check
-  defp integrity_state({:ok, _results}, %{problems: [_ | _]}), do: :needs_attention
+  defp integrity_state({:ok, _results}, %{problems: [_problem | _rest]}), do: :needs_attention
   defp integrity_state({:ok, _results}, %{exit_status: 0}), do: :all_present
   defp integrity_state({:ok, _results}, _report), do: :nothing_to_check
 
@@ -393,7 +393,7 @@ defmodule BnestAppWeb.AdminScheduleSettingsLive do
 
   defp schedule_label(%{handler_key: @backup_handler}), do: "Production database backup"
   defp schedule_label(schedule), do: schedule.schedule_key
-  defp schedule_state(%{expired_at: expired_at}) when not is_nil(expired_at), do: "Expired"
+  defp schedule_state(%{expired_at: expired_at}) when expired_at != nil, do: "Expired"
   defp schedule_state(%{enabled: true}), do: "Enabled"
   defp schedule_state(_schedule), do: "Disabled"
   defp last_result(%{last_run_state: nil}), do: "Never run"

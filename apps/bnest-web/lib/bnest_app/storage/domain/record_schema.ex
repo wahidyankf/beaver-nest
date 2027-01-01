@@ -50,7 +50,12 @@ defmodule BnestApp.Storage.Domain.RecordSchema do
 
   @doc "Whether `map` holds exactly `keys`."
   @spec exact?(term(), [String.t()]) :: boolean()
-  def exact?(map, keys) when is_map(map), do: Map.keys(map) |> Enum.sort() == Enum.sort(keys)
+  def exact?(map, keys) when is_map(map) do
+    map
+    |> Map.keys()
+    |> Enum.sort() == Enum.sort(keys)
+  end
+
   def exact?(_map, _keys), do: false
 
   @doc "Whether `value` is a non-negative revision or index."
@@ -100,14 +105,7 @@ defmodule BnestApp.Storage.Domain.RecordSchema do
     manifest_shape?(record) and manifest_identity?(record) and manifest_lifecycle?(record)
   end
 
-  defp validate_type("schema-registry", record, _kinds) do
-    exact?(record, ~w(schemaVersion recordType supported migrations)) and
-      is_map(record["supported"]) and map_size(record["supported"]) > 0 and
-      Enum.all?(record["supported"], fn {type, versions} ->
-        is_binary(type) and nonempty_list?(versions, &positive?/1)
-      end) and is_list(record["migrations"]) and
-      Enum.all?(record["migrations"], &migration?/1)
-  end
+  defp validate_type("schema-registry", record, _kinds), do: schema_registry?(record)
 
   defp validate_type("bnest-test-run", record, _kinds) do
     marker_shape?(record) and id?(record["runId"]) and timestamp?(record["createdAt"]) and
@@ -120,6 +118,20 @@ defmodule BnestApp.Storage.Domain.RecordSchema do
       kind -> owned_envelope?(record) and kind.valid?(record)
     end
   end
+
+  defp schema_registry?(record) do
+    exact?(record, ~w(schemaVersion recordType supported migrations)) and
+      supported_versions?(record["supported"]) and is_list(record["migrations"]) and
+      Enum.all?(record["migrations"], &migration?/1)
+  end
+
+  defp supported_versions?(supported) when is_map(supported) and map_size(supported) > 0 do
+    Enum.all?(supported, fn {type, versions} ->
+      is_binary(type) and nonempty_list?(versions, &positive?/1)
+    end)
+  end
+
+  defp supported_versions?(_supported), do: false
 
   defp owned_envelope?(record) do
     id?(record["ownerId"]) and nullable_id?(record["sourceImportId"]) and
@@ -242,7 +254,11 @@ defmodule BnestApp.Storage.Domain.RecordSchema do
   defp nullable_timestamp?(nil), do: true
   defp nullable_timestamp?(value), do: timestamp?(value)
 
-  defp digest(value), do: :crypto.hash(:sha256, value) |> Base.encode16(case: :lower)
+  defp digest(value),
+    do:
+      :sha256
+      |> :crypto.hash(value)
+      |> Base.encode16(case: :lower)
 
   defp type_name(nil), do: "null"
   defp type_name(value) when is_binary(value), do: "string"

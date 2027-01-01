@@ -497,6 +497,32 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.UnitAdapter do
     end
   end
 
+  # The release:run target (BN-REL-22). The unit layer holds the reviewed declaration in the model.
+  # The Node suite in `apps/bnest-web/tools/release-scenarios-24.test.mjs` reads the committed one.
+
+  @spec declare_target(map(), String.t()) :: map()
+  def declare_target(context, target), do: put_commands(context, %{release_target: target})
+
+  @spec read_target_command(map()) :: map()
+  def read_target_command(context) do
+    command = Model.target_command(context.commands.release_target)
+    put_commands(context, %{declared_command: command})
+  end
+
+  @spec assert_target_command(map(), String.t()) :: map()
+  def assert_target_command(context, command) do
+    case context.commands.declared_command do
+      ^command ->
+        if Model.hippo_admission?(command),
+          do: raise("the command names a HIPPO admission: #{command}")
+
+        context
+
+      other ->
+        raise("the target declares #{inspect(other)}, expected #{command}")
+    end
+  end
+
   # Detached worktrees (BN-REL-13).
 
   @spec record_build_runs(map()) :: map()
