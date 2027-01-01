@@ -33,10 +33,13 @@ defmodule BnestApp.CodexChat.Adapters.SystemCodex do
 
   # A literal `~` entry names a directory called `~`, not the home directory, and `Path`
   # would expand it to the home tree; it never qualifies.
-  defp candidate("~" <> _), do: nil
+  defp candidate("~" <> _rest), do: nil
 
   defp candidate(directory) do
-    expanded = directory |> Path.join("codex") |> Path.expand()
+    expanded =
+      directory
+      |> Path.join("codex")
+      |> Path.expand()
 
     with {:ok, real} <- resolve_links(expanded),
          true <- executable_file?(real),
@@ -66,7 +69,11 @@ defmodule BnestApp.CodexChat.Adapters.SystemCodex do
   defp expand_link_target(link, target) do
     if Path.type(target) == :absolute,
       do: Path.expand(target),
-      else: link |> Path.dirname() |> Path.join(target) |> Path.expand()
+      else:
+        link
+        |> Path.dirname()
+        |> Path.join(target)
+        |> Path.expand()
   end
 
   # The execute bits of the file itself; a shim without them never qualifies.

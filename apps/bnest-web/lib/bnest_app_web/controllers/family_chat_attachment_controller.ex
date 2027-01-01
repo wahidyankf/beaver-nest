@@ -103,7 +103,9 @@ defmodule BnestAppWeb.FamilyChatAttachmentController do
       true ->
         case FamilyChat.delete_attachment(user_id, id) do
           :ok ->
-            conn |> put_resp_content_type("application/json") |> send_resp(:no_content, "")
+            conn
+            |> put_resp_content_type("application/json")
+            |> send_resp(:no_content, "")
 
           {:error, :committed} ->
             refuse_json(

@@ -1,12 +1,11 @@
 defmodule Mix.Tasks.Bnest.Storage.PurgeTestData do
+  @shortdoc "Removes verified legacy test identities from production SQLite"
   @moduledoc false
 
   use Mix.Task
   use Boundary, classify_to: BnestAppCli
 
   alias BnestApp.Storage
-
-  @shortdoc "Removes verified legacy test identities from production SQLite"
 
   @usage "usage: mix bnest.storage.purge_test_data --generation <generation> [--dry-run]"
 
@@ -67,7 +66,8 @@ defmodule Mix.Tasks.Bnest.Storage.PurgeTestData do
   @doc "Prints the operator-facing line for a purge result."
   @spec print_report(boolean(), {:ok, map()}) :: :ok
   def print_report(dry_run?, result) do
-    Mix.shell().info(report_line(dry_run?, result))
+    line = report_line(dry_run?, result)
+    Mix.shell().info(line)
   end
 
   @doc "Raises the operator-facing refusal for a refused cleanup."

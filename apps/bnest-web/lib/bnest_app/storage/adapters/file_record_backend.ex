@@ -39,7 +39,10 @@ defmodule BnestApp.Storage.Adapters.FileRecordBackend do
       no_json?(Path.join(store.root, "system/usernames"))
   end
 
-  defp no_json?(directory), do: Path.wildcard(Path.join(directory, "*.json")) == []
+  defp no_json?(directory) do
+    pattern = Path.join(directory, "*.json")
+    Path.wildcard(pattern) == []
+  end
 
   @spec resolve(t(), atom(), term()) :: {:ok, String.t()} | {:error, atom()}
   def resolve(store, type, identity) do
@@ -193,7 +196,10 @@ defmodule BnestApp.Storage.Adapters.FileRecordBackend do
   defp revision_matches(_existing, _expected), do: {:error, :stale}
 
   defp atomic_write(store, destination, record) do
-    File.mkdir_p!(Path.dirname(destination))
+    destination
+    |> Path.dirname()
+    |> File.mkdir_p!()
+
     temporary = destination <> ".tmp-" <> random_id()
     bytes = Jason.encode!(record)
 
@@ -206,15 +212,17 @@ defmodule BnestApp.Storage.Adapters.FileRecordBackend do
         _failure -> {:error, :atomic_replace_failed}
       end
 
-    _ = if File.exists?(temporary), do: File.rm(temporary)
+    if File.exists?(temporary), do: File.rm(temporary)
     result
   end
 
   defp write_and_sync(path, bytes) do
-    File.open(path, [:write, :binary, :exclusive], fn device ->
-      with :ok <- IO.binwrite(device, bytes), do: :file.sync(device)
-    end)
-    |> case do
+    outcome =
+      File.open(path, [:write, :binary, :exclusive], fn device ->
+        with :ok <- IO.binwrite(device, bytes), do: :file.sync(device)
+      end)
+
+    case outcome do
       {:ok, :ok} -> :ok
       _failure -> {:error, :write_failed}
     end
@@ -313,7 +321,10 @@ defmodule BnestApp.Storage.Adapters.FileRecordBackend do
   end
 
   defp validate_test_marker(root) do
-    with {:ok, bytes} <- File.read(Path.join(root, ".bnest-test-run.json")),
+    with {:ok, bytes} <-
+           root
+           |> Path.join(".bnest-test-run.json")
+           |> File.read(),
          {:ok, record} <- Jason.decode(bytes),
          {:ok, ^record} <- RecordSchema.validate(record, Storage.record_kinds()),
          true <- record["runId"] == Path.basename(root) do
@@ -343,7 +354,10 @@ defmodule BnestApp.Storage.Adapters.FileRecordBackend do
     |> Kernel.==(true)
   end
 
-  defp random_id, do: Base.url_encode64(:crypto.strong_rand_bytes(8), padding: false)
+  defp random_id do
+    bytes = :crypto.strong_rand_bytes(8)
+    Base.url_encode64(bytes, padding: false)
+  end
 
   defp normalize_remove(:ok), do: :ok
   defp normalize_remove({:error, :enoent}), do: :ok

@@ -3,7 +3,7 @@ defmodule BnestApp.Storage.Adapters.LocalFlatSource do
 
   @behaviour BnestApp.Storage.Ports.FlatSource
 
-  @impl true
+  @impl BnestApp.Storage.Ports.FlatSource
   def list(flat_root) do
     flat_root
     |> Path.join("**/*")
@@ -11,6 +11,10 @@ defmodule BnestApp.Storage.Adapters.LocalFlatSource do
     |> Enum.map(&Path.relative_to(&1, flat_root))
   end
 
-  @impl true
-  def read!(flat_root, relative_path), do: File.read!(Path.join(flat_root, relative_path))
+  @impl BnestApp.Storage.Ports.FlatSource
+  def read!(flat_root, relative_path),
+    do:
+      flat_root
+      |> Path.join(relative_path)
+      |> File.read!()
 end

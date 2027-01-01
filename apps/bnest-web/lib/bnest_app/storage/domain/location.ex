@@ -19,7 +19,10 @@ defmodule BnestApp.Storage.Domain.Location do
   """
   @spec attachments_directory(String.t()) :: String.t()
   def attachments_directory(database_path) when is_binary(database_path),
-    do: database_path |> Path.dirname() |> Path.join(@attachments_directory)
+    do:
+      database_path
+      |> Path.dirname()
+      |> Path.join(@attachments_directory)
 
   @spec config_directory() :: String.t()
   def config_directory, do: Path.expand("~/.config/bnest")

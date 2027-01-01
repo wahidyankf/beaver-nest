@@ -11,7 +11,10 @@ defmodule BnestApp.Storage.Domain.Manifest do
     material = Enum.join([owner_id, storage_area, storage_key, checksum], "\0")
 
     suffix =
-      :crypto.hash(:sha256, material) |> binary_part(0, 18) |> Base.url_encode64(padding: false)
+      :sha256
+      |> :crypto.hash(material)
+      |> binary_part(0, 18)
+      |> Base.url_encode64(padding: false)
 
     {"import-#{suffix}", checksum}
   end
@@ -94,7 +97,17 @@ defmodule BnestApp.Storage.Domain.Manifest do
 
   defp destination_of(_unknown), do: {"none", "none"}
 
-  defp digest(payload), do: :crypto.hash(:sha256, payload) |> Base.encode16(case: :lower)
+  defp digest(payload),
+    do:
+      :sha256
+      |> :crypto.hash(payload)
+      |> Base.encode16(case: :lower)
+
   defp failure_name(nil), do: nil
-  defp failure_name(failure), do: failure |> Atom.to_string() |> String.replace("_", "-")
+
+  defp failure_name(failure) do
+    failure
+    |> Atom.to_string()
+    |> String.replace("_", "-")
+  end
 end

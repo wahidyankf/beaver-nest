@@ -7,7 +7,7 @@ defmodule BnestApp.Identity.Adapters.EndpointSessionNotifier do
 
   @behaviour BnestApp.Identity.Ports.SessionNotifier
 
-  @impl true
+  @impl BnestApp.Identity.Ports.SessionNotifier
   @spec disconnect(String.t()) :: :ok
   def disconnect(session_digest) do
     endpoint().broadcast("identity:#{session_digest}", "disconnect", %{})
@@ -16,5 +16,8 @@ defmodule BnestApp.Identity.Adapters.EndpointSessionNotifier do
 
   # The web endpoint comes from the composition root, so this adapter names no web module.
   defp endpoint,
-    do: :bnest_app |> Application.fetch_env!(BnestApp.Identity) |> Keyword.fetch!(:endpoint)
+    do:
+      :bnest_app
+      |> Application.fetch_env!(BnestApp.Identity)
+      |> Keyword.fetch!(:endpoint)
 end

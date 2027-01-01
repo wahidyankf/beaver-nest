@@ -10,7 +10,6 @@ defmodule BnestAppWeb.Schema.Complexity.Envelope do
   @behaviour Absinthe.Phase
 
   alias Absinthe.Phase.Document.Complexity.Result
-  alias Absinthe.Phase.Document.Result, as: RawResult
 
   @refusal %{message: "The request is invalid.", extensions: %{code: "VALIDATION_FAILED"}}
 
@@ -32,7 +31,7 @@ defmodule BnestAppWeb.Schema.Complexity.Envelope do
         end
 
       _already_failed ->
-        {:jump, refuse(input), RawResult}
+        {:jump, refuse(input), Absinthe.Phase.Document.Result}
     end
   end
 

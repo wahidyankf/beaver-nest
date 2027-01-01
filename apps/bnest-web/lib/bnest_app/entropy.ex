@@ -13,11 +13,19 @@ defmodule BnestApp.Entropy do
 
   @doc "A random identifier: 128 bits as 32 lowercase hexadecimal characters."
   @spec hex_id() :: String.t()
-  def hex_id, do: 16 |> bytes() |> Base.encode16(case: :lower)
+  def hex_id do
+    16
+    |> bytes()
+    |> Base.encode16(case: :lower)
+  end
 
   @doc "A random URL-safe token drawn from `count` bytes, without padding."
   @spec url_token(pos_integer()) :: String.t()
-  def url_token(count), do: count |> bytes() |> Base.url_encode64(padding: false)
+  def url_token(count) do
+    count
+    |> bytes()
+    |> Base.url_encode64(padding: false)
+  end
 
   @doc "`count` random bytes."
   @spec bytes(pos_integer()) :: binary()

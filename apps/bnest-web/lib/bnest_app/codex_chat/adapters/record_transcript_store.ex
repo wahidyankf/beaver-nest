@@ -11,14 +11,14 @@ defmodule BnestApp.CodexChat.Adapters.RecordTranscriptStore do
 
   @type t :: %{adapter: module(), records: GenServer.server()}
 
-  @impl true
+  @impl BnestApp.CodexChat.Ports.TranscriptStore
   @spec new() :: t()
   def new, do: %{adapter: __MODULE__, records: Records}
 
-  @impl true
+  @impl BnestApp.CodexChat.Ports.TranscriptStore
   def read(%{records: records}, owner_id), do: Records.read(:chat, owner_id, records)
 
-  @impl true
+  @impl BnestApp.CodexChat.Ports.TranscriptStore
   def write(%{records: records}, owner_id, expected_revision, record),
     do: Records.write(:chat, owner_id, expected_revision, record, records)
 end

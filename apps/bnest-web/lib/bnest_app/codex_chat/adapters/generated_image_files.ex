@@ -17,7 +17,7 @@ defmodule BnestApp.CodexChat.Adapters.GeneratedImageFiles do
 
   @behaviour BnestApp.CodexChat.Ports.GeneratedImages
 
-  @impl true
+  @impl BnestApp.CodexChat.Ports.GeneratedImages
   def read(path, max_bytes) when is_binary(path) and is_integer(max_bytes) and max_bytes > 0 do
     with [thread, file] <- String.split(path, "/"),
          true <- plain_segment?(thread) and plain_segment?(file),
@@ -46,7 +46,10 @@ defmodule BnestApp.CodexChat.Adapters.GeneratedImageFiles do
   end
 
   defp regular_file(root, thread, file, max_bytes) do
-    with {:ok, %File.Stat{type: :directory}} <- File.lstat(Path.join(root, thread)),
+    with {:ok, %File.Stat{type: :directory}} <-
+           root
+           |> Path.join(thread)
+           |> File.lstat(),
          candidate = Path.join([root, thread, file]),
          {:ok, %File.Stat{type: :regular, size: size}} when size <= max_bytes <-
            File.lstat(candidate) do

@@ -18,12 +18,12 @@ defmodule BnestApp.Backup.Adapters.FileAttachmentArchive do
 
   alias BnestApp.Backup.Domain.Receipt
   alias BnestApp.Storage
-  alias BnestApp.Storage.Domain.Location, as: StorageLocation
+  alias BnestApp.Storage.Domain.Location
 
-  @impl true
+  @impl BnestApp.Backup.Ports.AttachmentArchive
   def new, do: %{adapter: __MODULE__}
 
-  @impl true
+  @impl BnestApp.Backup.Ports.AttachmentArchive
   def measure(_archive, previous) do
     case live_entries() do
       {:ok, entries} -> {:ok, sum(Enum.reject(entries, &linked?(previous, &1)))}
@@ -31,7 +31,7 @@ defmodule BnestApp.Backup.Adapters.FileAttachmentArchive do
     end
   end
 
-  @impl true
+  @impl BnestApp.Backup.Ports.AttachmentArchive
   def stage(archive, partial, previous, deadline) do
     with {:ok, entries} <- live_entries(),
          :ok <- make_dir(partial, 0o700),
@@ -45,7 +45,7 @@ defmodule BnestApp.Backup.Adapters.FileAttachmentArchive do
     end
   end
 
-  @impl true
+  @impl BnestApp.Backup.Ports.AttachmentArchive
   def promote(_archive, from, to) do
     File.rename!(from, to)
     :ok
@@ -53,7 +53,7 @@ defmodule BnestApp.Backup.Adapters.FileAttachmentArchive do
 
   # Flushes a staged folder before it is promoted. Each file and folder is flushed on its own descriptor, so a
   # promoted folder's contents and names are on disk before a receipt names it.
-  @impl true
+  @impl BnestApp.Backup.Ports.AttachmentArchive
   def sync(_archive, path) do
     case sync_tree(path) do
       :ok -> :ok
@@ -61,17 +61,19 @@ defmodule BnestApp.Backup.Adapters.FileAttachmentArchive do
     end
   end
 
-  @impl true
+  @impl BnestApp.Backup.Ports.AttachmentArchive
   def remove(_archive, path, destination) do
     expanded = Path.expand(path)
 
     if Path.dirname(expanded) == Path.expand(destination) and
-         Receipt.attachments_dir_name?(Path.basename(expanded)),
+         expanded
+         |> Path.basename()
+         |> Receipt.attachments_dir_name?(),
        do: remove_entry(expanded),
        else: {:error, :refused}
   end
 
-  @impl true
+  @impl BnestApp.Backup.Ports.AttachmentArchive
   def inspect_dir(_archive, dir) do
     case File.lstat(dir) do
       {:error, :enoent} ->
@@ -85,17 +87,22 @@ defmodule BnestApp.Backup.Adapters.FileAttachmentArchive do
     end
   end
 
-  @impl true
+  @impl BnestApp.Backup.Ports.AttachmentArchive
   def photo_dirs(_archive, destination) do
     case File.ls(destination) do
-      {:ok, names} -> names |> Enum.filter(&Receipt.attachments_dir_name?/1) |> Enum.sort()
-      {:error, _reason} -> []
+      {:ok, names} ->
+        names
+        |> Enum.filter(&Receipt.attachments_dir_name?/1)
+        |> Enum.sort()
+
+      {:error, _reason} ->
+        []
     end
   end
 
   # --- live folder --------------------------------------------------------------------------------
 
-  defp live_root, do: StorageLocation.attachments_directory(Storage.database_path())
+  defp live_root, do: Location.attachments_directory(Storage.database_path())
 
   # The live photos as {owner_dir, name, path, bytes}, owner-sorted. A missing folder holds none; a folder that is not
   # a real directory, or an owner folder that cannot be read, is an error.
@@ -141,7 +148,10 @@ defmodule BnestApp.Backup.Adapters.FileAttachmentArchive do
   defp list_photos(owner, owner_dir) do
     case list_entries(owner_dir) do
       {:ok, names} ->
-        {:ok, names |> Enum.sort() |> Enum.flat_map(&photo_entry(owner, owner_dir, &1))}
+        {:ok,
+         names
+         |> Enum.sort()
+         |> Enum.flat_map(&photo_entry(owner, owner_dir, &1))}
 
       {:error, _reason} ->
         {:error, :io_failed}
@@ -168,7 +178,13 @@ defmodule BnestApp.Backup.Adapters.FileAttachmentArchive do
   end
 
   defp sum(entries) do
-    %{files: length(entries), bytes: Enum.sum(Enum.map(entries, & &1.bytes))}
+    %{
+      files: length(entries),
+      bytes:
+        entries
+        |> Enum.map(& &1.bytes)
+        |> Enum.sum()
+    }
   end
 
   # --- staging -------------------------------------------------------------------------------------
@@ -224,12 +240,10 @@ defmodule BnestApp.Backup.Adapters.FileAttachmentArchive do
   # A photo the previous folder already holds is linked for free, so it takes no room in a new backup.
   defp linked?(nil, _entry), do: false
 
-  defp linked?(previous, entry),
-    do:
-      match?(
-        {:ok, %File.Stat{type: :regular}},
-        File.lstat(Path.join([previous, entry.owner, entry.name]))
-      )
+  defp linked?(previous, entry) do
+    path = Path.join([previous, entry.owner, entry.name])
+    match?({:ok, %File.Stat{type: :regular}}, File.lstat(path))
+  end
 
   defp copy_from_live(archive, entry, dest) do
     if hook = Map.get(archive, :before_copy), do: hook.(entry.path)
@@ -260,10 +274,16 @@ defmodule BnestApp.Backup.Adapters.FileAttachmentArchive do
 
   defp make_dir(path, mode) do
     case File.mkdir(path) do
-      :ok -> File.chmod(path, mode) |> ok_or_io_failed()
-      {:error, :eexist} -> File.chmod(path, mode) |> ok_or_io_failed()
+      :ok -> chmod_dir(path, mode)
+      {:error, :eexist} -> chmod_dir(path, mode)
       {:error, _reason} -> {:error, :io_failed}
     end
+  end
+
+  defp chmod_dir(path, mode) do
+    path
+    |> File.chmod(mode)
+    |> ok_or_io_failed()
   end
 
   defp ok_or_io_failed(:ok), do: :ok
@@ -299,7 +319,12 @@ defmodule BnestApp.Backup.Adapters.FileAttachmentArchive do
   end
 
   defp sync_path(path) do
-    case :file.open(String.to_charlist(path), [:read, :raw]) do
+    opened =
+      path
+      |> String.to_charlist()
+      |> :file.open([:read, :raw])
+
+    case opened do
       {:ok, fd} ->
         result = :file.sync(fd)
         :ok = :file.close(fd)
@@ -377,9 +402,10 @@ defmodule BnestApp.Backup.Adapters.FileAttachmentArchive do
   end
 
   defp sum_photos(owner_dir, names) do
-    names
-    |> Enum.reduce_while({:ok, %{files: 0, bytes: 0}}, &add_photo_count(owner_dir, &1, &2))
-    |> case do
+    reduced =
+      Enum.reduce_while(names, {:ok, %{files: 0, bytes: 0}}, &add_photo_count(owner_dir, &1, &2))
+
+    case reduced do
       {:ok, counts} -> {:ok, counts}
       _invalid -> :invalid
     end

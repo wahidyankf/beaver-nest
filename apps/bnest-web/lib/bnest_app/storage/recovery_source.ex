@@ -30,5 +30,9 @@ defmodule BnestApp.Storage.RecoverySource do
 
   def verify_envelope(_envelope), do: {:error, :invalid_schema}
 
-  defp digest(payload), do: :crypto.hash(:sha256, payload) |> Base.encode16(case: :lower)
+  defp digest(payload),
+    do:
+      :sha256
+      |> :crypto.hash(payload)
+      |> Base.encode16(case: :lower)
 end

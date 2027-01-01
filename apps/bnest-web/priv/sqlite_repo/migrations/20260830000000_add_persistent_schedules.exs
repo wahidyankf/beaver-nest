@@ -3,6 +3,8 @@ defmodule BnestApp.SqliteRepo.Migrations.AddPersistentSchedules do
 
   use Ecto.Migration
 
+  @spec up() :: any()
+
   def up do
     execute(
       """
@@ -90,6 +92,8 @@ defmodule BnestApp.SqliteRepo.Migrations.AddPersistentSchedules do
       "DROP INDEX bnest_schedule_runs_retry_idx"
     )
   end
+
+  @spec down() :: any()
 
   def down do
     %{rows: [[schedule_count]]} = repo().query!("SELECT COUNT(*) FROM bnest_schedules")

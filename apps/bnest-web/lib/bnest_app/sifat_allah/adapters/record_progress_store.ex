@@ -11,14 +11,14 @@ defmodule BnestApp.SifatAllah.Adapters.RecordProgressStore do
 
   @type t :: %{adapter: module(), records: GenServer.server()}
 
-  @impl true
+  @impl BnestApp.SifatAllah.Ports.ProgressStore
   @spec new() :: t()
   def new, do: %{adapter: __MODULE__, records: Records}
 
-  @impl true
+  @impl BnestApp.SifatAllah.Ports.ProgressStore
   def read(%{records: records}, owner_id), do: Records.read(:sifat_allah, owner_id, records)
 
-  @impl true
+  @impl BnestApp.SifatAllah.Ports.ProgressStore
   def write(%{records: records}, owner_id, expected_revision, record),
     do: Records.write(:sifat_allah, owner_id, expected_revision, record, records)
 end

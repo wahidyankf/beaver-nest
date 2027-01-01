@@ -20,7 +20,11 @@ defmodule BnestApp.Storage.Migration do
 
   @doc "The supported flat sources under `flat_root`, in migration order."
   @spec inventory(String.t()) :: [String.t()]
-  def inventory(flat_root), do: flat_root |> source().list() |> FlatMigration.inventory()
+  def inventory(flat_root) do
+    flat_root
+    |> source().list()
+    |> FlatMigration.inventory()
+  end
 
   @doc "Carries every inventoried source into SQLite once and records its outcome."
   @spec run(String.t()) :: result()
@@ -104,7 +108,9 @@ defmodule BnestApp.Storage.Migration do
     {:ok, classified} = FlatMigration.classify_source(relative_path)
     source_sha256 = FlatMigration.sha256(bytes)
 
-    case FlatMigration.resume_decision(ledger.item(migration_id, relative_path), source_sha256) do
+    item = ledger.item(migration_id, relative_path)
+
+    case FlatMigration.resume_decision(item, source_sha256) do
       :reuse ->
         :accepted
 
@@ -217,5 +223,9 @@ defmodule BnestApp.Storage.Migration do
 
   defp source, do: Storage.adapter(:flat_source)
   defp ledger, do: Storage.adapter(:migration_ledger)
-  defp timestamp, do: DateTime.utc_now() |> DateTime.to_iso8601()
+
+  defp timestamp do
+    now = DateTime.utc_now()
+    DateTime.to_iso8601(now)
+  end
 end

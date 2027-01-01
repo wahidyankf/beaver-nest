@@ -46,15 +46,10 @@ defmodule BnestApp.PushNotifications.Domain.Policy do
   def validate_subscription_input(input, extra_hosts) when is_map(input) do
     allowed_keys = ~w(endpoint p256dh auth)
 
-    if Enum.all?(Map.keys(input), &(&1 in allowed_keys)) do
-      with {:ok, endpoint} <- fetch_binary(input, "endpoint"),
-           {:ok, p256dh} <- fetch_binary(input, "p256dh"),
-           {:ok, auth} <- fetch_binary(input, "auth"),
-           :ok <- validate_endpoint(endpoint, allowlisted_hosts(extra_hosts)),
-           :ok <- validate_key_shape(p256dh, @max_key_bytes),
-           :ok <- validate_key_shape(auth, @max_auth_bytes) do
-        {:ok, %{endpoint: endpoint, p256dh: p256dh, auth: auth}}
-      end
+    if input
+       |> Map.keys()
+       |> Enum.all?(&(&1 in allowed_keys)) do
+      validate_subscription_fields(input, extra_hosts)
     else
       {:error, :unknown_input_key}
     end
@@ -62,10 +57,24 @@ defmodule BnestApp.PushNotifications.Domain.Policy do
 
   def validate_subscription_input(_input, _extra_hosts), do: {:error, :invalid_shape}
 
+  defp validate_subscription_fields(input, extra_hosts) do
+    with {:ok, endpoint} <- fetch_binary(input, "endpoint"),
+         {:ok, p256dh} <- fetch_binary(input, "p256dh"),
+         {:ok, auth} <- fetch_binary(input, "auth"),
+         :ok <- validate_endpoint(endpoint, allowlisted_hosts(extra_hosts)),
+         :ok <- validate_key_shape(p256dh, @max_key_bytes),
+         :ok <- validate_key_shape(auth, @max_auth_bytes) do
+      {:ok, %{endpoint: endpoint, p256dh: p256dh, auth: auth}}
+    end
+  end
+
   @doc "SHA-256 hex digest of an endpoint URL, used as the stored unique key (never the raw endpoint in a unique index)."
   @spec endpoint_digest(String.t()) :: String.t()
   def endpoint_digest(endpoint) when is_binary(endpoint),
-    do: :crypto.hash(:sha256, endpoint) |> Base.encode16(case: :lower)
+    do:
+      :sha256
+      |> :crypto.hash(endpoint)
+      |> Base.encode16(case: :lower)
 
   @doc "Builds the exact payload shape tech-doc 004 specifies. `sender_display_name` is the committed snapshot; `body` is collapsed/truncated to 120 graphemes with one ellipsis."
   @spec build_payload(pos_integer(), String.t(), String.t(), String.t()) :: map()
@@ -83,11 +92,18 @@ defmodule BnestApp.PushNotifications.Domain.Policy do
   @doc "Collapses whitespace and truncates to 120 graphemes with one trailing ellipsis when the source is longer."
   @spec truncate_body(String.t()) :: String.t()
   def truncate_body(body) do
-    collapsed = body |> String.split(~r/\s+/u, trim: true) |> Enum.join(" ")
+    collapsed =
+      body
+      |> String.split(~r/\s+/u, trim: true)
+      |> Enum.join(" ")
+
     graphemes = String.graphemes(collapsed)
 
     if length(graphemes) > @body_grapheme_limit do
-      graphemes |> Enum.take(@body_grapheme_limit - 1) |> Enum.join() |> Kernel.<>("…")
+      graphemes
+      |> Enum.take(@body_grapheme_limit - 1)
+      |> Enum.join()
+      |> Kernel.<>("…")
     else
       collapsed
     end
@@ -162,7 +178,9 @@ defmodule BnestApp.PushNotifications.Domain.Policy do
   end
 
   defp validate_not_ip_literal(host) when is_binary(host) do
-    case :inet.parse_strict_address(String.to_charlist(host)) do
+    case host
+         |> String.to_charlist()
+         |> :inet.parse_strict_address() do
       {:ok, _address} -> {:error, :ip_literal}
       {:error, :einval} -> :ok
     end
@@ -181,7 +199,10 @@ defmodule BnestApp.PushNotifications.Domain.Policy do
   # "evilpush.apple.com.example" or a bare suffix without the boundary dot
   # never matches.
   defp validate_allowlisted_host(host, allowed_hosts) do
-    normalized = host |> to_string() |> String.downcase()
+    normalized =
+      host
+      |> to_string()
+      |> String.downcase()
 
     if ascii_only?(normalized) and Enum.any?(allowed_hosts, &host_matches?(normalized, &1)) do
       :ok
@@ -193,7 +214,11 @@ defmodule BnestApp.PushNotifications.Domain.Policy do
   defp host_matches?(host, allowed),
     do: host == allowed or String.ends_with?(host, "." <> allowed)
 
-  defp ascii_only?(value), do: value |> String.to_charlist() |> Enum.all?(&(&1 < 128))
+  defp ascii_only?(value) do
+    value
+    |> String.to_charlist()
+    |> Enum.all?(&(&1 < 128))
+  end
 
   defp validate_key_shape(value, max_bytes) do
     with :ok <- validate_bounded(value, max_bytes),

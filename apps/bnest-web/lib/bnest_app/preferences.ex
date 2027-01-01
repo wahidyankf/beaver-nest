@@ -22,7 +22,11 @@ defmodule BnestApp.Preferences do
 
   @doc "The configured adapter for a Preferences port: `:preference_store`."
   @spec adapter(atom()) :: module()
-  def adapter(port), do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(port)
+  def adapter(port) do
+    :bnest_app
+    |> Application.fetch_env!(__MODULE__)
+    |> Keyword.fetch!(port)
+  end
 
   @doc "Every theme a user may choose."
   @spec themes() :: [Theme.t()]
@@ -34,7 +38,9 @@ defmodule BnestApp.Preferences do
   """
   @spec theme(String.t(), [option()]) :: Theme.t()
   def theme(owner_id, options \\ []) do
-    case PreferenceStore.read(store(options), owner_id) do
+    backend = store(options)
+
+    case PreferenceStore.read(backend, owner_id) do
       {:ok, %{"theme" => theme}} -> theme
       {:error, _missing_or_invalid} -> Theme.default()
     end

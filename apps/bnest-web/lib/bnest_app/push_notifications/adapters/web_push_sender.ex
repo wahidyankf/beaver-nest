@@ -27,7 +27,7 @@ defmodule BnestApp.PushNotifications.Adapters.WebPushSender do
   for a network/provider failure -- every outcome is a plain classified
   return value the dispatcher transitions the delivery row from.
   """
-  @impl true
+  @impl BnestApp.PushNotifications.Ports.PushSender
   @spec send(map(), map()) :: PushSender.outcome()
   def send(%{endpoint: endpoint, p256dh: p256dh, auth: auth}, payload) when is_map(payload) do
     case encrypt(payload, p256dh, auth) do
@@ -47,11 +47,14 @@ defmodule BnestApp.PushNotifications.Adapters.WebPushSender do
   # existing retry-ceiling/lease-recovery machinery bounds it exactly like
   # any other persistently-failing delivery) instead of crashing the
   # Scheduler's dispatch task.
-  @impl true
+  @impl BnestApp.PushNotifications.Ports.PushSender
   def synthetic_provider_hosts, do: []
 
   defp encrypt(payload, p256dh, auth) do
-    {:ok, payload |> Jason.encode!() |> Encryption.encrypt(p256dh, auth)}
+    {:ok,
+     payload
+     |> Jason.encode!()
+     |> Encryption.encrypt(p256dh, auth)}
   rescue
     _corrupt_key_material -> :error
   end

@@ -85,6 +85,10 @@ defmodule BnestAppWeb.Schema do
     |> Absinthe.Schema.lookup_type(:mutation)
     |> Map.fetch!(:fields)
     |> Map.keys()
-    |> Enum.map(&Absinthe.Utils.camelize(Atom.to_string(&1), lower: true))
+    |> Enum.map(fn name ->
+      name
+      |> Atom.to_string()
+      |> Absinthe.Utils.camelize(lower: true)
+    end)
   end
 end

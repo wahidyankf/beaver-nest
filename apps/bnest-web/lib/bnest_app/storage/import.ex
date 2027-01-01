@@ -156,17 +156,23 @@ defmodule BnestApp.Storage.Import do
 
     with {:ok, type, candidate} <-
            Normalizer.normalize(area, key, payload, import_id, Storage.now(), kinds),
-         {:ok, expected_revision} <- import_revision(store, type, owner_id, import_id),
-         candidate <- Map.put(candidate, "ownerId", owner_id),
-         {:ok, record} <-
-           RecordBackend.write(store, type, owner_id, expected_revision, candidate),
-         {:ok, ^record} <- RecordBackend.read(store, type, owner_id),
+         {:ok, record} <- write_candidate(store, owner_id, import_id, type, candidate),
          {:ok, accepted} <- finish(store, manifest, "accepted", nil) do
       {:ok, result(accepted, key, record)}
     else
       {:error, :malformed} -> fail(store, manifest, :malformed, "rejected")
       {:error, :stale} -> fail(store, manifest, :stale_revision)
       {:error, _reason} -> fail(store, manifest, :read_back_failed)
+    end
+  end
+
+  defp write_candidate(store, owner_id, import_id, type, candidate) do
+    with {:ok, expected_revision} <- import_revision(store, type, owner_id, import_id),
+         candidate <- Map.put(candidate, "ownerId", owner_id),
+         {:ok, record} <-
+           RecordBackend.write(store, type, owner_id, expected_revision, candidate),
+         {:ok, ^record} <- RecordBackend.read(store, type, owner_id) do
+      {:ok, record}
     end
   end
 

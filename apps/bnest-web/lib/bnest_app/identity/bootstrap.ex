@@ -42,12 +42,8 @@ defmodule BnestApp.Identity.Bootstrap do
   defp create_locked(store, account_inputs) do
     with :open <- status(store),
          {:ok, prepared} <- prepare_accounts(account_inputs),
-         true <- Enum.any?(prepared, &("admin" in &1.account["roles"])),
-         :ok <- unique_usernames(prepared),
-         {:ok, journal} <- pending_journal(prepared),
-         {:ok, ^journal} <- IdentityStore.put_bootstrap(store, journal),
-         :ok <- write_accounts(store, prepared),
-         {:ok, _closed} <- close_journal(store, journal) do
+         :ok <- validate_prepared(prepared),
+         :ok <- journal_and_write(store, prepared) do
       {:ok, Enum.map(prepared, &Session.public_account(&1.account))}
     else
       false -> {:error, :admin_required}
@@ -56,15 +52,33 @@ defmodule BnestApp.Identity.Bootstrap do
     end
   end
 
+  defp validate_prepared(prepared) do
+    if Enum.any?(prepared, &("admin" in &1.account["roles"])) do
+      unique_usernames(prepared)
+    else
+      false
+    end
+  end
+
+  defp journal_and_write(store, prepared) do
+    with {:ok, journal} <- pending_journal(prepared),
+         {:ok, ^journal} <- IdentityStore.put_bootstrap(store, journal),
+         :ok <- write_accounts(store, prepared),
+         {:ok, _closed} <- close_journal(store, journal) do
+      :ok
+    end
+  end
+
   defp prepare_accounts(accounts) when is_list(accounts) and accounts != [] do
-    accounts
-    |> Enum.reduce_while({:ok, []}, fn input, {:ok, prepared} ->
-      case prepare_account(input) do
-        {:ok, account} -> {:cont, {:ok, [account | prepared]}}
-        {:error, reason} -> {:halt, {:error, reason}}
-      end
-    end)
-    |> case do
+    outcome =
+      Enum.reduce_while(accounts, {:ok, []}, fn input, {:ok, prepared} ->
+        case prepare_account(input) do
+          {:ok, account} -> {:cont, {:ok, [account | prepared]}}
+          {:error, reason} -> {:halt, {:error, reason}}
+        end
+      end)
+
+    case outcome do
       {:ok, prepared} -> {:ok, Enum.reverse(prepared)}
       error -> error
     end
@@ -225,11 +239,16 @@ defmodule BnestApp.Identity.Bootstrap do
     end
   end
 
-  defp digest(record),
-    do: :crypto.hash(:sha256, Jason.encode!(record)) |> Base.encode16(case: :lower)
+  defp digest(record) do
+    hash = :crypto.hash(:sha256, Jason.encode!(record))
+    Base.encode16(hash, case: :lower)
+  end
 
   defp timestamp,
-    do: BnestApp.Clock.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    do:
+      BnestApp.Clock.utc_now()
+      |> DateTime.truncate(:second)
+      |> DateTime.to_iso8601()
 
   defp new_id(prefix) do
     suffix = BnestApp.Entropy.url_token(18)

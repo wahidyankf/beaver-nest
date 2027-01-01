@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Bnest.Backup.Reconcile do
+  @shortdoc "Reports whether the artifacts of the verified backup runs are still on disk"
   @moduledoc false
 
   use Mix.Task
@@ -8,8 +9,6 @@ defmodule Mix.Tasks.Bnest.Backup.Reconcile do
   alias BnestApp.Backup.Domain.Reconciliation
   alias BnestApp.Scheduler
   alias BnestApp.Storage
-
-  @shortdoc "Reports whether the artifacts of the verified backup runs are still on disk"
 
   @handler_key "prod_sqlite_backup"
 
@@ -27,7 +26,9 @@ defmodule Mix.Tasks.Bnest.Backup.Reconcile do
     {:ok, _apps} = Application.ensure_all_started(:ecto_sql)
     {:ok, _apps} = Application.ensure_all_started(:exqlite)
 
-    arguments |> read_copy() |> print()
+    arguments
+    |> read_copy()
+    |> print()
   end
 
   @doc """
@@ -58,7 +59,11 @@ defmodule Mix.Tasks.Bnest.Backup.Reconcile do
   # which finished at the same time.
   defp ledger_fingerprint do
     runs = Scheduler.verified_runs(@handler_key)
-    {length(runs), runs |> List.last() |> finished_at()}
+
+    {length(runs),
+     runs
+     |> List.last()
+     |> finished_at()}
   end
 
   defp finished_at(nil), do: nil

@@ -25,7 +25,9 @@ defmodule BnestApp.FamilyChat do
     exports: [{Domain, []}, {Ports, []}]
 
   alias BnestApp.CodexChat.Domain.Attachment
-  alias BnestApp.FamilyChat.Domain.{Cursor, Message, Policy}
+  alias BnestApp.FamilyChat.Domain.Cursor
+  alias BnestApp.FamilyChat.Domain.Message
+  alias BnestApp.FamilyChat.Domain.Policy
   alias BnestApp.FamilyChat.Ports.RoomStore
   alias BnestApp.Scheduler
 
@@ -36,7 +38,11 @@ defmodule BnestApp.FamilyChat do
 
   @doc "The configured adapter for a Family Chat port: `:room_store`, `:message_publisher`, or `:attachment_store`."
   @spec adapter(atom()) :: module()
-  def adapter(port), do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(port)
+  def adapter(port) do
+    :bnest_app
+    |> Application.fetch_env!(__MODULE__)
+    |> Keyword.fetch!(port)
+  end
 
   @doc """
   Stores one uploaded photo for `owner_id`, as `{:ok, %{id, content_type, bytes}}`
@@ -275,13 +281,16 @@ defmodule BnestApp.FamilyChat do
       when is_binary(user_id) do
     store = store()
 
-    with {:ok, room} <- room_for(store, slug),
-         :ok <- Policy.validate_posting_enabled(room),
-         :ok <- Policy.validate_client_message_id(client_message_id),
-         {:ok, attachment_ids} <- validate_attachment_ids(attachment_ids),
-         :ok <- validate_attachment_ownership(user_id, attachment_ids),
-         {:ok, normalized_body} <- Policy.validate_body_for(body, attachment_ids),
-         {:ok, reply_to} <- reply_target(store, room, reply_to_message_id) do
+    with {:ok, room, attachment_ids, normalized_body, reply_to} <-
+           validate_message(
+             store,
+             user_id,
+             slug,
+             client_message_id,
+             body,
+             reply_to_message_id,
+             attachment_ids
+           ) do
       commit_message(
         store,
         room,
@@ -295,6 +304,26 @@ defmodule BnestApp.FamilyChat do
           attachment_ids: attachment_ids
         }
       )
+    end
+  end
+
+  defp validate_message(
+         store,
+         user_id,
+         slug,
+         client_message_id,
+         body,
+         reply_to_message_id,
+         attachment_ids
+       ) do
+    with {:ok, room} <- room_for(store, slug),
+         :ok <- Policy.validate_posting_enabled(room),
+         :ok <- Policy.validate_client_message_id(client_message_id),
+         {:ok, attachment_ids} <- validate_attachment_ids(attachment_ids),
+         :ok <- validate_attachment_ownership(user_id, attachment_ids),
+         {:ok, normalized_body} <- Policy.validate_body_for(body, attachment_ids),
+         {:ok, reply_to} <- reply_target(store, room, reply_to_message_id) do
+      {:ok, room, attachment_ids, normalized_body, reply_to}
     end
   end
 
@@ -426,8 +455,9 @@ defmodule BnestApp.FamilyChat do
             content
           )
 
-        {:ok, decorate_committed(store, message, room)}
-        |> tap(fn {:ok, decorated} -> publish(decorated) end)
+        decorated = decorate_committed(store, message, room)
+        publish(decorated)
+        {:ok, decorated}
 
       existing ->
         # The replay deliberately returns the row as it was first committed,

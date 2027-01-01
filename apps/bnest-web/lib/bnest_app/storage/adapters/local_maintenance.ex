@@ -17,12 +17,14 @@ defmodule BnestApp.Storage.Adapters.LocalMaintenance do
 
   # A fresh database has no migration tables yet, and an unreachable one cannot have started a
   # migration, so both read as "not started".
-  @impl true
+  @impl BnestApp.Storage.Ports.Maintenance
   def migration_started? do
     SqliteCoordinator.ensure_started!()
 
-    SqliteRepo.query("SELECT 1 FROM sqlite_master WHERE name = 'bnest_migration_runs'")
-    |> case do
+    outcome =
+      SqliteRepo.query("SELECT 1 FROM sqlite_master WHERE name = 'bnest_migration_runs'")
+
+    case outcome do
       {:ok, %{rows: [[1]]}} ->
         match?(
           {:ok, %{rows: [_row]}},
@@ -36,10 +38,10 @@ defmodule BnestApp.Storage.Adapters.LocalMaintenance do
     _error -> false
   end
 
-  @impl true
+  @impl BnestApp.Storage.Ports.Maintenance
   def integrity_ok?, do: SqliteMigration.integrity_ok?()
 
-  @impl true
+  @impl BnestApp.Storage.Ports.Maintenance
   def restore_rehearsal_ok? do
     destination =
       Path.join(
@@ -50,23 +52,23 @@ defmodule BnestApp.Storage.Adapters.LocalMaintenance do
     SqliteMigration.restore_rehearsal(destination)
   end
 
-  @impl true
+  @impl BnestApp.Storage.Ports.Maintenance
   def relocate(directory), do: SqliteRelocation.run(directory)
 
-  @impl true
+  @impl BnestApp.Storage.Ports.Maintenance
   def retire(flat_root, generation, true), do: FlatRetirement.verify(flat_root, generation)
   def retire(flat_root, generation, false), do: FlatRetirement.run(flat_root, generation)
 
-  @impl true
+  @impl BnestApp.Storage.Ports.Maintenance
   def purge_test_data(generation, true), do: TestDataCleanup.verify(generation)
   def purge_test_data(generation, false), do: TestDataCleanup.run(generation)
 
-  @impl true
+  @impl BnestApp.Storage.Ports.Maintenance
   def audit_schema(root), do: SchemaAudit.audit_root(root)
 
-  @impl true
+  @impl BnestApp.Storage.Ports.Maintenance
   def open_database_copy(source), do: ScratchCopy.open(source)
 
-  @impl true
+  @impl BnestApp.Storage.Ports.Maintenance
   def close_database_copy(copy), do: ScratchCopy.close(copy)
 end

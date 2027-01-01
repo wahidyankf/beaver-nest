@@ -19,61 +19,63 @@ defmodule BnestApp.SifatAllah.Domain.Quiz do
     :meaning_mustahil
   ]
 
-  @curriculum [
-                {"wujud", "Wujud", "Ada", "‘Adam", "Tidak ada"},
-                {"qidam", "Qidam", "Dahulu", "Hudus", "Baru"},
-                {"baqa", "Baqa’", "Kekal", "Fana’", "Binasa"},
-                {
-                  "mukhalafatuhu-lil-hawaditsi",
-                  "Mukhalafatuhu lil hawaditsi",
-                  "Berbeda dengan makhluk",
-                  "Mumatsalatuhu lil hawaditsi",
-                  "Sama dengan makhluk"
-                },
-                {
-                  "qiyamuhu-binafsihi",
-                  "Qiyamuhu binafsihi",
-                  "Berdiri sendiri",
-                  "Qiyamuhu bighairihi",
-                  "Membutuhkan pihak lain"
-                },
-                {"wahdaniyah", "Wahdaniyah", "Esa", "Ta’addud", "Berbilang"},
-                {"qudrah", "Qudrah", "Berkuasa", "‘Ajzun", "Lemah"},
-                {"iradah", "Iradah", "Berkehendak", "Karahah", "Terpaksa"},
-                {"ilmun", "Ilmun", "Mengetahui", "Jahlun", "Bodoh"},
-                {"hayah", "Hayah", "Hidup", "Mautun", "Mati"},
-                {"sama", "Sama’", "Mendengar", "Summun", "Tuli"},
-                {"basar", "Basar", "Melihat", "‘Umyun", "Buta"},
-                {"kalam", "Kalam", "Berfirman", "Bukmun", "Bisu"},
-                {"qadiran", "Qadiran", "Allah Maha Berkuasa", "‘Ajizan", "Keadaannya lemah"},
-                {
-                  "muridan",
-                  "Muridan",
-                  "Allah Maha Berkehendak",
-                  "Karihan",
-                  "Keadaannya terpaksa"
-                },
-                {"aliman", "‘Aliman", "Allah Maha Mengetahui", "Jahilan", "Keadaannya bodoh"},
-                {"hayyan", "Hayyan", "Allah Mahahidup", "Mayyitan", "Keadaannya mati"},
-                {"samian", "Sami’an", "Allah Maha Mendengar", "Asamma", "Keadaannya tuli"},
-                {"basiran", "Basiran", "Allah Maha Melihat", "A’ma", "Keadaannya buta"},
-                {
-                  "mutakalliman",
-                  "Mutakalliman",
-                  "Allah Maha Berfirman",
-                  "Abkama",
-                  "Keadaannya bisu"
-                }
-              ]
-              |> Enum.map(fn {id, wajib, wajib_meaning, mustahil, mustahil_meaning} ->
-                %{
-                  id: id,
-                  wajib: wajib,
-                  wajib_meaning: wajib_meaning,
-                  mustahil: mustahil,
-                  mustahil_meaning: mustahil_meaning
-                }
-              end)
+  @curriculum Enum.map(
+                [
+                  {"wujud", "Wujud", "Ada", "‘Adam", "Tidak ada"},
+                  {"qidam", "Qidam", "Dahulu", "Hudus", "Baru"},
+                  {"baqa", "Baqa’", "Kekal", "Fana’", "Binasa"},
+                  {
+                    "mukhalafatuhu-lil-hawaditsi",
+                    "Mukhalafatuhu lil hawaditsi",
+                    "Berbeda dengan makhluk",
+                    "Mumatsalatuhu lil hawaditsi",
+                    "Sama dengan makhluk"
+                  },
+                  {
+                    "qiyamuhu-binafsihi",
+                    "Qiyamuhu binafsihi",
+                    "Berdiri sendiri",
+                    "Qiyamuhu bighairihi",
+                    "Membutuhkan pihak lain"
+                  },
+                  {"wahdaniyah", "Wahdaniyah", "Esa", "Ta’addud", "Berbilang"},
+                  {"qudrah", "Qudrah", "Berkuasa", "‘Ajzun", "Lemah"},
+                  {"iradah", "Iradah", "Berkehendak", "Karahah", "Terpaksa"},
+                  {"ilmun", "Ilmun", "Mengetahui", "Jahlun", "Bodoh"},
+                  {"hayah", "Hayah", "Hidup", "Mautun", "Mati"},
+                  {"sama", "Sama’", "Mendengar", "Summun", "Tuli"},
+                  {"basar", "Basar", "Melihat", "‘Umyun", "Buta"},
+                  {"kalam", "Kalam", "Berfirman", "Bukmun", "Bisu"},
+                  {"qadiran", "Qadiran", "Allah Maha Berkuasa", "‘Ajizan", "Keadaannya lemah"},
+                  {
+                    "muridan",
+                    "Muridan",
+                    "Allah Maha Berkehendak",
+                    "Karihan",
+                    "Keadaannya terpaksa"
+                  },
+                  {"aliman", "‘Aliman", "Allah Maha Mengetahui", "Jahilan", "Keadaannya bodoh"},
+                  {"hayyan", "Hayyan", "Allah Mahahidup", "Mayyitan", "Keadaannya mati"},
+                  {"samian", "Sami’an", "Allah Maha Mendengar", "Asamma", "Keadaannya tuli"},
+                  {"basiran", "Basiran", "Allah Maha Melihat", "A’ma", "Keadaannya buta"},
+                  {
+                    "mutakalliman",
+                    "Mutakalliman",
+                    "Allah Maha Berfirman",
+                    "Abkama",
+                    "Keadaannya bisu"
+                  }
+                ],
+                fn {id, wajib, wajib_meaning, mustahil, mustahil_meaning} ->
+                  %{
+                    id: id,
+                    wajib: wajib,
+                    wajib_meaning: wajib_meaning,
+                    mustahil: mustahil,
+                    mustahil_meaning: mustahil_meaning
+                  }
+                end
+              )
 
   @spec curriculum() :: [map()]
   def curriculum, do: @curriculum
@@ -145,8 +147,12 @@ defmodule BnestApp.SifatAllah.Domain.Quiz do
          true <- valid_ids?(review_ids) do
       {:ok,
        progress_from_keys(
-         Enum.flat_map(ordered_ids(learned_ids), &legacy_pair_key_ids/1),
-         Enum.flat_map(ordered_ids(review_ids), &legacy_pair_key_ids/1),
+         learned_ids
+         |> ordered_ids()
+         |> Enum.flat_map(&legacy_pair_key_ids/1),
+         review_ids
+         |> ordered_ids()
+         |> Enum.flat_map(&legacy_pair_key_ids/1),
          correct_answers,
          incorrect_answers
        )}
@@ -169,12 +175,14 @@ defmodule BnestApp.SifatAllah.Domain.Quiz do
 
   @spec record_answer(map(), map(), boolean()) :: map()
   def record_answer(progress, pair, true) do
-    remember(progress, pair.id)
+    progress
+    |> remember(pair.id)
     |> Map.update!("correct_answers", &(&1 + 1))
   end
 
   def record_answer(progress, pair, false) do
-    forget(progress, pair.id)
+    progress
+    |> forget(pair.id)
     |> Map.update!("incorrect_answers", &(&1 + 1))
   end
 
@@ -231,7 +239,11 @@ defmodule BnestApp.SifatAllah.Domain.Quiz do
   def first_mastered_question(progress), do: first_question(progress["mastered_key_ids"])
 
   @spec first_exam_question(map()) :: {map(), atom()} | nil
-  def first_exam_question(progress), do: List.first(exam_question_entries(progress))
+  def first_exam_question(progress),
+    do:
+      progress
+      |> exam_question_entries()
+      |> List.first()
 
   @spec next_exam_question(map(), map(), atom()) :: {map(), atom()} | nil
   def next_exam_question(progress, pair, kind),
@@ -381,7 +393,11 @@ defmodule BnestApp.SifatAllah.Domain.Quiz do
 
   defp progress_from_keys(mastered_key_ids, review_key_ids, correct_answers, incorrect_answers) do
     mastered_key_ids = ordered_key_ids(mastered_key_ids)
-    review_key_ids = review_key_ids |> ordered_key_ids() |> Enum.reject(&(&1 in mastered_key_ids))
+
+    review_key_ids =
+      review_key_ids
+      |> ordered_key_ids()
+      |> Enum.reject(&(&1 in mastered_key_ids))
 
     %{
       "version" => @progress_version,
@@ -419,7 +435,11 @@ defmodule BnestApp.SifatAllah.Domain.Quiz do
     mastered = MapSet.new(mastered_key_ids)
 
     @curriculum
-    |> Enum.filter(fn pair -> Enum.all?(pair_key_ids(pair.id), &MapSet.member?(mastered, &1)) end)
+    |> Enum.filter(fn pair ->
+      pair.id
+      |> pair_key_ids()
+      |> Enum.all?(&MapSet.member?(mastered, &1))
+    end)
     |> Enum.map(& &1.id)
   end
 
@@ -427,7 +447,11 @@ defmodule BnestApp.SifatAllah.Domain.Quiz do
     review = MapSet.new(review_key_ids)
 
     @curriculum
-    |> Enum.filter(fn pair -> Enum.any?(pair_key_ids(pair.id), &MapSet.member?(review, &1)) end)
+    |> Enum.filter(fn pair ->
+      pair.id
+      |> pair_key_ids()
+      |> Enum.any?(&MapSet.member?(review, &1))
+    end)
     |> Enum.map(& &1.id)
   end
 
@@ -440,30 +464,39 @@ defmodule BnestApp.SifatAllah.Domain.Quiz do
   defp cycle_exam_question(progress, pair, kind, direction) do
     entries = exam_question_entries(progress)
     all_entries = all_exam_question_entries()
+    candidate_entries = candidate_exam_entries(all_entries, pair, kind, direction)
 
+    eligible_keys =
+      entries
+      |> Enum.map(&entry_key_id/1)
+      |> MapSet.new()
+
+    Enum.find(candidate_entries, fn entry ->
+      MapSet.member?(eligible_keys, entry_key_id(entry))
+    end)
+  end
+
+  defp candidate_exam_entries(all_entries, pair, kind, direction) do
     current_index =
       Enum.find_index(all_entries, fn {entry_pair, entry_kind} ->
         entry_pair.id == pair.id and entry_kind == kind
       end) || if(direction == :next, do: -1, else: 0)
 
-    candidate_entries =
-      case direction do
-        :next ->
-          Enum.drop(all_entries, current_index + 1) ++ Enum.take(all_entries, current_index + 1)
+    case direction do
+      :next ->
+        Enum.drop(all_entries, current_index + 1) ++ Enum.take(all_entries, current_index + 1)
 
-        :previous ->
+      :previous ->
+        all_entries
+        |> Enum.take(current_index)
+        |> Enum.reverse()
+        |> Kernel.++(
           all_entries
-          |> Enum.take(current_index)
+          |> Enum.drop(current_index + 1)
           |> Enum.reverse()
-          |> Kernel.++(all_entries |> Enum.drop(current_index + 1) |> Enum.reverse())
-          |> Kernel.++([Enum.at(all_entries, current_index)])
-      end
-
-    eligible_keys = MapSet.new(Enum.map(entries, &entry_key_id/1))
-
-    Enum.find(candidate_entries, fn entry ->
-      MapSet.member?(eligible_keys, entry_key_id(entry))
-    end)
+        )
+        |> Kernel.++([Enum.at(all_entries, current_index)])
+    end
   end
 
   defp exam_question_entries(progress) do
@@ -519,8 +552,8 @@ defmodule BnestApp.SifatAllah.Domain.Quiz do
 
   defp question_entry(key_id) do
     with [pair_id, kind_name] <- String.split(key_id, ":", parts: 2),
-         pair when not is_nil(pair) <- pair(pair_id),
-         kind when not is_nil(kind) <-
+         pair when pair != nil <- pair(pair_id),
+         kind when kind != nil <-
            Enum.find(@question_kinds, &(Atom.to_string(&1) == kind_name)) do
       {pair, kind}
     else
@@ -580,8 +613,7 @@ defmodule BnestApp.SifatAllah.Domain.Quiz do
     candidates =
       case kind do
         kind when kind in [:wajib_meaning, :mustahil_meaning] ->
-          @curriculum
-          |> Enum.flat_map(&[&1.wajib_meaning, &1.mustahil_meaning])
+          Enum.flat_map(@curriculum, &[&1.wajib_meaning, &1.mustahil_meaning])
 
         kind when kind in [:meaning_wajib, :mustahil_opposite] ->
           Enum.map(@curriculum, & &1.wajib)

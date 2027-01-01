@@ -56,7 +56,11 @@ defmodule BnestApp.FamilyChat.Domain.Message do
   # format controls are removed), and a body of nothing but controls is blank.
   @spec normalize_body(term()) :: {:ok, String.t()} | {:error, :blank | :too_long | :too_large}
   def normalize_body(body) when is_binary(body) do
-    normalized = body |> String.trim() |> fold_newlines() |> strip_invisible_controls()
+    normalized =
+      body
+      |> String.trim()
+      |> fold_newlines()
+      |> strip_invisible_controls()
 
     cond do
       normalized == "" -> {:error, :blank}
@@ -154,7 +158,10 @@ defmodule BnestApp.FamilyChat.Domain.Message do
   # read straight through, and not in the browser, which would have to receive
   # the whole body to shorten it.
   defp body_preview(body, attachment_ids) do
-    collapsed = body |> String.replace(~r/\s+/u, " ") |> String.trim()
+    collapsed =
+      body
+      |> String.replace(~r/\s+/u, " ")
+      |> String.trim()
 
     cond do
       # A photo-only message has no text to quote; the card names the photo.
@@ -170,7 +177,9 @@ defmodule BnestApp.FamilyChat.Domain.Message do
   end
 
   defp fold_newlines(text) do
-    text |> String.replace("\r\n", "\n") |> String.replace("\r", "\n")
+    text
+    |> String.replace("\r\n", "\n")
+    |> String.replace("\r", "\n")
   end
 
   # C0 controls except tab/newline, DEL, and the bidi/zero-width format range

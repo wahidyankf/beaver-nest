@@ -15,16 +15,16 @@ defmodule BnestApp.Storage.Adapters.SqliteCoordinator do
   @database_startup_timeout_ms 5_000
   @repo_shutdown_timeout_ms 5_000
 
-  @impl true
+  @impl BnestApp.Storage.Ports.DatabaseLifecycle
   def record_backend, do: {SqliteRecordBackend, SqliteRecordBackend.new(SqliteRepo)}
 
-  @impl true
+  @impl BnestApp.Storage.Ports.DatabaseLifecycle
   def migrate_schema! do
-    _ = Ecto.Migrator.run(SqliteRepo, migrations_path(), :up, all: true)
+    Ecto.Migrator.run(SqliteRepo, migrations_path(), :up, all: true)
     :ok
   end
 
-  @impl true
+  @impl BnestApp.Storage.Ports.DatabaseLifecycle
   def schema_sources do
     migrations_path()
     |> Path.join("*.exs")
@@ -33,7 +33,7 @@ defmodule BnestApp.Storage.Adapters.SqliteCoordinator do
     |> Enum.map(&File.read!/1)
   end
 
-  @impl true
+  @impl BnestApp.Storage.Ports.DatabaseLifecycle
   def ensure_started!, do: ensure_started!(FileConfigStore.resolved_database_path())
 
   # The active record backend is resolved concurrently by any number of request
@@ -45,7 +45,7 @@ defmodule BnestApp.Storage.Adapters.SqliteCoordinator do
   # `:global.trans/2` makes the whole check-and-maybe-restart decision one
   # atomic step, so a concurrent caller either sees the fully-restarted repo
   # or waits for the in-flight restart to finish before deciding anything.
-  @impl true
+  @impl BnestApp.Storage.Ports.DatabaseLifecycle
   def ensure_started!(database_path) do
     :global.trans({__MODULE__, self()}, fn -> ensure_started_locked!(database_path) end)
     :ok
@@ -117,7 +117,7 @@ defmodule BnestApp.Storage.Adapters.SqliteCoordinator do
     end)
   end
 
-  @impl true
+  @impl BnestApp.Storage.Ports.DatabaseLifecycle
   def stop do
     case Process.whereis(SqliteRepo) do
       nil ->

@@ -1,20 +1,18 @@
 defmodule BnestAppWeb.ChatLive do
   use BnestAppWeb, :live_view
 
-  require Logger
-
   alias BnestApp.CodexChat
 
-  alias BnestApp.CodexChat.Domain.{
-    Attachment,
-    Conversations,
-    ModelAccess,
-    RepositoryAccess,
-    Settings,
-    Transcript
-  }
+  alias BnestApp.CodexChat.Domain.Attachment
+  alias BnestApp.CodexChat.Domain.Conversations
+  alias BnestApp.CodexChat.Domain.ModelAccess
+  alias BnestApp.CodexChat.Domain.RepositoryAccess
+  alias BnestApp.CodexChat.Domain.Settings
+  alias BnestApp.CodexChat.Domain.Transcript
 
   alias BnestAppWeb.ChatComponents
+
+  require Logger
 
   @max_snapshot_bytes 500_000
 
@@ -23,31 +21,16 @@ defmodule BnestAppWeb.ChatLive do
     model_access = CodexChat.model_access(socket.assigns.current_user)
     {conversations, central_record} = restore_conversations(socket, model_access)
 
-    {:ok, %{transcript: chat}} = CodexChat.selected_conversation(conversations)
+    {:ok, %{transcript: selected}} = CodexChat.selected_conversation(conversations)
 
     chat =
-      if model_access.available?, do: chat, else: Transcript.fail(chat, model_access.error)
+      if model_access.available?,
+        do: selected,
+        else: Transcript.fail(selected, model_access.error)
 
     socket =
       socket
-      |> assign(:chat, chat)
-      |> assign(:conversations, conversations)
-      |> assign(:models, model_access.models)
-      |> assign(:model_access, model_access)
-      |> assign(
-        :repository_write_allowed?,
-        RepositoryAccess.can_enable_write?(socket.assigns.current_user)
-      )
-      |> assign(:repository_write_enabled?, false)
-      |> assign(:repository_access_mode, :read_only)
-      |> assign(:form, prompt_form())
-      |> assign(:renaming_id, nil)
-      |> assign(:central_record, central_record)
-      |> assign(:codex_session, nil)
-      |> assign(:checkpoint_timer, nil)
-      |> assign(:pending_attachments, [])
-      |> assign(:attachment_refusals, [])
-      |> assign(:upload_revision, 0)
+      |> assign_mount_state(chat, conversations, model_access, central_record)
       |> allow_upload(:images,
         accept: ~w(.png .jpg .jpeg .gif .webp),
         max_entries: Attachment.max_count(),
@@ -55,12 +38,33 @@ defmodule BnestAppWeb.ChatLive do
         progress: &handle_progress/3,
         auto_upload: true
       )
-
-    socket = assign_photo_availability(socket)
+      |> assign_photo_availability()
 
     if connected?(socket) and model_access.available?,
       do: connect_codex(socket, chat),
       else: {:ok, socket}
+  end
+
+  defp assign_mount_state(socket, chat, conversations, model_access, central_record) do
+    socket
+    |> assign(:chat, chat)
+    |> assign(:conversations, conversations)
+    |> assign(:models, model_access.models)
+    |> assign(:model_access, model_access)
+    |> assign(
+      :repository_write_allowed?,
+      RepositoryAccess.can_enable_write?(socket.assigns.current_user)
+    )
+    |> assign(:repository_write_enabled?, false)
+    |> assign(:repository_access_mode, :read_only)
+    |> assign(:form, prompt_form())
+    |> assign(:renaming_id, nil)
+    |> assign(:central_record, central_record)
+    |> assign(:codex_session, nil)
+    |> assign(:checkpoint_timer, nil)
+    |> assign(:pending_attachments, [])
+    |> assign(:attachment_refusals, [])
+    |> assign(:upload_revision, 0)
   end
 
   # The rail links patch the selected conversation into the address, so a reload or a
@@ -86,11 +90,9 @@ defmodule BnestAppWeb.ChatLive do
   def handle_event("select_model", %{"model" => model_id}, socket) do
     with false <- socket.assigns.chat.busy,
          {:ok, model, reasoning_effort} <-
-           ModelAccess.select_model(
-             Map.get(socket.assigns, :model_access),
-             model_id,
-             socket.assigns.chat.reasoning_effort
-           ),
+           socket.assigns
+           |> Map.get(:model_access)
+           |> ModelAccess.select_model(model_id, socket.assigns.chat.reasoning_effort),
          {:ok, chat} <- Transcript.select_model(socket.assigns.chat, model.id, reasoning_effort) do
       {:noreply, replace_codex(socket, chat)}
     else
@@ -106,11 +108,9 @@ defmodule BnestAppWeb.ChatLive do
     with false <- socket.assigns.chat.busy,
          %{} = model <- selected_model(models, socket.assigns.chat.model),
          {:ok, effort} <-
-           ModelAccess.select_effort(
-             Map.get(socket.assigns, :model_access),
-             model,
-             reasoning_effort
-           ),
+           socket.assigns
+           |> Map.get(:model_access)
+           |> ModelAccess.select_effort(model, reasoning_effort),
          {:ok, chat} <- Transcript.select_model(socket.assigns.chat, model.id, effort) do
       {:noreply, replace_codex(socket, chat)}
     else
@@ -138,7 +138,10 @@ defmodule BnestAppWeb.ChatLive do
   def handle_event("set_repository_write", _params, socket), do: {:noreply, socket}
 
   def handle_event("recover_draft", %{"chat" => %{"prompt" => prompt}}, socket) do
-    {:noreply, socket |> assign(:form, prompt_form(prompt)) |> refuse_unusable_entries()}
+    {:noreply,
+     socket
+     |> assign(:form, prompt_form(prompt))
+     |> refuse_unusable_entries()}
   end
 
   # On reconnect an empty composer sends no prompt, only its target. There is no draft to recover.
@@ -153,26 +156,8 @@ defmodule BnestAppWeb.ChatLive do
     attachments = socket.assigns.pending_attachments
 
     case Transcript.submit(socket.assigns.chat, prompt, attachments) do
-      {:ok, chat} ->
-        socket =
-          socket
-          |> assign(:chat, chat)
-          |> assign(:form, prompt_form())
-          |> assign(:pending_attachments, [])
-          |> assign(:attachment_refusals, [])
-          |> maybe_name_conversation(prompt, length(attachments))
-          |> persist_chat()
-          |> assign_photo_availability()
-
-        images = image_paths(socket.assigns.current_user["userId"], attachments)
-
-        case CodexChat.send_prompt(socket.assigns.codex_session, chat, prompt, images: images) do
-          {:ok, _chat} -> {:noreply, socket}
-          {:error, failed} -> {:noreply, socket |> assign(:chat, failed) |> persist_chat()}
-        end
-
-      {:error, chat} ->
-        {:noreply, assign(socket, :chat, chat)}
+      {:ok, chat} -> submit_turn(socket, chat, prompt, attachments)
+      {:error, chat} -> {:noreply, assign(socket, :chat, chat)}
     end
   end
 
@@ -221,7 +206,11 @@ defmodule BnestAppWeb.ChatLive do
   def handle_event("rename_conversation", %{"conversation_id" => id, "title" => title}, socket) do
     case CodexChat.rename_conversation(socket.assigns.conversations, id, title || "") do
       {:ok, conversations} ->
-        socket = socket |> assign(:conversations, conversations) |> assign(:renaming_id, nil)
+        socket =
+          socket
+          |> assign(:conversations, conversations)
+          |> assign(:renaming_id, nil)
+
         {:noreply, persist_chat(socket)}
 
       {:error, _refused} ->
@@ -254,6 +243,31 @@ defmodule BnestAppWeb.ChatLive do
   def handle_event("dismiss_attachment_error", %{"ref" => message}, socket),
     do: {:noreply, update(socket, :attachment_refusals, &List.delete(&1, message))}
 
+  defp submit_turn(socket, chat, prompt, attachments) do
+    socket =
+      socket
+      |> assign(:chat, chat)
+      |> assign(:form, prompt_form())
+      |> assign(:pending_attachments, [])
+      |> assign(:attachment_refusals, [])
+      |> maybe_name_conversation(prompt, length(attachments))
+      |> persist_chat()
+      |> assign_photo_availability()
+
+    images = image_paths(socket.assigns.current_user["userId"], attachments)
+
+    case CodexChat.send_prompt(socket.assigns.codex_session, chat, prompt, images: images) do
+      {:ok, _chat} ->
+        {:noreply, socket}
+
+      {:error, failed} ->
+        {:noreply,
+         socket
+         |> assign(:chat, failed)
+         |> persist_chat()}
+    end
+  end
+
   defp drop_conversation(socket, id) do
     selected_before = socket.assigns.conversations.selected_id
     previous_record = socket.assigns.central_record
@@ -271,8 +285,9 @@ defmodule BnestAppWeb.ChatLive do
           socket
       end
 
-    socket = clean_up_after_save(socket, previous_record, previous_ids)
-    assign_photo_availability(socket)
+    socket
+    |> clean_up_after_save(previous_record, previous_ids)
+    |> assign_photo_availability()
   end
 
   defp clear_available_chat(socket) do
@@ -280,6 +295,14 @@ defmodule BnestAppWeb.ChatLive do
     previous_record = socket.assigns.central_record
     previous_ids = Conversations.attachment_ids(socket.assigns.conversations)
 
+    socket = empty_selected_conversation(socket)
+
+    {:ok, connected} = connect_codex(socket, socket.assigns.chat)
+    cleaned = clean_up_after_save(connected, previous_record, previous_ids)
+    {:noreply, assign_photo_availability(cleaned)}
+  end
+
+  defp empty_selected_conversation(socket) do
     {:ok, %{id: id}} = CodexChat.selected_conversation(socket.assigns.conversations)
     fresh = Transcript.new(socket.assigns.chat.model, socket.assigns.chat.reasoning_effort)
 
@@ -289,22 +312,17 @@ defmodule BnestAppWeb.ChatLive do
     {:ok, renamed} =
       CodexChat.rename_conversation(conversations, id, CodexChat.default_conversation_title(""))
 
-    socket =
-      socket
-      |> discard_pending_attachments()
-      |> assign(
-        repository_write_enabled?: false,
-        repository_access_mode: :read_only,
-        codex_session: nil
-      )
-      |> assign(:conversations, renamed)
-      |> assign(:chat, fresh)
-      |> assign(:form, prompt_form())
-      |> clear_chat_persistence()
-
-    {:ok, socket} = connect_codex(socket, socket.assigns.chat)
-    socket = clean_up_after_save(socket, previous_record, previous_ids)
-    {:noreply, assign_photo_availability(socket)}
+    socket
+    |> discard_pending_attachments()
+    |> assign(
+      repository_write_enabled?: false,
+      repository_access_mode: :read_only,
+      codex_session: nil
+    )
+    |> assign(:conversations, renamed)
+    |> assign(:chat, fresh)
+    |> assign(:form, prompt_form())
+    |> clear_chat_persistence()
   end
 
   # The photos a deleted or cleared conversation held are deleted by id once its change is saved: the saved
@@ -314,7 +332,12 @@ defmodule BnestAppWeb.ChatLive do
   defp clean_up_after_save(socket, previous_record, previous_ids) do
     if socket.assigns.central_record != previous_record do
       owner_id = socket.assigns.current_user["userId"]
-      pending = Enum.map(Map.get(socket.assigns, :pending_attachments, []), & &1.id)
+
+      pending =
+        socket.assigns
+        |> Map.get(:pending_attachments, [])
+        |> Enum.map(& &1.id)
+
       remaining = Conversations.attachment_ids(socket.assigns.conversations)
 
       removed =
@@ -380,15 +403,29 @@ defmodule BnestAppWeb.ChatLive do
         {:noreply, persist_chat(socket)}
 
       {:error, failed} ->
-        {:noreply, socket |> assign(:chat, failed) |> persist_chat()}
+        {:noreply,
+         socket
+         |> assign(:chat, failed)
+         |> persist_chat()}
     end
   end
 
   def handle_info({:codex, session, event}, %{assigns: %{codex_session: session}} = socket) do
     case CodexChat.apply_event(socket.assigns.chat, event) do
-      {:persist, chat} -> {:noreply, socket |> assign(:chat, chat) |> persist_chat()}
-      {:checkpoint, chat} -> {:noreply, socket |> assign(:chat, chat) |> schedule_checkpoint()}
-      :ignore -> {:noreply, socket}
+      {:persist, chat} ->
+        {:noreply,
+         socket
+         |> assign(:chat, chat)
+         |> persist_chat()}
+
+      {:checkpoint, chat} ->
+        {:noreply,
+         socket
+         |> assign(:chat, chat)
+         |> schedule_checkpoint()}
+
+      :ignore ->
+        {:noreply, socket}
     end
   end
 
@@ -396,7 +433,10 @@ defmodule BnestAppWeb.ChatLive do
 
   @impl Phoenix.LiveView
   def handle_info(:checkpoint_chat, socket) do
-    {:noreply, socket |> assign(:checkpoint_timer, nil) |> persist_chat()}
+    {:noreply,
+     socket
+     |> assign(:checkpoint_timer, nil)
+     |> persist_chat()}
   end
 
   @impl Phoenix.LiveView
@@ -855,10 +895,15 @@ defmodule BnestAppWeb.ChatLive do
   defp connect_codex(socket, chat) do
     case CodexChat.open_conversation(chat, socket.assigns.repository_access_mode) do
       {:ok, session, _chat} ->
-        socket |> assign(:codex_session, session) |> recover_pending_turn()
+        socket
+        |> assign(:codex_session, session)
+        |> recover_pending_turn()
 
       {:fresh, session, fresh} ->
-        {:ok, socket |> assign(chat: fresh, codex_session: session) |> persist_chat()}
+        {:ok,
+         socket
+         |> assign(chat: fresh, codex_session: session)
+         |> persist_chat()}
 
       {:error, failed} ->
         {:ok, assign(socket, chat: failed)}
@@ -896,14 +941,14 @@ defmodule BnestAppWeb.ChatLive do
         form: prompt_form()
       )
 
-    {:ok, socket} =
+    {:ok, connected} =
       if socket.assigns.model_access.available? do
         connect_codex(socket, chat)
       else
         {:ok, socket}
       end
 
-    socket
+    connected
     |> persist_chat()
     |> assign_photo_availability()
     |> push_patch(to: "/chat?conversation=#{id}")
@@ -975,20 +1020,37 @@ defmodule BnestAppWeb.ChatLive do
   defp recover_pending_turn(socket) do
     case CodexChat.recover_pending_turn(socket.assigns.chat) do
       {:resend, prompt, chat} ->
-        socket = socket |> assign(:chat, chat) |> persist_chat()
-        attachments = Map.get(chat.pending_turn, :attachments, [])
-        images = image_paths(socket.assigns.current_user["userId"], attachments)
-
-        case CodexChat.send_prompt(socket.assigns.codex_session, chat, prompt, images: images) do
-          {:ok, _chat} -> {:ok, socket}
-          {:error, failed} -> {:ok, socket |> assign(:chat, failed) |> persist_chat()}
-        end
+        resend_pending_turn(socket, prompt, chat)
 
       :none ->
         {:ok, socket}
 
       {:interrupted, chat} ->
-        {:ok, socket |> assign(:chat, chat) |> persist_chat()}
+        {:ok,
+         socket
+         |> assign(:chat, chat)
+         |> persist_chat()}
+    end
+  end
+
+  defp resend_pending_turn(socket, prompt, chat) do
+    socket =
+      socket
+      |> assign(:chat, chat)
+      |> persist_chat()
+
+    attachments = Map.get(chat.pending_turn, :attachments, [])
+    images = image_paths(socket.assigns.current_user["userId"], attachments)
+
+    case CodexChat.send_prompt(socket.assigns.codex_session, chat, prompt, images: images) do
+      {:ok, _chat} ->
+        {:ok, socket}
+
+      {:error, failed} ->
+        {:ok,
+         socket
+         |> assign(:chat, failed)
+         |> persist_chat()}
     end
   end
 
@@ -1003,7 +1065,9 @@ defmodule BnestAppWeb.ChatLive do
   defp persist_chat(
          %{assigns: %{central_record: nil, current_user: %{"migrationMode" => true}}} = socket
        ) do
-    case Conversations.snapshot(synced_conversations(socket)) do
+    case socket
+         |> synced_conversations()
+         |> Conversations.snapshot() do
       {:ok, snapshot} -> push_event(socket, "persist-chat", snapshot)
       :error -> socket
     end
@@ -1041,7 +1105,9 @@ defmodule BnestAppWeb.ChatLive do
   defp clear_chat_persistence(
          %{assigns: %{central_record: nil, current_user: %{"migrationMode" => true}}} = socket
        ) do
-    case Conversations.snapshot(synced_conversations(socket)) do
+    case socket
+         |> synced_conversations()
+         |> Conversations.snapshot() do
       {:ok, snapshot} -> push_event(socket, "persist-chat", snapshot)
       :error -> push_event(socket, "clear-chat-storage", %{})
     end
@@ -1055,9 +1121,9 @@ defmodule BnestAppWeb.ChatLive do
   defp replace_codex(socket, chat) do
     CodexChat.close(socket.assigns.codex_session)
 
-    socket = assign(socket, :chat, chat)
-    {:ok, socket} = connect_codex(socket, chat)
-    persist_chat(socket)
+    chat_socket = assign(socket, :chat, chat)
+    {:ok, connected} = connect_codex(chat_socket, chat)
+    persist_chat(connected)
   end
 
   defp switch_repository_access(socket, requested?) do
@@ -1202,13 +1268,15 @@ defmodule BnestAppWeb.ChatLive do
 
     bytes =
       consume_uploaded_entry(socket, entry, fn %{path: path} ->
-        {:ok, path |> CodexChat.read_upload() |> upload_bytes()}
+        {:ok,
+         path
+         |> CodexChat.read_upload()
+         |> upload_bytes()}
       end)
 
     case CodexChat.store_attachments(owner_id, [bytes], existing: existing) do
       {:ok, stored} ->
-        socket
-        |> assign(:pending_attachments, socket.assigns.pending_attachments ++ stored)
+        assign(socket, :pending_attachments, socket.assigns.pending_attachments ++ stored)
 
       {:error, reason} ->
         refuse(socket, Attachment.refusal_message(reason))
@@ -1260,20 +1328,33 @@ defmodule BnestAppWeb.ChatLive do
     uploads = socket.assigns.uploads.images
     {valid, invalid} = Enum.split_with(uploads.entries, & &1.valid?)
 
-    refused =
-      for entry <- invalid,
-          do: {entry, upload_refusal(uploads |> upload_errors(entry) |> List.first())}
-
-    refused =
-      refused ++
-        for entry <- Enum.drop(valid, uploads.max_entries),
-            do: {entry, Attachment.refusal_message(:too_many)}
+    refused = unusable_entry_refusals(uploads, valid, invalid)
 
     refused
     |> Enum.reduce(socket, fn {entry, message}, acc ->
-      acc |> cancel_upload(:images, entry.ref) |> refuse(message)
+      acc
+      |> cancel_upload(:images, entry.ref)
+      |> refuse(message)
     end)
     |> bump_upload_revision(refused)
+  end
+
+  defp unusable_entry_refusals(uploads, valid, invalid) do
+    invalid_refusals =
+      for entry <- invalid do
+        first_error =
+          uploads
+          |> upload_errors(entry)
+          |> List.first()
+
+        {entry, upload_refusal(first_error)}
+      end
+
+    over_capacity =
+      for entry <- Enum.drop(valid, uploads.max_entries),
+          do: {entry, Attachment.refusal_message(:too_many)}
+
+    invalid_refusals ++ over_capacity
   end
 
   # An entry that is added and cancelled in one change event leaves the file input as it was, so the reply to that event

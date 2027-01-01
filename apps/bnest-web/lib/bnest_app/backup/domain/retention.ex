@@ -37,7 +37,11 @@ defmodule BnestApp.Backup.Domain.Retention do
         when item: term()
   def retained_groups(items, instant_of) when is_function(instant_of, 1) do
     items
-    |> Enum.group_by(&(&1 |> instant_of.() |> wib_date()))
+    |> Enum.group_by(fn item ->
+      item
+      |> instant_of.()
+      |> wib_date()
+    end)
     |> Enum.sort_by(fn {date, _items} -> date end, {:desc, Date})
     |> Enum.take(@retained_dates)
   end
@@ -45,7 +49,10 @@ defmodule BnestApp.Backup.Domain.Retention do
   @doc "The calendar date of a UTC instant in WIB (UTC+07:00)."
   @spec wib_date(DateTime.t()) :: Date.t()
   def wib_date(%DateTime{} = instant),
-    do: instant |> DateTime.add(@wib_offset_seconds) |> DateTime.to_date()
+    do:
+      instant
+      |> DateTime.add(@wib_offset_seconds)
+      |> DateTime.to_date()
 
   defp parse_utc!(value) when is_binary(value) do
     case DateTime.from_iso8601(value) do

@@ -1,4 +1,5 @@
 defmodule Mix.Tasks.Bnest.Backup.RestoreDrill do
+  @shortdoc "Proves one backup artifact restores into an isolated root and reads back"
   @moduledoc false
 
   use Mix.Task
@@ -6,8 +7,6 @@ defmodule Mix.Tasks.Bnest.Backup.RestoreDrill do
 
   alias BnestApp.Backup
   alias BnestApp.Backup.Domain.RestoreDrillReport
-
-  @shortdoc "Proves one backup artifact restores into an isolated root and reads back"
 
   @usage "usage: mix bnest.backup.restore_drill --artifact <basename>"
 
@@ -40,7 +39,9 @@ defmodule Mix.Tasks.Bnest.Backup.RestoreDrill do
   """
   @spec execute([String.t()]) :: %{exit_status: 0 | 1, lines: [String.t()]}
   def execute(["--artifact", basename]) do
-    basename |> outcome() |> RestoreDrillReport.report()
+    basename
+    |> outcome()
+    |> RestoreDrillReport.report()
   end
 
   defp outcome(basename) do

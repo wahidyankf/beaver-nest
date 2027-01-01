@@ -1,12 +1,11 @@
 defmodule Mix.Tasks.Bnest.Schema.Audit do
+  @shortdoc "Audits only public runtime record structure"
   @moduledoc false
 
   use Mix.Task
   use Boundary, classify_to: BnestAppCli
 
   alias BnestApp.Storage
-
-  @shortdoc "Audits only public runtime record structure"
 
   @usage "usage: mix bnest.schema.audit [--root <runtime-root>]"
 

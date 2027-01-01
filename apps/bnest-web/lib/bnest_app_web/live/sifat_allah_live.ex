@@ -11,7 +11,10 @@ defmodule BnestAppWeb.SifatAllahLive do
   def mount(_params, _session, socket) do
     state = restore_state(socket)
 
-    socket = socket |> assign(state) |> persist_migrated_snapshot()
+    socket =
+      socket
+      |> assign(state)
+      |> persist_migrated_snapshot()
 
     {:ok, socket}
   end
@@ -42,10 +45,16 @@ defmodule BnestAppWeb.SifatAllahLive do
 
     if next_index < length(socket.assigns.lesson_pairs) do
       {:noreply,
-       socket |> assign(:lesson_index, next_index) |> assign(:feedback, nil) |> persist_snapshot()}
+       socket
+       |> assign(:lesson_index, next_index)
+       |> assign(:feedback, nil)
+       |> persist_snapshot()}
     else
       {:noreply,
-       socket |> assign(:mode, :dashboard) |> assign(:feedback, nil) |> persist_snapshot()}
+       socket
+       |> assign(:mode, :dashboard)
+       |> assign(:feedback, nil)
+       |> persist_snapshot()}
     end
   end
 
@@ -141,7 +150,7 @@ defmodule BnestAppWeb.SifatAllahLive do
   end
 
   def handle_event("answer", %{"answer" => _answer}, %{assigns: %{feedback: feedback}} = socket)
-      when not is_nil(feedback),
+      when feedback != nil,
       do: {:noreply, socket}
 
   def handle_event("answer", %{"answer" => answer}, socket) do
@@ -149,8 +158,13 @@ defmodule BnestAppWeb.SifatAllahLive do
     correct? = Quiz.correct_answer?(pair, socket.assigns.quiz_kind, answer)
 
     progress =
-      socket.assigns.progress
-      |> record_quiz_answer(pair, socket.assigns.quiz_kind, correct?, socket.assigns.quiz_scope)
+      record_quiz_answer(
+        socket.assigns.progress,
+        pair,
+        socket.assigns.quiz_kind,
+        correct?,
+        socket.assigns.quiz_scope
+      )
 
     feedback =
       if correct? do
@@ -173,7 +187,7 @@ defmodule BnestAppWeb.SifatAllahLive do
         %{"answer" => _answer},
         %{assigns: %{feedback: feedback}} = socket
       )
-      when not is_nil(feedback),
+      when feedback != nil,
       do: {:noreply, socket}
 
   def handle_event("review-answer", %{"answer" => answer}, socket) do
@@ -181,8 +195,7 @@ defmodule BnestAppWeb.SifatAllahLive do
     correct? = Quiz.correct_answer?(pair, socket.assigns.review_kind, answer)
 
     progress =
-      socket.assigns.progress
-      |> Quiz.record_answer(pair, socket.assigns.review_kind, correct?)
+      Quiz.record_answer(socket.assigns.progress, pair, socket.assigns.review_kind, correct?)
 
     feedback =
       if correct? do
@@ -268,7 +281,7 @@ defmodule BnestAppWeb.SifatAllahLive do
         {:auto_advance, :quiz, token},
         %{assigns: %{auto_advance_token: token, feedback: feedback}} = socket
       )
-      when not is_nil(feedback) do
+      when feedback != nil do
     handle_event("next-question", %{}, socket)
   end
 
@@ -276,7 +289,7 @@ defmodule BnestAppWeb.SifatAllahLive do
         {:auto_advance, :review, token},
         %{assigns: %{auto_advance_token: token, feedback: feedback}} = socket
       )
-      when not is_nil(feedback) do
+      when feedback != nil do
     handle_event("next-review-question", %{}, socket)
   end
 
@@ -662,18 +675,29 @@ defmodule BnestAppWeb.SifatAllahLive do
   end
 
   defp restore_browser_state(socket) do
-    if connected?(socket) do
-      with %{"sifat_allah" => encoded} when is_binary(encoded) <- get_connect_params(socket),
-           true <- byte_size(encoded) <= @max_snapshot_bytes,
-           {:ok, snapshot} <- Jason.decode(encoded),
-           {:ok, progress} <- Quiz.restore(snapshot) do
-        restore_session(progress, snapshot["session"])
+    if connected?(socket),
+      do: restore_connected_state(socket),
+      else: default_state(Quiz.progress())
+  end
+
+  defp restore_connected_state(socket) do
+    case decode_snapshot(get_connect_params(socket)) do
+      {:ok, snapshot, progress} ->
+        progress
+        |> restore_session(snapshot["session"])
         |> Map.put(:persist_migrated_snapshot?, snapshot["version"] != progress["version"])
-      else
-        _invalid_or_missing -> default_state(Quiz.progress())
-      end
-    else
-      default_state(Quiz.progress())
+
+      _invalid_or_missing ->
+        default_state(Quiz.progress())
+    end
+  end
+
+  defp decode_snapshot(params) do
+    with %{"sifat_allah" => encoded} when is_binary(encoded) <- params,
+         true <- byte_size(encoded) <= @max_snapshot_bytes,
+         {:ok, snapshot} <- Jason.decode(encoded),
+         {:ok, progress} <- Quiz.restore(snapshot) do
+      {:ok, snapshot, progress}
     end
   end
 
@@ -706,7 +730,8 @@ defmodule BnestAppWeb.SifatAllahLive do
          true <- index >= 0 and index < length(lesson_pairs) do
       pair = Enum.at(lesson_pairs, index)
 
-      default_state(progress)
+      progress
+      |> default_state()
       |> Map.merge(%{
         mode: :study,
         lesson_pairs: lesson_pairs,
@@ -747,7 +772,8 @@ defmodule BnestAppWeb.SifatAllahLive do
              is_nil(session["feedback"]) do
           default_state(progress)
         else
-          default_state(progress)
+          progress
+          |> default_state()
           |> Map.merge(%{
             mode: :quiz,
             quiz_pair: pair,
@@ -782,7 +808,8 @@ defmodule BnestAppWeb.SifatAllahLive do
       pair ->
         kind = quiz_kind_atom(review_kind)
 
-        default_state(progress)
+        progress
+        |> default_state()
         |> Map.merge(%{
           mode: :review,
           review_pair: pair,

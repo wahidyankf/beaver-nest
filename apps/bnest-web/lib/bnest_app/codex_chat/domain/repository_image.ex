@@ -27,7 +27,11 @@ defmodule BnestApp.CodexChat.Domain.RepositoryImage do
   one. Denied directory names and the extension are compared without case.
   """
   @spec reference(String.t()) :: {:ok, String.t()} | :error
-  def reference(path), do: path |> drop_leading_dot_slash() |> validate()
+  def reference(path) do
+    path
+    |> drop_leading_dot_slash()
+    |> validate()
+  end
 
   @doc """
   The references to try for a path, in order: the path itself, then, for a path under `apps/bnest-app/`,
@@ -81,5 +85,12 @@ defmodule BnestApp.CodexChat.Domain.RepositoryImage do
   defp valid_segment?("." <> _name), do: false
   defp valid_segment?(segment), do: String.downcase(segment) not in @denied_segments
 
-  defp raster_extension?(name), do: String.downcase(Path.extname(name)) in @raster_extensions
+  defp raster_extension?(name) do
+    extension =
+      name
+      |> Path.extname()
+      |> String.downcase()
+
+    extension in @raster_extensions
+  end
 end

@@ -32,19 +32,30 @@ defmodule BnestApp.Storage do
 
   @doc "The configured adapter for a Storage port, such as `:lock` or `:config_store`."
   @spec adapter(atom()) :: module()
-  def adapter(port), do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(port)
+  def adapter(port) do
+    :bnest_app
+    |> Application.fetch_env!(__MODULE__)
+    |> Keyword.fetch!(port)
+  end
 
   @doc "The record kinds that other contexts registered with Storage."
   @spec record_kinds() :: [module()]
   def record_kinds,
-    do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.get(:record_kinds, [])
+    do:
+      :bnest_app
+      |> Application.fetch_env!(__MODULE__)
+      |> Keyword.get(:record_kinds, [])
 
   @spec validate_record(term()) :: {:ok, map()} | {:error, atom()}
   def validate_record(record), do: RecordSchema.validate(record, record_kinds())
 
   @doc "The current UTC time as a record timestamp."
   @spec now() :: String.t()
-  def now, do: BnestApp.Clock.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+  def now do
+    BnestApp.Clock.utc_now()
+    |> DateTime.truncate(:second)
+    |> DateTime.to_iso8601()
+  end
 
   # Database lifecycle
 
@@ -79,7 +90,10 @@ defmodule BnestApp.Storage do
 
   @spec default_directory() :: String.t()
   def default_directory,
-    do: Location.default_directory(Application.get_env(:bnest_app, :storage_profile, :production))
+    do:
+      :bnest_app
+      |> Application.get_env(:storage_profile, :production)
+      |> Location.default_directory()
 
   @spec validate_directory(String.t()) :: {:ok, String.t()} | {:error, atom()}
   def validate_directory(directory), do: adapter(:config_store).validate_directory(directory)

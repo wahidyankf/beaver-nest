@@ -38,23 +38,28 @@ defmodule BnestAppWeb.UserAuth do
 
       {:error, :unauthenticated} ->
         case transition_user(cutover_enabled?()) do
-          nil ->
-            conn
-            |> assign(:current_user, nil)
-            |> assign(:session_digest, nil)
-            |> assign(:browser_persistence, true)
-            |> delete_session(:current_user)
-            |> delete_session(:session_digest)
-
-          user ->
-            conn
-            |> assign(:current_user, user)
-            |> assign(:session_digest, nil)
-            |> assign(:browser_persistence, true)
-            |> put_session(:current_user, user)
-            |> delete_session(:session_digest)
+          nil -> signed_out(conn)
+          user -> transition_signed_in(conn, user)
         end
     end
+  end
+
+  defp signed_out(conn) do
+    conn
+    |> assign(:current_user, nil)
+    |> assign(:session_digest, nil)
+    |> assign(:browser_persistence, true)
+    |> delete_session(:current_user)
+    |> delete_session(:session_digest)
+  end
+
+  defp transition_signed_in(conn, user) do
+    conn
+    |> assign(:current_user, user)
+    |> assign(:session_digest, nil)
+    |> assign(:browser_persistence, true)
+    |> put_session(:current_user, user)
+    |> delete_session(:session_digest)
   end
 
   @doc false
@@ -68,7 +73,7 @@ defmodule BnestAppWeb.UserAuth do
 
   @spec require_authenticated_user(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
   def require_authenticated_user(%{assigns: %{current_user: user}} = conn, _options)
-      when not is_nil(user),
+      when user != nil,
       do: conn
 
   def require_authenticated_user(conn, _options) do
@@ -86,7 +91,10 @@ defmodule BnestAppWeb.UserAuth do
   @doc false
   @spec not_found(Plug.Conn.t()) :: Plug.Conn.t()
   def not_found(conn) do
-    conn |> put_resp_content_type("text/plain") |> send_resp(:not_found, "Not found") |> halt()
+    conn
+    |> put_resp_content_type("text/plain")
+    |> send_resp(:not_found, "Not found")
+    |> halt()
   end
 
   @spec require_open_setup(Plug.Conn.t(), keyword()) :: Plug.Conn.t()

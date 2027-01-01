@@ -16,7 +16,7 @@ defmodule BnestApp.CodexChat.Adapters.RepositoryImageFiles do
 
   @behaviour BnestApp.CodexChat.Ports.RepositoryImages
 
-  @impl true
+  @impl BnestApp.CodexChat.Ports.RepositoryImages
   def read(path, max_bytes) when is_binary(path) and is_integer(max_bytes) and max_bytes > 0 do
     segments = String.split(path, "/")
 
@@ -36,7 +36,9 @@ defmodule BnestApp.CodexChat.Adapters.RepositoryImageFiles do
   end
 
   defp working_directory do
-    :bnest_app |> Application.fetch_env!(:codex) |> Keyword.fetch!(:working_directory)
+    :bnest_app
+    |> Application.fetch_env!(:codex)
+    |> Keyword.fetch!(:working_directory)
   end
 
   defp regular_file(root, segments, max_bytes) do

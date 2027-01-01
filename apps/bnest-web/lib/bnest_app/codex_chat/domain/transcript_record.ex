@@ -22,7 +22,10 @@ defmodule BnestApp.CodexChat.Domain.TranscriptRecord do
       "ownerId" => owner_id,
       "sourceImportId" => if(previous, do: previous["sourceImportId"], else: nil),
       "state" => snapshot,
-      "updatedAt" => now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+      "updatedAt" =>
+        now
+        |> DateTime.truncate(:second)
+        |> DateTime.to_iso8601()
     }
   end
 

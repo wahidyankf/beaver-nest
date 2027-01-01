@@ -33,7 +33,10 @@ defmodule BnestApp.Preferences.Domain.Theme do
       "ownerId" => owner_id,
       "sourceImportId" => if(previous, do: previous["sourceImportId"], else: nil),
       "theme" => theme,
-      "updatedAt" => now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+      "updatedAt" =>
+        now
+        |> DateTime.truncate(:second)
+        |> DateTime.to_iso8601()
     }
   end
 

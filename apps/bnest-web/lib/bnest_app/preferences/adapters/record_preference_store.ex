@@ -11,18 +11,18 @@ defmodule BnestApp.Preferences.Adapters.RecordPreferenceStore do
 
   @type t :: %{adapter: module(), records: GenServer.server()}
 
-  @impl true
+  @impl BnestApp.Preferences.Ports.PreferenceStore
   @spec new() :: t()
   def new, do: %{adapter: __MODULE__, records: Records}
 
-  @impl true
+  @impl BnestApp.Preferences.Ports.PreferenceStore
   def read(%{records: records}, owner_id), do: Records.read(:theme, owner_id, records)
 
-  @impl true
+  @impl BnestApp.Preferences.Ports.PreferenceStore
   def write(%{records: records}, owner_id, expected_revision, record),
     do: Records.write(:theme, owner_id, expected_revision, record, records)
 
-  @impl true
+  @impl BnestApp.Preferences.Ports.PreferenceStore
   def remove_exact(%{records: records}, owner_id, expected),
     do: Records.remove_exact(:theme, owner_id, expected, records)
 end

@@ -163,19 +163,25 @@ defmodule BnestAppWeb.ChatComponents do
   """
   @spec markdown_body_html(String.t(), keyword()) :: String.t()
   def markdown_body_html(content, attrs) when is_binary(content) and is_list(attrs) do
-    global = attrs |> Keyword.get(:attrs, %{}) |> Map.new()
+    global =
+      attrs
+      |> Keyword.get(:attrs, %{})
+      |> Map.new()
+
     {global_class, rest} = Map.pop(global, :class)
     classes = ["message-content markdown-body", [Keyword.get(attrs, :class), global_class]]
 
     # LiveView marks the root of a rendered component with its root attribute (config.exs), before `class`.
     marker =
-      Enum.map(
-        List.wrap(Application.get_env(:phoenix_live_view, :root_tag_attribute)),
-        &{&1, true}
-      )
+      :phoenix_live_view
+      |> Application.get_env(:root_tag_attribute)
+      |> List.wrap()
+      |> Enum.map(&{&1, true})
+
+    class_attrs = [{:class, classes} | Map.to_list(rest)]
 
     {:safe, wrapper} =
-      Phoenix.HTML.attributes_escape(marker ++ [{:class, classes} | Map.to_list(rest)])
+      Phoenix.HTML.attributes_escape(marker ++ class_attrs)
 
     html =
       ChatMarkdown.to_html(

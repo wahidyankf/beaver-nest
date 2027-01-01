@@ -29,12 +29,14 @@ defmodule BnestAppWeb.Resolvers.FamilyChatResolver do
   def family_chat_messages(args, resolution) do
     with {:ok, user_id} <- authorize(resolution) do
       opts =
-        [
-          before_id: parse_id(args[:before_id]),
-          after_id: parse_id(args[:after_id]),
-          limit: args[:limit]
-        ]
-        |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+        Enum.reject(
+          [
+            before_id: parse_id(args[:before_id]),
+            after_id: parse_id(args[:after_id]),
+            limit: args[:limit]
+          ],
+          fn {_key, value} -> is_nil(value) end
+        )
 
       wrap(FamilyChat.list_messages(user_id, args.room_slug, opts))
     end

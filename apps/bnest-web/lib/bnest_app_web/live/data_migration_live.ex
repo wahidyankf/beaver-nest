@@ -13,7 +13,9 @@ defmodule BnestAppWeb.DataMigrationLive do
   def mount(_params, _session, socket) do
     if socket.assigns.current_user["migrationMode"] do
       {:ok,
-       socket |> put_flash(:error, "Log in before importing browser data.") |> redirect(to: "/")}
+       socket
+       |> put_flash(:error, "Log in before importing browser data.")
+       |> redirect(to: "/")}
     else
       {:ok, assign(socket, sources: [], outcomes: [], ready?: false)}
     end

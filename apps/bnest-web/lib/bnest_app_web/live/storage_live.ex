@@ -5,7 +5,7 @@ defmodule BnestAppWeb.StorageLive do
 
   alias BnestApp.Storage
 
-  @impl true
+  @impl Phoenix.LiveView
   def mount(_params, _session, socket) do
     {:ok,
      socket
@@ -16,7 +16,7 @@ defmodule BnestAppWeb.StorageLive do
      |> refresh_state()}
   end
 
-  @impl true
+  @impl Phoenix.LiveView
   def handle_event("check_folder", %{"directory" => directory}, socket) do
     case Storage.validate_directory(directory) do
       {:ok, validated} ->
@@ -34,7 +34,10 @@ defmodule BnestAppWeb.StorageLive do
   def handle_event("create_database", %{"directory" => directory}, socket) do
     case Storage.persist_directory(directory) do
       {:ok, _config} ->
-        {:noreply, socket |> assign(:error, nil) |> refresh_state()}
+        {:noreply,
+         socket
+         |> assign(:error, nil)
+         |> refresh_state()}
 
       {:error, reason} ->
         {:noreply, assign(socket, error: safe_error(reason))}
@@ -42,7 +45,8 @@ defmodule BnestAppWeb.StorageLive do
   end
 
   def handle_event("move_data", _params, socket) do
-    _run = Storage.move_data(Application.get_env(:bnest_app, :runtime_root))
+    runtime_root = Application.get_env(:bnest_app, :runtime_root)
+    _run = Storage.move_data(runtime_root)
     {:noreply, refresh_state(socket)}
   end
 
@@ -50,7 +54,7 @@ defmodule BnestAppWeb.StorageLive do
     handle_event("move_data", %{}, socket)
   end
 
-  @impl true
+  @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
     <div class="mx-auto max-w-2xl p-6" aria-labelledby="storage-heading">
@@ -120,13 +124,14 @@ defmodule BnestAppWeb.StorageLive do
   defp refresh_state(socket) do
     phase = Storage.phase()
     retryable? = phase == :flat_primary and Storage.migration_started?()
+    database_path = Storage.database_path()
 
     socket
     |> assign(:phase, phase)
     |> assign(:phase_label, phase_label(phase, retryable?))
     |> assign(:locked?, Storage.migration_started?())
     |> assign(:retryable?, retryable?)
-    |> assign(:directory_input, Storage.database_path() |> Path.dirname())
+    |> assign(:directory_input, Path.dirname(database_path))
   end
 
   defp phase_label(:sqlite_primary, _retryable?), do: "SQLite active"

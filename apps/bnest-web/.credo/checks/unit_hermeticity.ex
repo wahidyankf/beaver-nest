@@ -32,7 +32,7 @@ defmodule BnestApp.Credo.Checks.UnitHermeticity do
   alias Credo.SourceFile
 
   @doc false
-  @impl true
+  @impl Credo.Check
   def run(%SourceFile{} = source_file, params) do
     issue_meta = IssueMeta.for(source_file, params)
 
@@ -41,7 +41,7 @@ defmodule BnestApp.Credo.Checks.UnitHermeticity do
 
   # `File.read!`, `System.get_env`, `Req.get`, and friends: module calls.
   defp traverse(
-         {{:., meta, [{:__aliases__, _, [module]}, fun]}, _, _} = ast,
+         {{:., meta, [{:__aliases__, _aliases_meta, [module]}, fun]}, _call_meta, _args} = ast,
          issues,
          issue_meta
        )
@@ -51,7 +51,8 @@ defmodule BnestApp.Credo.Checks.UnitHermeticity do
 
   # `DateTime.utc_now` only: the rest of `DateTime` is pure date arithmetic.
   defp traverse(
-         {{:., meta, [{:__aliases__, _, [:DateTime]}, :utc_now]}, _, _} = ast,
+         {{:., meta, [{:__aliases__, _aliases_meta, [:DateTime]}, :utc_now]}, _call_meta, _args} =
+           ast,
          issues,
          issue_meta
        ) do
@@ -59,7 +60,7 @@ defmodule BnestApp.Credo.Checks.UnitHermeticity do
   end
 
   # `:httpc.request`, `:rand.uniform`, and friends: Erlang module calls.
-  defp traverse({{:., meta, [module, fun]}, _, _} = ast, issues, issue_meta)
+  defp traverse({{:., meta, [module, fun]}, _call_meta, _args} = ast, issues, issue_meta)
        when module in [:httpc, :rand] and is_atom(fun) do
     {ast, [issue_for(issue_meta, meta, ":#{module}.#{fun}", boundary(module)) | issues]}
   end

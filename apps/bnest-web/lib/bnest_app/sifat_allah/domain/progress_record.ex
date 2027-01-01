@@ -24,7 +24,10 @@ defmodule BnestApp.SifatAllah.Domain.ProgressRecord do
       "sourceImportId" => if(previous, do: previous["sourceImportId"], else: nil),
       "progress" => Map.delete(snapshot, "session"),
       "session" => snapshot["session"],
-      "updatedAt" => now |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+      "updatedAt" =>
+        now
+        |> DateTime.truncate(:second)
+        |> DateTime.to_iso8601()
     }
   end
 

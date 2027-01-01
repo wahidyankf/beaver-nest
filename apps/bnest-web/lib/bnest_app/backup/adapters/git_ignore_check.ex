@@ -6,10 +6,10 @@ defmodule BnestApp.Backup.Adapters.GitIgnoreCheck do
 
   @behaviour BnestApp.Backup.Ports.IgnoreCheck
 
-  @impl true
+  @impl BnestApp.Backup.Ports.IgnoreCheck
   def new, do: %{adapter: __MODULE__}
 
-  @impl true
+  @impl BnestApp.Backup.Ports.IgnoreCheck
   def ignored?(_check, repository_root, relative_path) do
     # The command inherits the operator environment on purpose (PATH and the tool config). It passes
     # no secret as an argument or variable.

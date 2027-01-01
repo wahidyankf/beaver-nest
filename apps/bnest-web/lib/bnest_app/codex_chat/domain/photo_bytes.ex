@@ -39,9 +39,7 @@ defmodule BnestApp.CodexChat.Domain.PhotoBytes do
     <<data::binary-size(^length), crc::unsigned-big-32, tail::binary>> = rest
 
     cond do
-      not chunk_type?(type) -> false
-      :erlang.crc32(type <> data) != crc -> false
-      not header_ok?(type, data, first) -> false
+      not chunk_valid?(type, data, crc, first) -> false
       type == "IEND" -> length == 0 and tail == "" and seen_idat
       type == "IDAT" -> png_chunks(tail, false, true)
       true -> png_chunks(tail, false, seen_idat)
@@ -49,6 +47,10 @@ defmodule BnestApp.CodexChat.Domain.PhotoBytes do
   end
 
   defp png_chunks(_bytes, _first, _seen_idat), do: false
+
+  defp chunk_valid?(type, data, crc, first) do
+    chunk_type?(type) and :erlang.crc32(type <> data) == crc and header_ok?(type, data, first)
+  end
 
   defp header_ok?(type, data, true), do: ihdr?(type, data)
   defp header_ok?(type, _data, false), do: type != "IHDR"

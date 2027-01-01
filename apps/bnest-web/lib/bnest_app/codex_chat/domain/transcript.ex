@@ -137,16 +137,13 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
       restored_messages = mark_pending_streaming(restored_messages, restored_pending_turn)
 
       {:ok,
-       %{
-         messages: restored_messages,
-         next_id: next_id(restored_messages),
-         busy: not is_nil(restored_pending_turn),
-         pending_turn: restored_pending_turn,
-         error: nil,
-         thread_id: thread_id,
-         model: model,
-         reasoning_effort: reasoning_effort
-       }}
+       restored_state(
+         restored_messages,
+         restored_pending_turn,
+         thread_id,
+         model,
+         reasoning_effort
+       )}
     else
       _invalid -> :error
     end
@@ -166,6 +163,19 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
   end
 
   def restore(_snapshot), do: :error
+
+  defp restored_state(messages, pending_turn, thread_id, model, reasoning_effort) do
+    %{
+      messages: messages,
+      next_id: next_id(messages),
+      busy: not is_nil(pending_turn),
+      pending_turn: pending_turn,
+      error: nil,
+      thread_id: thread_id,
+      model: model,
+      reasoning_effort: reasoning_effort
+    }
+  end
 
   @doc """
   Adds the visitor's message and the assistant's pending reply. The message is trimmed, and it
@@ -394,14 +404,15 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
   end
 
   defp restore_messages(messages) do
-    messages
-    |> Enum.reduce_while({:ok, [], 1}, fn snapshot, {:ok, restored, expected_id} ->
-      case restore_message(snapshot, expected_id) do
-        {:ok, message} -> {:cont, {:ok, [message | restored], expected_id + 1}}
-        :error -> {:halt, :error}
-      end
-    end)
-    |> case do
+    piped_outcome =
+      Enum.reduce_while(messages, {:ok, [], 1}, fn snapshot, {:ok, restored, expected_id} ->
+        case restore_message(snapshot, expected_id) do
+          {:ok, message} -> {:cont, {:ok, [message | restored], expected_id + 1}}
+          :error -> {:halt, :error}
+        end
+      end)
+
+    case piped_outcome do
       {:ok, restored, _next_id} -> validate_roles(Enum.reverse(restored))
       :error -> :error
     end
@@ -466,7 +477,12 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
   defp validate_roles(messages) do
     roles = Enum.map(messages, & &1.role)
 
-    if roles == Enum.take(Stream.cycle([:visitor, :assistant]), length(roles)) do
+    expected_roles =
+      [:visitor, :assistant]
+      |> Stream.cycle()
+      |> Enum.take(length(roles))
+
+    if roles == expected_roles do
       {:ok, messages}
     else
       :error
@@ -509,14 +525,15 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
 
   defp restore_progress(progress)
        when is_list(progress) and length(progress) <= @max_progress_items do
-    progress
-    |> Enum.reduce_while({:ok, []}, fn progress_item, {:ok, restored} ->
-      case restore_progress_item(progress_item) do
-        {:ok, item} -> {:cont, {:ok, [item | restored]}}
-        :error -> {:halt, :error}
-      end
-    end)
-    |> case do
+    outcome =
+      Enum.reduce_while(progress, {:ok, []}, fn progress_item, {:ok, restored} ->
+        case restore_progress_item(progress_item) do
+          {:ok, item} -> {:cont, {:ok, [item | restored]}}
+          :error -> {:halt, :error}
+        end
+      end)
+
+    case outcome do
       {:ok, restored} ->
         restored = Enum.reverse(restored)
 
@@ -640,8 +657,13 @@ defmodule BnestApp.CodexChat.Domain.Transcript do
 
     progress =
       case Enum.find_index(message.progress, &(&1.item_id == item_id)) do
-        nil -> Enum.take(message.progress ++ [progress_item], -@max_progress_items)
-        index -> List.replace_at(message.progress, index, progress_item)
+        nil ->
+          message.progress
+          |> Enum.concat([progress_item])
+          |> Enum.take(-@max_progress_items)
+
+        index ->
+          List.replace_at(message.progress, index, progress_item)
       end
 
     %{message | progress: progress}

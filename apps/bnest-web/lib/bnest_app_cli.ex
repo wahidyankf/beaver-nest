@@ -53,5 +53,9 @@ defmodule BnestAppCli do
 
   defp switch_name(name), do: "--" <> dasherize(name)
 
-  defp dasherize(name), do: name |> Atom.to_string() |> String.replace("_", "-")
+  defp dasherize(name) do
+    name
+    |> Atom.to_string()
+    |> String.replace("_", "-")
+  end
 end

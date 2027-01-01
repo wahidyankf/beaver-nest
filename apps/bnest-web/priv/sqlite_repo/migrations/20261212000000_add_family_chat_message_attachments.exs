@@ -93,6 +93,8 @@ defmodule BnestApp.SqliteRepo.Migrations.AddFamilyChatMessageAttachments do
 
   @deliveries_columns "id, message_id, subscription_id, state, attempt_count, next_attempt_at, lease_expires_at, failure_category, provider_accepted_at, created_at, created_by, updated_at, updated_by, deleted_at, deleted_by"
 
+  @spec up() :: any()
+
   def up do
     rebuild(fn ->
       sql!("ALTER TABLE family_chat_messages RENAME TO family_chat_messages_pre_attachments")
@@ -110,6 +112,8 @@ defmodule BnestApp.SqliteRepo.Migrations.AddFamilyChatMessageAttachments do
       rebuild_deliveries()
     end)
   end
+
+  @spec down() :: any()
 
   def down do
     %{rows: [[attachment_count]]} =

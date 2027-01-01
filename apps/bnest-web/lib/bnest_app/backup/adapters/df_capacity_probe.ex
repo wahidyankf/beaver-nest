@@ -7,12 +7,12 @@ defmodule BnestApp.Backup.Adapters.DfCapacityProbe do
 
   @behaviour BnestApp.Backup.Ports.CapacityProbe
 
-  @impl true
+  @impl BnestApp.Backup.Ports.CapacityProbe
   def new, do: %{adapter: __MODULE__}
 
   # A capacity preflight that cannot even measure (destination or source unreadable) must
   # fail closed, never raise past the caller's retryable-failure contract.
-  @impl true
+  @impl BnestApp.Backup.Ports.CapacityProbe
   def measure(_probe, directory) do
     available_bytes = available_bytes(directory)
     source = BnestApp.SqliteRepo.main_database_path()

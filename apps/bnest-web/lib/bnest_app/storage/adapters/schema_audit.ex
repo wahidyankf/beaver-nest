@@ -68,7 +68,10 @@ defmodule BnestApp.Storage.Adapters.SchemaAudit do
   end
 
   defp marked_test_root?(root, kinds) do
-    with {:ok, bytes} <- File.read(Path.join(root, ".bnest-test-run.json")),
+    with {:ok, bytes} <-
+           root
+           |> Path.join(".bnest-test-run.json")
+           |> File.read(),
          {:ok, marker} <- Jason.decode(bytes),
          {:ok, ^marker} <- RecordSchema.validate(marker, kinds),
          true <- marker["runId"] == Path.basename(root) do

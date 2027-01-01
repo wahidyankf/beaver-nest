@@ -39,7 +39,11 @@ defmodule BnestApp.PushNotifications do
   `:delivery_store` or `:push_sender`.
   """
   @spec adapter(atom()) :: module()
-  def adapter(port), do: :bnest_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(port)
+  def adapter(port) do
+    :bnest_app
+    |> Application.fetch_env!(__MODULE__)
+    |> Keyword.fetch!(port)
+  end
 
   @spec configuration() :: {:ok, %{available: boolean(), public_key: String.t() | nil}}
   def configuration do
@@ -200,6 +204,8 @@ defmodule BnestApp.PushNotifications do
   # SHA-256 hex digest -- this is the one place that actually derives the
   # stored digest, so storage/lookup can never depend on a caller having
   # pre-hashed correctly.
-  defp digest_session(session_key) when is_binary(session_key),
-    do: :crypto.hash(:sha256, session_key) |> Base.encode16(case: :lower)
+  defp digest_session(session_key) when is_binary(session_key) do
+    hash = :crypto.hash(:sha256, session_key)
+    Base.encode16(hash, case: :lower)
+  end
 end

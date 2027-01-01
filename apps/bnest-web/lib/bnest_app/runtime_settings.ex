@@ -180,8 +180,15 @@ defmodule BnestApp.RuntimeSettings do
       raise "BNEST_WEB_PUSH_SUBJECT must be a mailto: or https: contact"
     end
 
-    public_key = read!.(public_key_path) |> String.trim()
-    private_key = read!.(private_key_path) |> String.trim()
+    public_key =
+      public_key_path
+      |> read!.()
+      |> String.trim()
+
+    private_key =
+      private_key_path
+      |> read!.()
+      |> String.trim()
 
     if public_key == "" or private_key == "" do
       raise "BNEST_DEPLOY_WEB_PUSH_PUBLIC_KEY_FILE/BNEST_DEPLOY_WEB_PUSH_PRIVATE_KEY_FILE must not be empty"

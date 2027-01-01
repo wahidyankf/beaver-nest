@@ -455,7 +455,7 @@ defmodule BnestAppWeb.CoreComponents do
   attr :class, :any, default: "size-4"
 
   @spec icon(map()) :: Phoenix.LiveView.Rendered.t()
-  def icon(%{name: "hero-" <> _} = assigns) do
+  def icon(%{name: "hero-" <> _icon_name} = assigns) do
     ~H"""
     <span class={[@name, @class]} />
     """
