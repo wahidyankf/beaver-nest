@@ -23,6 +23,17 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployModel do
     "converge"
   ]
 
+  # The release tool's own command line. The operator's runbook owns the HIPPO admission around it.
+  @target_commands %{"release:run" => "node tools/release.mjs"}
+
+  @doc "The reviewed command of a release target, or `:unknown`."
+  @spec target_command(String.t()) :: String.t() | :unknown
+  def target_command(target), do: Map.get(@target_commands, target, :unknown)
+
+  @doc "True when the command line admits itself through HIPPO."
+  @spec hippo_admission?(String.t()) :: boolean()
+  def hippo_admission?(command), do: String.contains?(command, "hippo")
+
   @doc "The reviewed release:run step order."
   @spec release_steps() :: term()
   def release_steps, do: @release_steps

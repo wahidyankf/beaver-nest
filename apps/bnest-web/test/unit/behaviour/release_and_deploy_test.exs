@@ -319,6 +319,21 @@ defmodule BnestApp.Behaviour.ReleaseAndDeployTest do
     |> Adapter.assert_no_build_step()
   end
 
+  # @scenario specs/apps/bnest/web-be/behaviours/release_and_deploy.feature: release:run never admits itself to HIPPO
+  test "release:run never admits itself to HIPPO" do
+    context()
+    |> Adapter.declare_target("release:run")
+    |> Adapter.read_target_command()
+    |> Adapter.assert_target_command("node tools/release.mjs")
+
+    assert Model.hippo_admission?(
+             "./hippo run --class transactional --disk-path . -- node tools/release.mjs"
+           )
+
+    refute Model.hippo_admission?(Model.target_command("release:run"))
+    assert Model.target_command("release:build") == :unknown
+  end
+
   # @scenario specs/apps/bnest/web-be/behaviours/release_and_deploy.feature: Both folders build from apps/bnest-web
   test "a built revision that carries both source folders builds from apps/bnest-web" do
     context()

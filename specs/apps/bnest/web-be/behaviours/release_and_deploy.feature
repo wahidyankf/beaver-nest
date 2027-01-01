@@ -15,13 +15,14 @@ Feature: Bnest release and deploy
     Then the recorded call order is "preflight gates build migration prepare promote routed drain converge"
     And the printed line is one JSON result with outcome "passed"
 
-  # Behaviour: BN-REL-10
-  # Exemption(e2e): the target's command line is configuration that no running stack exposes; alternative-proof: bnest-web:test:unit / release:run holds no HIPPO admission of its own
-  # Exemption(integration): the check reads the committed target definition; alternative-proof: bnest-web:test:unit / release:run holds no HIPPO admission of its own
+  # Behaviour: BN-REL-22
+  # Exemption(e2e): the target's command line is configuration that no running stack exposes; alternative-proof: release:test / release:run never admits itself to HIPPO
   @e2e-exempt
+  # Exemption(integration): the check reads the committed target definition; alternative-proof: release:test / release:run never admits itself to HIPPO
   @integration-exempt
-  Scenario: release:run holds no HIPPO admission of its own
+  Scenario: release:run never admits itself to HIPPO
     Given the bnest-web target "release:run" is declared
+    When the release target command is read
     Then its command runs "node tools/release.mjs" and names no HIPPO admission
 
   # Behaviour: BN-REL-02

@@ -27,6 +27,10 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploy.IntegrationAdapter do
   @spec release(map()) :: term()
   def release(context), do: context
 
+  # The release:run declaration is exempt at this layer, so the pure model proves the logic.
+  defdelegate declare_target(context, target), to: Unit
+  defdelegate read_target_command(context), to: Unit
+  defdelegate assert_target_command(context, command), to: Unit
   defdelegate record_host(context), to: Unit
   defdelegate run_release(context), to: Unit
   defdelegate assert_call_order(context, order), to: Unit

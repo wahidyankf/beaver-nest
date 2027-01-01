@@ -24,6 +24,26 @@ defmodule BnestApp.Behaviour.ReleaseAndDeploySteps do
     if Map.has_key?(context, :commands), do: context, else: adapter(context).install(context)
   end
 
+  # release:run never admits itself to HIPPO (BN-REL-22).
+
+  step("the bnest-web target {string} is declared", %{args: [target]} = context) do
+    context = commands(context)
+    adapter(context).declare_target(context, target)
+  end
+
+  step("the release target command is read", context) do
+    context = commands(context)
+    adapter(context).read_target_command(context)
+  end
+
+  step(
+    "its command runs {string} and names no HIPPO admission",
+    %{args: [command]} = context
+  ) do
+    context = commands(context)
+    adapter(context).assert_target_command(context, command)
+  end
+
   # release:run builds an immutable artifact, promotes it, and prints one
   # JSON result (BN-REL-01, BN-DOC-04).
 
